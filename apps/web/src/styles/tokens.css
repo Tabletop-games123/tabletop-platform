@@ -1,56 +1,12 @@
 :root {
   color-scheme: dark;
-  --bg-canvas: #0e1015;
-  --bg-surface: #161922;
-  --bg-elevated: #1f2430;
-  --border-subtle: rgba(255, 255, 255, 0.08);
+  --bg-canvas: #111315;
+  --bg-surface: #191c1f;
+  --bg-elevated: #23272b;
+  --border-subtle: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.18);
-  --text-primary: #edf0f7;
-  --text-secondary: #949db2;
-  --text-muted: #636b7e;
+  --text-primary: #edf0f2;
+  --text-secondary: #a2a8ad;
+  --text-muted: #6f767c;
   --accent-brand: #b4a0ff;
-  --team-red-bg: #2e1c20;
-  --team-red-border: rgba(242, 139, 130, 0.48);
-  --team-red-fg: #ffd6d2;
-  --team-blue-bg: #1a2538;
-  --team-blue-border: rgba(138, 180, 248, 0.48);
-  --team-blue-fg: #d2e3fc;
-  --neutral-bg: #27241f;
-  --neutral-border: rgba(214, 199, 178, 0.36);
-  --neutral-fg: #eae0d2;
-  --assassin-bg: #111216;
-  --assassin-border: rgba(237, 240, 247, 0.62);
-  --assassin-fg: #f8fafc;
-  --success-bg: #192b22;
-  --success-fg: #ceead6;
-  --warning-bg: #2e2618;
-  --warning-fg: #fce4be;
-}
-
-.tabletop-game .cn-arena {
-  --cn-bg-canvas: var(--bg-canvas);
-  --cn-bg-surface: var(--bg-surface);
-  --cn-bg-elevated: var(--bg-elevated);
-  --cn-border-subtle: var(--border-subtle);
-  --cn-border-strong: var(--border-strong);
-  --cn-text-primary: var(--text-primary);
-  --cn-text-secondary: var(--text-secondary);
-  --cn-text-muted: var(--text-muted);
-  --cn-accent: var(--accent-brand);
-  --cn-red-bg: var(--team-red-bg);
-  --cn-red-border: var(--team-red-border);
-  --cn-red-fg: var(--team-red-fg);
-  --cn-blue-bg: var(--team-blue-bg);
-  --cn-blue-border: var(--team-blue-border);
-  --cn-blue-fg: var(--team-blue-fg);
-  --cn-neutral-bg: var(--neutral-bg);
-  --cn-neutral-border: var(--neutral-border);
-  --cn-neutral-fg: var(--neutral-fg);
-  --cn-assassin-bg: var(--assassin-bg);
-  --cn-assassin-border: var(--assassin-border);
-  --cn-assassin-fg: var(--assassin-fg);
-  --cn-success-bg: var(--success-bg);
-  --cn-success-fg: var(--success-fg);
-  --cn-warning-bg: var(--warning-bg);
-  --cn-warning-fg: var(--warning-fg);
 }

@@ -16,14 +16,19 @@ import type {
   CodenamesViewer,
 } from '@tabletop/game-codenames/core';
 
-import { GameShell } from '../../shell/GameShell';
-import type { RoomMember } from '../../shell/GameShell';
-
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
 })));
 
-const DEMO_MEMBERS: RoomMember[] = [
+interface DemoMember {
+  id: string;
+  name: string;
+  role: 'captain' | 'operative';
+  team: 'red' | 'blue';
+  connected: boolean;
+}
+
+const DEMO_MEMBERS: DemoMember[] = [
   { id: 'anya', name: 'Аня', role: 'operative', team: 'red', connected: true },
   { id: 'maxim', name: 'Максим', role: 'captain', team: 'red', connected: true },
   { id: 'ilya', name: 'Илья', role: 'operative', team: 'blue', connected: true },
@@ -32,7 +37,6 @@ const DEMO_MEMBERS: RoomMember[] = [
 
 interface CodenamesDemoProps {
   roomCode: string;
-  onExit: () => void;
 }
 
 function gameContext() {
@@ -52,7 +56,7 @@ function createDemoGame(seed: number) {
   });
 }
 
-export default function CodenamesDemo({ roomCode, onExit }: CodenamesDemoProps) {
+export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const [currentPlayerId, setCurrentPlayerId] = useState('anya');
   const [matchSeed, setMatchSeed] = useState(20261126);
   const [state, setState] = useState(() => createDemoGame(20261126));
@@ -99,16 +103,25 @@ export default function CodenamesDemo({ roomCode, onExit }: CodenamesDemoProps) 
   };
 
   return (
-    <GameShell
-      roomCode={roomCode.toUpperCase()}
-      gameTitle="Кодовые слова"
-      members={DEMO_MEMBERS}
-      currentPlayerId={currentPlayerId}
-      onExit={onExit}
-      onSelectMember={setCurrentPlayerId}
-    >
+    <div className="demo-room">
+      <header className="demo-topbar">
+        <div className="demo-topbar__identity">
+          <strong>КОДОВЫЕ СЛОВА</strong>
+          <span>КОМНАТА · {roomCode.toUpperCase()}</span>
+        </div>
+        <label className="demo-viewer-select">
+          <span>Смотреть как</span>
+          <select value={currentPlayerId} onChange={(event) => setCurrentPlayerId(event.target.value)}>
+            {DEMO_MEMBERS.map((member) => (
+              <option value={member.id} key={member.id}>
+                {member.name} · {member.role === 'captain' ? 'Капитан' : 'Полевой'}
+              </option>
+            ))}
+          </select>
+        </label>
+      </header>
       <div className="tabletop-game">
-        <Suspense fallback={<div className="game-loading"><span /> Загружаем игровой стол…</div>}>
+        <Suspense fallback={<div className="game-loading">Загружаем игровой стол…</div>}>
           <CodenamesArena
             key={`${matchSeed}:${currentPlayerId}`}
             view={view}
@@ -119,6 +132,6 @@ export default function CodenamesDemo({ roomCode, onExit }: CodenamesDemoProps) 
           />
         </Suspense>
       </div>
-    </GameShell>
+    </div>
   );
 }

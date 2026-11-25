@@ -7,7 +7,7 @@
 Владелец выполняет, подставив GitHub-логин друга:
 
 ```bash
-gh repo invite yukishidzu/tabletop-platform --username GITHUB_USERNAME --permission push
+gh api --method PUT /repos/yukishidzu/tabletop-platform/collaborators/GITHUB_USERNAME -f permission=push
 ```
 
 Друг принимает приглашение на GitHub и клонирует репозиторий:

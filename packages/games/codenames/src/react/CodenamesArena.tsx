@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { KIND_LABELS, OTHER_TEAM, TEAM_LABELS } from '../core/constants';
+import { KIND_LABELS } from '../core/constants';
 import type {
-  CardKind,
   ClueCount,
   CodenamesAction,
   CodenamesView,
@@ -11,9 +10,26 @@ import type {
   Team,
 } from '../core/types';
 
+const CARD_WIDTH = 176;
+const CARD_HEIGHT = 108;
+const BOARD_GAP = 14;
+const BOARD_WIDTH = CARD_WIDTH * 5 + BOARD_GAP * 4;
+const BOARD_HEIGHT = CARD_HEIGHT * 5 + BOARD_GAP * 4;
+const MAX_BOARD_SCALE = 1.15;
+
+export interface CodenamesTablePlayer {
+  id: string;
+  name: string;
+  role: 'captain' | 'operative' | 'spectator';
+  team: Team | null;
+  connected: boolean;
+}
+
 export interface CodenamesLabels {
   redTeam: string;
   blueTeam: string;
+  captain: string;
+  operative: string;
   cluePhase: string;
   guessPhase: string;
   finished: string;
@@ -23,8 +39,6 @@ export interface CodenamesLabels {
   reveal: string;
   endTurn: string;
   cancelClue: string;
-  hideKey: string;
-  showKey: string;
   selectCard: string;
   waitingCaptain: string;
   waitingTeam: string;
@@ -35,15 +49,18 @@ export interface CodenamesLabels {
   allWordsEnding: string;
   unlimited: string;
   attempts: string;
-  pingHint: string;
+  wordsLeft: string;
+  emptyTeam: string;
   errors: Record<string, string>;
 }
 
 export interface CodenamesArenaProps {
   view: CodenamesView;
   viewer: CodenamesViewer;
-  onAction: (action: CodenamesAction) => void;
+  onAction: (action: CodenamesAction) => boolean | void;
   onRestart?: (() => void) | undefined;
+  players?: readonly CodenamesTablePlayer[] | undefined;
+  onPlayerClick?: ((playerId: string) => void) | undefined;
   errorCode?: string | null | undefined;
   now?: number | undefined;
   labels?: Partial<CodenamesLabels> | undefined;
@@ -53,33 +70,34 @@ export interface CodenamesArenaProps {
 export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   redTeam: 'Красные',
   blueTeam: 'Синие',
-  cluePhase: 'Капитан даёт подсказку',
-  guessPhase: 'Команда отгадывает',
+  captain: 'Капитан',
+  operative: 'Полевой игрок',
+  cluePhase: 'Придумайте подсказку',
+  guessPhase: 'Команда выбирает',
   finished: 'Партия завершена',
-  cluePlaceholder: 'Одно слово',
+  cluePlaceholder: 'Слово или фраза для команды',
   clueNumber: 'Число',
   submitClue: 'Дать подсказку',
   reveal: 'Открыть',
   endTurn: 'Завершить ход',
   cancelClue: 'Отменить подсказку',
-  hideKey: 'Спрятать ключ',
-  showKey: 'Показать ключ',
   selectCard: 'Выберите карту на столе',
-  waitingCaptain: 'Ждём подсказку капитана',
+  waitingCaptain: 'Капитан придумывает подсказку',
   waitingTeam: 'Сейчас ходит другая команда',
-  observer: 'Вы наблюдаете за партией',
+  observer: 'Режим наблюдателя',
   newGame: 'Новая партия',
   victory: 'Победа',
   assassinEnding: 'Открыт убийца',
   allWordsEnding: 'Все агенты найдены',
   unlimited: 'Безлимит',
   attempts: 'попыток',
-  pingHint: 'Первый тап ставит метку. Открытие — только через подтверждение.',
+  wordsLeft: 'слов осталось',
+  emptyTeam: 'Свободные места',
   errors: {
     ERR_GAME_FINISHED: 'Партия уже завершена',
-    ERR_NOT_YOUR_TURN: 'Сейчас не ваш ход или роль не позволяет это действие',
+    ERR_NOT_YOUR_TURN: 'Сейчас не ваш ход',
     ERR_INVALID_ACTION: 'Действие недоступно в текущей фазе',
-    ERR_INVALID_CLUE: 'Подсказка нарушает правила: выберите одно независимое слово',
+    ERR_INVALID_CLUE: 'Введите непустую подсказку длиной до 64 символов',
     ERR_CARD_NOT_FOUND: 'Карта больше не доступна',
     ERR_CARD_REVEALED: 'Эта карта уже открыта',
   },
@@ -107,17 +125,53 @@ function formatTime(remainingMs: number): string {
   return `${minutes}:${seconds}`;
 }
 
-function kindSymbol(kind: CardKind): string {
-  switch (kind) {
-    case 'red':
-      return '◆';
-    case 'blue':
-      return '●';
-    case 'neutral':
-      return '—';
-    case 'assassin':
-      return '✕';
-  }
+interface TeamPanelProps {
+  team: Team;
+  view: CodenamesView;
+  viewer: CodenamesViewer;
+  players: readonly CodenamesTablePlayer[];
+  onPlayerClick: ((playerId: string) => void) | undefined;
+  labels: CodenamesLabels;
+}
+
+function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamPanelProps) {
+  const members = players.filter((player) => player.team === team);
+  const teamName = team === 'red' ? labels.redTeam : labels.blueTeam;
+
+  return (
+    <aside className={`cn-team-panel cn-team-panel--${team}${view.activeTeam === team ? ' is-active' : ''}`}>
+      <header className="cn-team-panel__header">
+        <div>
+          <span className="cn-team-panel__dot" aria-hidden="true" />
+          <strong>{teamName}</strong>
+        </div>
+        {view.activeTeam === team && view.phase !== 'finished' && <span className="cn-team-panel__turn">ХОД</span>}
+      </header>
+
+      <div className="cn-team-panel__players">
+        {members.length > 0 ? members.map((member) => (
+          <button
+            className={`cn-player${viewer.playerId === member.id ? ' is-viewer' : ''}`}
+            type="button"
+            key={member.id}
+            disabled={!onPlayerClick}
+            onClick={() => onPlayerClick?.(member.id)}
+          >
+            <span className={`cn-player__status${member.connected ? ' is-online' : ''}`} />
+            <span className="cn-player__name">{member.name}</span>
+            <span className="cn-player__role">
+              {member.role === 'captain' ? labels.captain : labels.operative}
+            </span>
+          </button>
+        )) : <span className="cn-team-panel__empty">{labels.emptyTeam}</span>}
+      </div>
+
+      <div className="cn-team-panel__count">
+        <strong>{view.remaining[team]}</strong>
+        <span>{labels.wordsLeft}</span>
+      </div>
+    </aside>
+  );
 }
 
 export function CodenamesArena({
@@ -125,6 +179,8 @@ export function CodenamesArena({
   viewer,
   onAction,
   onRestart,
+  players = [],
+  onPlayerClick,
   errorCode,
   now,
   labels: labelOverrides,
@@ -134,26 +190,22 @@ export function CodenamesArena({
     () => ({ ...DEFAULT_CODENAMES_LABELS, ...labelOverrides }),
     [labelOverrides],
   );
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [boardScale, setBoardScale] = useState(1);
   const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
-  const [keyHidden, setKeyHidden] = useState(false);
   const [clueWord, setClueWord] = useState('');
   const [clueCount, setClueCount] = useState('3');
   const localNow = useLocalNow(view.phase !== 'finished');
   const currentTime = now ?? localNow;
   const selectedCard = view.cards.find((card) => card.id === selectedCardId) ?? null;
   const isActivePlayer = viewer.team === view.activeTeam && viewer.role !== 'spectator';
-  const canReveal = viewer.role === 'operative'
-    && isActivePlayer
-    && view.phase === 'guess'
-    && selectedCard !== null
-    && !selectedCard.revealed;
-  const canPing = viewer.role === 'operative' && isActivePlayer && view.phase === 'guess';
   const canGiveClue = viewer.role === 'captain' && isActivePlayer && view.phase === 'clue';
   const canCancelClue = viewer.role === 'captain'
     && isActivePlayer
     && view.phase === 'guess'
     && view.revealedThisTurn === 0;
-  const canEndTurn = viewer.role === 'operative' && isActivePlayer && view.phase === 'guess';
+  const canSelect = viewer.role === 'operative' && isActivePlayer && view.phase === 'guess';
+  const canReveal = canSelect && selectedCard !== null && !selectedCard.revealed;
   const phaseLabel = view.phase === 'clue'
     ? labels.cluePhase
     : view.phase === 'guess'
@@ -163,22 +215,38 @@ export function CodenamesArena({
   const errorMessage = errorCode ? labels.errors[errorCode] ?? errorCode : null;
   const teamLabel = (team: Team) => team === 'red' ? labels.redTeam : labels.blueTeam;
 
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) {
+      return;
+    }
+
+    const updateScale = () => {
+      const { width, height } = viewport.getBoundingClientRect();
+      const nextScale = Math.min(width / BOARD_WIDTH, height / BOARD_HEIGHT, MAX_BOARD_SCALE);
+      if (Number.isFinite(nextScale) && nextScale > 0) {
+        setBoardScale(nextScale);
+      }
+    };
+
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     setSelectedCardId(null);
-    setKeyHidden(false);
-  }, [view.turn, view.phase, viewer.playerId]);
+    setClueWord('');
+  }, [view.turn, viewer.playerId]);
 
   const handleCardClick = (cardId: number) => {
-    const card = view.cards.find((candidate) => candidate.id === cardId);
-
-    if (!card || card.revealed || view.phase === 'finished' || viewer.role === 'spectator') {
+    if (!canSelect) {
       return;
     }
 
     setSelectedCardId(cardId);
-    if (canPing) {
-      onAction({ type: 'toggle_ping', cardId });
-    }
+    onAction({ type: 'toggle_ping', cardId });
   };
 
   const handleClueSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -190,9 +258,11 @@ export function CodenamesArena({
       return;
     }
 
-    onAction({ type: 'submit_clue', word, count });
-    setClueWord('');
-    setSelectedCardId(null);
+    const accepted = onAction({ type: 'submit_clue', word, count });
+    if (accepted !== false) {
+      setClueWord('');
+      setSelectedCardId(null);
+    }
   };
 
   const handleReveal = () => {
@@ -209,182 +279,155 @@ export function CodenamesArena({
 
   return (
     <section className={rootClassName} aria-label="Кодовые слова">
-      <header className="cn-scoreboard">
-        {(['red', 'blue'] as const).map((team) => (
+      <TeamPanel
+        team="red"
+        view={view}
+        viewer={viewer}
+        players={players}
+        onPlayerClick={onPlayerClick}
+        labels={labels}
+      />
+
+      <div className="cn-center">
+        <header className="cn-table-status">
+          <div className={`cn-phase cn-phase--${view.activeTeam}`}>
+            <span>{view.phase === 'finished' ? labels.finished : teamLabel(view.activeTeam)}</span>
+            <strong>{phaseLabel}</strong>
+          </div>
+          <div className="cn-current-clue" aria-live="polite">
+            {view.clue ? (
+              <>
+                <span>Подсказка</span>
+                <strong>{view.clue.word}</strong>
+                <b>{view.clue.count === 'unlimited' ? '∞' : view.clue.count}</b>
+                {view.phase === 'guess' && (
+                  <small>{view.guessesRemaining === null ? labels.unlimited : `${view.guessesRemaining} ${labels.attempts}`}</small>
+                )}
+              </>
+            ) : <span>Подсказки пока нет</span>}
+          </div>
+          <time className={view.timer.endsAt - currentTime <= 10_000 ? 'is-urgent' : ''}>{timeLabel}</time>
+        </header>
+
+        <div className="cn-board-viewport" ref={viewportRef}>
           <div
-            className={`cn-team-score cn-team-score--${team}${view.activeTeam === team ? ' is-active' : ''}`}
-            key={team}
+            className="cn-board-frame"
+            style={{ width: BOARD_WIDTH * boardScale, height: BOARD_HEIGHT * boardScale }}
           >
-            <span className="cn-team-score__name">
-              <span className="cn-team-dot" aria-hidden="true" />
-              {teamLabel(team)}
-            </span>
-            <strong>{view.remaining[team]}</strong>
-          </div>
-        ))}
-        <div className="cn-turn-status">
-          <span>{phaseLabel}</span>
-          <strong className={view.timer.endsAt - currentTime <= 10_000 ? 'is-urgent' : ''}>
-            {timeLabel}
-          </strong>
-        </div>
-      </header>
-
-      <div className="cn-clue-strip" aria-live="polite">
-        {view.clue ? (
-          <>
-            <span className="cn-clue-strip__label">Подсказка</span>
-            <strong>{view.clue.word}</strong>
-            <span className="cn-clue-strip__count">
-              {view.clue.count === 'unlimited' ? '∞' : view.clue.count}
-            </span>
-            {view.phase === 'guess' && (
-              <span className="cn-clue-strip__attempts">
-                {view.guessesRemaining === null ? labels.unlimited : `${view.guessesRemaining} ${labels.attempts}`}
-              </span>
-            )}
-          </>
-        ) : (
-          <span>{teamLabel(view.activeTeam)} · {phaseLabel}</span>
-        )}
-      </div>
-
-      {viewer.role === 'captain' && view.phase !== 'finished' && (
-        <button
-          className="cn-key-toggle"
-          type="button"
-          onClick={() => setKeyHidden((hidden) => !hidden)}
-        >
-          {keyHidden ? labels.showKey : labels.hideKey}
-        </button>
-      )}
-
-      <div className="cn-board" role="grid" aria-label="Поле 5 на 5">
-        {view.cards.map((card) => {
-          const keyKind = viewer.role === 'captain' && !keyHidden ? card.kind : null;
-          const visibleKind = card.revealed ? card.kind : keyKind;
-          const pings = Object.entries(view.pings).filter(([, cardId]) => cardId === card.id);
-          const isSelected = selectedCardId === card.id;
-          const cardLabel = visibleKind ? `${card.word}, ${KIND_LABELS[visibleKind]}` : card.word;
-          const classes = [
-            'cn-card',
-            visibleKind ? `cn-card--${visibleKind}` : 'cn-card--closed',
-            keyKind && !card.revealed ? 'cn-card--key' : '',
-            isSelected ? 'is-selected' : '',
-            card.revealed ? 'is-revealed' : '',
-          ].filter(Boolean).join(' ');
-
-          return (
-            <button
-              className={classes}
-              type="button"
-              role="gridcell"
-              key={card.id}
-              aria-label={cardLabel}
-              aria-pressed={isSelected}
-              disabled={card.revealed || view.phase === 'finished' || viewer.role === 'spectator'}
-              onClick={() => handleCardClick(card.id)}
+            <div
+              className="cn-board"
+              role="grid"
+              aria-label="Поле 5 на 5"
+              style={{ transform: `scale(${boardScale})` }}
             >
-              <span className="cn-card__word">{card.word}</span>
-              {visibleKind && (
-                <span className="cn-card__mark" aria-hidden="true">{kindSymbol(visibleKind)}</span>
-              )}
-              {pings.length > 0 && !card.revealed && (
-                <span className="cn-card__pings" aria-label={`Меток: ${pings.length}`}>
-                  {pings.slice(0, 3).map(([playerId]) => (
-                    <span className="cn-ping" key={playerId}>{playerId.slice(0, 1).toUpperCase()}</span>
-                  ))}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+              {view.cards.map((card) => {
+                const visibleKind = viewer.role === 'captain' || card.revealed || view.phase === 'finished'
+                  ? card.kind
+                  : null;
+                const pings = Object.entries(view.pings).filter(([, cardId]) => cardId === card.id);
+                const isSelected = selectedCardId === card.id && canSelect;
+                const cardLabel = visibleKind ? `${card.word}, ${KIND_LABELS[visibleKind]}` : card.word;
+                const classes = [
+                  'cn-card',
+                  `cn-card--${visibleKind ?? 'closed'}`,
+                  card.revealed ? 'is-revealed' : '',
+                  isSelected ? 'is-selected' : '',
+                ].filter(Boolean).join(' ');
 
-      <footer className="cn-action-dock">
-        {errorMessage && <div className="cn-error" role="alert">{errorMessage}</div>}
-
-        {view.phase === 'finished' ? (
-          <div className="cn-finished">
-            <div>
-              <span className="cn-eyebrow">{labels.finished}</span>
-              <strong>
-                {view.winner ? `${labels.victory}: ${teamLabel(view.winner)}` : labels.finished}
-              </strong>
-              <span>{view.finishReason === 'assassin' ? labels.assassinEnding : labels.allWordsEnding}</span>
+                return (
+                  <button
+                    className={classes}
+                    type="button"
+                    role="gridcell"
+                    key={card.id}
+                    aria-label={cardLabel}
+                    aria-pressed={isSelected}
+                    disabled={!canSelect || card.revealed || view.phase === 'finished'}
+                    onClick={() => handleCardClick(card.id)}
+                  >
+                    <span className="cn-card__word">{card.word}</span>
+                    {pings.length > 0 && !card.revealed && (
+                      <span className="cn-card__pings" aria-label={`Меток: ${pings.length}`}>
+                        {pings.slice(0, 3).map(([playerId]) => (
+                          <span className="cn-ping" key={playerId}>{playerId.slice(0, 1).toUpperCase()}</span>
+                        ))}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
-            {onRestart && (
-              <button className="cn-primary-button" type="button" onClick={onRestart}>
-                {labels.newGame}
-              </button>
-            )}
           </div>
-        ) : canGiveClue ? (
-          <form className="cn-clue-form" onSubmit={handleClueSubmit}>
-            <label className="cn-clue-input">
-              <span>{labels.cluePlaceholder}</span>
-              <input
-                value={clueWord}
-                onChange={(event) => setClueWord(event.target.value)}
-                placeholder={labels.cluePlaceholder}
-                maxLength={24}
-                autoComplete="off"
-              />
-            </label>
-            <label className="cn-count-select">
-              <span>{labels.clueNumber}</span>
-              <select value={clueCount} onChange={(event) => setClueCount(event.target.value)}>
-                {Array.from({ length: 10 }, (_, count) => (
-                  <option value={count} key={count}>{count}</option>
-                ))}
-                <option value="unlimited">∞</option>
-              </select>
-            </label>
-            <button className="cn-primary-button" type="submit" disabled={!clueWord.trim()}>
-              {labels.submitClue}
-            </button>
-          </form>
-        ) : canReveal ? (
-          <div className="cn-confirm">
-            <div className="cn-selected-word">
-              <span>{labels.selectCard}</span>
-              <strong>{selectedCard?.word}</strong>
-            </div>
-            <button className="cn-primary-button" type="button" onClick={handleReveal}>
-              {labels.reveal}
-            </button>
-          </div>
-        ) : (
-          <div className="cn-waiting">
-            <span>
-              {viewer.role === 'spectator'
-                ? labels.observer
-                : !isActivePlayer
-                  ? labels.waitingTeam
-                  : view.phase === 'clue'
-                    ? labels.waitingCaptain
-                    : labels.selectCard}
-            </span>
-          </div>
-        )}
+        </div>
 
-        <div className="cn-secondary-actions">
-          {canEndTurn && (
-            <button type="button" onClick={() => onAction({ type: 'end_turn' })}>
-              {labels.endTurn}
-            </button>
-          )}
-          {canCancelClue && (
-            <button type="button" onClick={() => onAction({ type: 'cancel_clue' })}>
-              {labels.cancelClue}
-            </button>
-          )}
-          {viewer.role === 'operative' && <span>{labels.pingHint}</span>}
-          {viewer.role === 'captain' && !canGiveClue && !canCancelClue && (
-            <span>{TEAM_LABELS[OTHER_TEAM[view.activeTeam]]} · {phaseLabel}</span>
+        <div className="cn-control-zone">
+          {errorMessage && <div className="cn-error" role="alert">{errorMessage}</div>}
+
+          {view.phase === 'finished' ? (
+            <div className="cn-finished">
+              <div>
+                <strong>{view.winner ? `${labels.victory}: ${teamLabel(view.winner)}` : labels.finished}</strong>
+                <span>{view.finishReason === 'assassin' ? labels.assassinEnding : labels.allWordsEnding}</span>
+              </div>
+              {onRestart && <button className="cn-primary-button" type="button" onClick={onRestart}>{labels.newGame}</button>}
+            </div>
+          ) : canGiveClue ? (
+            <form className="cn-clue-form" onSubmit={handleClueSubmit}>
+              <label className="cn-clue-input">
+                <span>Подсказка</span>
+                <input
+                  value={clueWord}
+                  onChange={(event) => setClueWord(event.target.value)}
+                  placeholder={labels.cluePlaceholder}
+                  maxLength={64}
+                  autoComplete="off"
+                />
+              </label>
+              <label className="cn-count-select">
+                <span>{labels.clueNumber}</span>
+                <select value={clueCount} onChange={(event) => setClueCount(event.target.value)}>
+                  {Array.from({ length: 10 }, (_, count) => <option value={count} key={count}>{count}</option>)}
+                  <option value="unlimited">∞</option>
+                </select>
+              </label>
+              <button className="cn-primary-button" type="submit" disabled={!clueWord.trim()}>{labels.submitClue}</button>
+            </form>
+          ) : canSelect ? (
+            <div className="cn-selection-controls">
+              <div className="cn-selection">
+                <span>{labels.selectCard}</span>
+                <strong>{selectedCard?.word ?? '—'}</strong>
+              </div>
+              <button className="cn-secondary-button" type="button" onClick={() => onAction({ type: 'end_turn' })}>{labels.endTurn}</button>
+              <button className="cn-primary-button" type="button" disabled={!canReveal} onClick={handleReveal}>{labels.reveal}</button>
+            </div>
+          ) : (
+            <div className="cn-status-message">
+              <span>
+                {viewer.role === 'spectator'
+                  ? labels.observer
+                  : !isActivePlayer
+                    ? labels.waitingTeam
+                    : view.phase === 'clue'
+                      ? labels.waitingCaptain
+                      : labels.selectCard}
+              </span>
+              {canCancelClue && (
+                <button className="cn-secondary-button" type="button" onClick={() => onAction({ type: 'cancel_clue' })}>{labels.cancelClue}</button>
+              )}
+            </div>
           )}
         </div>
-      </footer>
+      </div>
+
+      <TeamPanel
+        team="blue"
+        view={view}
+        viewer={viewer}
+        players={players}
+        onPlayerClick={onPlayerClick}
+        labels={labels}
+      />
     </section>
   );
 }

@@ -86,12 +86,14 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
       const nextState = applyAction(state, viewer, action, gameContext());
       setState(nextState);
       setErrorCode(null);
+      return true;
     } catch (error) {
       if (error instanceof CodenamesRuleError) {
         setErrorCode(error.code);
       } else {
         setErrorCode('ERR_INVALID_ACTION');
       }
+      return false;
     }
   };
 
@@ -126,6 +128,8 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
             key={`${matchSeed}:${currentPlayerId}`}
             view={view}
             viewer={viewer}
+            players={DEMO_MEMBERS}
+            onPlayerClick={setCurrentPlayerId}
             errorCode={errorCode}
             onAction={handleAction}
             onRestart={handleRestart}

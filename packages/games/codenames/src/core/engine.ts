@@ -309,6 +309,10 @@ export function applyAction(
   action: CodenamesAction,
   context: StepContext,
 ): CodenamesState {
+  if (state.phase !== 'finished' && context.now > state.timer.endsAt + TIMER_GRACE_MS) {
+    throw new CodenamesRuleError('ERR_NOT_YOUR_TURN');
+  }
+
   switch (action.type) {
     case 'submit_clue':
       return submitClue(state, actor, action.word, action.count, context);
@@ -324,7 +328,7 @@ export function applyAction(
 }
 
 export function expireTurn(state: CodenamesState, context: StepContext): CodenamesState {
-  if (state.phase === 'finished' || context.now < state.timer.endsAt + TIMER_GRACE_MS) {
+  if (state.phase === 'finished' || context.now <= state.timer.endsAt + TIMER_GRACE_MS) {
     return state;
   }
 

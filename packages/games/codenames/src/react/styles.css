@@ -476,7 +476,7 @@
 }
 
 .cn-clue-input > span,
-.cn-count-select > span,
+.cn-count-input > span,
 .cn-selection > span {
   color: var(--cn-text-muted);
   font-size: 8px;
@@ -486,7 +486,7 @@
 }
 
 .cn-clue-input input,
-.cn-count-select select {
+.cn-count-input input {
   width: 100%;
   height: 40px;
   padding: 8px 11px;
@@ -501,11 +501,59 @@
   color: var(--cn-text-muted);
 }
 
-.cn-count-select {
+.cn-count-input-wrap {
   display: flex;
+  flex: 0 0 auto;
+  align-items: flex-end;
+  gap: 4px;
+  width: 102px;
+}
+
+.cn-count-input {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 4px;
-  width: 68px;
+  min-width: 0;
+}
+
+.cn-count-input input {
+  padding-right: 6px;
+  padding-left: 6px;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.cn-count-input input:disabled {
+  color: var(--cn-text-primary);
+  cursor: default;
+}
+
+.cn-infinity-button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--cn-border-subtle);
+  border-radius: 6px;
+  background: var(--cn-bg-elevated);
+  color: var(--cn-text-muted);
+  cursor: pointer;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px;
+  line-height: 1;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.cn-infinity-button:hover,
+.cn-infinity-button.is-active {
+  border-color: var(--cn-accent);
+  background: color-mix(in srgb, var(--cn-accent) 16%, var(--cn-bg-elevated));
+  color: var(--cn-text-primary);
+}
+
+.cn-infinity-button:active {
+  transform: scale(0.96);
 }
 
 .cn-primary-button,
@@ -752,7 +800,8 @@
   }
 
   .cn-clue-input input,
-  .cn-count-select select,
+  .cn-count-input input,
+  .cn-infinity-button,
   .cn-primary-button,
   .cn-secondary-button {
     height: 38px;
@@ -764,8 +813,12 @@
     font-size: 10px;
   }
 
-  .cn-count-select {
-    width: 50px;
+  .cn-infinity-button {
+    width: 38px;
+  }
+
+  .cn-count-input-wrap {
+    width: 82px;
   }
 
   .cn-primary-button,

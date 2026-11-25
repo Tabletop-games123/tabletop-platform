@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { ChangeEvent, FocusEvent, FormEvent } from 'react';
 
 import { KIND_LABELS } from '../core/constants';
 import type {
@@ -33,8 +33,10 @@ export interface CodenamesLabels {
   cluePhase: string;
   guessPhase: string;
   finished: string;
+  clueFieldLabel: string;
   cluePlaceholder: string;
-  clueNumber: string;
+  countLabel: string;
+  unlimited: string;
   submitClue: string;
   reveal: string;
   endTurn: string;
@@ -75,9 +77,11 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   cluePhase: 'Придумайте подсказку',
   guessPhase: 'Команда выбирает',
   finished: 'Партия завершена',
-  cluePlaceholder: 'Слово или фраза для команды',
-  clueNumber: 'Число',
-  submitClue: 'Дать подсказку',
+  clueFieldLabel: 'Слово или фраза',
+  cluePlaceholder: 'Что объединяет ваших агентов?',
+  countLabel: 'Сколько слов?',
+  unlimited: 'Безлимит',
+  submitClue: 'Передать',
   reveal: 'Открыть',
   endTurn: 'Завершить ход',
   cancelClue: 'Отменить подсказку',
@@ -238,6 +242,7 @@ export function CodenamesArena({
   useEffect(() => {
     setSelectedCardId(null);
     setClueWord('');
+    setClueCount('3');
   }, [view.turn, viewer.playerId]);
 
   const handleCardClick = (cardId: number) => {
@@ -249,9 +254,27 @@ export function CodenamesArena({
     onAction({ type: 'toggle_ping', cardId });
   };
 
+  const handleCountChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setClueCount(event.target.value.replace(/\D/g, '').slice(0, 1));
+  };
+
+  const handleCountBlur = (event: FocusEvent<HTMLInputElement>) => {
+    if (event.target.value === '') {
+      setClueCount('3');
+      return;
+    }
+
+    const parsedCount = Math.min(9, Math.max(0, Number(event.target.value)));
+    setClueCount(String(parsedCount));
+  };
+
+  const handleToggleUnlimited = () => {
+    setClueCount((current) => current === 'unlimited' ? '3' : 'unlimited');
+  };
+
   const handleClueSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const count: ClueCount = clueCount === 'unlimited' ? 'unlimited' : Number(clueCount);
+    const count: ClueCount = clueCount === 'unlimited' ? 'unlimited' : Number.parseInt(clueCount || '3', 10);
     const word = clueWord.trim();
 
     if (!word) {
@@ -374,7 +397,7 @@ export function CodenamesArena({
           ) : canGiveClue ? (
             <form className="cn-clue-form" onSubmit={handleClueSubmit}>
               <label className="cn-clue-input">
-                <span>Подсказка</span>
+                <span>{labels.clueFieldLabel}</span>
                 <input
                   value={clueWord}
                   onChange={(event) => setClueWord(event.target.value)}
@@ -383,13 +406,31 @@ export function CodenamesArena({
                   autoComplete="off"
                 />
               </label>
-              <label className="cn-count-select">
-                <span>{labels.clueNumber}</span>
-                <select value={clueCount} onChange={(event) => setClueCount(event.target.value)}>
-                  {Array.from({ length: 10 }, (_, count) => <option value={count} key={count}>{count}</option>)}
-                  <option value="unlimited">∞</option>
-                </select>
-              </label>
+              <div className="cn-count-input-wrap">
+                <label className="cn-count-input">
+                  <span>{labels.countLabel}</span>
+                  <input
+                    value={clueCount === 'unlimited' ? '∞' : clueCount}
+                    onChange={handleCountChange}
+                    onBlur={handleCountBlur}
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="off"
+                    aria-label={labels.countLabel}
+                    disabled={clueCount === 'unlimited'}
+                  />
+                </label>
+                <button
+                  className={`cn-infinity-button${clueCount === 'unlimited' ? ' is-active' : ''}`}
+                  type="button"
+                  aria-label={labels.unlimited}
+                  aria-pressed={clueCount === 'unlimited'}
+                  title={labels.unlimited}
+                  onClick={handleToggleUnlimited}
+                >
+                  ∞
+                </button>
+              </div>
               <button className="cn-primary-button" type="submit" disabled={!clueWord.trim()}>{labels.submitClue}</button>
             </form>
           ) : canSelect ? (

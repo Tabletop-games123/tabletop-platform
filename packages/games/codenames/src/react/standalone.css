@@ -1,0 +1,27 @@
+.cn-arena {
+  --cn-bg-canvas: #0e1015;
+  --cn-bg-surface: #161922;
+  --cn-bg-elevated: #1f2430;
+  --cn-border-subtle: rgba(255, 255, 255, 0.08);
+  --cn-border-strong: rgba(255, 255, 255, 0.18);
+  --cn-text-primary: #edf0f7;
+  --cn-text-secondary: #949db2;
+  --cn-text-muted: #636b7e;
+  --cn-accent: #b4a0ff;
+  --cn-red-bg: #2e1c20;
+  --cn-red-border: rgba(242, 139, 130, 0.48);
+  --cn-red-fg: #ffd6d2;
+  --cn-blue-bg: #1a2538;
+  --cn-blue-border: rgba(138, 180, 248, 0.48);
+  --cn-blue-fg: #d2e3fc;
+  --cn-neutral-bg: #27241f;
+  --cn-neutral-border: rgba(214, 199, 178, 0.36);
+  --cn-neutral-fg: #eae0d2;
+  --cn-assassin-bg: #111216;
+  --cn-assassin-border: rgba(237, 240, 247, 0.62);
+  --cn-assassin-fg: #f8fafc;
+  --cn-success-bg: #192b22;
+  --cn-success-fg: #ceead6;
+  --cn-warning-bg: #2e2618;
+  --cn-warning-fg: #fce4be;
+}

@@ -11,8 +11,7 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./styles.css": "./dist/index.css",
-    "./standalone.css": "./dist/standalone.css"
+    "./styles.css": "./dist/index.css"
   },
   "files": ["dist", "README.md"],
   "scripts": {

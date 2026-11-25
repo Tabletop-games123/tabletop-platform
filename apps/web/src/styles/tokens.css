@@ -1,41 +1,12 @@
 :root {
   color-scheme: dark;
-  --bg-canvas: #0e1015;
-  --bg-surface: #161922;
-  --bg-elevated: #1f2430;
-  --bg-tile-hidden: #1a1e29;
-
-  --border-subtle: rgba(255, 255, 255, 0.08);
+  --bg-canvas: #111315;
+  --bg-surface: #191c1f;
+  --bg-elevated: #23272b;
+  --border-subtle: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.18);
-
-  --text-primary: #edf0f7;
-  --text-secondary: #949db2;
-  --text-muted: #636b7e;
-
+  --text-primary: #edf0f2;
+  --text-secondary: #a2a8ad;
+  --text-muted: #6f767c;
   --accent-brand: #b4a0ff;
-
-  --team-red-solid: #e87a72;
-  --team-red-on-solid: #240d0b;
-  --team-red-tint: rgba(232, 122, 114, 0.15);
-  --team-red-border: rgba(232, 122, 114, 0.55);
-  --team-red-fg: #ffb8b2;
-
-  --team-blue-solid: #74a9df;
-  --team-blue-on-solid: #0b1a2b;
-  --team-blue-tint: rgba(116, 169, 223, 0.15);
-  --team-blue-border: rgba(116, 169, 223, 0.55);
-  --team-blue-fg: #bdddfc;
-
-  --neutral-solid: #ddd6c7;
-  --neutral-on-solid: #26231e;
-  --neutral-tint: rgba(221, 214, 199, 0.1);
-  --neutral-border: rgba(221, 214, 199, 0.35);
-
-  --assassin-solid: #16181f;
-  --assassin-on-solid: #f8fafc;
-  --assassin-border: rgba(237, 240, 247, 0.55);
-
-  --success-fg: #9ad6ae;
-  --warning-fg: #f6c177;
-  --danger-fg: #ffb8b2;
 }

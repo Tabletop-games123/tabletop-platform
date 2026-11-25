@@ -1,40 +1,28 @@
 .cn-arena {
-  --cn-bg-canvas: #0e1015;
-  --cn-bg-surface: #161922;
-  --cn-bg-elevated: #1f2430;
-  --cn-bg-tile-hidden: #1a1e29;
-
-  --cn-border-subtle: rgba(255, 255, 255, 0.08);
+  --cn-bg-canvas: #111315;
+  --cn-bg-surface: #191c1f;
+  --cn-bg-elevated: #23272b;
+  --cn-border-subtle: rgba(255, 255, 255, 0.09);
   --cn-border-strong: rgba(255, 255, 255, 0.18);
-
-  --cn-text-primary: #edf0f7;
-  --cn-text-secondary: #949db2;
-  --cn-text-muted: #636b7e;
-
-  --cn-accent-brand: #b4a0ff;
-
-  --cn-team-red-solid: #e87a72;
-  --cn-team-red-on-solid: #240d0b;
-  --cn-team-red-tint: rgba(232, 122, 114, 0.15);
-  --cn-team-red-border: rgba(232, 122, 114, 0.55);
-  --cn-team-red-fg: #ffb8b2;
-
-  --cn-team-blue-solid: #74a9df;
-  --cn-team-blue-on-solid: #0b1a2b;
-  --cn-team-blue-tint: rgba(116, 169, 223, 0.15);
-  --cn-team-blue-border: rgba(116, 169, 223, 0.55);
-  --cn-team-blue-fg: #bdddfc;
-
-  --cn-neutral-solid: #ddd6c7;
-  --cn-neutral-on-solid: #26231e;
-  --cn-neutral-tint: rgba(221, 214, 199, 0.1);
-  --cn-neutral-border: rgba(221, 214, 199, 0.35);
-
-  --cn-assassin-solid: #16181f;
-  --cn-assassin-on-solid: #f8fafc;
-  --cn-assassin-border: rgba(237, 240, 247, 0.55);
-
-  --cn-success-fg: #9ad6ae;
-  --cn-warning-fg: #f6c177;
-  --cn-danger-fg: #ffb8b2;
+  --cn-text-primary: #edf0f2;
+  --cn-text-secondary: #a2a8ad;
+  --cn-text-muted: #6f767c;
+  --cn-accent: #b4a0ff;
+  --cn-accent-contrast: #17141f;
+  --cn-red-panel: rgba(145, 72, 68, 0.16);
+  --cn-red-line: rgba(207, 136, 128, 0.42);
+  --cn-red-text: #e3aaa3;
+  --cn-blue-panel: rgba(65, 105, 133, 0.17);
+  --cn-blue-line: rgba(131, 171, 198, 0.42);
+  --cn-blue-text: #a6c6dc;
+  --cn-closed-card: #c7bbab;
+  --cn-closed-text: #3f3d39;
+  --cn-red-card: #cf8880;
+  --cn-red-card-text: #572d2a;
+  --cn-blue-card: #83abc6;
+  --cn-blue-card-text: #263f52;
+  --cn-neutral-card: #d2cfc7;
+  --cn-neutral-card-text: #55534d;
+  --cn-assassin-card: #454649;
+  --cn-assassin-card-text: #dedbd3;
 }

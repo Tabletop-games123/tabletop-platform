@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, FocusEvent, FormEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 
 import { KIND_LABELS } from '../core/constants';
 import type {
@@ -33,9 +33,8 @@ export interface CodenamesLabels {
   cluePhase: string;
   guessPhase: string;
   finished: string;
-  clueFieldLabel: string;
   cluePlaceholder: string;
-  countLabel: string;
+  clueFormatHint: string;
   unlimited: string;
   submitClue: string;
   reveal: string;
@@ -49,7 +48,6 @@ export interface CodenamesLabels {
   victory: string;
   assassinEnding: string;
   allWordsEnding: string;
-  unlimited: string;
   attempts: string;
   wordsLeft: string;
   emptyTeam: string;
@@ -77,9 +75,8 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   cluePhase: 'Придумайте подсказку',
   guessPhase: 'Команда выбирает',
   finished: 'Партия завершена',
-  clueFieldLabel: 'Слово или фраза',
-  cluePlaceholder: 'Что объединяет ваших агентов?',
-  countLabel: 'Сколько слов?',
+  cluePlaceholder: 'Подсказка и число, например: космос 3',
+  clueFormatHint: 'Введите подсказку и число от 0 до 9, например: «космос 3»',
   unlimited: 'Безлимит',
   submitClue: 'Передать',
   reveal: 'Открыть',
@@ -93,7 +90,6 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   victory: 'Победа',
   assassinEnding: 'Открыт убийца',
   allWordsEnding: 'Все агенты найдены',
-  unlimited: 'Безлимит',
   attempts: 'попыток',
   wordsLeft: 'слов осталось',
   emptyTeam: 'Свободные места',
@@ -101,7 +97,7 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
     ERR_GAME_FINISHED: 'Партия уже завершена',
     ERR_NOT_YOUR_TURN: 'Сейчас не ваш ход',
     ERR_INVALID_ACTION: 'Действие недоступно в текущей фазе',
-    ERR_INVALID_CLUE: 'Введите непустую подсказку длиной до 64 символов',
+    ERR_INVALID_CLUE: 'Введите подсказку и число от 0 до 9, например: «космос 3»',
     ERR_CARD_NOT_FOUND: 'Карта больше не доступна',
     ERR_CARD_REVEALED: 'Эта карта уже открыта',
   },
@@ -127,6 +123,25 @@ function formatTime(remainingMs: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = String(totalSeconds % 60).padStart(2, '0');
   return `${minutes}:${seconds}`;
+}
+
+function parseClueInput(rawValue: string): { word: string; count: ClueCount } | null {
+  const input = rawValue.normalize('NFKC').replace(/\s+/g, ' ').trim();
+  const numberMatch = input.match(/^(.*?)\s+(\d+)$/u);
+
+  if (!numberMatch?.[1] || !numberMatch[2]) {
+    return null;
+  }
+
+  const word = numberMatch[1].trim();
+  const count = Number.parseInt(numberMatch[2], 10);
+  const wordLength = Array.from(word).length;
+
+  if (!word || wordLength > 64 || !Number.isInteger(count) || count < 0 || count > 9) {
+    return null;
+  }
+
+  return { word, count };
 }
 
 interface TeamPanelProps {
@@ -195,10 +210,11 @@ export function CodenamesArena({
     [labelOverrides],
   );
   const viewportRef = useRef<HTMLDivElement>(null);
+  const clueHintId = useId();
   const [boardScale, setBoardScale] = useState(1);
   const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
-  const [clueWord, setClueWord] = useState('');
-  const [clueCount, setClueCount] = useState('3');
+  const [clueText, setClueText] = useState('');
+  const [clueInputError, setClueInputError] = useState(false);
   const localNow = useLocalNow(view.phase !== 'finished');
   const currentTime = now ?? localNow;
   const selectedCard = view.cards.find((card) => card.id === selectedCardId) ?? null;
@@ -241,8 +257,8 @@ export function CodenamesArena({
 
   useEffect(() => {
     setSelectedCardId(null);
-    setClueWord('');
-    setClueCount('3');
+    setClueText('');
+    setClueInputError(false);
   }, [view.turn, viewer.playerId]);
 
   const handleCardClick = (cardId: number) => {
@@ -254,36 +270,24 @@ export function CodenamesArena({
     onAction({ type: 'toggle_ping', cardId });
   };
 
-  const handleCountChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setClueCount(event.target.value.replace(/\D/g, '').slice(0, 1));
-  };
-
-  const handleCountBlur = (event: FocusEvent<HTMLInputElement>) => {
-    if (event.target.value === '') {
-      setClueCount('3');
-      return;
-    }
-
-    const parsedCount = Math.min(9, Math.max(0, Number(event.target.value)));
-    setClueCount(String(parsedCount));
-  };
-
-  const handleToggleUnlimited = () => {
-    setClueCount((current) => current === 'unlimited' ? '3' : 'unlimited');
+  const handleClueChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setClueText(event.target.value);
+    setClueInputError(false);
   };
 
   const handleClueSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const count: ClueCount = clueCount === 'unlimited' ? 'unlimited' : Number.parseInt(clueCount || '3', 10);
-    const word = clueWord.trim();
+    const parsed = parseClueInput(clueText);
 
-    if (!word) {
+    if (!parsed) {
+      setClueInputError(true);
       return;
     }
 
-    const accepted = onAction({ type: 'submit_clue', word, count });
+    const accepted = onAction({ type: 'submit_clue', word: parsed.word, count: parsed.count });
     if (accepted !== false) {
-      setClueWord('');
+      setClueText('');
+      setClueInputError(false);
       setSelectedCardId(null);
     }
   };
@@ -396,42 +400,23 @@ export function CodenamesArena({
             </div>
           ) : canGiveClue ? (
             <form className="cn-clue-form" onSubmit={handleClueSubmit}>
-              <label className="cn-clue-input">
-                <span>{labels.clueFieldLabel}</span>
-                <input
-                  value={clueWord}
-                  onChange={(event) => setClueWord(event.target.value)}
-                  placeholder={labels.cluePlaceholder}
-                  maxLength={64}
-                  autoComplete="off"
-                />
-              </label>
-              <div className="cn-count-input-wrap">
-                <label className="cn-count-input">
-                  <span>{labels.countLabel}</span>
-                  <input
-                    value={clueCount === 'unlimited' ? '∞' : clueCount}
-                    onChange={handleCountChange}
-                    onBlur={handleCountBlur}
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="off"
-                    aria-label={labels.countLabel}
-                    disabled={clueCount === 'unlimited'}
-                  />
-                </label>
-                <button
-                  className={`cn-infinity-button${clueCount === 'unlimited' ? ' is-active' : ''}`}
-                  type="button"
-                  aria-label={labels.unlimited}
-                  aria-pressed={clueCount === 'unlimited'}
-                  title={labels.unlimited}
-                  onClick={handleToggleUnlimited}
-                >
-                  ∞
-                </button>
-              </div>
-              <button className="cn-primary-button" type="submit" disabled={!clueWord.trim()}>{labels.submitClue}</button>
+              <input
+                value={clueText}
+                onChange={handleClueChange}
+                placeholder={labels.cluePlaceholder}
+                maxLength={67}
+                autoComplete="off"
+                enterKeyHint="send"
+                aria-label={labels.cluePlaceholder}
+                aria-invalid={clueInputError || undefined}
+                aria-describedby={clueInputError ? clueHintId : undefined}
+                title={labels.clueFormatHint}
+                className={clueInputError ? 'is-invalid' : undefined}
+              />
+              <button className="cn-primary-button" type="submit" disabled={!clueText.trim()}>{labels.submitClue}</button>
+              {clueInputError && (
+                <span className="cn-clue-hint" id={clueHintId} role="alert">{labels.clueFormatHint}</span>
+              )}
             </form>
           ) : canSelect ? (
             <div className="cn-selection-controls">

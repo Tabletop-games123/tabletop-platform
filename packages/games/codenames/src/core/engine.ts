@@ -31,29 +31,10 @@ function comparisonKey(value: string): string {
   return value.normalize('NFKC').trim().toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
 }
 
-export function isValidClue(word: string, cards: readonly CodenamesCard[]): boolean {
+export function isValidClue(word: string, _cards: readonly CodenamesCard[]): boolean {
   const normalized = word.normalize('NFKC').trim();
   const length = Array.from(normalized).length;
-
-  if (length < 1 || length > 24 || !/^(?=.*\p{L})[\p{L}-]+$/u.test(normalized)) {
-    return false;
-  }
-
-  const clue = comparisonKey(normalized);
-
-  return cards.filter((card) => !card.revealed).every((card) => {
-    const boardWord = comparisonKey(card.word);
-
-    if (clue === boardWord) {
-      return false;
-    }
-
-    if (clue.length >= 3 && boardWord.length >= 3) {
-      return !clue.includes(boardWord) && !boardWord.includes(clue);
-    }
-
-    return true;
-  });
+  return length >= 1 && length <= 64;
 }
 
 function isValidCount(count: ClueCount): boolean {

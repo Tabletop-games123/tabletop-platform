@@ -8,6 +8,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@tabletop/game-codenames/core': fileURLToPath(
+        new URL('../../packages/games/codenames/src/core.ts', import.meta.url),
+      ),
       '@tabletop/game-codenames': fileURLToPath(
         new URL('../../packages/games/codenames/src/index.ts', import.meta.url),
       ),

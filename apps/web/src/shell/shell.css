@@ -167,6 +167,33 @@
   min-height: 0;
 }
 
+.tabletop-game {
+  display: flex;
+  min-width: 0;
+}
+
+.game-loading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.game-loading > span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent-brand);
+  animation: loading-pulse 800ms ease-in-out infinite alternate;
+}
+
+@keyframes loading-pulse {
+  to { opacity: 0.3; transform: scale(0.75); }
+}
+
 .game-shell.is-focused .game-demo-badge,
 .game-shell.is-focused .game-room-meta,
 .game-shell.is-focused .game-topbar__divider {

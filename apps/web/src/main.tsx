@@ -1,6 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { App } from './app/App';
+import './styles/tokens.css';
+import './styles/global.css';
+import './pages/home.css';
+import './shell/shell.css';
+
 const root = document.getElementById('root');
 
 if (!root) {
@@ -9,6 +15,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <main>Tabletop Platform</main>
+    <App />
   </StrictMode>,
 );

@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { ChangeEvent, FormEvent } from 'react';
 
 import { KIND_LABELS } from '../core/constants';
+import { isValidClue, MAX_CLUE_LENGTH, normalizeClueText } from '../core/engine';
 import type {
   ClueCount,
   CodenamesAction,
@@ -130,7 +131,7 @@ function formatTime(remainingMs: number): string {
 }
 
 function parseClueInput(rawValue: string): { word: string; count: ClueCount } | null {
-  const input = rawValue.normalize('NFKC').replace(/\s+/g, ' ').trim();
+  const input = normalizeClueText(rawValue);
   const numberMatch = input.match(/^(.*?)\s+(\d+)$/u);
 
   if (!numberMatch?.[1] || !numberMatch[2]) {
@@ -139,9 +140,8 @@ function parseClueInput(rawValue: string): { word: string; count: ClueCount } | 
 
   const word = numberMatch[1].trim();
   const count = Number.parseInt(numberMatch[2], 10);
-  const wordLength = Array.from(word).length;
 
-  if (!word || wordLength > 64 || !Number.isInteger(count) || count < 0 || count > 9) {
+  if (!isValidClue(word) || !Number.isInteger(count) || count < 0 || count > 9) {
     return null;
   }
 
@@ -494,7 +494,7 @@ export function CodenamesArena({
                 value={clueText}
                 onChange={handleClueChange}
                 placeholder={labels.cluePlaceholder}
-                maxLength={67}
+                maxLength={MAX_CLUE_LENGTH + 2}
                 autoComplete="off"
                 enterKeyHint="send"
                 aria-label={labels.cluePlaceholder}

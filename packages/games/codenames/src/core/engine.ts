@@ -16,6 +16,7 @@ import type {
 export const DEFAULT_CLUE_DURATION_MS = 90_000;
 export const DEFAULT_GUESS_DURATION_MS = 90_000;
 export const TIMER_GRACE_MS = 400;
+export const MAX_CLUE_LENGTH = 32;
 
 export class CodenamesRuleError extends Error {
   readonly code: CodenamesErrorCode;
@@ -31,10 +32,19 @@ function comparisonKey(value: string): string {
   return value.normalize('NFKC').trim().toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
 }
 
+export function normalizeClueText(word: string): string {
+  return word
+    .normalize('NFKC')
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+    .replace(/(\p{M}{2})\p{M}+/gu, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function isValidClue(word: string): boolean {
-  const normalized = word.normalize('NFKC').trim();
-  const length = Array.from(normalized).length;
-  return length >= 1 && length <= 64;
+  const length = Array.from(normalizeClueText(word)).length;
+  return length >= 1 && length <= MAX_CLUE_LENGTH;
 }
 
 function isValidCount(count: ClueCount): boolean {
@@ -173,7 +183,7 @@ function submitClue(
     throw new CodenamesRuleError('ERR_INVALID_CLUE');
   }
 
-  const clue = { word: word.normalize('NFKC').trim(), count, team: state.activeTeam };
+  const clue = { word: normalizeClueText(word), count, team: state.activeTeam };
 
   return {
     ...state,

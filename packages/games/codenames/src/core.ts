@@ -6,6 +6,8 @@ export {
   DEFAULT_GUESS_DURATION_MS,
   expireTurn,
   isValidClue,
+  MAX_CLUE_LENGTH,
+  normalizeClueText,
   TIMER_GRACE_MS,
 } from './core/engine';
 export { codenamesManifest } from './core/manifest';

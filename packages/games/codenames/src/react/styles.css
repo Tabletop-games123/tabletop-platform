@@ -589,9 +589,9 @@
 }
 
 .cn-card--neutral.is-spent {
-  border-color: rgba(85, 83, 77, 0.3);
-  background: #35342f;
-  color: rgba(210, 207, 199, 0.4);
+  border-color: rgba(85, 83, 77, 0.35);
+  background: #a09c92;
+  color: rgba(85, 83, 77, 0.75);
 }
 
 .cn-card--assassin.is-spent {

@@ -68,7 +68,7 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
-  const [chatOpen, setChatOpen] = useState(true);
+  const [chatOpen, setChatOpen] = useState(false);
 
   const currentMember = members.find((member) => member.id === currentPlayerId);
   const viewer: CodenamesViewer = useMemo(() => ({
@@ -206,25 +206,29 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
           <strong>КОДОВЫЕ СЛОВА</strong>
           <span>КОМНАТА · {roomCode.toUpperCase()}</span>
         </div>
-        <button
-          className={`demo-topbar__toggle${useLongestWords ? ' is-active' : ''}`}
-          type="button"
-          onClick={handleToggleLongest}
-        >
-          Длинные слова
-        </button>
-        {(currentMember?.isHost ?? false) && (
-          <button className="demo-topbar__toggle" type="button" onClick={() => setSettingsOpen(true)}>
-            Настройки
+        <div className="demo-topbar__actions">
+          <button
+            className={`demo-topbar__toggle${useLongestWords ? ' is-active' : ''}`}
+            type="button"
+            onClick={handleToggleLongest}
+          >
+            Длинные слова
           </button>
-        )}
-        <button
-          className={`demo-topbar__toggle${chatOpen ? ' is-active' : ''}`}
-          type="button"
-          onClick={() => setChatOpen((current) => !current)}
-        >
-          Чат
-        </button>
+          {(currentMember?.isHost ?? false) && (
+            <button className="demo-topbar__toggle" type="button" onClick={() => setSettingsOpen(true)}>
+              Настройки
+            </button>
+          )}
+          <button
+            className={`demo-topbar__toggle${chatOpen ? ' is-active' : ''}`}
+            type="button"
+            aria-expanded={chatOpen}
+            aria-controls="room-chat"
+            onClick={() => setChatOpen((current) => !current)}
+          >
+            Чат
+          </button>
+        </div>
         <label className="demo-viewer-select">
           <span>Смотреть как</span>
           <select value={currentPlayerId} onChange={(event) => setCurrentPlayerId(event.target.value)}>
@@ -251,17 +255,17 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
             />
           </Suspense>
         </div>
-        {chatOpen && (
-          <ChatPanel
-            messages={messages}
-            members={members}
-            currentPlayerId={currentPlayerId}
-            mutedIds={mutedIds}
-            enabled={settings.chatEnabled}
-            onSend={handleSendMessage}
-            onToggleMute={handleToggleMute}
-          />
-        )}
+        <ChatPanel
+          messages={messages}
+          members={members}
+          currentPlayerId={currentPlayerId}
+          mutedIds={mutedIds}
+          enabled={settings.chatEnabled}
+          expanded={chatOpen}
+          onClose={() => setChatOpen(false)}
+          onSend={handleSendMessage}
+          onToggleMute={handleToggleMute}
+        />
       </div>
 
       {settingsOpen && (

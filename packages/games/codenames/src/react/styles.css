@@ -369,7 +369,7 @@
 
 .cn-table-status {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr) minmax(70px, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   flex: 0 0 38px;
   gap: 12px;
@@ -408,49 +408,36 @@
   white-space: nowrap;
 }
 
-.cn-current-clue {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  color: var(--cn-text-muted);
-  font-size: 11px;
-}
-
-.cn-current-clue > strong {
-  overflow: hidden;
-  max-width: 45%;
-  color: var(--cn-text-primary);
-  font-size: 17px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cn-current-clue > b {
-  display: grid;
-  min-width: 30px;
-  height: 30px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--cn-bg-elevated);
-  color: var(--cn-text-primary);
+.cn-timer {
+  justify-self: center;
+  min-width: 88px;
+  padding: 3px 12px;
+  border: 1px solid var(--cn-border-subtle);
+  border-radius: 8px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.cn-table-status > time {
-  justify-self: end;
-  color: var(--cn-text-primary);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 24px;
+  font-size: 22px;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
 }
 
-.cn-table-status > time.is-urgent {
+.cn-timer--red {
+  border-color: var(--cn-red-line);
+  background: rgba(207, 136, 128, 0.06);
   color: var(--cn-red-text);
+}
+
+.cn-timer--blue {
+  border-color: var(--cn-blue-line);
+  background: rgba(131, 171, 198, 0.06);
+  color: var(--cn-blue-text);
+}
+
+.cn-timer--finished {
+  color: var(--cn-text-muted);
+}
+
+.cn-timer.is-urgent {
   animation: cn-timer-urgent 1s ease-in-out infinite;
 }
 
@@ -931,28 +918,19 @@
   }
 
   .cn-table-status {
-    grid-template-columns: minmax(80px, 1fr) minmax(0, 1.5fr) 55px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     flex-basis: 34px;
     gap: 6px;
   }
 
-  .cn-phase > strong,
-  .cn-current-clue > span {
+  .cn-phase > strong {
     display: none;
   }
 
-  .cn-current-clue > strong {
-    font-size: 13px;
-  }
-
-  .cn-current-clue > b {
-    min-width: 24px;
-    height: 24px;
-    font-size: 11px;
-  }
-
-  .cn-table-status > time {
-    font-size: 19px;
+  .cn-timer {
+    min-width: 70px;
+    padding: 2px 8px;
+    font-size: 18px;
   }
 
   .cn-control-zone {
@@ -990,15 +968,6 @@
 
   .cn-phase > span {
     font-size: 8px;
-  }
-
-  .cn-current-clue {
-    gap: 5px;
-  }
-
-  .cn-current-clue > b {
-    min-width: 21px;
-    height: 21px;
   }
 
   .cn-control-zone {
@@ -1054,7 +1023,7 @@
   }
 
   .cn-card,
-  .cn-table-status > time {
+  .cn-timer {
     animation: none;
   }
 }

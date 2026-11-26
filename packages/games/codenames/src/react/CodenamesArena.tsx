@@ -397,16 +397,15 @@ export function CodenamesArena({
             <span>{view.phase === 'finished' ? labels.finished : teamLabel(view.activeTeam)}</span>
             <strong>{phaseLabel}</strong>
           </div>
-          <div className="cn-current-clue" aria-live="polite">
-            {view.clue ? (
-              <>
-                <span>Подсказка</span>
-                <strong>{view.clue.word}</strong>
-                <b>{view.clue.count === 'unlimited' ? '∞' : view.clue.count}</b>
-              </>
-            ) : <span>Подсказки пока нет</span>}
-          </div>
-          <time className={view.timer.endsAt - currentTime <= 10_000 ? 'is-urgent' : ''}>{timeLabel}</time>
+          <time
+            className={[
+              'cn-timer',
+              `cn-timer--${view.phase === 'finished' ? 'finished' : view.activeTeam}`,
+              view.phase !== 'finished' && view.timer.endsAt - currentTime <= 10_000 ? 'is-urgent' : '',
+            ].filter(Boolean).join(' ')}
+          >
+            {timeLabel}
+          </time>
         </header>
 
         <div className="cn-board-viewport" ref={viewportRef}>

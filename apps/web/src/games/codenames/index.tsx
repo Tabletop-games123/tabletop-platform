@@ -15,6 +15,7 @@ import type {
 } from '@tabletop/game-codenames/core';
 
 import { MemberMenu } from './MemberMenu';
+import { ChatPanel } from './ChatPanel';
 import {
   assignRole,
   assignTeam,
@@ -22,7 +23,7 @@ import {
   removeMember,
   transferHost,
 } from './lobby';
-import type { RoomMember, RoomSettings } from './lobby';
+import type { ChatMessage, RoomMember, RoomSettings } from './lobby';
 
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
@@ -62,6 +63,9 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const [bannedIds, setBannedIds] = useState<string[]>([]);
   const [settings] = useState<RoomSettings>(INITIAL_SETTINGS);
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [mutedIds, setMutedIds] = useState<string[]>([]);
+  const [chatOpen, setChatOpen] = useState(true);
 
   const currentMember = members.find((member) => member.id === currentPlayerId);
   const viewer: CodenamesViewer = useMemo(() => ({
@@ -158,6 +162,19 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     setMenuMemberId(null);
   };
 
+  const handleSendMessage = (text: string) => {
+    setMessages((current) => [
+      ...current,
+      { id: Date.now() + current.length, authorId: currentPlayerId, text, ts: Date.now() },
+    ]);
+  };
+
+  const handleToggleMute = (authorId: string) => {
+    setMutedIds((current) => current.includes(authorId)
+      ? current.filter((id) => id !== authorId)
+      : [...current, authorId]);
+  };
+
   return (
     <div className="demo-room">
       <header className="demo-topbar">
@@ -172,6 +189,13 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
         >
           Длинные слова
         </button>
+        <button
+          className={`demo-topbar__toggle${chatOpen ? ' is-active' : ''}`}
+          type="button"
+          onClick={() => setChatOpen((current) => !current)}
+        >
+          Чат
+        </button>
         <label className="demo-viewer-select">
           <span>Смотреть как</span>
           <select value={currentPlayerId} onChange={(event) => setCurrentPlayerId(event.target.value)}>
@@ -184,18 +208,31 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
         </label>
       </header>
       <div className="tabletop-game">
-        <Suspense fallback={<div className="game-loading">Загружаем игровой стол…</div>}>
-          <CodenamesArena
-            key={`${matchSeed}:${currentPlayerId}`}
-            view={view}
-            viewer={viewer}
-            players={members}
-            onPlayerClick={setMenuMemberId}
-            errorCode={errorCode}
-            onAction={handleAction}
-            onRestart={handleRestart}
+        <div className="demo-game-area">
+          <Suspense fallback={<div className="game-loading">Загружаем игровой стол…</div>}>
+            <CodenamesArena
+              key={`${matchSeed}:${currentPlayerId}`}
+              view={view}
+              viewer={viewer}
+              players={members}
+              onPlayerClick={setMenuMemberId}
+              errorCode={errorCode}
+              onAction={handleAction}
+              onRestart={handleRestart}
+            />
+          </Suspense>
+        </div>
+        {chatOpen && (
+          <ChatPanel
+            messages={messages}
+            members={members}
+            currentPlayerId={currentPlayerId}
+            mutedIds={mutedIds}
+            enabled={settings.chatEnabled}
+            onSend={handleSendMessage}
+            onToggleMute={handleToggleMute}
           />
-        </Suspense>
+        )}
       </div>
 
       {menuMember && (
@@ -204,11 +241,14 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
           isSelf={menuMember.id === currentPlayerId}
           viewerIsHost={currentMember?.isHost ?? false}
           rolesLocked={settings.rolesLocked}
-          muted={false}
+          muted={mutedIds.includes(menuMember.id)}
           onClose={() => setMenuMemberId(null)}
           onRole={handleRole}
           onTeam={handleTeam}
-          onMute={() => setMenuMemberId(null)}
+          onMute={() => {
+            handleToggleMute(menuMember.id);
+            setMenuMemberId(null);
+          }}
           onWatch={() => {
             setCurrentPlayerId(menuMember.id);
             setMenuMemberId(null);

@@ -186,6 +186,129 @@
   color: #e3aaa3;
 }
 
+.demo-game-area {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.demo-chat {
+  display: flex;
+  flex: 0 0 260px;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--bg-surface, #191c1f);
+}
+
+.demo-chat__header {
+  flex: 0 0 36px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.demo-chat__messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+
+.demo-chat__empty {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.demo-chat__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.demo-chat__meta strong {
+  font-size: 11px;
+}
+
+.demo-chat__meta strong.is-self {
+  color: var(--accent-brand, #b4a0ff);
+}
+
+.demo-chat__meta time {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.demo-chat__mute {
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.demo-chat__mute:hover {
+  opacity: 1;
+}
+
+.demo-chat__message p {
+  margin: 3px 0 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.demo-chat__form {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.demo-chat__form input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.demo-chat__form button {
+  width: 36px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.demo-chat__form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+@media (max-width: 780px) {
+  .demo-chat {
+    flex-basis: 210px;
+  }
+}
+
 @media (max-width: 600px) {
   .demo-topbar {
     padding: 0 8px;

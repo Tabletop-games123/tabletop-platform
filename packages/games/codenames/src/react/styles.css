@@ -4,6 +4,7 @@
 }
 
 .cn-arena {
+  position: relative;
   display: grid;
   grid-template-columns: 208px minmax(0, 1fr) 208px;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -270,23 +271,30 @@
 }
 
 .cn-team-technical {
+  position: absolute;
+  z-index: 30;
+  bottom: 12px;
   display: flex;
   align-items: flex-end;
+  width: 208px;
   min-width: 0;
   min-height: 0;
-  grid-row: 2;
 }
 
 .has-team-footers {
-  grid-template-rows: minmax(0, 1fr) 164px;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.has-team-footers .cn-team-panel {
+  margin-bottom: 34px;
 }
 
 .cn-team-technical--red {
-  grid-column: 1;
+  left: 12px;
 }
 
 .cn-team-technical--blue {
-  grid-column: 3;
+  right: 12px;
 }
 
 .cn-clue-log {
@@ -895,6 +903,23 @@
     padding: 11px 9px;
   }
 
+  .has-team-footers .cn-team-panel {
+    margin-bottom: 36px;
+  }
+
+  .cn-team-technical {
+    bottom: 10px;
+    width: 170px;
+  }
+
+  .cn-team-technical--red {
+    left: 10px;
+  }
+
+  .cn-team-technical--blue {
+    right: 10px;
+  }
+
   .cn-player {
     padding: 7px 4px;
   }
@@ -909,7 +934,7 @@
   }
 
   .cn-arena.has-team-footers {
-    grid-template-rows: 62px minmax(0, 1fr) 148px;
+    grid-template-rows: 62px minmax(0, 1fr);
   }
 
   .cn-center {
@@ -917,12 +942,21 @@
     grid-column: 1 / -1;
   }
 
+  .has-team-footers .cn-team-panel {
+    margin-bottom: 0;
+  }
+
   .cn-team-technical {
-    grid-row: 3;
+    bottom: 8px;
+    width: calc(50% - 12px);
+  }
+
+  .cn-team-technical--red {
+    left: 8px;
   }
 
   .cn-team-technical--blue {
-    grid-column: 2;
+    right: 8px;
   }
 
   .cn-team-panel {
@@ -1002,7 +1036,20 @@
   }
 
   .cn-arena.has-team-footers {
-    grid-template-rows: 52px minmax(0, 1fr) 140px;
+    grid-template-rows: 52px minmax(0, 1fr);
+  }
+
+  .cn-team-technical {
+    bottom: 5px;
+    width: calc(50% - 7.5px);
+  }
+
+  .cn-team-technical--red {
+    left: 5px;
+  }
+
+  .cn-team-technical--blue {
+    right: 5px;
   }
 
   .cn-center {

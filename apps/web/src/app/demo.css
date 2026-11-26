@@ -205,11 +205,11 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 5px;
+  gap: 3px;
   width: 100%;
-  height: 62px;
+  height: 46px;
   min-height: 0;
-  padding: 8px 10px;
+  padding: 4px 8px;
   border: 0;
   background: transparent;
   color: var(--text-primary);
@@ -224,7 +224,7 @@
 
 .demo-chat-preview__label {
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -239,19 +239,19 @@
 
 .demo-chat-preview__message strong {
   color: var(--accent-brand);
-  font-size: 10px;
+  font-size: 9px;
 }
 
 .demo-chat-preview__message > span {
   overflow: hidden;
-  font-size: 11px;
+  font-size: 10px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .demo-chat-preview__hint {
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 9px;
 }
 
 .demo-chat-preview:hover .demo-chat-preview__hint,
@@ -263,37 +263,52 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 100%;
+  height: min(300px, 60dvh);
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  background: rgba(14, 16, 21, 0.34);
-  backdrop-filter: blur(20px);
+  border-radius: 10px;
+  background: rgba(14, 16, 21, 0.4);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(18px);
+  animation: demo-chat-history-in 160ms ease-out;
+}
+
+@keyframes demo-chat-history-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .demo-chat-history__header {
   display: flex;
-  flex: 0 0 44px;
+  flex: 0 0 30px;
   align-items: center;
   justify-content: space-between;
-  padding: 0 10px 0 14px;
+  padding: 0 4px 0 8px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .demo-chat-history__header strong {
-  font-size: 12px;
+  font-size: 10px;
+  font-weight: 500;
 }
 
 .demo-chat-history__header button {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  font-size: 18px;
+  font-size: 14px;
 }
 
 .demo-chat-history__header button:hover {
@@ -305,9 +320,9 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   min-height: 0;
-  padding: 12px;
+  padding: 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -315,24 +330,24 @@
 .demo-chat-history__empty {
   margin: auto;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 9px;
 }
 
 .demo-chat-history__message {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.045);
+  padding: 5px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .demo-chat-history__message > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 6px;
 }
 
 .demo-chat-history__message strong {
-  font-size: 11px;
+  font-size: 9px;
 }
 
 .demo-chat-history__message strong.is-self {
@@ -341,40 +356,40 @@
 
 .demo-chat-history__message time {
   color: var(--text-secondary);
-  font-size: 9px;
+  font-size: 8px;
 }
 
 .demo-chat-history__message p {
-  margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 1.45;
+  margin: 2px 0 0;
+  font-size: 10px;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .demo-chat-history__form {
   display: flex;
   flex: 0 0 auto;
-  gap: 6px;
-  padding: 10px;
+  gap: 4px;
+  padding: 6px;
   border-top: 1px solid var(--border-subtle);
 }
 
 .demo-chat-history__form input {
   flex: 1;
   min-width: 0;
-  height: 36px;
-  padding: 6px 10px;
+  height: 28px;
+  padding: 4px 7px;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: 6px;
   background: rgba(31, 36, 48, 0.66);
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: 10px;
 }
 
 .demo-chat-history__form button {
-  width: 38px;
+  width: 28px;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--bg-elevated);
   color: var(--text-primary);
   cursor: pointer;
@@ -461,5 +476,11 @@
 
   .demo-topbar__actions {
     margin-right: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-chat-history {
+    animation: none;
   }
 }

@@ -303,6 +303,45 @@
   opacity: 0.4;
 }
 
+.demo-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.demo-setting input[type='number'] {
+  width: 76px;
+  height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.demo-setting--toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-brand, #b4a0ff);
+}
+
+.demo-ban-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.demo-ban-row .demo-modal__action {
+  padding: 5px 10px;
+  font-size: 11px;
+}
+
 @media (max-width: 780px) {
   .demo-chat {
     flex-basis: 210px;

@@ -16,11 +16,13 @@ import type {
 
 import { MemberMenu } from './MemberMenu';
 import { ChatPanel } from './ChatPanel';
+import { HostSettings } from './HostSettings';
 import {
   assignRole,
   assignTeam,
   INITIAL_MEMBERS,
   removeMember,
+  shuffleTeams,
   transferHost,
 } from './lobby';
 import type { ChatMessage, RoomMember, RoomSettings } from './lobby';
@@ -60,9 +62,10 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const [state, setState] = useState(() => createDemoGame(20261126, DEFAULT_WORDS));
   const [errorCode, setErrorCode] = useState<CodenamesErrorCode | null>(null);
   const [members, setMembers] = useState<RoomMember[]>(INITIAL_MEMBERS);
-  const [bannedIds, setBannedIds] = useState<string[]>([]);
-  const [settings] = useState<RoomSettings>(INITIAL_SETTINGS);
+  const [bannedMembers, setBannedMembers] = useState<RoomMember[]>([]);
+  const [settings, setSettings] = useState<RoomSettings>(INITIAL_SETTINGS);
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
   const [chatOpen, setChatOpen] = useState(true);
@@ -149,10 +152,31 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
 
   const handleBan = () => {
     if (menuMemberId) {
-      setBannedIds((current) => [...current, menuMemberId]);
-      setMembers((current) => removeMember(current, menuMemberId));
+      const target = members.find((member) => member.id === menuMemberId);
+      if (target) {
+        setBannedMembers((current) => [...current, target]);
+        setMembers((current) => removeMember(current, menuMemberId));
+      }
     }
     setMenuMemberId(null);
+  };
+
+  const handleUnban = (memberId: string) => {
+    const target = bannedMembers.find((member) => member.id === memberId);
+    setBannedMembers((current) => current.filter((member) => member.id !== memberId));
+    if (target) {
+      setMembers((current) => [...current, { ...target, role: 'spectator', team: null }]);
+    }
+  };
+
+  const handleShuffleTeams = () => {
+    setMembers((current) => shuffleTeams(current));
+    setSettingsOpen(false);
+  };
+
+  const handleShuffleWords = () => {
+    handleRestart();
+    setSettingsOpen(false);
   };
 
   const handleTransferHost = () => {
@@ -189,6 +213,11 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
         >
           Длинные слова
         </button>
+        {(currentMember?.isHost ?? false) && (
+          <button className="demo-topbar__toggle" type="button" onClick={() => setSettingsOpen(true)}>
+            Настройки
+          </button>
+        )}
         <button
           className={`demo-topbar__toggle${chatOpen ? ' is-active' : ''}`}
           type="button"
@@ -234,6 +263,18 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
           />
         )}
       </div>
+
+      {settingsOpen && (
+        <HostSettings
+          settings={settings}
+          bannedMembers={bannedMembers}
+          onChange={(patch) => setSettings((current) => ({ ...current, ...patch }))}
+          onShuffleWords={handleShuffleWords}
+          onShuffleTeams={handleShuffleTeams}
+          onUnban={handleUnban}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       {menuMember && (
         <MemberMenu

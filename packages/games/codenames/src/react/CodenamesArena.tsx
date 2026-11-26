@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent, ReactNode } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 
 import { KIND_LABELS } from '../core/constants';
 import type {
@@ -63,7 +63,6 @@ export interface CodenamesArenaProps {
   onRestart?: (() => void) | undefined;
   players?: readonly CodenamesTablePlayer[] | undefined;
   onPlayerClick?: ((playerId: string) => void) | undefined;
-  renderTeamFooter?: ((team: Team) => ReactNode) | undefined;
   errorCode?: string | null | undefined;
   now?: number | undefined;
   labels?: Partial<CodenamesLabels> | undefined;
@@ -269,7 +268,6 @@ export function CodenamesArena({
   onRestart,
   players = [],
   onPlayerClick,
-  renderTeamFooter,
   errorCode,
   now,
   labels: labelOverrides,
@@ -381,7 +379,7 @@ export function CodenamesArena({
     onAction({ type: 'reveal_card', cardId });
   };
 
-  const rootClassName = ['cn-arena', renderTeamFooter ? 'has-team-footers' : '', className].filter(Boolean).join(' ');
+  const rootClassName = ['cn-arena', className].filter(Boolean).join(' ');
 
   return (
     <section className={rootClassName} aria-label="Кодовые слова">
@@ -393,10 +391,6 @@ export function CodenamesArena({
         onPlayerClick={onPlayerClick}
         labels={labels}
       />
-      {renderTeamFooter && (
-        <div className="cn-team-technical cn-team-technical--red">{renderTeamFooter('red')}</div>
-      )}
-
       <div className="cn-center">
         <header className="cn-table-status">
           <div className={`cn-phase cn-phase--${view.activeTeam}`}>
@@ -549,9 +543,6 @@ export function CodenamesArena({
         onPlayerClick={onPlayerClick}
         labels={labels}
       />
-      {renderTeamFooter && (
-        <div className="cn-team-technical cn-team-technical--blue">{renderTeamFooter('blue')}</div>
-      )}
     </section>
   );
 }

@@ -1,0 +1,313 @@
+import { useEffect, useRef, useState } from 'react';
+import type {
+  FormEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react';
+
+import type { ChatMessage, RoomMember } from './lobby';
+
+interface ChatWindowProps {
+  messages: ChatMessage[];
+  members: RoomMember[];
+  currentPlayerId: string;
+  onSend: (text: string) => void;
+  onClose: () => void;
+}
+
+interface ChatLayout {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface DragState {
+  pointerX: number;
+  pointerY: number;
+  layout: ChatLayout;
+}
+
+const STORAGE_KEY = 'codenames-chat-layout-v1';
+const MIN_WIDTH = 260;
+const MAX_WIDTH = 520;
+const MIN_HEIGHT = 220;
+const MAX_HEIGHT = 560;
+const VIEWPORT_GAP = 8;
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function constrainLayout(layout: ChatLayout): ChatLayout {
+  const maxWidth = Math.min(MAX_WIDTH, window.innerWidth - VIEWPORT_GAP * 2);
+  const maxHeight = Math.min(MAX_HEIGHT, window.innerHeight - VIEWPORT_GAP * 2);
+  const width = clamp(layout.width, Math.min(MIN_WIDTH, maxWidth), maxWidth);
+  const height = clamp(layout.height, Math.min(MIN_HEIGHT, maxHeight), maxHeight);
+
+  return {
+    width,
+    height,
+    x: clamp(layout.x, VIEWPORT_GAP, window.innerWidth - width - VIEWPORT_GAP),
+    y: clamp(layout.y, VIEWPORT_GAP, window.innerHeight - height - VIEWPORT_GAP),
+  };
+}
+
+function createDefaultLayout(): ChatLayout {
+  return constrainLayout({
+    width: 340,
+    height: 380,
+    x: window.innerWidth - 356,
+    y: 62,
+  });
+}
+
+function loadLayout(): ChatLayout {
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null');
+    if (stored && typeof stored === 'object') {
+      const candidate = stored as Partial<ChatLayout>;
+      if (['x', 'y', 'width', 'height'].every((key) => typeof candidate[key as keyof ChatLayout] === 'number')) {
+        return constrainLayout(candidate as ChatLayout);
+      }
+    }
+  } catch {
+    return createDefaultLayout();
+  }
+
+  return createDefaultLayout();
+}
+
+function saveLayout(layout: ChatLayout) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+  } catch {
+    return;
+  }
+}
+
+export function ChatWindow({ messages, members, currentPlayerId, onSend, onClose }: ChatWindowProps) {
+  const [draft, setDraft] = useState('');
+  const [layout, setLayout] = useState<ChatLayout>(loadLayout);
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
+  const layoutRef = useRef(layout);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const resizeRef = useRef<DragState | null>(null);
+  layoutRef.current = layout;
+
+  const memberName = (id: string) => members.find((member) => member.id === id)?.name ?? id;
+
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [messages.length]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 780px)');
+    const handleChange = (event: MediaQueryListEvent) => setMobile(event.matches);
+    media.addEventListener('change', handleChange);
+    return () => media.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    const handleResize = () => setLayout((current) => constrainLayout(current));
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => saveLayout(layout), 120);
+    return () => window.clearTimeout(timeout);
+  }, [layout]);
+
+  useEffect(() => () => saveLayout(layoutRef.current), []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const text = draft.trim();
+    if (text) {
+      onSend(text);
+      setDraft('');
+    }
+  };
+
+  const handleDragStart = (event: ReactPointerEvent<HTMLElement>) => {
+    if (mobile || event.button !== 0 || (event.target as HTMLElement).closest('button')) {
+      return;
+    }
+
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      layout: layoutRef.current,
+    };
+  };
+
+  const handleDragMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag) {
+      return;
+    }
+
+    setLayout(constrainLayout({
+      ...drag.layout,
+      x: drag.layout.x + event.clientX - drag.pointerX,
+      y: drag.layout.y + event.clientY - drag.pointerY,
+    }));
+  };
+
+  const handleDragEnd = (event: ReactPointerEvent<HTMLElement>) => {
+    if (dragRef.current) {
+      dragRef.current = null;
+      saveLayout(layoutRef.current);
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    }
+  };
+
+  const handleResizeStart = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (mobile || event.button !== 0) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizeRef.current = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      layout: layoutRef.current,
+    };
+  };
+
+  const handleResizeMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const resize = resizeRef.current;
+    if (!resize) {
+      return;
+    }
+
+    setLayout(constrainLayout({
+      ...resize.layout,
+      width: resize.layout.width + event.clientX - resize.pointerX,
+      height: resize.layout.height + event.clientY - resize.pointerY,
+    }));
+  };
+
+  const handleResizeEnd = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (resizeRef.current) {
+      resizeRef.current = null;
+      saveLayout(layoutRef.current);
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    }
+  };
+
+  const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const deltas = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] };
+    const delta = deltas[event.key as keyof typeof deltas];
+    if (!delta) {
+      return;
+    }
+
+    event.preventDefault();
+    setLayout((current) => constrainLayout({
+      ...current,
+      width: current.width + delta[0],
+      height: current.height + delta[1],
+    }));
+  };
+
+  return (
+    <>
+      {mobile && <div className="demo-chat-mobile-backdrop" onClick={onClose} />}
+      <section
+        className={`demo-chat-window${mobile ? ' is-mobile' : ''}`}
+        style={mobile ? undefined : {
+          left: layout.x,
+          top: layout.y,
+          width: layout.width,
+          height: layout.height,
+        }}
+        role={mobile ? 'dialog' : 'complementary'}
+        aria-modal={mobile || undefined}
+        aria-label="Общий чат"
+      >
+        <header
+          className="demo-chat-window__header"
+          onPointerDown={handleDragStart}
+          onPointerMove={handleDragMove}
+          onPointerUp={handleDragEnd}
+          onPointerCancel={handleDragEnd}
+        >
+          <div>
+            <strong>Чат</strong>
+            <span>Общий</span>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Скрыть чат">×</button>
+        </header>
+        <div className="demo-chat-window__messages" ref={scrollRef}>
+          {messages.length === 0 ? (
+            <span className="demo-chat-window__empty">Сообщений пока нет</span>
+          ) : messages.map((message, index) => {
+            const showAuthor = index === 0 || messages[index - 1]?.authorId !== message.authorId;
+            return (
+              <article className="demo-chat-window__message" key={message.id}>
+                {showAuthor && (
+                  <div>
+                    <strong className={message.authorId === currentPlayerId ? 'is-self' : ''}>
+                      {memberName(message.authorId)}
+                    </strong>
+                    <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
+                  </div>
+                )}
+                <p>{message.text}</p>
+              </article>
+            );
+          })}
+        </div>
+        <form className="demo-chat-window__form" onSubmit={handleSubmit}>
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Сообщение…"
+            maxLength={300}
+            autoComplete="off"
+            aria-label="Сообщение в чат"
+            enterKeyHint="send"
+          />
+          <button type="submit" disabled={!draft.trim()} aria-label="Отправить сообщение">→</button>
+        </form>
+        {!mobile && (
+          <button
+            className="demo-chat-window__resize"
+            type="button"
+            aria-label="Изменить размер чата"
+            onPointerDown={handleResizeStart}
+            onPointerMove={handleResizeMove}
+            onPointerUp={handleResizeEnd}
+            onPointerCancel={handleResizeEnd}
+            onKeyDown={handleResizeKeyDown}
+          />
+        )}
+      </section>
+    </>
+  );
+}

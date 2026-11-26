@@ -16,8 +16,7 @@ import type {
 
 import { MemberMenu } from './MemberMenu';
 import { HostSettings } from './HostSettings';
-import { ChatPreview } from './ChatPreview';
-import { ChatHistory } from './ChatHistory';
+import { ChatWindow } from './ChatWindow';
 import {
   assignRole,
   assignTeam,
@@ -67,8 +66,7 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [previewMessage, setPreviewMessage] = useState<ChatMessage | null>(null);
-  const [chatHistoryOpen, setChatHistoryOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(true);
 
   const currentMember = members.find((member) => member.id === currentPlayerId);
   const viewer: CodenamesViewer = useMemo(() => ({
@@ -96,20 +94,6 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   useEffect(() => {
     setErrorCode(null);
   }, [currentPlayerId, state.turn]);
-
-  useEffect(() => {
-    const latest = messages[messages.length - 1] ?? null;
-    setPreviewMessage(latest);
-    if (!latest) {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => {
-      setPreviewMessage((current) => current?.id === latest.id ? null : current);
-    }, 6000);
-
-    return () => window.clearTimeout(timeout);
-  }, [messages]);
 
   const handleAction = (action: CodenamesAction) => {
     try {
@@ -206,10 +190,6 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     ]);
   };
 
-  const previewAuthorName = previewMessage
-    ? members.find((member) => member.id === previewMessage.authorId)?.name ?? previewMessage.authorId
-    : null;
-
   return (
     <div className="demo-room">
       <header className="demo-topbar">
@@ -230,6 +210,15 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
               Настройки
             </button>
           )}
+          <button
+            className={`demo-topbar__toggle${chatOpen ? ' is-active' : ''}`}
+            type="button"
+            aria-expanded={chatOpen}
+            aria-controls="room-chat"
+            onClick={() => setChatOpen((current) => !current)}
+          >
+            Чат
+          </button>
         </div>
         <label className="demo-viewer-select">
           <span>Смотреть как</span>
@@ -251,27 +240,6 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
               viewer={viewer}
               players={members}
               onPlayerClick={setMenuMemberId}
-              renderTeamFooter={(team) => {
-                if (team === 'blue') {
-                  return null;
-                }
-
-                return chatHistoryOpen ? (
-                  <ChatHistory
-                    messages={messages}
-                    members={members}
-                    currentPlayerId={currentPlayerId}
-                    onSend={handleSendMessage}
-                    onClose={() => setChatHistoryOpen(false)}
-                  />
-                ) : (
-                  <ChatPreview
-                    message={previewMessage}
-                    authorName={previewAuthorName}
-                    onOpen={() => setChatHistoryOpen(true)}
-                  />
-                );
-              }}
               errorCode={errorCode}
               onAction={handleAction}
               onRestart={handleRestart}
@@ -279,6 +247,16 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
           </Suspense>
         </div>
       </div>
+
+      {chatOpen && (
+        <ChatWindow
+          messages={messages}
+          members={members}
+          currentPlayerId={currentPlayerId}
+          onSend={handleSendMessage}
+          onClose={() => setChatOpen(false)}
+        />
+      )}
 
       {settingsOpen && (
         <HostSettings

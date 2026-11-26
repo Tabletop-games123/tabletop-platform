@@ -148,6 +148,14 @@ function parseClueInput(rawValue: string): { word: string; count: ClueCount } | 
   return { word, count };
 }
 
+function CheckIcon() {
+  return (
+    <svg className="cn-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3.5 8.5 L6.5 11.5 L12.5 4.5" />
+    </svg>
+  );
+}
+
 interface TeamPanelProps {
   team: Team;
   view: CodenamesView;
@@ -407,6 +415,9 @@ export function CodenamesArena({
                     onClick={() => handleCardClick(card.id)}
                   >
                     <span className="cn-card__word">{card.word}</span>
+                    {card.revealed && (
+                      <span className="cn-card__done" aria-hidden="true"><CheckIcon /></span>
+                    )}
                     {pings.length > 0 && !card.revealed && (
                       <span className="cn-card__pings" aria-label={`Меток: ${pings.length}`}>
                         {pings.slice(0, 3).map(([playerId]) => (

@@ -464,9 +464,9 @@
   color: var(--cn-closed-text);
   cursor: pointer;
   font-family: 'Inter Tight', 'Golos Text', sans-serif;
-  font-size: 23px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1.05;
   text-align: center;
   text-transform: uppercase;
@@ -522,16 +522,44 @@
 }
 
 .cn-card.is-revealed {
-  box-shadow: inset 0 0 0 2px rgba(35, 34, 32, 0.12), 0 2px 0 rgba(0, 0, 0, 0.12);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.3);
+  filter: saturate(0.9) brightness(0.96);
   animation: cn-reveal 220ms ease-out;
 }
 
+.cn-card.is-revealed .cn-card__word {
+  opacity: 0.82;
+}
+
+.cn-icon {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+
+.cn-card__done {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(20, 22, 24, 0.42);
+  color: rgba(255, 255, 255, 0.92);
+}
+
 .cn-card--ping-red {
-  box-shadow: 0 0 0 3px rgba(207, 136, 128, 0.8), 0 3px 0 rgba(0, 0, 0, 0.16), 0 8px 18px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 0 0 4px rgba(207, 136, 128, 0.9), 0 0 14px rgba(207, 136, 128, 0.35), 0 3px 0 rgba(0, 0, 0, 0.16), 0 8px 18px rgba(0, 0, 0, 0.1);
 }
 
 .cn-card--ping-blue {
-  box-shadow: 0 0 0 3px rgba(131, 171, 198, 0.8), 0 3px 0 rgba(0, 0, 0, 0.16), 0 8px 18px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 0 0 4px rgba(131, 171, 198, 0.9), 0 0 14px rgba(131, 171, 198, 0.35), 0 3px 0 rgba(0, 0, 0, 0.16), 0 8px 18px rgba(0, 0, 0, 0.1);
 }
 
 .cn-card.is-selected {

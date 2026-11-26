@@ -446,7 +446,7 @@ export function CodenamesArena({
                     aria-pressed={isSelected}
                     aria-disabled={!isInteractive || undefined}
                     tabIndex={isInteractive ? 0 : undefined}
-                    onClick={() => handleCardClick(card.id)}
+                    onClick={isInteractive ? () => handleCardClick(card.id) : undefined}
                     onKeyDown={(event) => {
                       if (isInteractive && (event.key === 'Enter' || event.key === ' ')) {
                         event.preventDefault();

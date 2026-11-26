@@ -31,7 +31,7 @@ function comparisonKey(value: string): string {
   return value.normalize('NFKC').trim().toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
 }
 
-export function isValidClue(word: string, _cards: readonly CodenamesCard[]): boolean {
+export function isValidClue(word: string): boolean {
   const normalized = word.normalize('NFKC').trim();
   const length = Array.from(normalized).length;
   return length >= 1 && length <= 64;
@@ -169,7 +169,7 @@ function submitClue(
     throw new CodenamesRuleError('ERR_INVALID_ACTION');
   }
 
-  if (!isValidCount(count) || !isValidClue(word, state.cards)) {
+  if (!isValidCount(count) || !isValidClue(word)) {
     throw new CodenamesRuleError('ERR_INVALID_CLUE');
   }
 

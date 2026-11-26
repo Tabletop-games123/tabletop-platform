@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
+import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 
 import { KIND_LABELS } from '../core/constants';
 import type {
@@ -63,6 +63,7 @@ export interface CodenamesArenaProps {
   onRestart?: (() => void) | undefined;
   players?: readonly CodenamesTablePlayer[] | undefined;
   onPlayerClick?: ((playerId: string) => void) | undefined;
+  renderTeamFooter?: ((team: Team) => ReactNode) | undefined;
   errorCode?: string | null | undefined;
   now?: number | undefined;
   labels?: Partial<CodenamesLabels> | undefined;
@@ -180,10 +181,11 @@ interface TeamPanelProps {
   viewer: CodenamesViewer;
   players: readonly CodenamesTablePlayer[];
   onPlayerClick: ((playerId: string) => void) | undefined;
+  renderTeamFooter: ((team: Team) => ReactNode) | undefined;
   labels: CodenamesLabels;
 }
 
-function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamPanelProps) {
+function TeamPanel({ team, view, viewer, players, onPlayerClick, renderTeamFooter, labels }: TeamPanelProps) {
   const members = players.filter((player) => player.team === team);
   const captain = members.find((member) => member.role === 'captain');
   const operatives = members.filter((member) => member.role !== 'captain');
@@ -257,6 +259,10 @@ function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamP
           </ol>
         )}
       </div>
+
+      {renderTeamFooter && (
+        <div className="cn-team-panel__technical">{renderTeamFooter(team)}</div>
+      )}
     </aside>
   );
 }
@@ -268,6 +274,7 @@ export function CodenamesArena({
   onRestart,
   players = [],
   onPlayerClick,
+  renderTeamFooter,
   errorCode,
   now,
   labels: labelOverrides,
@@ -389,6 +396,7 @@ export function CodenamesArena({
         viewer={viewer}
         players={players}
         onPlayerClick={onPlayerClick}
+        renderTeamFooter={renderTeamFooter}
         labels={labels}
       />
 
@@ -542,6 +550,7 @@ export function CodenamesArena({
         viewer={viewer}
         players={players}
         onPlayerClick={onPlayerClick}
+        renderTeamFooter={renderTeamFooter}
         labels={labels}
       />
     </section>

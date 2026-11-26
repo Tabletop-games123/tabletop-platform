@@ -17,6 +17,13 @@ export interface RoomSettings {
   rolesLocked: boolean;
 }
 
+export interface ChatMessage {
+  id: number;
+  authorId: string;
+  text: string;
+  ts: number;
+}
+
 export const INITIAL_MEMBERS: RoomMember[] = [
   { id: 'anya', name: 'Аня', role: 'operative', team: 'red', connected: true, isHost: false },
   { id: 'maxim', name: 'Максим', role: 'captain', team: 'red', connected: true, isHost: true },

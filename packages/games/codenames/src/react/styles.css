@@ -58,12 +58,10 @@
 }
 
 .cn-team-panel--red {
-  border-left: 4px solid var(--cn-red-line);
   background: linear-gradient(110deg, var(--cn-red-panel), transparent 72%), var(--cn-bg-surface);
 }
 
 .cn-team-panel--blue {
-  border-right: 4px solid var(--cn-blue-line);
   background: linear-gradient(250deg, var(--cn-blue-panel), transparent 72%), var(--cn-bg-surface);
 }
 
@@ -129,17 +127,36 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 7px;
+  gap: 14px;
   padding-top: 12px;
   overflow: auto;
 }
 
+.cn-player-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cn-player-group__title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--cn-text-muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
 .cn-player {
-  display: grid;
-  grid-template-columns: 7px minmax(0, 1fr);
-  gap: 2px 7px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  padding: 8px 7px;
+  padding: 7px 8px;
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
@@ -159,10 +176,9 @@
 }
 
 .cn-player__status {
-  align-self: center;
+  flex: 0 0 auto;
   width: 6px;
   height: 6px;
-  grid-row: 1 / 3;
   border-radius: 50%;
   background: var(--cn-text-muted);
 }
@@ -179,11 +195,6 @@
   white-space: nowrap;
 }
 
-.cn-player__role {
-  color: var(--cn-text-muted);
-  font-size: 10px;
-}
-
 .cn-team-panel__empty {
   color: var(--cn-text-muted);
   font-size: 11px;
@@ -193,7 +204,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-top: 12px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--cn-border-subtle);
   color: var(--cn-text-muted);
 }
 
@@ -248,7 +261,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
   padding: 0 2px 0 0;
   overflow-y: auto;
@@ -258,12 +271,16 @@
 .cn-clue-log__item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: var(--cn-bg-elevated);
 }
 
 .cn-clue-log__clue {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
@@ -279,10 +296,16 @@
 }
 
 .cn-clue-log__clue b {
+  display: grid;
   flex: 0 0 auto;
-  color: var(--cn-text-muted);
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--cn-text-secondary);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size: 10px;
 }
 
 .cn-clue-log__hits {

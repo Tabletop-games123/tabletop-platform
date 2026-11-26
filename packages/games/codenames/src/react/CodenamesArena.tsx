@@ -53,6 +53,8 @@ export interface CodenamesLabels {
   emptyTeam: string;
   historyTitle: string;
   noClues: string;
+  captainGroup: string;
+  operativesGroup: string;
   errors: Record<string, string>;
 }
 
@@ -97,6 +99,8 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   emptyTeam: 'Свободные места',
   historyTitle: 'Подсказки',
   noClues: 'Пока без подсказок',
+  captainGroup: 'Капитан',
+  operativesGroup: 'Полевые',
   errors: {
     ERR_GAME_FINISHED: 'Партия уже завершена',
     ERR_NOT_YOUR_TURN: 'Сейчас не ваш ход',
@@ -156,6 +160,24 @@ function CheckIcon() {
   );
 }
 
+function CaptainIcon() {
+  return (
+    <svg className="cn-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2.5 10.8 L1.9 4.6 L5.4 6.9 L8 3.3 L10.6 6.9 L14.1 4.6 L13.5 10.8 Z" />
+      <path d="M3.2 13.2 H12.8" />
+    </svg>
+  );
+}
+
+function OperativeIcon() {
+  return (
+    <svg className="cn-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="5.4" r="2.6" />
+      <path d="M3.2 13.4 C4 10.6 5.8 9.4 8 9.4 C10.2 9.4 12 10.6 12.8 13.4" />
+    </svg>
+  );
+}
+
 interface TeamPanelProps {
   team: Team;
   view: CodenamesView;
@@ -167,8 +189,23 @@ interface TeamPanelProps {
 
 function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamPanelProps) {
   const members = players.filter((player) => player.team === team);
+  const captain = members.find((member) => member.role === 'captain');
+  const operatives = members.filter((member) => member.role !== 'captain');
   const teamName = team === 'red' ? labels.redTeam : labels.blueTeam;
   const teamLog = view.turnLog.filter((record) => record.team === team);
+
+  const renderMember = (member: CodenamesTablePlayer) => (
+    <button
+      className={`cn-player${viewer.playerId === member.id ? ' is-viewer' : ''}`}
+      type="button"
+      key={member.id}
+      disabled={!onPlayerClick}
+      onClick={() => onPlayerClick?.(member.id)}
+    >
+      <span className={`cn-player__status${member.connected ? ' is-online' : ''}`} />
+      <span className="cn-player__name">{member.name}</span>
+    </button>
+  );
 
   return (
     <aside className={`cn-team-panel cn-team-panel--${team}${view.activeTeam === team ? ' is-active' : ''}`}>
@@ -181,21 +218,16 @@ function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamP
       </header>
 
       <div className="cn-team-panel__players">
-        {members.length > 0 ? members.map((member) => (
-          <button
-            className={`cn-player${viewer.playerId === member.id ? ' is-viewer' : ''}`}
-            type="button"
-            key={member.id}
-            disabled={!onPlayerClick}
-            onClick={() => onPlayerClick?.(member.id)}
-          >
-            <span className={`cn-player__status${member.connected ? ' is-online' : ''}`} />
-            <span className="cn-player__name">{member.name}</span>
-            <span className="cn-player__role">
-              {member.role === 'captain' ? labels.captain : labels.operative}
-            </span>
-          </button>
-        )) : <span className="cn-team-panel__empty">{labels.emptyTeam}</span>}
+        <div className="cn-player-group">
+          <h4 className="cn-player-group__title"><CaptainIcon />{labels.captainGroup}</h4>
+          {captain ? renderMember(captain) : <span className="cn-team-panel__empty">—</span>}
+        </div>
+        <div className="cn-player-group">
+          <h4 className="cn-player-group__title"><OperativeIcon />{labels.operativesGroup}</h4>
+          {operatives.length > 0 ? operatives.map(renderMember) : (
+            <span className="cn-team-panel__empty">{labels.emptyTeam}</span>
+          )}
+        </div>
       </div>
 
       <div className="cn-team-panel__count">

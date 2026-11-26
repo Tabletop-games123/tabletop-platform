@@ -251,14 +251,27 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
               viewer={viewer}
               players={members}
               onPlayerClick={setMenuMemberId}
-              renderTeamFooter={(team) => (
-                <ChatPreview
-                  key={team}
-                  message={previewMessage}
-                  authorName={previewAuthorName}
-                  onOpen={() => setChatHistoryOpen(true)}
-                />
-              )}
+              renderTeamFooter={(team) => {
+                if (team === 'blue') {
+                  return null;
+                }
+
+                return chatHistoryOpen ? (
+                  <ChatHistory
+                    messages={messages}
+                    members={members}
+                    currentPlayerId={currentPlayerId}
+                    onSend={handleSendMessage}
+                    onClose={() => setChatHistoryOpen(false)}
+                  />
+                ) : (
+                  <ChatPreview
+                    message={previewMessage}
+                    authorName={previewAuthorName}
+                    onOpen={() => setChatHistoryOpen(true)}
+                  />
+                );
+              }}
               errorCode={errorCode}
               onAction={handleAction}
               onRestart={handleRestart}
@@ -266,16 +279,6 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
           </Suspense>
         </div>
       </div>
-
-      {chatHistoryOpen && (
-        <ChatHistory
-          messages={messages}
-          members={members}
-          currentPlayerId={currentPlayerId}
-          onSend={handleSendMessage}
-          onClose={() => setChatHistoryOpen(false)}
-        />
-      )}
 
       {settingsOpen && (
         <HostSettings

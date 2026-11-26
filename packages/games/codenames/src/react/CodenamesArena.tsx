@@ -181,11 +181,10 @@ interface TeamPanelProps {
   viewer: CodenamesViewer;
   players: readonly CodenamesTablePlayer[];
   onPlayerClick: ((playerId: string) => void) | undefined;
-  renderTeamFooter: ((team: Team) => ReactNode) | undefined;
   labels: CodenamesLabels;
 }
 
-function TeamPanel({ team, view, viewer, players, onPlayerClick, renderTeamFooter, labels }: TeamPanelProps) {
+function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamPanelProps) {
   const members = players.filter((player) => player.team === team);
   const captain = members.find((member) => member.role === 'captain');
   const operatives = members.filter((member) => member.role !== 'captain');
@@ -259,10 +258,6 @@ function TeamPanel({ team, view, viewer, players, onPlayerClick, renderTeamFoote
           </ol>
         )}
       </div>
-
-      {renderTeamFooter && (
-        <div className="cn-team-panel__technical">{renderTeamFooter(team)}</div>
-      )}
     </aside>
   );
 }
@@ -386,7 +381,7 @@ export function CodenamesArena({
     onAction({ type: 'reveal_card', cardId });
   };
 
-  const rootClassName = ['cn-arena', className].filter(Boolean).join(' ');
+  const rootClassName = ['cn-arena', renderTeamFooter ? 'has-team-footers' : '', className].filter(Boolean).join(' ');
 
   return (
     <section className={rootClassName} aria-label="Кодовые слова">
@@ -396,9 +391,11 @@ export function CodenamesArena({
         viewer={viewer}
         players={players}
         onPlayerClick={onPlayerClick}
-        renderTeamFooter={renderTeamFooter}
         labels={labels}
       />
+      {renderTeamFooter && (
+        <div className="cn-team-technical cn-team-technical--red">{renderTeamFooter('red')}</div>
+      )}
 
       <div className="cn-center">
         <header className="cn-table-status">
@@ -550,9 +547,11 @@ export function CodenamesArena({
         viewer={viewer}
         players={players}
         onPlayerClick={onPlayerClick}
-        renderTeamFooter={renderTeamFooter}
         labels={labels}
       />
+      {renderTeamFooter && (
+        <div className="cn-team-technical cn-team-technical--blue">{renderTeamFooter('blue')}</div>
+      )}
     </section>
   );
 }

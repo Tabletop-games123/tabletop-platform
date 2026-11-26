@@ -44,46 +44,38 @@ export function ChatHistory({ messages, members, currentPlayerId, onSend, onClos
   };
 
   return (
-    <div className="demo-chat-history-backdrop" onClick={onClose}>
-      <section
-        className="demo-chat-history"
-        role="dialog"
-        aria-modal="true"
-        aria-label="История чата"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="demo-chat-history__header">
-          <strong>История сообщений</strong>
-          <button type="button" onClick={onClose} aria-label="Закрыть чат">×</button>
-        </header>
-        <div className="demo-chat-history__messages" ref={scrollRef}>
-          {messages.length === 0 ? (
-            <span className="demo-chat-history__empty">Сообщений пока нет</span>
-          ) : messages.map((message) => (
-            <article className="demo-chat-history__message" key={message.id}>
-              <div>
-                <strong className={message.authorId === currentPlayerId ? 'is-self' : ''}>
-                  {memberName(message.authorId)}
-                </strong>
-                <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
-              </div>
-              <p>{message.text}</p>
-            </article>
-          ))}
-        </div>
-        <form className="demo-chat-history__form" onSubmit={handleSubmit}>
-          <input
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="Сообщение…"
-            maxLength={300}
-            autoComplete="off"
-            aria-label="Сообщение в чат"
-            autoFocus
-          />
-          <button type="submit" disabled={!draft.trim()} aria-label="Отправить сообщение">→</button>
-        </form>
-      </section>
-    </div>
+    <section className="demo-chat-history" aria-label="История чата">
+      <header className="demo-chat-history__header">
+        <strong>История сообщений</strong>
+        <button type="button" onClick={onClose} aria-label="Закрыть чат">×</button>
+      </header>
+      <div className="demo-chat-history__messages" ref={scrollRef}>
+        {messages.length === 0 ? (
+          <span className="demo-chat-history__empty">Сообщений пока нет</span>
+        ) : messages.map((message) => (
+          <article className="demo-chat-history__message" key={message.id}>
+            <div>
+              <strong className={message.authorId === currentPlayerId ? 'is-self' : ''}>
+                {memberName(message.authorId)}
+              </strong>
+              <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
+            </div>
+            <p>{message.text}</p>
+          </article>
+        ))}
+      </div>
+      <form className="demo-chat-history__form" onSubmit={handleSubmit}>
+        <input
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="Сообщение…"
+          maxLength={300}
+          autoComplete="off"
+          aria-label="Сообщение в чат"
+          autoFocus
+        />
+        <button type="submit" disabled={!draft.trim()} aria-label="Отправить сообщение">→</button>
+      </form>
+    </section>
   );
 }

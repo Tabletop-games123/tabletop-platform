@@ -311,14 +311,14 @@
 .cn-clue-log__hits {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
+  gap: 5px;
+  margin: 1px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .cn-clue-log__hit {
-  padding: 2px 7px;
+  padding: 3px 8px;
   border-radius: 5px;
   font-size: 10px;
   font-weight: 500;
@@ -407,14 +407,15 @@
 
 .cn-current-clue > b {
   display: grid;
-  min-width: 28px;
-  height: 28px;
+  min-width: 30px;
+  height: 30px;
   place-items: center;
   border-radius: 50%;
   background: var(--cn-bg-elevated);
   color: var(--cn-text-primary);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .cn-current-clue > small {
@@ -486,10 +487,10 @@
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16), 0 8px 18px rgba(0, 0, 0, 0.1);
   color: var(--cn-closed-text);
   cursor: pointer;
-  font-family: 'Inter Tight', 'Golos Text', sans-serif;
-  font-size: 26px;
+  font-family: 'Rubik', 'Golos Text', system-ui, sans-serif;
+  font-size: 28px;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   line-height: 1.05;
   text-align: center;
   text-transform: uppercase;

@@ -100,7 +100,22 @@ export function createGame(options: CreateGameOptions): CodenamesState {
     turn: 1,
     timer: timerFor(options.now, options.clueDurationMs ?? DEFAULT_CLUE_DURATION_MS),
     pings: {},
+    turnLog: [],
   };
+}
+
+function appendReveal(state: CodenamesState, card: CodenamesCard): CodenamesState {
+  const lastIndex = state.turnLog.length - 1;
+  const turnLog = state.turnLog.map((record, index) =>
+    index === lastIndex
+      ? {
+          ...record,
+          revealed: [...record.revealed, { cardId: card.id, word: card.word, kind: card.kind }],
+        }
+      : record,
+  );
+
+  return { ...state, turnLog };
 }
 
 function assertRole(state: CodenamesState, actor: CodenamesViewer, role: 'captain' | 'operative'): void {
@@ -160,14 +175,17 @@ function submitClue(
     throw new CodenamesRuleError('ERR_INVALID_CLUE');
   }
 
+  const clue = { word: word.normalize('NFKC').trim(), count, team: state.activeTeam };
+
   return {
     ...state,
     phase: 'guess',
-    clue: { word: word.normalize('NFKC').trim(), count, team: state.activeTeam },
+    clue,
     guessesRemaining: count === 'unlimited' || count === 0 ? null : count + 1,
     revealedThisTurn: 0,
     timer: timerFor(context.now, context.guessDurationMs),
     pings: {},
+    turnLog: [...state.turnLog, { turn: state.turn, team: state.activeTeam, clue, revealed: [] }],
   };
 }
 
@@ -185,6 +203,7 @@ function cancelClue(state: CodenamesState, actor: CodenamesViewer, context: Step
     guessesRemaining: null,
     timer: timerFor(context.now, context.clueDurationMs),
     pings: {},
+    turnLog: state.turnLog.slice(0, -1),
   };
 }
 
@@ -243,6 +262,7 @@ function revealCard(
   const cards = state.cards.map((candidate, index) =>
     index === cardIndex ? { ...candidate, revealed: true } : candidate,
   );
+  state = appendReveal({ ...state, cards }, card);
 
   if (card.kind === 'assassin') {
     return finish(state, cards, OTHER_TEAM[state.activeTeam], 'assassin');

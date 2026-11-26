@@ -33,5 +33,6 @@ export function projectState(state: CodenamesState, viewer: CodenamesViewer): Co
       blue: state.cards.filter((card) => card.kind === 'blue' && !card.revealed).length,
     },
     pings,
+    turnLog: state.turnLog,
   };
 }

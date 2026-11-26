@@ -29,6 +29,13 @@ export interface CodenamesTimer {
   endsAt: number;
 }
 
+export interface CodenamesTurnRecord {
+  turn: number;
+  team: Team;
+  clue: CodenamesClue;
+  revealed: { cardId: number; word: string; kind: CardKind }[];
+}
+
 export interface PingMark {
   cardId: number;
   team: Team;
@@ -47,6 +54,7 @@ export interface CodenamesState {
   turn: number;
   timer: CodenamesTimer;
   pings: Record<string, PingMark>;
+  turnLog: CodenamesTurnRecord[];
 }
 
 export interface CodenamesPublicCard {
@@ -69,6 +77,7 @@ export interface CodenamesView {
   timer: CodenamesTimer;
   remaining: Record<Team, number>;
   pings: Record<string, number>;
+  turnLog: CodenamesTurnRecord[];
 }
 
 export type CodenamesAction =

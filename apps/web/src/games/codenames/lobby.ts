@@ -82,6 +82,10 @@ export function removeMember(members: RoomMember[], memberId: string): RoomMembe
 }
 
 export function transferHost(members: RoomMember[], memberId: string): RoomMember[] {
+  if (!members.some((member) => member.id === memberId)) {
+    return members;
+  }
+
   return members.map((member) => ({ ...member, isHost: member.id === memberId }));
 }
 

@@ -13,7 +13,6 @@ interface MemberMenuProps {
   onWatch: () => void;
   onKick: () => void;
   onBan: () => void;
-  onTransferHost: () => void;
 }
 
 export function MemberMenu({
@@ -29,7 +28,6 @@ export function MemberMenu({
   onWatch,
   onKick,
   onBan,
-  onTransferHost,
 }: MemberMenuProps) {
   const canEditRoles = viewerIsHost || (isSelf && !rolesLocked);
   const roleLabel = member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель';
@@ -74,12 +72,9 @@ export function MemberMenu({
           </div>
         )}
 
-        {viewerIsHost && (
+        {viewerIsHost && !member.isHost && (
           <div className="demo-modal__section">
             <span className="demo-modal__caption">Управление хоста</span>
-            {!member.isHost && (
-              <button className="demo-modal__action" type="button" onClick={onTransferHost}>Передать хоста</button>
-            )}
             <button className="demo-modal__action demo-modal__action--warn" type="button" onClick={onKick}>Исключить из комнаты</button>
             <button className="demo-modal__action demo-modal__action--danger" type="button" onClick={onBan}>Забанить</button>
           </div>

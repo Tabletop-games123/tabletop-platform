@@ -1,33 +1,58 @@
+import { useEffect } from 'react';
+
 import type { RoomMember, RoomSettings } from './lobby';
 
 interface HostSettingsProps {
   settings: RoomSettings;
+  members: RoomMember[];
   bannedMembers: RoomMember[];
+  currentPlayerId: string;
   onChange: (patch: Partial<RoomSettings>) => void;
   onShuffleWords: () => void;
   onShuffleTeams: () => void;
+  onTransferHost: (memberId: string) => void;
   onUnban: (memberId: string) => void;
   onClose: () => void;
 }
 
 export function HostSettings({
   settings,
+  members,
   bannedMembers,
+  currentPlayerId,
   onChange,
   onShuffleWords,
   onShuffleTeams,
+  onTransferHost,
   onUnban,
   onClose,
 }: HostSettingsProps) {
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   return (
     <div className="demo-modal-backdrop" onClick={onClose}>
-      <div className="demo-modal" role="dialog" aria-label="Настройки лобби" onClick={(event) => event.stopPropagation()}>
+      <div
+        className="demo-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Настройки лобби"
+        onClick={(event) => event.stopPropagation()}
+      >
         <header className="demo-modal__header">
           <div>
             <strong>Настройки лобби</strong>
             <span>Доступно только хосту</span>
           </div>
-          <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть">×</button>
+          <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
         </header>
 
         <div className="demo-modal__section">
@@ -79,6 +104,22 @@ export function HostSettings({
           <span className="demo-modal__caption">Действия</span>
           <button className="demo-modal__action" type="button" onClick={onShuffleWords}>Перемешать слова (новая партия)</button>
           <button className="demo-modal__action" type="button" onClick={onShuffleTeams}>Перемешать команды</button>
+        </div>
+
+        <div className="demo-modal__section">
+          <span className="demo-modal__caption">Права хоста</span>
+          {members.map((member) => (
+            <div className="demo-ban-row" key={member.id}>
+              <span>{member.name}{member.id === currentPlayerId ? ' (вы)' : ''}</span>
+              {member.isHost ? (
+                <span className="demo-modal__caption">Текущий хост</span>
+              ) : (
+                <button className="demo-modal__action" type="button" onClick={() => onTransferHost(member.id)}>
+                  Передать хоста
+                </button>
+              )}
+            </div>
+          ))}
         </div>
 
         {bannedMembers.length > 0 && (

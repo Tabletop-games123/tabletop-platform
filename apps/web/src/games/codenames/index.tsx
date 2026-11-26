@@ -179,11 +179,10 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     setSettingsOpen(false);
   };
 
-  const handleTransferHost = () => {
-    if (menuMemberId) {
-      setMembers((current) => transferHost(current, menuMemberId));
-    }
+  const handleTransferHost = (memberId: string) => {
+    setMembers((current) => transferHost(current, memberId));
     setMenuMemberId(null);
+    setSettingsOpen(false);
   };
 
   const handleSendMessage = (text: string) => {
@@ -271,10 +270,13 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
       {settingsOpen && (
         <HostSettings
           settings={settings}
+          members={members}
           bannedMembers={bannedMembers}
+          currentPlayerId={currentPlayerId}
           onChange={(patch) => setSettings((current) => ({ ...current, ...patch }))}
           onShuffleWords={handleShuffleWords}
           onShuffleTeams={handleShuffleTeams}
+          onTransferHost={handleTransferHost}
           onUnban={handleUnban}
           onClose={() => setSettingsOpen(false)}
         />
@@ -300,7 +302,6 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
           }}
           onKick={handleKick}
           onBan={handleBan}
-          onTransferHost={handleTransferHost}
         />
       )}
     </div>

@@ -481,7 +481,7 @@
   height: 118px;
   min-width: 0;
   min-height: 0;
-  padding: 10px 14px;
+  padding: 8px 12px;
   overflow: hidden;
   border: 2px solid rgba(40, 38, 34, 0.22);
   border-radius: 8px;
@@ -490,10 +490,10 @@
   color: var(--cn-closed-text);
   cursor: pointer;
   font-family: 'Rubik', 'Golos Text', system-ui, sans-serif;
-  font-size: 28px;
-  font-weight: 800;
+  font-size: 34px;
+  font-weight: 900;
   letter-spacing: -0.01em;
-  line-height: 1.05;
+  line-height: 1.02;
   text-align: center;
   text-transform: uppercase;
   transition: transform 140ms ease, filter 140ms ease, box-shadow 140ms ease;

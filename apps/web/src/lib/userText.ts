@@ -1,4 +1,4 @@
-export const CHAT_MESSAGE_MAX_LENGTH = 240;
+export const CHAT_MESSAGE_MAX_LENGTH = 100;
 
 export function sanitizeUserText(value: string, maxLength: number): string {
   const normalized = value

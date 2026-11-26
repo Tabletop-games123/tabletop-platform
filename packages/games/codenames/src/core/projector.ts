@@ -22,7 +22,6 @@ export function projectState(state: CodenamesState, viewer: CodenamesViewer): Co
     phase: state.phase,
     activeTeam: state.activeTeam,
     clue: state.clue,
-    guessesRemaining: state.guessesRemaining,
     revealedThisTurn: state.revealedThisTurn,
     winner: state.winner,
     finishReason: state.finishReason,

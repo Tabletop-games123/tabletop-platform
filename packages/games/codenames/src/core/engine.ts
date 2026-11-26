@@ -93,7 +93,6 @@ export function createGame(options: CreateGameOptions): CodenamesState {
     activeTeam: startingTeam,
     startingTeam,
     clue: null,
-    guessesRemaining: null,
     revealedThisTurn: 0,
     winner: null,
     finishReason: null,
@@ -134,7 +133,6 @@ function nextTurn(state: CodenamesState, context: StepContext): CodenamesState {
     phase: 'clue',
     activeTeam: OTHER_TEAM[state.activeTeam],
     clue: null,
-    guessesRemaining: null,
     revealedThisTurn: 0,
     turn: state.turn + 1,
     timer: timerFor(context.now, context.clueDurationMs),
@@ -181,7 +179,6 @@ function submitClue(
     ...state,
     phase: 'guess',
     clue,
-    guessesRemaining: count === 'unlimited' || count === 0 ? null : count + 1,
     revealedThisTurn: 0,
     timer: timerFor(context.now, context.guessDurationMs),
     pings: {},
@@ -200,7 +197,6 @@ function cancelClue(state: CodenamesState, actor: CodenamesViewer, context: Step
     ...state,
     phase: 'clue',
     clue: null,
-    guessesRemaining: null,
     timer: timerFor(context.now, context.clueDurationMs),
     pings: {},
     turnLog: state.turnLog.slice(0, -1),
@@ -277,21 +273,14 @@ function revealCard(
   }
 
   if (card.kind !== state.activeTeam) {
-    return nextTurn({ ...state, cards }, context);
+    return nextTurn(state, context);
   }
 
-  const guessesRemaining = state.guessesRemaining === null
-    ? null
-    : Math.max(0, state.guessesRemaining - 1);
-  const nextState = {
+  return {
     ...state,
-    cards,
-    guessesRemaining,
     revealedThisTurn: state.revealedThisTurn + 1,
     pings: {},
   };
-
-  return guessesRemaining === 0 ? nextTurn(nextState, context) : nextState;
 }
 
 function endTurn(state: CodenamesState, actor: CodenamesViewer, context: StepContext): CodenamesState {

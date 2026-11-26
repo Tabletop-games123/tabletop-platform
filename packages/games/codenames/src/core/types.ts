@@ -47,7 +47,6 @@ export interface CodenamesState {
   activeTeam: Team;
   startingTeam: Team;
   clue: CodenamesClue | null;
-  guessesRemaining: number | null;
   revealedThisTurn: number;
   winner: Team | null;
   finishReason: FinishReason;
@@ -69,7 +68,6 @@ export interface CodenamesView {
   phase: GamePhase;
   activeTeam: Team;
   clue: CodenamesClue | null;
-  guessesRemaining: number | null;
   revealedThisTurn: number;
   winner: Team | null;
   finishReason: FinishReason;

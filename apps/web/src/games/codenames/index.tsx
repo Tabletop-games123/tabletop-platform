@@ -4,8 +4,6 @@ import {
   applyAction,
   CodenamesRuleError,
   createGame,
-  DEFAULT_CLUE_DURATION_MS,
-  DEFAULT_GUESS_DURATION_MS,
   DEFAULT_WORDS,
   expireTurn,
   projectState,
@@ -16,40 +14,34 @@ import type {
   CodenamesViewer,
 } from '@tabletop/game-codenames/core';
 
+import { MemberMenu } from './MemberMenu';
+import {
+  assignRole,
+  assignTeam,
+  INITIAL_MEMBERS,
+  removeMember,
+  transferHost,
+} from './lobby';
+import type { RoomMember, RoomSettings } from './lobby';
+
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
 })));
-
-interface DemoMember {
-  id: string;
-  name: string;
-  role: 'captain' | 'operative';
-  team: 'red' | 'blue';
-  connected: boolean;
-}
-
-const DEMO_MEMBERS: DemoMember[] = [
-  { id: 'anya', name: 'Аня', role: 'operative', team: 'red', connected: true },
-  { id: 'maxim', name: 'Максим', role: 'captain', team: 'red', connected: true },
-  { id: 'ilya', name: 'Илья', role: 'operative', team: 'blue', connected: true },
-  { id: 'sofia', name: 'София', role: 'captain', team: 'blue', connected: true },
-];
-
-interface CodenamesDemoProps {
-  roomCode: string;
-}
 
 const LONGEST_WORDS = [...DEFAULT_WORDS]
   .sort((a, b) => b.length - a.length || a.localeCompare(b, 'ru'))
   .slice(0, 25);
 
-function gameContext() {
-  return {
-    now: Date.now(),
-    clueDurationMs: DEFAULT_CLUE_DURATION_MS,
-    guessDurationMs: DEFAULT_GUESS_DURATION_MS,
-  };
+interface CodenamesDemoProps {
+  roomCode: string;
 }
+
+const INITIAL_SETTINGS: RoomSettings = {
+  clueSeconds: 90,
+  guessSeconds: 90,
+  chatEnabled: true,
+  rolesLocked: false,
+};
 
 function createDemoGame(seed: number, words: readonly string[]) {
   return createGame({
@@ -66,13 +58,25 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const [useLongestWords, setUseLongestWords] = useState(false);
   const [state, setState] = useState(() => createDemoGame(20261126, DEFAULT_WORDS));
   const [errorCode, setErrorCode] = useState<CodenamesErrorCode | null>(null);
-  const currentMember = DEMO_MEMBERS.find((member) => member.id === currentPlayerId) ?? DEMO_MEMBERS[0];
+  const [members, setMembers] = useState<RoomMember[]>(INITIAL_MEMBERS);
+  const [bannedIds, setBannedIds] = useState<string[]>([]);
+  const [settings] = useState<RoomSettings>(INITIAL_SETTINGS);
+  const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
+
+  const currentMember = members.find((member) => member.id === currentPlayerId);
   const viewer: CodenamesViewer = useMemo(() => ({
-    playerId: currentMember?.id ?? 'spectator',
+    playerId: currentMember?.id ?? currentPlayerId,
     role: currentMember?.role ?? 'spectator',
     team: currentMember?.team ?? null,
-  }), [currentMember]);
+  }), [currentMember, currentPlayerId]);
+  const menuMember = members.find((member) => member.id === menuMemberId) ?? null;
   const view = projectState(state, viewer);
+
+  const gameContext = () => ({
+    now: Date.now(),
+    clueDurationMs: settings.clueSeconds * 1000,
+    guessDurationMs: settings.guessSeconds * 1000,
+  });
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -80,7 +84,7 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     }, 500);
 
     return () => window.clearInterval(interval);
-  }, []);
+  }, [settings.clueSeconds, settings.guessSeconds]);
 
   useEffect(() => {
     setErrorCode(null);
@@ -118,6 +122,42 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     setErrorCode(null);
   };
 
+  const handleRole = (role: 'captain' | 'operative' | 'spectator') => {
+    if (menuMemberId) {
+      setMembers((current) => assignRole(current, menuMemberId, role));
+    }
+    setMenuMemberId(null);
+  };
+
+  const handleTeam = (team: 'red' | 'blue') => {
+    if (menuMemberId) {
+      setMembers((current) => assignTeam(current, menuMemberId, team));
+    }
+    setMenuMemberId(null);
+  };
+
+  const handleKick = () => {
+    if (menuMemberId) {
+      setMembers((current) => removeMember(current, menuMemberId));
+    }
+    setMenuMemberId(null);
+  };
+
+  const handleBan = () => {
+    if (menuMemberId) {
+      setBannedIds((current) => [...current, menuMemberId]);
+      setMembers((current) => removeMember(current, menuMemberId));
+    }
+    setMenuMemberId(null);
+  };
+
+  const handleTransferHost = () => {
+    if (menuMemberId) {
+      setMembers((current) => transferHost(current, menuMemberId));
+    }
+    setMenuMemberId(null);
+  };
+
   return (
     <div className="demo-room">
       <header className="demo-topbar">
@@ -135,9 +175,9 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
         <label className="demo-viewer-select">
           <span>Смотреть как</span>
           <select value={currentPlayerId} onChange={(event) => setCurrentPlayerId(event.target.value)}>
-            {DEMO_MEMBERS.map((member) => (
+            {members.map((member) => (
               <option value={member.id} key={member.id}>
-                {member.name} · {member.role === 'captain' ? 'Капитан' : 'Отгадывающий'}
+                {member.name} · {member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель'}
               </option>
             ))}
           </select>
@@ -149,14 +189,35 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
             key={`${matchSeed}:${currentPlayerId}`}
             view={view}
             viewer={viewer}
-            players={DEMO_MEMBERS}
-            onPlayerClick={setCurrentPlayerId}
+            players={members}
+            onPlayerClick={setMenuMemberId}
             errorCode={errorCode}
             onAction={handleAction}
             onRestart={handleRestart}
           />
         </Suspense>
       </div>
+
+      {menuMember && (
+        <MemberMenu
+          member={menuMember}
+          isSelf={menuMember.id === currentPlayerId}
+          viewerIsHost={currentMember?.isHost ?? false}
+          rolesLocked={settings.rolesLocked}
+          muted={false}
+          onClose={() => setMenuMemberId(null)}
+          onRole={handleRole}
+          onTeam={handleTeam}
+          onMute={() => setMenuMemberId(null)}
+          onWatch={() => {
+            setCurrentPlayerId(menuMember.id);
+            setMenuMemberId(null);
+          }}
+          onKick={handleKick}
+          onBan={handleBan}
+          onTransferHost={handleTransferHost}
+        />
+      )}
     </div>
   );
 }

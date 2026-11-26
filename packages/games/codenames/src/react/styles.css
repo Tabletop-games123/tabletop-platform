@@ -273,14 +273,31 @@
   list-style: none;
 }
 
+.cn-clue-log__entry {
+  min-width: 0;
+}
+
 .cn-clue-log__item {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  width: 100%;
   min-width: 0;
   padding: 5px 7px;
+  border: 0;
   border-radius: 7px;
   background: var(--cn-bg-elevated);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cn-clue-log__item:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+
+.cn-clue-log__item:disabled {
+  cursor: default;
 }
 
 .cn-clue-log__clue {
@@ -331,6 +348,33 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.cn-clue-log__summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--cn-text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+  text-transform: uppercase;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cn-clue-log__word--red {
+  color: var(--cn-red-text);
+}
+
+.cn-clue-log__word--blue {
+  color: var(--cn-blue-text);
+}
+
+.cn-clue-log__word--neutral {
+  color: var(--cn-text-muted);
+}
+
+.cn-clue-log__word--assassin {
+  color: var(--cn-text-primary);
 }
 
 .cn-clue-log__hit {

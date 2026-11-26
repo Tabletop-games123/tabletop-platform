@@ -184,11 +184,12 @@ interface TeamPanelProps {
 }
 
 function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamPanelProps) {
+  const [expandedTurn, setExpandedTurn] = useState<number | null>(null);
   const members = players.filter((player) => player.team === team);
   const captain = members.find((member) => member.role === 'captain');
   const operatives = members.filter((member) => member.role !== 'captain');
   const teamName = team === 'red' ? labels.redTeam : labels.blueTeam;
-  const teamLog = view.turnLog.filter((record) => record.team === team);
+  const teamLog = [...view.turnLog].filter((record) => record.team === team).reverse();
 
   const renderMember = (member: CodenamesTablePlayer) => (
     <button
@@ -237,23 +238,44 @@ function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamP
           <span className="cn-team-panel__log-empty">{labels.noClues}</span>
         ) : (
           <ol className="cn-clue-log">
-            {teamLog.map((record) => (
-              <li className="cn-clue-log__item" key={record.turn}>
-                <div className="cn-clue-log__clue">
-                  <strong>{record.clue.word}</strong>
-                  <b>{record.clue.count === 'unlimited' ? '∞' : record.clue.count}</b>
-                </div>
-                {record.revealed.length > 0 && (
-                  <ul className="cn-clue-log__hits">
-                    {record.revealed.map((hit) => (
-                      <li className={`cn-clue-log__hit cn-clue-log__hit--${hit.kind}`} key={hit.cardId}>
-                        {hit.word}
-                      </li>
+            {teamLog.map((record) => {
+              const isExpanded = expandedTurn === record.turn;
+
+              return (
+                <li className="cn-clue-log__entry" key={record.turn}>
+                  <button
+                    className={`cn-clue-log__item${isExpanded ? ' is-expanded' : ''}`}
+                    type="button"
+                    disabled={record.revealed.length === 0}
+                    aria-expanded={record.revealed.length > 0 ? isExpanded : undefined}
+                    onClick={() => setExpandedTurn(isExpanded ? null : record.turn)}
+                  >
+                    <span className="cn-clue-log__clue">
+                      <strong>{record.clue.word}</strong>
+                      <b>{record.clue.count === 'unlimited' ? '∞' : record.clue.count}</b>
+                    </span>
+                    {record.revealed.length > 0 && (isExpanded ? (
+                      <span className="cn-clue-log__hits">
+                        {record.revealed.map((hit) => (
+                          <span className={`cn-clue-log__hit cn-clue-log__hit--${hit.kind}`} key={hit.cardId}>
+                            {hit.word}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="cn-clue-log__summary">
+                        {record.revealed.map((hit, index) => (
+                          <span key={hit.cardId}>
+                            {index > 0 && ', '}
+                            <span className={`cn-clue-log__word cn-clue-log__word--${hit.kind}`}>{hit.word}</span>
+                          </span>
+                        ))}
+                      </span>
                     ))}
-                  </ul>
-                )}
-              </li>
-            ))}
+                  </button>
+                </li>
+              );
+            })}
           </ol>
         )}
       </div>

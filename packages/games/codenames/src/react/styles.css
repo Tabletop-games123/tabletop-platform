@@ -5,7 +5,7 @@
 
 .cn-arena {
   display: grid;
-  grid-template-columns: 178px minmax(0, 1fr) 178px;
+  grid-template-columns: 208px minmax(0, 1fr) 208px;
   gap: 14px;
   width: 100%;
   height: 100%;
@@ -218,6 +218,108 @@
   font-size: 10px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+.cn-team-panel__log {
+  display: flex;
+  flex: 0 1 34%;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--cn-border-subtle);
+}
+
+.cn-team-panel__log-title {
+  margin: 0 0 8px;
+  color: var(--cn-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cn-team-panel__log-empty {
+  color: var(--cn-text-muted);
+  font-size: 11px;
+}
+
+.cn-clue-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0 2px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cn-clue-log__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cn-clue-log__clue {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cn-clue-log__clue strong {
+  overflow: hidden;
+  font-family: 'Inter Tight', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cn-clue-log__clue b {
+  flex: 0 0 auto;
+  color: var(--cn-text-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+}
+
+.cn-clue-log__hits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cn-clue-log__hit {
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.cn-clue-log__hit--red {
+  background: var(--cn-red-panel);
+  color: var(--cn-red-text);
+}
+
+.cn-clue-log__hit--blue {
+  background: var(--cn-blue-panel);
+  color: var(--cn-blue-text);
+}
+
+.cn-clue-log__hit--neutral {
+  background: rgba(210, 207, 199, 0.1);
+  color: var(--cn-text-secondary);
+}
+
+.cn-clue-log__hit--assassin {
+  background: var(--cn-assassin-card);
+  color: var(--cn-assassin-card-text);
 }
 
 .cn-table-status {
@@ -621,7 +723,7 @@
 
 @media (max-width: 1100px) {
   .cn-arena {
-    grid-template-columns: 146px minmax(0, 1fr) 146px;
+    grid-template-columns: 170px minmax(0, 1fr) 170px;
     gap: 10px;
     padding: 10px;
   }
@@ -672,6 +774,7 @@
   }
 
   .cn-team-panel__players,
+  .cn-team-panel__log,
   .cn-team-panel__count > span,
   .cn-team-panel__turn {
     display: none;

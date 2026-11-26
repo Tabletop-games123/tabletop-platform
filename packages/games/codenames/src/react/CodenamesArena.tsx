@@ -51,6 +51,8 @@ export interface CodenamesLabels {
   attempts: string;
   wordsLeft: string;
   emptyTeam: string;
+  historyTitle: string;
+  noClues: string;
   errors: Record<string, string>;
 }
 
@@ -93,6 +95,8 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   attempts: 'попыток',
   wordsLeft: 'слов осталось',
   emptyTeam: 'Свободные места',
+  historyTitle: 'Подсказки',
+  noClues: 'Пока без подсказок',
   errors: {
     ERR_GAME_FINISHED: 'Партия уже завершена',
     ERR_NOT_YOUR_TURN: 'Сейчас не ваш ход',
@@ -156,6 +160,7 @@ interface TeamPanelProps {
 function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamPanelProps) {
   const members = players.filter((player) => player.team === team);
   const teamName = team === 'red' ? labels.redTeam : labels.blueTeam;
+  const teamLog = view.turnLog.filter((record) => record.team === team);
 
   return (
     <aside className={`cn-team-panel cn-team-panel--${team}${view.activeTeam === team ? ' is-active' : ''}`}>
@@ -188,6 +193,33 @@ function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamP
       <div className="cn-team-panel__count">
         <strong>{view.remaining[team]}</strong>
         <span>{labels.wordsLeft}</span>
+      </div>
+
+      <div className="cn-team-panel__log">
+        <h3 className="cn-team-panel__log-title">{labels.historyTitle}</h3>
+        {teamLog.length === 0 ? (
+          <span className="cn-team-panel__log-empty">{labels.noClues}</span>
+        ) : (
+          <ol className="cn-clue-log">
+            {teamLog.map((record) => (
+              <li className="cn-clue-log__item" key={record.turn}>
+                <div className="cn-clue-log__clue">
+                  <strong>{record.clue.word}</strong>
+                  <b>{record.clue.count === 'unlimited' ? '∞' : record.clue.count}</b>
+                </div>
+                {record.revealed.length > 0 && (
+                  <ul className="cn-clue-log__hits">
+                    {record.revealed.map((hit) => (
+                      <li className={`cn-clue-log__hit cn-clue-log__hit--${hit.kind}`} key={hit.cardId}>
+                        {hit.word}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
     </aside>
   );

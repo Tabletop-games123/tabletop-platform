@@ -35,7 +35,6 @@ export interface CodenamesLabels {
   finished: string;
   cluePlaceholder: string;
   clueFormatHint: string;
-  unlimited: string;
   submitClue: string;
   reveal: string;
   endTurn: string;
@@ -48,7 +47,6 @@ export interface CodenamesLabels {
   victory: string;
   assassinEnding: string;
   allWordsEnding: string;
-  attempts: string;
   wordsLeft: string;
   emptyTeam: string;
   historyTitle: string;
@@ -81,7 +79,6 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   finished: 'Партия завершена',
   cluePlaceholder: 'Подсказка и число, например: космос 3',
   clueFormatHint: 'Введите подсказку и число от 0 до 9, например: «космос 3»',
-  unlimited: 'Безлимит',
   submitClue: 'Передать',
   reveal: 'Открыть',
   endTurn: 'Завершить ход',
@@ -94,7 +91,6 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   victory: 'Победа',
   assassinEnding: 'Открыт убийца',
   allWordsEnding: 'Все агенты найдены',
-  attempts: 'попыток',
   wordsLeft: 'слов осталось',
   emptyTeam: 'Свободные места',
   historyTitle: 'Подсказки',
@@ -282,6 +278,7 @@ export function CodenamesArena({
     [labelOverrides],
   );
   const viewportRef = useRef<HTMLDivElement>(null);
+  const clueInputRef = useRef<HTMLInputElement>(null);
   const clueHintId = useId();
   const [boardScale, setBoardScale] = useState(1);
   const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
@@ -333,13 +330,21 @@ export function CodenamesArena({
     setClueInputError(false);
   }, [view.turn, viewer.playerId]);
 
+  useEffect(() => {
+    if (canGiveClue) {
+      clueInputRef.current?.focus();
+    }
+  }, [canGiveClue]);
+
   const handleCardClick = (cardId: number) => {
     if (!canSelect) {
       return;
     }
 
-    setSelectedCardId((current) => (current === cardId ? null : cardId));
-    onAction({ type: 'toggle_ping', cardId });
+    const accepted = onAction({ type: 'toggle_ping', cardId });
+    if (accepted !== false) {
+      setSelectedCardId((current) => (current === cardId ? null : cardId));
+    }
   };
 
   const handleClueChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -399,9 +404,6 @@ export function CodenamesArena({
                 <span>Подсказка</span>
                 <strong>{view.clue.word}</strong>
                 <b>{view.clue.count === 'unlimited' ? '∞' : view.clue.count}</b>
-                {view.phase === 'guess' && (
-                  <small>{view.guessesRemaining === null ? labels.unlimited : `${view.guessesRemaining} ${labels.attempts}`}</small>
-                )}
               </>
             ) : <span>Подсказки пока нет</span>}
           </div>
@@ -486,6 +488,7 @@ export function CodenamesArena({
           ) : canGiveClue ? (
             <form className="cn-clue-form" onSubmit={handleClueSubmit}>
               <input
+                ref={clueInputRef}
                 value={clueText}
                 onChange={handleClueChange}
                 placeholder={labels.cluePlaceholder}

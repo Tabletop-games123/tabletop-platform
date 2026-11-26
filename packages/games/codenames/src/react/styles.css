@@ -433,11 +433,6 @@
   font-weight: 600;
 }
 
-.cn-current-clue > small {
-  color: var(--cn-text-muted);
-  font-size: 10px;
-}
-
 .cn-table-status > time {
   justify-self: end;
   color: var(--cn-text-primary);
@@ -885,8 +880,7 @@
   }
 
   .cn-phase > strong,
-  .cn-current-clue > span,
-  .cn-current-clue > small {
+  .cn-current-clue > span {
     display: none;
   }
 

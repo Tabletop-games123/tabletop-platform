@@ -531,6 +531,10 @@
   text-wrap: balance;
 }
 
+.cn-card--len-8 {
+  font-size: 25px;
+}
+
 .cn-card--len-9 {
   font-size: 23px;
 }

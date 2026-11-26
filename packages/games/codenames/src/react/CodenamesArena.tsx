@@ -434,7 +434,7 @@ export function CodenamesArena({
                 const classes = [
                   'cn-card',
                   `cn-card--${visibleKind ?? 'closed'}`,
-                  wordLength >= 9 ? `cn-card--len-${Math.min(wordLength, 10)}` : '',
+                  wordLength >= 8 ? `cn-card--len-${Math.min(wordLength, 10)}` : '',
                   card.revealed ? 'is-revealed' : '',
                   card.revealed && viewer.role === 'captain' ? 'is-spent' : '',
                   hasPings ? `cn-card--ping-${viewer.team}` : '',

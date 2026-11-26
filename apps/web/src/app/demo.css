@@ -73,6 +73,27 @@
   font-size: 12px;
 }
 
+.demo-topbar__toggle {
+  min-height: 30px;
+  margin-right: auto;
+  padding: 4px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.demo-topbar__toggle.is-active {
+  border-color: var(--accent-brand, #b4a0ff);
+  color: var(--text-primary);
+}
+
+.demo-topbar__toggle:hover {
+  filter: brightness(1.12);
+}
+
 @media (max-width: 600px) {
   .demo-topbar {
     padding: 0 8px;

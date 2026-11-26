@@ -39,6 +39,10 @@ interface CodenamesDemoProps {
   roomCode: string;
 }
 
+const LONGEST_WORDS = [...DEFAULT_WORDS]
+  .sort((a, b) => b.length - a.length || a.localeCompare(b, 'ru'))
+  .slice(0, 25);
+
 function gameContext() {
   return {
     now: Date.now(),
@@ -47,9 +51,9 @@ function gameContext() {
   };
 }
 
-function createDemoGame(seed: number) {
+function createDemoGame(seed: number, words: readonly string[]) {
   return createGame({
-    words: [...DEFAULT_WORDS],
+    words: [...words],
     seed,
     now: Date.now(),
     startingTeam: 'red',
@@ -59,7 +63,8 @@ function createDemoGame(seed: number) {
 export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const [currentPlayerId, setCurrentPlayerId] = useState('anya');
   const [matchSeed, setMatchSeed] = useState(20261126);
-  const [state, setState] = useState(() => createDemoGame(20261126));
+  const [useLongestWords, setUseLongestWords] = useState(false);
+  const [state, setState] = useState(() => createDemoGame(20261126, DEFAULT_WORDS));
   const [errorCode, setErrorCode] = useState<CodenamesErrorCode | null>(null);
   const currentMember = DEMO_MEMBERS.find((member) => member.id === currentPlayerId) ?? DEMO_MEMBERS[0];
   const viewer: CodenamesViewer = useMemo(() => ({
@@ -100,7 +105,16 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const handleRestart = () => {
     const nextSeed = matchSeed + 1;
     setMatchSeed(nextSeed);
-    setState(createDemoGame(nextSeed));
+    setState(createDemoGame(nextSeed, useLongestWords ? LONGEST_WORDS : DEFAULT_WORDS));
+    setErrorCode(null);
+  };
+
+  const handleToggleLongest = () => {
+    const next = !useLongestWords;
+    setUseLongestWords(next);
+    const nextSeed = matchSeed + 1;
+    setMatchSeed(nextSeed);
+    setState(createDemoGame(nextSeed, next ? LONGEST_WORDS : DEFAULT_WORDS));
     setErrorCode(null);
   };
 
@@ -111,12 +125,19 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
           <strong>КОДОВЫЕ СЛОВА</strong>
           <span>КОМНАТА · {roomCode.toUpperCase()}</span>
         </div>
+        <button
+          className={`demo-topbar__toggle${useLongestWords ? ' is-active' : ''}`}
+          type="button"
+          onClick={handleToggleLongest}
+        >
+          Длинные слова
+        </button>
         <label className="demo-viewer-select">
           <span>Смотреть как</span>
           <select value={currentPlayerId} onChange={(event) => setCurrentPlayerId(event.target.value)}>
             {DEMO_MEMBERS.map((member) => (
               <option value={member.id} key={member.id}>
-                {member.name} · {member.role === 'captain' ? 'Капитан' : 'Полевой'}
+                {member.name} · {member.role === 'captain' ? 'Капитан' : 'Отгадывающий'}
               </option>
             ))}
           </select>

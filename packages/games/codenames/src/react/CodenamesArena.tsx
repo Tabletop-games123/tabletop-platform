@@ -10,12 +10,12 @@ import type {
   Team,
 } from '../core/types';
 
-const CARD_WIDTH = 176;
-const CARD_HEIGHT = 108;
-const BOARD_GAP = 14;
+const CARD_WIDTH = 196;
+const CARD_HEIGHT = 118;
+const BOARD_GAP = 15;
 const BOARD_WIDTH = CARD_WIDTH * 5 + BOARD_GAP * 4;
 const BOARD_HEIGHT = CARD_HEIGHT * 5 + BOARD_GAP * 4;
-const MAX_BOARD_SCALE = 1.15;
+const MAX_BOARD_SCALE = 1.4;
 
 export interface CodenamesTablePlayer {
   id: string;

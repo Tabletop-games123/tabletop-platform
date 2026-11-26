@@ -6,12 +6,12 @@
 .cn-arena {
   display: grid;
   grid-template-columns: 178px minmax(0, 1fr) 178px;
-  gap: 18px;
+  gap: 14px;
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 14px;
+  padding: 12px;
   overflow: hidden;
   background: var(--cn-bg-canvas);
   color: var(--cn-text-primary);
@@ -38,7 +38,7 @@
 .cn-center {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
 }
@@ -58,12 +58,12 @@
 }
 
 .cn-team-panel--red {
-  border-left: 2px solid var(--cn-red-line);
+  border-left: 4px solid var(--cn-red-line);
   background: linear-gradient(110deg, var(--cn-red-panel), transparent 72%), var(--cn-bg-surface);
 }
 
 .cn-team-panel--blue {
-  border-right: 2px solid var(--cn-blue-line);
+  border-right: 4px solid var(--cn-blue-line);
   background: linear-gradient(250deg, var(--cn-blue-panel), transparent 72%), var(--cn-bg-surface);
 }
 
@@ -95,7 +95,7 @@
 
 .cn-team-panel__header strong {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -120,7 +120,7 @@
 
 .cn-team-panel__turn {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.08em;
 }
@@ -173,7 +173,7 @@
 
 .cn-player__name {
   overflow: hidden;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -181,12 +181,12 @@
 
 .cn-player__role {
   color: var(--cn-text-muted);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .cn-team-panel__empty {
   color: var(--cn-text-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .cn-team-panel__count {
@@ -199,7 +199,7 @@
 
 .cn-team-panel__count strong {
   font-family: 'Inter Tight', sans-serif;
-  font-size: clamp(58px, 6vw, 92px);
+  font-size: clamp(52px, 5.4vw, 78px);
   font-weight: 600;
   letter-spacing: -0.06em;
   line-height: 0.9;
@@ -215,7 +215,7 @@
 
 .cn-team-panel__count span {
   margin-top: 8px;
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -224,10 +224,10 @@
   display: grid;
   grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr) minmax(70px, 1fr);
   align-items: center;
-  flex: 0 0 48px;
+  flex: 0 0 38px;
   gap: 12px;
   min-width: 0;
-  padding: 0 4px;
+  padding: 0 2px;
 }
 
 .cn-phase {
@@ -238,7 +238,7 @@
 }
 
 .cn-phase > span {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
 }
@@ -254,7 +254,7 @@
 .cn-phase > strong {
   overflow: hidden;
   color: var(--cn-text-secondary);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -264,17 +264,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
   color: var(--cn-text-muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .cn-current-clue > strong {
   overflow: hidden;
   max-width: 45%;
   color: var(--cn-text-primary);
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -282,26 +282,26 @@
 
 .cn-current-clue > b {
   display: grid;
-  min-width: 25px;
-  height: 25px;
+  min-width: 28px;
+  height: 28px;
   place-items: center;
   border-radius: 50%;
   background: var(--cn-bg-elevated);
   color: var(--cn-text-primary);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .cn-current-clue > small {
   color: var(--cn-text-muted);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .cn-table-status > time {
   justify-self: end;
   color: var(--cn-text-primary);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 22px;
+  font-size: 24px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -329,11 +329,11 @@
   top: 0;
   left: 0;
   display: grid;
-  grid-template-columns: repeat(5, 176px);
-  grid-template-rows: repeat(5, 108px);
-  gap: 14px;
-  width: 936px;
-  height: 596px;
+  grid-template-columns: repeat(5, 196px);
+  grid-template-rows: repeat(5, 118px);
+  gap: 15px;
+  width: 1040px;
+  height: 650px;
   transform-origin: top left;
 }
 
@@ -342,35 +342,37 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 176px;
-  height: 108px;
+  width: 196px;
+  height: 118px;
   min-width: 0;
   min-height: 0;
-  padding: 10px 12px;
+  padding: 10px 14px;
   overflow: hidden;
-  border: 1px solid rgba(40, 38, 34, 0.18);
-  border-radius: 7px;
+  border: 2px solid rgba(40, 38, 34, 0.22);
+  border-radius: 8px;
   background: var(--cn-closed-card);
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16), 0 8px 18px rgba(0, 0, 0, 0.1);
   color: var(--cn-closed-text);
   cursor: pointer;
   font-family: 'Inter Tight', 'Golos Text', sans-serif;
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 700;
   letter-spacing: -0.025em;
-  line-height: 1.02;
+  line-height: 1.05;
   text-align: center;
   text-transform: uppercase;
-  transition: filter 140ms ease, box-shadow 140ms ease;
+  transition: transform 140ms ease, filter 140ms ease, box-shadow 140ms ease;
   user-select: none;
 }
 
 .cn-card:not(:disabled):hover {
+  transform: translateY(-2px);
   filter: brightness(1.055);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18), 0 10px 22px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18), 0 12px 24px rgba(0, 0, 0, 0.2);
 }
 
 .cn-card:not(:disabled):active {
+  transform: translateY(0) scale(0.985);
   filter: brightness(0.98);
 }
 
@@ -386,25 +388,25 @@
 }
 
 .cn-card--red {
-  border-color: rgba(87, 45, 42, 0.2);
+  border-color: rgba(87, 45, 42, 0.32);
   background: var(--cn-red-card);
   color: var(--cn-red-card-text);
 }
 
 .cn-card--blue {
-  border-color: rgba(38, 63, 82, 0.2);
+  border-color: rgba(38, 63, 82, 0.32);
   background: var(--cn-blue-card);
   color: var(--cn-blue-card-text);
 }
 
 .cn-card--neutral {
-  border-color: rgba(85, 83, 77, 0.16);
+  border-color: rgba(85, 83, 77, 0.26);
   background: var(--cn-neutral-card);
   color: var(--cn-neutral-card-text);
 }
 
 .cn-card--assassin {
-  border-color: rgba(222, 219, 211, 0.12);
+  border-color: rgba(222, 219, 211, 0.18);
   background: var(--cn-assassin-card);
   background-image: repeating-linear-gradient(135deg, transparent, transparent 8px, rgba(255, 255, 255, 0.018) 8px, rgba(255, 255, 255, 0.018) 11px);
   color: var(--cn-assassin-card-text);
@@ -415,7 +417,8 @@
 }
 
 .cn-card.is-selected {
-  box-shadow: 0 0 0 3px var(--cn-text-primary), 0 4px 0 rgba(0, 0, 0, 0.18);
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 4px var(--cn-text-primary), 0 6px 0 rgba(0, 0, 0, 0.2);
 }
 
 .cn-card__pings {
@@ -444,14 +447,11 @@
 .cn-control-zone {
   position: relative;
   display: flex;
-  flex: 0 0 94px;
+  flex: 0 0 58px;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--cn-border-subtle);
-  border-radius: 10px;
-  background: var(--cn-bg-surface);
+  padding: 4px 6px;
 }
 
 .cn-selection-controls,
@@ -471,7 +471,7 @@
   align-items: center;
   gap: 4px 8px;
   width: 100%;
-  max-width: 420px;
+  max-width: 560px;
   min-width: 0;
   margin: 0 auto;
 }
@@ -479,13 +479,13 @@
 .cn-clue-form input {
   width: 100%;
   min-width: 0;
-  height: 34px;
-  padding: 6px 10px;
+  height: 40px;
+  padding: 6px 12px;
   border: 1px solid var(--cn-border-subtle);
   border-radius: 8px;
   background: var(--cn-bg-elevated);
   color: var(--cn-text-primary);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .cn-clue-form input::placeholder {
@@ -498,22 +498,22 @@
 
 .cn-clue-form .cn-primary-button {
   align-self: center;
-  height: 34px;
-  min-height: 34px;
-  padding: 6px 12px;
-  font-size: 10px;
+  height: 40px;
+  min-height: 40px;
+  padding: 6px 16px;
+  font-size: 12px;
 }
 
 .cn-clue-hint {
   grid-column: 1 / -1;
   color: var(--cn-red-text);
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.25;
 }
 
 .cn-selection > span {
   color: var(--cn-text-muted);
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -523,10 +523,10 @@
 .cn-secondary-button {
   flex: 0 0 auto;
   min-height: 40px;
-  padding: 8px 14px;
-  border-radius: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   transition: filter 140ms ease, transform 140ms ease;
 }
@@ -569,7 +569,7 @@
 .cn-selection > strong {
   overflow: hidden;
   font-family: 'Inter Tight', sans-serif;
-  font-size: 22px;
+  font-size: 26px;
   font-weight: 600;
   text-overflow: ellipsis;
   text-transform: uppercase;
@@ -578,7 +578,7 @@
 
 .cn-status-message {
   color: var(--cn-text-muted);
-  font-size: 11px;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -687,7 +687,7 @@
 
   .cn-table-status {
     grid-template-columns: minmax(80px, 1fr) minmax(0, 1.5fr) 55px;
-    flex-basis: 40px;
+    flex-basis: 34px;
     gap: 6px;
   }
 
@@ -698,16 +698,22 @@
   }
 
   .cn-current-clue > strong {
-    font-size: 12px;
+    font-size: 13px;
+  }
+
+  .cn-current-clue > b {
+    min-width: 24px;
+    height: 24px;
+    font-size: 11px;
   }
 
   .cn-table-status > time {
-    font-size: 18px;
+    font-size: 19px;
   }
 
   .cn-control-zone {
-    flex-basis: 94px;
-    padding: 8px;
+    flex-basis: 58px;
+    padding: 4px;
   }
 }
 
@@ -752,8 +758,8 @@
   }
 
   .cn-control-zone {
-    flex-basis: 96px;
-    padding: 7px;
+    flex-basis: 60px;
+    padding: 3px;
   }
 
   .cn-clue-form,
@@ -767,23 +773,23 @@
 
   .cn-primary-button,
   .cn-secondary-button {
-    height: 38px;
-    min-height: 38px;
-    padding: 6px 8px;
-    font-size: 9px;
+    height: 36px;
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 11px;
   }
 
   .cn-clue-form input {
-    height: 32px;
-    padding: 5px 8px;
-    font-size: 10px;
+    height: 36px;
+    padding: 5px 10px;
+    font-size: 12px;
   }
 
   .cn-clue-form .cn-primary-button {
-    height: 32px;
-    min-height: 32px;
-    padding: 5px 9px;
-    font-size: 9px;
+    height: 36px;
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: 11px;
   }
 
   .cn-selection > strong {

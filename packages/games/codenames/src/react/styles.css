@@ -562,6 +562,43 @@
   animation: cn-reveal 220ms ease-out;
 }
 
+.cn-card.is-spent {
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.42);
+  filter: none;
+}
+
+.cn-card.is-spent .cn-card__word {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.cn-card.is-spent .cn-card__done {
+  opacity: 0.4;
+}
+
+.cn-card--red.is-spent {
+  border-color: rgba(87, 45, 42, 0.35);
+  background: #453331;
+  color: rgba(227, 170, 163, 0.45);
+}
+
+.cn-card--blue.is-spent {
+  border-color: rgba(38, 63, 82, 0.35);
+  background: #2b3942;
+  color: rgba(166, 198, 220, 0.45);
+}
+
+.cn-card--neutral.is-spent {
+  border-color: rgba(85, 83, 77, 0.3);
+  background: #35342f;
+  color: rgba(210, 207, 199, 0.4);
+}
+
+.cn-card--assassin.is-spent {
+  background: #232426;
+  color: rgba(222, 219, 211, 0.4);
+}
+
 .cn-icon {
   width: 11px;
   height: 11px;

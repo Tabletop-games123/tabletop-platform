@@ -434,6 +434,7 @@ export function CodenamesArena({
                   'cn-card',
                   `cn-card--${visibleKind ?? 'closed'}`,
                   card.revealed ? 'is-revealed' : '',
+                  card.revealed && viewer.role === 'captain' ? 'is-spent' : '',
                   hasPings ? `cn-card--ping-${viewer.team}` : '',
                   isSelected ? 'is-selected' : '',
                   !isInteractive ? 'is-disabled' : '',

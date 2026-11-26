@@ -430,9 +430,11 @@ export function CodenamesArena({
                 const hasPings = pings.length > 0 && !card.revealed && viewer.team !== null;
                 const cardLabel = visibleKind ? `${card.word}, ${KIND_LABELS[visibleKind]}` : card.word;
                 const isInteractive = canSelect && !card.revealed && view.phase !== 'finished';
+                const wordLength = Array.from(card.word).length;
                 const classes = [
                   'cn-card',
                   `cn-card--${visibleKind ?? 'closed'}`,
+                  wordLength >= 9 ? `cn-card--len-${Math.min(wordLength, 10)}` : '',
                   card.revealed ? 'is-revealed' : '',
                   card.revealed && viewer.role === 'captain' ? 'is-spent' : '',
                   hasPings ? `cn-card--ping-${viewer.team}` : '',

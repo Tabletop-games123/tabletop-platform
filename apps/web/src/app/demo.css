@@ -67,7 +67,6 @@
 }
 
 .tabletop-game {
-  position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
@@ -203,41 +202,47 @@
 }
 
 .demo-chat {
-  position: absolute;
-  z-index: 30;
-  right: 16px;
-  bottom: 16px;
   display: flex;
+  flex: 0 0 clamp(190px, 22vw, 280px);
   flex-direction: column;
-  width: min(340px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
-  pointer-events: none;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--border-subtle);
+  background: rgba(22, 25, 34, 0.88);
 }
 
 .demo-chat.is-expanded {
-  height: min(440px, calc(100% - 32px));
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  background: rgba(22, 25, 34, 0.88);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(18px);
-  pointer-events: auto;
+  border-left-color: var(--border-strong);
 }
 
 .demo-chat__recent {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+  padding: 12px;
+}
+
+.demo-chat__recent-list {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
+}
+
+.demo-chat__caption {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .demo-chat__recent .demo-chat__message {
   padding: 8px 10px;
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
-  background: rgba(22, 25, 34, 0.76);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
-  backdrop-filter: blur(12px);
+  background: var(--bg-elevated);
 }
 
 .demo-chat__recent strong {
@@ -413,9 +418,7 @@
 
 @media (max-width: 780px) {
   .demo-chat {
-    right: 12px;
-    bottom: max(12px, env(safe-area-inset-bottom));
-    width: min(320px, calc(100% - 24px));
+    flex-basis: 190px;
   }
 
   .demo-topbar__actions .demo-topbar__toggle:first-child {
@@ -424,6 +427,33 @@
 }
 
 @media (max-width: 600px) {
+  .tabletop-game {
+    flex-direction: column;
+  }
+
+  .demo-chat {
+    flex: 0 0 160px;
+    width: 100%;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--border-subtle);
+    border-left: 0;
+  }
+
+  .demo-chat.is-expanded {
+    border-top-color: var(--border-strong);
+    border-left: 0;
+  }
+
+  .demo-chat__recent {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .demo-chat__recent-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .demo-topbar {
     gap: 8px;
     padding: 0 8px;

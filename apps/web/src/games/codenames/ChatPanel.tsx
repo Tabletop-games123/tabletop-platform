@@ -62,10 +62,6 @@ export function ChatPanel({
     }
   };
 
-  if (!expanded && recentMessages.length === 0) {
-    return null;
-  }
-
   return (
     <aside
       id="room-chat"
@@ -73,15 +69,20 @@ export function ChatPanel({
       aria-label="Чат комнаты"
     >
       {!expanded ? (
-        <div className="demo-chat__recent" aria-live="polite" aria-relevant="additions">
-          {recentMessages.map((message) => (
-            <div className="demo-chat__message" key={message.id}>
-              <strong className={message.authorId === currentPlayerId ? 'is-self' : ''}>
-                {memberName(message.authorId)}
-              </strong>
-              <p>{message.text}</p>
-            </div>
-          ))}
+        <div className="demo-chat__recent">
+          <span className="demo-chat__caption">Последние сообщения</span>
+          <div className="demo-chat__recent-list" aria-live="polite" aria-relevant="additions">
+            {recentMessages.length === 0 ? (
+              <span className="demo-chat__empty">Сообщений пока нет</span>
+            ) : recentMessages.map((message) => (
+              <div className="demo-chat__message" key={message.id}>
+                <strong className={message.authorId === currentPlayerId ? 'is-self' : ''}>
+                  {memberName(message.authorId)}
+                </strong>
+                <p>{message.text}</p>
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         <>

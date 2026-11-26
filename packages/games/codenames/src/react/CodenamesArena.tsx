@@ -75,7 +75,7 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   redTeam: 'Красные',
   blueTeam: 'Синие',
   captain: 'Капитан',
-  operative: 'Полевой игрок',
+  operative: 'Отгадывающий',
   cluePhase: 'Придумайте подсказку',
   guessPhase: 'Команда выбирает',
   finished: 'Партия завершена',
@@ -100,7 +100,7 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   historyTitle: 'Подсказки',
   noClues: 'Пока без подсказок',
   captainGroup: 'Капитан',
-  operativesGroup: 'Полевые',
+  operativesGroup: 'Отгадывающие',
   errors: {
     ERR_GAME_FINISHED: 'Партия уже завершена',
     ERR_NOT_YOUR_TURN: 'Сейчас не ваш ход',

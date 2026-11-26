@@ -51,10 +51,10 @@
   min-height: 0;
   padding: 14px 12px;
   overflow: hidden;
-  border: 1px solid var(--cn-border-subtle);
+  border: 2px solid var(--cn-border-subtle);
   border-radius: 10px;
   background: var(--cn-bg-surface);
-  transition: border-color 180ms ease, background 180ms ease;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
 }
 
 .cn-team-panel--red {
@@ -67,10 +67,12 @@
 
 .cn-team-panel--red.is-active {
   border-color: var(--cn-red-line);
+  box-shadow: 0 0 16px rgba(207, 136, 128, 0.22);
 }
 
 .cn-team-panel--blue.is-active {
   border-color: var(--cn-blue-line);
+  box-shadow: 0 0 16px rgba(131, 171, 198, 0.22);
 }
 
 .cn-team-panel__header,

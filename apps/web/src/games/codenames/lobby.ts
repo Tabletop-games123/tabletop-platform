@@ -88,6 +88,39 @@ export function transferHost(members: RoomMember[], memberId: string): RoomMembe
   return members.map((member) => ({ ...member, isHost: member.id === memberId }));
 }
 
+const RANDOM_MEMBER_NAMES = ['Вика', 'Дима', 'Егор', 'Женя', 'Ксения', 'Лев', 'Мила', 'Никита', 'Оля', 'Павел'];
+
+export function addRandomMember(members: RoomMember[]): RoomMember[] {
+  const usedNames = new Set(members.map((member) => member.name));
+  const availableNames = RANDOM_MEMBER_NAMES.filter((name) => !usedNames.has(name));
+  const name = availableNames.length > 0
+    ? availableNames[Math.floor(Math.random() * availableNames.length)] ?? `Игрок ${members.length + 1}`
+    : `Игрок ${members.length + 1}`;
+  const team = Math.random() < 0.5 ? 'red' : 'blue';
+
+  return [
+    ...members,
+    {
+      id: `test-${Date.now()}-${members.length}`,
+      name,
+      role: 'operative',
+      team,
+      connected: true,
+      isHost: false,
+    },
+  ];
+}
+
+export function removeRandomMember(members: RoomMember[]): RoomMember[] {
+  const removable = members.filter((member) => !member.isHost);
+  if (removable.length === 0) {
+    return members;
+  }
+
+  const target = removable[Math.floor(Math.random() * removable.length)];
+  return target ? members.filter((member) => member.id !== target.id) : members;
+}
+
 export function shuffleTeams(members: RoomMember[]): RoomMember[] {
   const active = members.filter((member) => member.role !== 'spectator');
   const spectators = members.filter((member) => member.role === 'spectator');

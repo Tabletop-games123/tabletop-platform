@@ -18,11 +18,15 @@ import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
 import { MemberMenu } from './MemberMenu';
 import { HostSettings } from './HostSettings';
 import { ChatWindow } from './ChatWindow';
+import { AdminPanel } from './AdminPanel';
+import { ChatIcon, DemoIcon, SettingsIcon } from './icons';
 import {
+  addRandomMember,
   assignRole,
   assignTeam,
   INITIAL_MEMBERS,
   removeMember,
+  removeRandomMember,
   shuffleTeams,
   transferHost,
 } from './lobby';
@@ -66,6 +70,7 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const [settings, setSettings] = useState<RoomSettings>(INITIAL_SETTINGS);
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
   const [chatOpen, setChatOpen] = useState(true);
@@ -96,6 +101,12 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   useEffect(() => {
     setErrorCode(null);
   }, [currentPlayerId, state.turn]);
+
+  useEffect(() => {
+    if (!members.some((member) => member.id === currentPlayerId)) {
+      setCurrentPlayerId(members[0]?.id ?? '');
+    }
+  }, [currentPlayerId, members]);
 
   const handleAction = (action: CodenamesAction) => {
     try {
@@ -129,17 +140,13 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     setErrorCode(null);
   };
 
-  const handleRole = (role: 'captain' | 'operative' | 'spectator') => {
-    if (menuMemberId) {
-      setMembers((current) => assignRole(current, menuMemberId, role));
-    }
+  const handleRole = (memberId: string, role: 'captain' | 'operative' | 'spectator') => {
+    setMembers((current) => assignRole(current, memberId, role));
     setMenuMemberId(null);
   };
 
-  const handleTeam = (team: 'red' | 'blue') => {
-    if (menuMemberId) {
-      setMembers((current) => assignTeam(current, menuMemberId, team));
-    }
+  const handleTeam = (memberId: string, team: 'red' | 'blue') => {
+    setMembers((current) => assignTeam(current, memberId, team));
     setMenuMemberId(null);
   };
 
@@ -185,6 +192,14 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     setSettingsOpen(false);
   };
 
+  const handleAddRandom = () => {
+    setMembers((current) => addRandomMember(current));
+  };
+
+  const handleRemoveRandom = () => {
+    setMembers((current) => removeRandomMember(current));
+  };
+
   const handleSendMessage = (rawText: string) => {
     const text = sanitizeUserText(rawText, CHAT_MESSAGE_MAX_LENGTH);
     if (!text) {
@@ -212,37 +227,37 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
         </div>
         <div className="demo-topbar__actions">
           <button
-            className={`demo-topbar__toggle${useLongestWords ? ' is-active' : ''}`}
+            className={`demo-topbar__admin${adminOpen ? ' is-active' : ''}`}
             type="button"
-            onClick={handleToggleLongest}
+            aria-expanded={adminOpen}
+            aria-controls="demo-admin"
+            aria-label="Открыть демо-панель"
+            onClick={() => setAdminOpen(true)}
           >
-            Длинные слова
+            <DemoIcon />
+            <span>Демо</span>
           </button>
           {(currentMember?.isHost ?? false) && (
-            <button className="demo-topbar__toggle" type="button" onClick={() => setSettingsOpen(true)}>
-              Настройки
+            <button
+              className="demo-topbar__icon-button"
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Настройки лобби"
+            >
+              <SettingsIcon />
             </button>
           )}
           <button
-            className={`demo-topbar__toggle${chatOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__icon-button${chatOpen ? ' is-active' : ''}`}
             type="button"
             aria-expanded={chatOpen}
             aria-controls="room-chat"
+            aria-label={chatOpen ? 'Скрыть чат' : 'Открыть чат'}
             onClick={() => setChatOpen((current) => !current)}
           >
-            Чат
+            <ChatIcon />
           </button>
         </div>
-        <label className="demo-viewer-select">
-          <span>Смотреть как</span>
-          <select value={currentPlayerId} onChange={(event) => setCurrentPlayerId(event.target.value)}>
-            {members.map((member) => (
-              <option value={member.id} key={member.id}>
-                {member.name} · {member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель'}
-              </option>
-            ))}
-          </select>
-        </label>
       </header>
       <div className="tabletop-game">
         <div className="demo-game-area">
@@ -272,6 +287,22 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
         />
       )}
 
+      {adminOpen && (
+        <AdminPanel
+          members={members}
+          currentPlayerId={currentPlayerId}
+          useLongestWords={useLongestWords}
+          onWatch={setCurrentPlayerId}
+          onToggleLongest={handleToggleLongest}
+          onAddRandom={handleAddRandom}
+          onRemoveRandom={handleRemoveRandom}
+          onRole={handleRole}
+          onTeam={handleTeam}
+          onTransferHost={handleTransferHost}
+          onClose={() => setAdminOpen(false)}
+        />
+      )}
+
       {settingsOpen && (
         <HostSettings
           settings={settings}
@@ -294,8 +325,8 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
           viewerIsHost={currentMember?.isHost ?? false}
           rolesLocked={settings.rolesLocked}
           onClose={() => setMenuMemberId(null)}
-          onRole={handleRole}
-          onTeam={handleTeam}
+          onRole={(role) => handleRole(menuMember.id, role)}
+          onTeam={(team) => handleTeam(menuMember.id, team)}
           onWatch={() => {
             setCurrentPlayerId(menuMember.id);
             setMenuMemberId(null);

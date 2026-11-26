@@ -279,6 +279,7 @@ export function ChatWindow({ messages, members, currentPlayerId, onSend, onMute,
     <>
       {mobile && <div className="demo-chat-mobile-backdrop" onClick={onClose} />}
       <section
+        id="room-chat"
         className={`demo-chat-window${mobile ? ' is-mobile' : ''}`}
         style={mobile ? undefined : {
           left: layout.x,

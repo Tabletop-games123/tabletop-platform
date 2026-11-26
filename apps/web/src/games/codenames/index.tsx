@@ -15,7 +15,6 @@ import type {
 } from '@tabletop/game-codenames/core';
 
 import { MemberMenu } from './MemberMenu';
-import { ChatPanel } from './ChatPanel';
 import { HostSettings } from './HostSettings';
 import {
   assignRole,
@@ -25,7 +24,7 @@ import {
   shuffleTeams,
   transferHost,
 } from './lobby';
-import type { ChatMessage, RoomMember, RoomSettings } from './lobby';
+import type { RoomMember, RoomSettings } from './lobby';
 
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
@@ -42,7 +41,6 @@ interface CodenamesDemoProps {
 const INITIAL_SETTINGS: RoomSettings = {
   clueSeconds: 90,
   guessSeconds: 90,
-  chatEnabled: true,
   rolesLocked: false,
 };
 
@@ -66,9 +64,6 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const [settings, setSettings] = useState<RoomSettings>(INITIAL_SETTINGS);
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [mutedIds, setMutedIds] = useState<string[]>([]);
-  const [chatOpen, setChatOpen] = useState(false);
 
   const currentMember = members.find((member) => member.id === currentPlayerId);
   const viewer: CodenamesViewer = useMemo(() => ({
@@ -185,19 +180,6 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     setSettingsOpen(false);
   };
 
-  const handleSendMessage = (text: string) => {
-    setMessages((current) => [
-      ...current,
-      { id: Date.now() + current.length, authorId: currentPlayerId, text, ts: Date.now() },
-    ]);
-  };
-
-  const handleToggleMute = (authorId: string) => {
-    setMutedIds((current) => current.includes(authorId)
-      ? current.filter((id) => id !== authorId)
-      : [...current, authorId]);
-  };
-
   return (
     <div className="demo-room">
       <header className="demo-topbar">
@@ -218,15 +200,6 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
               Настройки
             </button>
           )}
-          <button
-            className={`demo-topbar__toggle${chatOpen ? ' is-active' : ''}`}
-            type="button"
-            aria-expanded={chatOpen}
-            aria-controls="room-chat"
-            onClick={() => setChatOpen((current) => !current)}
-          >
-            Чат
-          </button>
         </div>
         <label className="demo-viewer-select">
           <span>Смотреть как</span>
@@ -254,17 +227,6 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
             />
           </Suspense>
         </div>
-        <ChatPanel
-          messages={messages}
-          members={members}
-          currentPlayerId={currentPlayerId}
-          mutedIds={mutedIds}
-          enabled={settings.chatEnabled}
-          expanded={chatOpen}
-          onClose={() => setChatOpen(false)}
-          onSend={handleSendMessage}
-          onToggleMute={handleToggleMute}
-        />
       </div>
 
       {settingsOpen && (
@@ -288,14 +250,9 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
           isSelf={menuMember.id === currentPlayerId}
           viewerIsHost={currentMember?.isHost ?? false}
           rolesLocked={settings.rolesLocked}
-          muted={mutedIds.includes(menuMember.id)}
           onClose={() => setMenuMemberId(null)}
           onRole={handleRole}
           onTeam={handleTeam}
-          onMute={() => {
-            handleToggleMute(menuMember.id);
-            setMenuMemberId(null);
-          }}
           onWatch={() => {
             setCurrentPlayerId(menuMember.id);
             setMenuMemberId(null);

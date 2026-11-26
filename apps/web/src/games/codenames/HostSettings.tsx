@@ -83,14 +83,6 @@ export function HostSettings({
 
         <div className="demo-modal__section">
           <label className="demo-setting demo-setting--toggle">
-            <span>Чат включён</span>
-            <input
-              type="checkbox"
-              checked={settings.chatEnabled}
-              onChange={(event) => onChange({ chatEnabled: event.target.checked })}
-            />
-          </label>
-          <label className="demo-setting demo-setting--toggle">
             <span>Слоты закрыты (роли меняет только хост)</span>
             <input
               type="checkbox"

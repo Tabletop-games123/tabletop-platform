@@ -14,15 +14,7 @@ export interface RoomMember {
 export interface RoomSettings {
   clueSeconds: number;
   guessSeconds: number;
-  chatEnabled: boolean;
   rolesLocked: boolean;
-}
-
-export interface ChatMessage {
-  id: number;
-  authorId: string;
-  text: string;
-  ts: number;
 }
 
 export const INITIAL_MEMBERS: RoomMember[] = [

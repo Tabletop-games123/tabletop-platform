@@ -5,11 +5,9 @@ interface MemberMenuProps {
   isSelf: boolean;
   viewerIsHost: boolean;
   rolesLocked: boolean;
-  muted: boolean;
   onClose: () => void;
   onRole: (role: RoomRole) => void;
   onTeam: (team: 'red' | 'blue') => void;
-  onMute: () => void;
   onWatch: () => void;
   onKick: () => void;
   onBan: () => void;
@@ -20,11 +18,9 @@ export function MemberMenu({
   isSelf,
   viewerIsHost,
   rolesLocked,
-  muted,
   onClose,
   onRole,
   onTeam,
-  onMute,
   onWatch,
   onKick,
   onBan,
@@ -46,9 +42,6 @@ export function MemberMenu({
 
         <div className="demo-modal__section">
           <button className="demo-modal__action" type="button" onClick={onWatch}>Смотреть от этого игрока</button>
-          <button className="demo-modal__action" type="button" onClick={onMute}>
-            {muted ? 'Вернуть голос в чате' : 'Заглушить в чате'}
-          </button>
         </div>
 
         {canEditRoles && (

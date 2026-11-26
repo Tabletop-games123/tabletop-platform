@@ -14,6 +14,7 @@ import type {
   CodenamesViewer,
 } from '@tabletop/game-codenames/core';
 
+import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
 import { MemberMenu } from './MemberMenu';
 import { HostSettings } from './HostSettings';
 import { ChatWindow } from './ChatWindow';
@@ -66,6 +67,7 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [mutedIds, setMutedIds] = useState<string[]>([]);
   const [chatOpen, setChatOpen] = useState(true);
 
   const currentMember = members.find((member) => member.id === currentPlayerId);
@@ -183,12 +185,23 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     setSettingsOpen(false);
   };
 
-  const handleSendMessage = (text: string) => {
+  const handleSendMessage = (rawText: string) => {
+    const text = sanitizeUserText(rawText, CHAT_MESSAGE_MAX_LENGTH);
+    if (!text) {
+      return;
+    }
+
     setMessages((current) => [
       ...current,
       { id: Date.now() + current.length, authorId: currentPlayerId, text, ts: Date.now() },
     ]);
   };
+
+  const handleMute = (memberId: string) => {
+    setMutedIds((current) => current.includes(memberId) ? current : [...current, memberId]);
+  };
+
+  const visibleMessages = messages.filter((message) => !mutedIds.includes(message.authorId));
 
   return (
     <div className="demo-room">
@@ -250,10 +263,11 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
 
       {chatOpen && (
         <ChatWindow
-          messages={messages}
+          messages={visibleMessages}
           members={members}
           currentPlayerId={currentPlayerId}
           onSend={handleSendMessage}
+          onMute={handleMute}
           onClose={() => setChatOpen(false)}
         />
       )}

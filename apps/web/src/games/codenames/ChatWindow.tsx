@@ -5,6 +5,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from 'react';
 
+import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
 import type { ChatMessage, RoomMember } from './lobby';
 
 interface ChatWindowProps {
@@ -12,6 +13,7 @@ interface ChatWindowProps {
   members: RoomMember[];
   currentPlayerId: string;
   onSend: (text: string) => void;
+  onMute: (memberId: string) => void;
   onClose: () => void;
 }
 
@@ -116,7 +118,16 @@ function saveLayout(layout: ChatLayout) {
   }
 }
 
-export function ChatWindow({ messages, members, currentPlayerId, onSend, onClose }: ChatWindowProps) {
+function MuteIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2.5 6.5 H5 L8 4 V12 L5 9.5 H2.5 Z" />
+      <path d="M11 6 L14 10 M14 6 L11 10" />
+    </svg>
+  );
+}
+
+export function ChatWindow({ messages, members, currentPlayerId, onSend, onMute, onClose }: ChatWindowProps) {
   const [draft, setDraft] = useState('');
   const [layout, setLayout] = useState<ChatLayout>(loadLayout);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
@@ -168,7 +179,7 @@ export function ChatWindow({ messages, members, currentPlayerId, onSend, onClose
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const text = draft.trim();
+    const text = sanitizeUserText(draft, CHAT_MESSAGE_MAX_LENGTH);
     if (text) {
       onSend(text);
       setDraft('');
@@ -296,14 +307,33 @@ export function ChatWindow({ messages, members, currentPlayerId, onSend, onClose
           {messages.length === 0 ? (
             <span className="demo-chat-window__empty">Сообщений пока нет</span>
           ) : messages.map((message, index) => {
+            const author = members.find((member) => member.id === message.authorId);
             const showAuthor = index === 0 || messages[index - 1]?.authorId !== message.authorId;
+            const authorClass = message.authorId === currentPlayerId
+              ? 'is-self'
+              : author?.team === 'red'
+                ? 'is-red'
+                : author?.team === 'blue'
+                  ? 'is-blue'
+                  : 'is-spectator';
+
             return (
               <article className="demo-chat-window__message" key={message.id}>
                 {showAuthor && (
                   <div>
-                    <strong className={message.authorId === currentPlayerId ? 'is-self' : ''}>
-                      {memberName(message.authorId)}
-                    </strong>
+                    <span className="demo-chat-window__author">
+                      <strong className={authorClass}>{memberName(message.authorId)}</strong>
+                      {message.authorId !== currentPlayerId && (
+                        <button
+                          className="demo-chat-window__mute"
+                          type="button"
+                          aria-label={`Заглушить ${memberName(message.authorId)} до конца сессии`}
+                          onClick={() => onMute(message.authorId)}
+                        >
+                          <MuteIcon />
+                        </button>
+                      )}
+                    </span>
                     <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
                   </div>
                 )}
@@ -317,7 +347,7 @@ export function ChatWindow({ messages, members, currentPlayerId, onSend, onClose
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Сообщение…"
-            maxLength={300}
+            maxLength={CHAT_MESSAGE_MAX_LENGTH}
             autoComplete="off"
             aria-label="Сообщение в чат"
             enterKeyHint="send"

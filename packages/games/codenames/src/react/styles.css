@@ -24,13 +24,15 @@
   font: inherit;
 }
 
-.cn-arena button {
+.cn-arena button,
+.cn-arena .cn-card {
   -webkit-tap-highlight-color: transparent;
 }
 
 .cn-arena button:focus-visible,
 .cn-arena input:focus-visible,
-.cn-arena select:focus-visible {
+.cn-arena select:focus-visible,
+.cn-card:focus-visible {
   outline: 2px solid var(--cn-accent);
   outline-offset: 2px;
 }
@@ -490,7 +492,7 @@
   color: var(--cn-closed-text);
   cursor: pointer;
   font-family: 'Rubik', 'Golos Text', system-ui, sans-serif;
-  font-size: 34px;
+  font-size: 30px;
   font-weight: 900;
   letter-spacing: -0.01em;
   line-height: 1.02;
@@ -500,20 +502,19 @@
   user-select: none;
 }
 
-.cn-card:not(:disabled):hover {
+.cn-card:not(.is-disabled):hover {
   transform: translateY(-2px);
   filter: brightness(1.055);
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18), 0 12px 24px rgba(0, 0, 0, 0.2);
 }
 
-.cn-card:not(:disabled):active {
+.cn-card:not(.is-disabled):active {
   transform: translateY(0) scale(0.985);
   filter: brightness(0.98);
 }
 
-.cn-card:disabled {
+.cn-card.is-disabled {
   cursor: default;
-  opacity: 1;
 }
 
 .cn-card__word {

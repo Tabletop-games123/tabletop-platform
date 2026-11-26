@@ -427,24 +427,32 @@ export function CodenamesArena({
                 const isSelected = selectedCardId === card.id && canSelect;
                 const hasPings = pings.length > 0 && !card.revealed && viewer.team !== null;
                 const cardLabel = visibleKind ? `${card.word}, ${KIND_LABELS[visibleKind]}` : card.word;
+                const isInteractive = canSelect && !card.revealed && view.phase !== 'finished';
                 const classes = [
                   'cn-card',
                   `cn-card--${visibleKind ?? 'closed'}`,
                   card.revealed ? 'is-revealed' : '',
                   hasPings ? `has-pings cn-card--ping-${viewer.team}` : '',
                   isSelected ? 'is-selected' : '',
+                  !isInteractive ? 'is-disabled' : '',
                 ].filter(Boolean).join(' ');
 
                 return (
-                  <button
+                  <div
                     className={classes}
-                    type="button"
                     role="gridcell"
                     key={card.id}
                     aria-label={cardLabel}
                     aria-pressed={isSelected}
-                    disabled={!canSelect || card.revealed || view.phase === 'finished'}
+                    aria-disabled={!isInteractive || undefined}
+                    tabIndex={isInteractive ? 0 : undefined}
                     onClick={() => handleCardClick(card.id)}
+                    onKeyDown={(event) => {
+                      if (isInteractive && (event.key === 'Enter' || event.key === ' ')) {
+                        event.preventDefault();
+                        handleCardClick(card.id);
+                      }
+                    }}
                   >
                     <span className="cn-card__word">{card.word}</span>
                     {card.revealed && (
@@ -457,7 +465,7 @@ export function CodenamesArena({
                         ))}
                       </span>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>

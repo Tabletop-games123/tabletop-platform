@@ -298,7 +298,7 @@ export function CodenamesArena({
       return;
     }
 
-    setSelectedCardId(cardId);
+    setSelectedCardId((current) => (current === cardId ? null : cardId));
     onAction({ type: 'toggle_ping', cardId });
   };
 
@@ -385,11 +385,13 @@ export function CodenamesArena({
                   : null;
                 const pings = Object.entries(view.pings).filter(([, cardId]) => cardId === card.id);
                 const isSelected = selectedCardId === card.id && canSelect;
+                const hasPings = pings.length > 0 && !card.revealed && viewer.team !== null;
                 const cardLabel = visibleKind ? `${card.word}, ${KIND_LABELS[visibleKind]}` : card.word;
                 const classes = [
                   'cn-card',
                   `cn-card--${visibleKind ?? 'closed'}`,
                   card.revealed ? 'is-revealed' : '',
+                  hasPings ? `has-pings cn-card--ping-${viewer.team}` : '',
                   isSelected ? 'is-selected' : '',
                 ].filter(Boolean).join(' ');
 

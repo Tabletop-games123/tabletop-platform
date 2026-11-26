@@ -409,6 +409,13 @@
 
 .cn-table-status > time.is-urgent {
   color: var(--cn-red-text);
+  animation: cn-timer-urgent 1s ease-in-out infinite;
+}
+
+@keyframes cn-timer-urgent {
+  50% {
+    opacity: 0.4;
+  }
 }
 
 .cn-board-viewport {
@@ -516,11 +523,32 @@
 
 .cn-card.is-revealed {
   box-shadow: inset 0 0 0 2px rgba(35, 34, 32, 0.12), 0 2px 0 rgba(0, 0, 0, 0.12);
+  animation: cn-reveal 220ms ease-out;
+}
+
+.cn-card--ping-red {
+  box-shadow: 0 0 0 3px rgba(207, 136, 128, 0.8), 0 3px 0 rgba(0, 0, 0, 0.16), 0 8px 18px rgba(0, 0, 0, 0.1);
+}
+
+.cn-card--ping-blue {
+  box-shadow: 0 0 0 3px rgba(131, 171, 198, 0.8), 0 3px 0 rgba(0, 0, 0, 0.16), 0 8px 18px rgba(0, 0, 0, 0.1);
 }
 
 .cn-card.is-selected {
   transform: translateY(-3px);
   box-shadow: 0 0 0 4px var(--cn-text-primary), 0 6px 0 rgba(0, 0, 0, 0.2);
+}
+
+@keyframes cn-reveal {
+  0% {
+    transform: scale(0.94);
+    filter: brightness(1.28);
+  }
+
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
 }
 
 .cn-card__pings {
@@ -910,5 +938,10 @@
   .cn-primary-button,
   .cn-secondary-button {
     transition: none;
+  }
+
+  .cn-card,
+  .cn-table-status > time {
+    animation: none;
   }
 }

@@ -1,3 +1,4 @@
+import './react/fonts.css';
 import './react/standalone.css';
 import './react/styles.css';
 

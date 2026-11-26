@@ -498,7 +498,6 @@ export function CodenamesArena({
                 aria-label={labels.cluePlaceholder}
                 aria-invalid={clueInputError || undefined}
                 aria-describedby={clueInputError ? clueHintId : undefined}
-                title={labels.clueFormatHint}
                 className={clueInputError ? 'is-invalid' : undefined}
               />
               <button className="cn-primary-button" type="submit" disabled={!clueText.trim()}>{labels.submitClue}</button>

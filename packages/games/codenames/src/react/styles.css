@@ -57,6 +57,7 @@
   border-radius: 10px;
   background: var(--cn-bg-surface);
   transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+  user-select: none;
 }
 
 .cn-team-panel--red {
@@ -368,6 +369,7 @@
   gap: 12px;
   min-width: 0;
   padding: 0 2px;
+  user-select: none;
 }
 
 .cn-phase {

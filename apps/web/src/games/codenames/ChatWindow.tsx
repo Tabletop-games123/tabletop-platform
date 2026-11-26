@@ -28,12 +28,24 @@ interface DragState {
   layout: ChatLayout;
 }
 
+type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
+
+interface ResizeState extends DragState {
+  corner: ResizeCorner;
+}
+
 const STORAGE_KEY = 'codenames-chat-layout-v1';
 const MIN_WIDTH = 260;
 const MAX_WIDTH = 520;
 const MIN_HEIGHT = 220;
 const MAX_HEIGHT = 560;
 const VIEWPORT_GAP = 8;
+const RESIZE_LABELS: Record<ResizeCorner, string> = {
+  nw: 'верхний левый',
+  ne: 'верхний правый',
+  sw: 'нижний левый',
+  se: 'нижний правый',
+};
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
@@ -51,6 +63,24 @@ function constrainLayout(layout: ChatLayout): ChatLayout {
     x: clamp(layout.x, VIEWPORT_GAP, window.innerWidth - width - VIEWPORT_GAP),
     y: clamp(layout.y, VIEWPORT_GAP, window.innerHeight - height - VIEWPORT_GAP),
   };
+}
+
+function resizeFromCorner(layout: ChatLayout, corner: ResizeCorner, deltaX: number, deltaY: number): ChatLayout {
+  const fromWest = corner === 'nw' || corner === 'sw';
+  const fromNorth = corner === 'nw' || corner === 'ne';
+  const right = layout.x + layout.width;
+  const bottom = layout.y + layout.height;
+  const maxWidth = Math.min(MAX_WIDTH, window.innerWidth - VIEWPORT_GAP * 2);
+  const maxHeight = Math.min(MAX_HEIGHT, window.innerHeight - VIEWPORT_GAP * 2);
+  const width = clamp(layout.width + (fromWest ? -deltaX : deltaX), MIN_WIDTH, maxWidth);
+  const height = clamp(layout.height + (fromNorth ? -deltaY : deltaY), MIN_HEIGHT, maxHeight);
+
+  return constrainLayout({
+    width,
+    height,
+    x: fromWest ? right - width : layout.x,
+    y: fromNorth ? bottom - height : layout.y,
+  });
 }
 
 function createDefaultLayout(): ChatLayout {
@@ -93,7 +123,7 @@ export function ChatWindow({ messages, members, currentPlayerId, onSend, onClose
   const layoutRef = useRef(layout);
   const scrollRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
-  const resizeRef = useRef<DragState | null>(null);
+  const resizeRef = useRef<ResizeState | null>(null);
   layoutRef.current = layout;
 
   const memberName = (id: string) => members.find((member) => member.id === id)?.name ?? id;
@@ -194,6 +224,7 @@ export function ChatWindow({ messages, members, currentPlayerId, onSend, onClose
       pointerX: event.clientX,
       pointerY: event.clientY,
       layout: layoutRef.current,
+      corner: event.currentTarget.dataset.corner as ResizeCorner,
     };
   };
 
@@ -203,11 +234,12 @@ export function ChatWindow({ messages, members, currentPlayerId, onSend, onClose
       return;
     }
 
-    setLayout(constrainLayout({
-      ...resize.layout,
-      width: resize.layout.width + event.clientX - resize.pointerX,
-      height: resize.layout.height + event.clientY - resize.pointerY,
-    }));
+    setLayout(resizeFromCorner(
+      resize.layout,
+      resize.corner,
+      event.clientX - resize.pointerX,
+      event.clientY - resize.pointerY,
+    ));
   };
 
   const handleResizeEnd = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -228,11 +260,8 @@ export function ChatWindow({ messages, members, currentPlayerId, onSend, onClose
     }
 
     event.preventDefault();
-    setLayout((current) => constrainLayout({
-      ...current,
-      width: current.width + delta[0],
-      height: current.height + delta[1],
-    }));
+    const corner = event.currentTarget.dataset.corner as ResizeCorner;
+    setLayout((current) => resizeFromCorner(current, corner, delta[0], delta[1]));
   };
 
   return (
@@ -295,18 +324,20 @@ export function ChatWindow({ messages, members, currentPlayerId, onSend, onClose
           />
           <button type="submit" disabled={!draft.trim()} aria-label="Отправить сообщение">→</button>
         </form>
-        {!mobile && (
+        {!mobile && (['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
           <button
-            className="demo-chat-window__resize"
+            className={`demo-chat-window__resize demo-chat-window__resize--${corner}`}
             type="button"
-            aria-label="Изменить размер чата"
+            data-corner={corner}
+            key={corner}
+            aria-label={`Изменить размер чата за ${RESIZE_LABELS[corner]} угол`}
             onPointerDown={handleResizeStart}
             onPointerMove={handleResizeMove}
             onPointerUp={handleResizeEnd}
             onPointerCancel={handleResizeEnd}
             onKeyDown={handleResizeKeyDown}
           />
-        )}
+        ))}
       </section>
     </>
   );

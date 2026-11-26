@@ -263,6 +263,8 @@
 }
 
 .demo-chat-window__header button {
+  position: relative;
+  z-index: 3;
   width: 30px;
   height: 30px;
   border: 0;
@@ -354,6 +356,8 @@
 }
 
 .demo-chat-window__form button {
+  position: relative;
+  z-index: 3;
   width: 34px;
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
@@ -369,31 +373,75 @@
 
 .demo-chat-window__resize {
   position: absolute;
-  right: 1px;
-  bottom: 1px;
+  z-index: 2;
   width: 20px;
   height: 20px;
   padding: 0;
   border: 0;
   background: transparent;
-  cursor: nwse-resize;
   touch-action: none;
 }
 
 .demo-chat-window__resize::before {
   position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid var(--text-muted);
-  border-bottom: 2px solid var(--text-muted);
+  width: 7px;
+  height: 7px;
+  border-color: var(--text-muted);
+  border-style: solid;
   content: '';
 }
 
+.demo-chat-window__resize--nw {
+  top: 1px;
+  left: 1px;
+  cursor: nwse-resize;
+}
+
+.demo-chat-window__resize--nw::before {
+  top: 4px;
+  left: 4px;
+  border-width: 2px 0 0 2px;
+}
+
+.demo-chat-window__resize--ne {
+  top: 1px;
+  right: 1px;
+  cursor: nesw-resize;
+}
+
+.demo-chat-window__resize--ne::before {
+  top: 4px;
+  right: 4px;
+  border-width: 2px 2px 0 0;
+}
+
+.demo-chat-window__resize--sw {
+  bottom: 1px;
+  left: 1px;
+  cursor: nesw-resize;
+}
+
+.demo-chat-window__resize--sw::before {
+  bottom: 4px;
+  left: 4px;
+  border-width: 0 0 2px 2px;
+}
+
+.demo-chat-window__resize--se {
+  right: 1px;
+  bottom: 1px;
+  cursor: nwse-resize;
+}
+
+.demo-chat-window__resize--se::before {
+  right: 4px;
+  bottom: 4px;
+  border-width: 0 2px 2px 0;
+}
+
 .demo-chat-window__resize:focus-visible {
-  outline: 2px solid var(--accent-brand);
-  outline-offset: -2px;
+  outline: 1px solid var(--accent-brand);
+  outline-offset: -1px;
 }
 
 .demo-chat-mobile-backdrop {
@@ -404,7 +452,7 @@
 }
 
 .demo-chat-window.is-mobile {
-  width: min(88vw, 360px);
+  width: min(78vw, 320px);
   height: 100dvh;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);

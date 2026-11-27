@@ -117,6 +117,21 @@ export interface PingMark {
   team: Team;
 }
 
+export interface CardPingEvent {
+  id: string;
+  cardId: string;
+  playerId: string;
+  team: Team;
+  isOpponent: boolean;
+  createdAt: number;
+}
+
+export interface ConsensusState {
+  cardId: string;
+  startedAt: number;
+  endsAt: number;
+}
+
 export type JournalEntryCode =
   | 'GAME_CREATED'
   | 'WORDS_RESHUFFLED'
@@ -155,6 +170,9 @@ export interface CodenamesState {
   timerConfig: TimerConfig;
   timer: CodenamesTimer;
   pings: Record<string, PingMark>;
+  pendingConsensus: ConsensusState | null;
+  opponentPingReadyAt: Record<string, number>;
+  recentPingEvents: CardPingEvent[];
   turnLog: ClueDTO[];
   unattachedBonusPicks: PickedWordDTO[];
   disputes: CodenamesDispute[];
@@ -166,6 +184,7 @@ export interface CodenamesState {
     dispute: number;
     journal: number;
     cue: number;
+    ping: number;
   };
   lastCue: CodenamesCue | null;
 }
@@ -188,6 +207,9 @@ export interface CodenamesView {
   timer: CodenamesTimer;
   remaining: Record<Team, number>;
   pings: Record<string, string>;
+  pendingConsensus: ConsensusState | null;
+  recentPingEvents: CardPingEvent[];
+  viewerOpponentPingReadyAt: number;
   turnLog: ClueDTO[];
   unattachedBonusPicks: PickedWordDTO[];
   disputes: CodenamesDispute[];
@@ -204,6 +226,7 @@ export type CodenamesAction =
   | { type: 'captain_edit_clue'; clueId: string; word: string; count: ClueCount }
   | { type: 'host_edit_clue'; clueId: string; word: string; count: ClueCount }
   | { type: 'toggle_ping'; cardId: string }
+  | { type: 'ping_card'; cardId: string }
   | { type: 'reveal_card'; cardId: string }
   | { type: 'end_turn' }
   | { type: 'toggle_no_random_guess' }
@@ -233,6 +256,7 @@ export interface ReshuffleWordsOptions {
 export interface StepContext {
   now: number;
   graceMs?: number;
+  activeOperativeIds?: readonly string[];
 }
 
 export type CodenamesErrorCode =
@@ -264,4 +288,5 @@ export type CodenamesErrorCode =
   | 'ERR_BONUS_NOT_SELECTED'
   | 'ERR_TIMER_DISABLED'
   | 'ERR_CARD_NOT_FOUND'
-  | 'ERR_CARD_REVEALED';
+  | 'ERR_CARD_REVEALED'
+  | 'ERR_PING_COOLDOWN';

@@ -309,3 +309,60 @@ test('hyphenateText preserves raw, handles Russian & English, and inserts soft h
   const stress = hyphenateText('замОк');
   assert.equal(stress.raw, 'замОк');
 });
+
+test('5s consensus reveal requires all active operatives and cancels if one changes or removes pick', () => {
+  const redOp2 = { playerId: 'ro2', role: 'operative', team: 'red', isHost: false };
+  const ctx = (now) => ({ now, activeOperativeIds: ['ro', 'ro2'] });
+
+  let state = createGame({ words: DEFAULT_WORDS, seed: 11, now: 0, startingTeam: 'red' });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'лес', count: 1 }, ctx(1000));
+  const redCard = state.cards.find((c) => c.role === 'red');
+
+  state = applyAction(state, redOp, { type: 'toggle_ping', cardId: redCard.id }, ctx(2000));
+  assert.equal(state.pendingConsensus, null);
+
+  state = applyAction(state, redOp2, { type: 'toggle_ping', cardId: redCard.id }, ctx(3000));
+  assert.ok(state.pendingConsensus);
+  assert.equal(state.pendingConsensus.cardId, redCard.id);
+  assert.equal(state.pendingConsensus.endsAt, 8000);
+
+  // If one operative unpicks before 5s, consensus cancels
+  state = applyAction(state, redOp, { type: 'toggle_ping', cardId: redCard.id }, ctx(5000));
+  assert.equal(state.pendingConsensus, null);
+  state = expireTurn(state, ctx(9000));
+  assert.equal(state.cards.find((c) => c.id === redCard.id).revealed, false);
+
+  // Re-pick by first operative -> starts 5s countdown, auto-reveals after 5s
+  state = applyAction(state, redOp, { type: 'toggle_ping', cardId: redCard.id }, ctx(10_000));
+  assert.equal(state.pendingConsensus.endsAt, 15_000);
+  state = expireTurn(state, ctx(15_000));
+  assert.equal(state.cards.find((c) => c.id === redCard.id).revealed, true);
+  assert.equal(state.pendingConsensus, null);
+});
+
+test('opponent operative can ping closed cards with 15s cooldown while opponent captain cannot', () => {
+  let state = createGame({ words: DEFAULT_WORDS, seed: 12, now: 0, startingTeam: 'red' });
+  const target = state.cards[0];
+
+  assert.throws(
+    () => applyAction(state, blueCap, { type: 'ping_card', cardId: target.id }, { now: 1000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_INVALID_ACTION',
+  );
+
+  state = applyAction(state, blueOp, { type: 'ping_card', cardId: target.id }, { now: 1000 });
+  assert.equal(state.recentPingEvents.length, 1);
+  assert.equal(state.recentPingEvents[0].isOpponent, true);
+  assert.equal(state.recentPingEvents[0].team, 'blue');
+
+  const blueView = projectState(state, blueOp);
+  assert.equal(blueView.viewerOpponentPingReadyAt, 16_000);
+
+  assert.throws(
+    () => applyAction(state, blueOp, { type: 'ping_card', cardId: target.id }, { now: 5000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_PING_COOLDOWN',
+  );
+
+  state = applyAction(state, blueOp, { type: 'ping_card', cardId: target.id }, { now: 16_000 });
+  assert.equal(state.recentPingEvents.length, 1);
+  assert.equal(state.recentPingEvents[0].createdAt, 16_000);
+});

@@ -2,16 +2,20 @@ import { hyphenateText, sanitizeWord } from '../mocks/hyphenate.mock';
 import {
   CARD_LAYOUT,
   CLUE_EDIT_GRACE_MS,
+  CONSENSUS_REVEAL_MS,
   DEFAULT_TIMER_CONFIG,
   DISPUTE_TIMEOUT_MS,
   MAX_BOARD_WORD_LENGTH,
   MAX_CLUE_LENGTH,
+  OPPONENT_PING_COOLDOWN_MS,
   OTHER_TEAM,
+  RECENT_PING_TTL_MS,
   TIMER_GRACE_MS,
 } from './constants';
 import { mulberry32, shuffled } from './prng';
 import type {
   CardKind,
+  CardPingEvent,
   ClueCount,
   ClueDTO,
   CodenamesAction,
@@ -320,6 +324,7 @@ function syncPauseState(state: CodenamesState, now: number): CodenamesState {
     timer: nextTimer,
     clue: nextClue,
     turnLog: nextTurnLog,
+    pendingConsensus: shouldPause ? null : state.pendingConsensus,
   };
 }
 
@@ -368,13 +373,16 @@ export function createGame(options: CreateGameOptions): CodenamesState {
     timerConfig,
     timer: makeInitialTimer(options.now, timerConfig),
     pings: {},
+    pendingConsensus: null,
+    opponentPingReadyAt: {},
+    recentPingEvents: [],
     turnLog: [],
     unattachedBonusPicks: [],
     disputes: [],
     pendingPenaltyBonusFor: null,
     selectedBonusCardId: null,
     journal: [],
-    nextIds: { clue: 1, dispute: 1, journal: 1, cue: 1 },
+    nextIds: { clue: 1, dispute: 1, journal: 1, cue: 1, ping: 1 },
     lastCue: null,
   };
 
@@ -402,6 +410,9 @@ export function reshuffleWords(state: CodenamesState, options: ReshuffleWordsOpt
     turn: 1,
     timer: makeInitialTimer(options.now, state.timerConfig),
     pings: {},
+    pendingConsensus: null,
+    opponentPingReadyAt: {},
+    recentPingEvents: [],
     turnLog: [],
     unattachedBonusPicks: [],
     disputes: [],
@@ -515,6 +526,7 @@ function transitionToNextCaptain(state: CodenamesState, atMs: number, nextTeam?:
     turn: state.turn + 1,
     timer: nextTimer,
     pings: {},
+    pendingConsensus: null,
     turnLog: closeCurrentClues(state.turnLog),
   };
 }
@@ -589,6 +601,7 @@ function finishGame(
       pendingPenaltyBonusFor: null,
       selectedBonusCardId: null,
       pings: {},
+      pendingConsensus: null,
       turnLog: closeCurrentClues(state.turnLog),
     },
     now,
@@ -821,7 +834,28 @@ function hostEditClue(
   );
 }
 
-function togglePing(state: CodenamesState, actor: CodenamesViewer, cardId: string): CodenamesState {
+function appendPingEvent(
+  state: CodenamesState,
+  event: Omit<CardPingEvent, 'id'>,
+): CodenamesState {
+  const pingId = state.nextIds.ping;
+  const fresh = state.recentPingEvents.filter(
+    (entry) => event.createdAt - entry.createdAt <= RECENT_PING_TTL_MS,
+  );
+  const nextEvent: CardPingEvent = { ...event, id: `ping-${pingId}` };
+  return {
+    ...state,
+    recentPingEvents: [...fresh.slice(-19), nextEvent],
+    nextIds: { ...state.nextIds, ping: pingId + 1 },
+  };
+}
+
+function togglePing(
+  state: CodenamesState,
+  actor: CodenamesViewer,
+  cardId: string,
+  context: StepContext,
+): CodenamesState {
   assertRole(state, actor, 'operative');
 
   if (state.phase !== 'guess') {
@@ -838,36 +872,105 @@ function togglePing(state: CodenamesState, actor: CodenamesViewer, cardId: strin
 
   const pings = { ...state.pings };
   const existing = pings[actor.playerId];
+  let addedMark = false;
   if (existing?.cardId === cardId) {
     delete pings[actor.playerId];
   } else if (actor.team) {
     pings[actor.playerId] = { cardId, team: actor.team };
+    addedMark = true;
   }
 
-  return { ...state, pings };
+  const voters = context.activeOperativeIds && context.activeOperativeIds.length > 0
+    ? context.activeOperativeIds
+    : [actor.playerId];
+
+  const firstChoice = pings[voters[0] ?? actor.playerId]?.cardId;
+  const hasConsensus = Boolean(
+    firstChoice
+    && voters.every((id) => pings[id]?.cardId === firstChoice && pings[id]?.team === state.activeTeam),
+  );
+
+  const nextConsensus = hasConsensus && firstChoice
+    ? (state.pendingConsensus?.cardId === firstChoice
+      ? state.pendingConsensus
+      : {
+          cardId: firstChoice,
+          startedAt: context.now,
+          endsAt: context.now + CONSENSUS_REVEAL_MS,
+        })
+    : null;
+
+  let nextState: CodenamesState = {
+    ...state,
+    pings,
+    pendingConsensus: nextConsensus,
+  };
+
+  if (addedMark && actor.team) {
+    nextState = appendPingEvent(nextState, {
+      cardId,
+      playerId: actor.playerId,
+      team: actor.team,
+      isOpponent: false,
+      createdAt: context.now,
+    });
+  }
+
+  return nextState;
 }
 
-function revealCard(
+function pingCard(
   state: CodenamesState,
   actor: CodenamesViewer,
   cardId: string,
   context: StepContext,
 ): CodenamesState {
-  if (
-    state.phase === 'clue'
-    && state.timer.stage === 'guessers_waiting_clue'
-    && actor.role === 'operative'
-    && actor.team === state.activeTeam
-  ) {
-    throw new CodenamesRuleError('ERR_WAITING_CLUE_OVERTIME');
+  if (state.phase === 'finished') {
+    throw new CodenamesRuleError('ERR_GAME_FINISHED');
   }
-
-  assertRole(state, actor, 'operative');
-
-  if (state.phase !== 'guess') {
+  if (actor.role !== 'operative' || !actor.team) {
     throw new CodenamesRuleError('ERR_INVALID_ACTION');
   }
+  if (actor.team === state.activeTeam) {
+    return togglePing(state, actor, cardId, context);
+  }
 
+  const card = state.cards.find((candidate) => candidate.id === cardId);
+  if (!card) {
+    throw new CodenamesRuleError('ERR_CARD_NOT_FOUND');
+  }
+  if (card.revealed) {
+    throw new CodenamesRuleError('ERR_CARD_REVEALED');
+  }
+
+  const readyAt = state.opponentPingReadyAt[actor.playerId] ?? 0;
+  if (readyAt > context.now) {
+    throw new CodenamesRuleError('ERR_PING_COOLDOWN');
+  }
+
+  return appendPingEvent(
+    {
+      ...state,
+      opponentPingReadyAt: {
+        ...state.opponentPingReadyAt,
+        [actor.playerId]: context.now + OPPONENT_PING_COOLDOWN_MS,
+      },
+    },
+    {
+      cardId,
+      playerId: actor.playerId,
+      team: actor.team,
+      isOpponent: true,
+      createdAt: context.now,
+    },
+  );
+}
+
+function revealCardById(
+  state: CodenamesState,
+  cardId: string,
+  context: StepContext,
+): CodenamesState {
   const cardIndex = state.cards.findIndex((candidate) => candidate.id === cardId);
   const card = state.cards[cardIndex];
   if (!card) {
@@ -877,7 +980,7 @@ function revealCard(
     throw new CodenamesRuleError('ERR_CARD_REVEALED');
   }
 
-  let nextState = expireActiveGrace(state, context.now);
+  let nextState = expireActiveGrace({ ...state, pendingConsensus: null }, context.now);
 
   const cards = nextState.cards.map((candidate, index) =>
     index === cardIndex
@@ -945,9 +1048,34 @@ function revealCard(
       revealedThisTurn: nextState.revealedThisTurn + 1,
       timer: nextTimer,
       pings: {},
+      pendingConsensus: null,
     },
     'card_own',
   );
+}
+
+function revealCard(
+  state: CodenamesState,
+  actor: CodenamesViewer,
+  cardId: string,
+  context: StepContext,
+): CodenamesState {
+  if (
+    state.phase === 'clue'
+    && state.timer.stage === 'guessers_waiting_clue'
+    && actor.role === 'operative'
+    && actor.team === state.activeTeam
+  ) {
+    throw new CodenamesRuleError('ERR_WAITING_CLUE_OVERTIME');
+  }
+
+  assertRole(state, actor, 'operative');
+
+  if (state.phase !== 'guess') {
+    throw new CodenamesRuleError('ERR_INVALID_ACTION');
+  }
+
+  return revealCardById(state, cardId, context);
 }
 
 function endTurn(state: CodenamesState, actor: CodenamesViewer, context: StepContext): CodenamesState {
@@ -1001,7 +1129,7 @@ function toggleTimerPause(state: CodenamesState, actor: CodenamesViewer, context
   );
 
   return appendJournal(
-    synced,
+    { ...synced, pendingConsensus: null },
     context.now,
     nextManualPaused ? 'TIMER_PAUSED' : 'TIMER_RESUMED',
   );
@@ -1329,8 +1457,35 @@ export function expireTurn(state: CodenamesState, context: StepContext): Codenam
   const graceMs = context.graceMs ?? TIMER_GRACE_MS;
   let nextState = expirePendingDisputes(state, context.now, graceMs);
 
+  const freshPings = nextState.recentPingEvents.filter(
+    (event) => context.now - event.createdAt <= RECENT_PING_TTL_MS,
+  );
+  if (freshPings.length !== nextState.recentPingEvents.length) {
+    nextState = { ...nextState, recentPingEvents: freshPings };
+  }
+
   if (isTimerPaused(nextState.timer, nextState.phase)) {
-    return nextState;
+    return nextState.pendingConsensus ? { ...nextState, pendingConsensus: null } : nextState;
+  }
+
+  if (
+    nextState.phase === 'guess'
+    && nextState.pendingConsensus
+    && context.now >= nextState.pendingConsensus.endsAt
+    && (
+      !nextState.timer.enabled
+      || nextState.timer.stage === 'off'
+      || nextState.pendingConsensus.endsAt <= nextState.timer.endsAt + graceMs
+    )
+  ) {
+    nextState = revealCardById(
+      nextState,
+      nextState.pendingConsensus.cardId,
+      { ...context, now: nextState.pendingConsensus.endsAt },
+    );
+    if (isTimerPaused(nextState.timer, nextState.phase)) {
+      return nextState;
+    }
   }
 
   while (
@@ -1386,7 +1541,9 @@ export function applyAction(
     case 'host_edit_clue':
       return hostEditClue(current, actor, action.clueId, action.word, action.count, context);
     case 'toggle_ping':
-      return togglePing(current, actor, action.cardId);
+      return togglePing(current, actor, action.cardId, context);
+    case 'ping_card':
+      return pingCard(current, actor, action.cardId, context);
     case 'reveal_card':
       return revealCard(current, actor, action.cardId, context);
     case 'end_turn':

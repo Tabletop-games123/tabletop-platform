@@ -11,6 +11,9 @@ export const MAX_CLUE_LENGTH = 28;
 export const MAX_BOARD_WORD_LENGTH = 40;
 export const CLUE_EDIT_GRACE_MS = 10_000;
 export const DISPUTE_TIMEOUT_MS = 30_000;
+export const CONSENSUS_REVEAL_MS = 5_000;
+export const OPPONENT_PING_COOLDOWN_MS = 15_000;
+export const RECENT_PING_TTL_MS = 3_000;
 export const TIMER_GRACE_MS = 400;
 
 export const DEFAULT_TIMER_CONFIG: TimerConfig = {

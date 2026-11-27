@@ -8,6 +8,7 @@ const MIN_WORD_LENGTH = 6;
 const MIN_COMPOUND_WORD_LENGTH = 11;
 const MIN_EDGE_CHARS = 3;
 const WORD_PATTERN = /[а-яёА-ЯЁ]+|[a-zA-Z]+/g;
+const COMBINING_STRESS = /[\u0300\u0301]/;
 
 export function sanitizeWord(raw: string): string {
   return raw
@@ -39,6 +40,9 @@ function hyphenateWord(word: string, minWordLength: number): string {
 
 export function hyphenateText(raw: string): HyphenatedText {
   const clean = sanitizeWord(raw);
+  if (COMBINING_STRESS.test(clean)) {
+    return { raw: clean, formatted: clean };
+  }
   const minWordLength = /[\s-]/.test(clean) ? MIN_COMPOUND_WORD_LENGTH : MIN_WORD_LENGTH;
   return {
     raw: clean,

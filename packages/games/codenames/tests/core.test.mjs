@@ -1,0 +1,311 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  applyAction,
+  CodenamesRuleError,
+  createGame,
+  DEFAULT_WORDS,
+  expireTurn,
+  getEditGraceRemainingMs,
+  getRemainingTimerMs,
+  hyphenateText,
+  isClueDisputable,
+  isTimerPaused,
+  projectState,
+  reshuffleWords,
+} from '../dist/core.js';
+
+const redCap = { playerId: 'rc', role: 'captain', team: 'red', isHost: false };
+const redOp = { playerId: 'ro', role: 'operative', team: 'red', isHost: false };
+const blueCap = { playerId: 'bc', role: 'captain', team: 'blue', isHost: false };
+const blueOp = { playerId: 'bo', role: 'operative', team: 'blue', isHost: false };
+const spectator = { playerId: 'sp', role: 'spectator', team: null, isHost: false };
+const hostBlueOp = { playerId: 'bo', role: 'operative', team: 'blue', isHost: true };
+
+test('merged dictionary has >= 1400 unique HyphenatedText words including Ilya stress words', () => {
+  assert.ok(DEFAULT_WORDS.length >= 1400, `Expected >= 1400 words, got ${DEFAULT_WORDS.length}`);
+  const keys = new Set();
+  for (const item of DEFAULT_WORDS) {
+    assert.ok(item.raw.length >= 1 && item.raw.length <= 40, `Word out of bounds: ${item.raw}`);
+    const k = item.raw.normalize('NFKC').trim().toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
+    assert.ok(!keys.has(k), `Duplicate word: ${item.raw}`);
+    keys.add(k);
+  }
+  const rawSet = new Set(DEFAULT_WORDS.map((w) => w.raw));
+  assert.ok(rawSet.has('Достопримечательность'));
+  assert.ok(rawSet.has('PlayStation 5'));
+});
+
+test('layout is 10 / 9 / 5 / 1, deterministic by seed, noRandomGuess ON by default', () => {
+  const g1 = createGame({ words: DEFAULT_WORDS, seed: 42, now: 1000, startingTeam: 'red' });
+  const g2 = createGame({ words: DEFAULT_WORDS, seed: 42, now: 1000, startingTeam: 'red' });
+  assert.deepEqual(g1, g2);
+
+  const counts = { red: 0, blue: 0, neutral: 0, assassin: 0 };
+  for (const card of g1.cards) counts[card.role] += 1;
+  assert.deepEqual(counts, { red: 10, blue: 9, neutral: 5, assassin: 1 });
+  assert.equal(g1.noRandomGuess, true);
+  assert.equal(getRemainingTimerMs(g1.timer, 1000), 120_000);
+});
+
+test('projections hide secret roles, non-team pings, pending disputes, and block actions during 30s dispute window', () => {
+  let state = createGame({ words: DEFAULT_WORDS, seed: 7, now: 1000, startingTeam: 'red' });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'проба', count: 2 }, { now: 2000 });
+  const unrevealedCard = state.cards.find((c) => !c.revealed);
+  state = applyAction(state, redOp, { type: 'toggle_ping', cardId: unrevealedCard.id }, { now: 3000 });
+  state = applyAction(
+    state,
+    blueOp,
+    { type: 'file_dispute', clueId: 'clue-1', reason: 'Секретная причина спора', filedByLabel: 'Синий' },
+    { now: 4000 },
+  );
+
+  const opView = projectState(state, redOp);
+  const specView = projectState(state, spectator);
+  const hostView = projectState(state, hostBlueOp);
+  const capView = projectState(state, redCap);
+
+  assert.ok(opView.cards.every((c) => c.role === undefined));
+  assert.ok(specView.cards.every((c) => c.role === undefined));
+  assert.ok(capView.cards.every((c) => c.role !== undefined));
+  assert.deepEqual(opView.pings, { ro: unrevealedCard.id });
+  assert.deepEqual(specView.pings, {});
+  assert.deepEqual(hostView.pings, {});
+
+  assert.equal(opView.disputes.length, 0);
+  assert.equal(opView.activeDispute, null);
+  assert.equal(hostView.disputes.length, 1);
+  assert.equal(hostView.activeDispute.id, 1);
+  assert.ok(!JSON.stringify(opView).includes('Секретная причина спора'));
+  assert.ok(!JSON.stringify(specView).includes('Секретная причина спора'));
+
+  assert.throws(
+    () => applyAction(state, redOp, { type: 'reveal_card', cardId: unrevealedCard.id }, { now: 5000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_DISPUTE_PENDING',
+  );
+  assert.throws(
+    () => applyAction(state, redOp, { type: 'end_turn' }, { now: 5000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_DISPUTE_PENDING',
+  );
+  assert.throws(
+    () => applyAction(state, redCap, { type: 'captain_edit_clue', clueId: 'clue-1', word: 'правка', count: 2 }, { now: 5000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_DISPUTE_PENDING',
+  );
+
+  const afterTimeout = expireTurn(state, { now: 4000 + 30_500 });
+  assert.equal(afterTimeout.timer.pausedByDispute, false);
+  assert.equal(afterTimeout.disputes[0].status, 'rejected');
+  assert.equal(afterTimeout.journal[0].code, 'DISPUTE_AUTO_REJECTED');
+  assert.equal(projectState(afterTimeout, hostBlueOp).activeDispute, null);
+  assert.equal(getRemainingTimerMs(afterTimeout.timer, 34_500), 57_500);
+});
+
+test('clue validation: 1..28 chars, spam, digits, Casual vs Advanced hyphens, closed vs opened board words, 0..remaining', () => {
+  let state = createGame({ words: DEFAULT_WORDS, seed: 12, now: 0, mode: 'casual', startingTeam: 'red' });
+
+  const closedRed = state.cards.find((c) => c.role === 'red');
+  assert.throws(
+    () => applyAction(state, redCap, { type: 'submit_clue', word: closedRed.text.raw, count: 1 }, { now: 100 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_CLUE_MATCHES_BOARD',
+  );
+  assert.throws(
+    () => applyAction(state, redCap, { type: 'submit_clue', word: '69', count: 2 }, { now: 100 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_CLUE_HAS_DIGITS',
+  );
+  assert.throws(
+    () => applyAction(state, redCap, { type: 'submit_clue', word: 'два слова', count: 2 }, { now: 100 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_CLUE_FORMAT',
+  );
+  assert.throws(
+    () => applyAction(state, redCap, { type: 'submit_clue', word: 'ааааа', count: 2 }, { now: 100 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_CLUE_SPAM',
+  );
+  assert.throws(
+    () => applyAction(state, redCap, { type: 'submit_clue', word: 'абвгдежзиклмнопрстуфхцчшщъыьэ', count: 2 }, { now: 100 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_CLUE_TOO_LONG',
+  );
+  assert.throws(
+    () => applyAction(state, redCap, { type: 'submit_clue', word: 'тест', count: 11 }, { now: 100 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_CLUE_COUNT_RANGE',
+  );
+
+  // Casual allows hyphen, stress, 10, and 0
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'рыба-луна', count: 10 }, { now: 1000 });
+  assert.equal(state.clue.clue.raw, 'рыба-луна');
+  assert.equal(state.clue.count, 10);
+
+  state = applyAction(state, redOp, { type: 'reveal_card', cardId: closedRed.id }, { now: 2000 });
+  state = applyAction(state, redOp, { type: 'end_turn' }, { now: 3000 });
+  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'замОк', count: 0 }, { now: 4000 });
+  const neutral = state.cards.find((c) => c.role === 'neutral');
+  state = applyAction(state, blueOp, { type: 'reveal_card', cardId: neutral.id }, { now: 5000 });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: closedRed.text.raw.toLowerCase(), count: 1 }, { now: 6000 });
+  assert.equal(state.clue.clue.raw, closedRed.text.raw.toLowerCase());
+
+  const adv = createGame({ words: DEFAULT_WORDS, seed: 12, now: 0, mode: 'advanced', startingTeam: 'red' });
+  assert.throws(
+    () => applyAction(adv, redCap, { type: 'submit_clue', word: 'рыба-луна', count: 1 }, { now: 100 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_CLUE_HYPHEN_ADVANCED',
+  );
+});
+
+test('timers: 120s first captain -> overflow into guessers blocking reveals -> +15s uncapped -> 60s subsequent captain -> manual pause', () => {
+  let state = createGame({ words: DEFAULT_WORDS, seed: 15, now: 0, startingTeam: 'red' });
+  assert.equal(getRemainingTimerMs(state.timer, 0), 120_000);
+
+  state = expireTurn(state, { now: 120_500 });
+  assert.equal(state.phase, 'clue');
+  assert.equal(state.activeTeam, 'red');
+  assert.equal(state.timer.stage, 'guessers_waiting_clue');
+  assert.equal(getRemainingTimerMs(state.timer, 120_500), 59_500);
+
+  const redCard1 = state.cards.find((c) => c.role === 'red');
+  assert.throws(
+    () => applyAction(state, redOp, { type: 'reveal_card', cardId: redCard1.id }, { now: 121_000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_WAITING_CLUE_OVERTIME',
+  );
+
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'поздно', count: 2 }, { now: 145_000 });
+  assert.equal(state.phase, 'guess');
+  assert.equal(state.timer.stage, 'guessers');
+  assert.equal(getRemainingTimerMs(state.timer, 145_000), 35_000);
+
+  state = applyAction(state, redOp, { type: 'reveal_card', cardId: redCard1.id }, { now: 145_000 });
+  assert.equal(getRemainingTimerMs(state.timer, 145_000), 50_000);
+
+  state = applyAction(state, hostBlueOp, { type: 'toggle_timer_pause' }, { now: 150_000 });
+  assert.equal(isTimerPaused(state.timer, state.phase), true);
+  assert.equal(getRemainingTimerMs(state.timer, 150_000), 45_000);
+  state = expireTurn(state, { now: 999_000 });
+  assert.equal(getRemainingTimerMs(state.timer, 999_000), 45_000);
+  state = applyAction(state, hostBlueOp, { type: 'toggle_timer_pause' }, { now: 200_000 });
+  assert.equal(getRemainingTimerMs(state.timer, 205_000), 40_000);
+
+  state = expireTurn(state, { now: 245_500 });
+  assert.equal(state.activeTeam, 'blue');
+  assert.equal(state.phase, 'clue');
+  assert.equal(state.timer.stage, 'captain');
+  assert.equal(getRemainingTimerMs(state.timer, 245_500), 59_500);
+});
+
+test('captain can edit clue ONCE within 10s before any reveal without resetting timer; Host can edit anytime', () => {
+  let state = createGame({ words: DEFAULT_WORDS, seed: 22, now: 0, startingTeam: 'red' });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'ачипятка', count: 2 }, { now: 10_000 });
+  assert.equal(getEditGraceRemainingMs(state.clue, 10_000), 10_000);
+  assert.equal(getRemainingTimerMs(state.timer, 14_000), 56_000);
+
+  assert.throws(
+    () => applyAction(state, redCap, { type: 'host_edit_clue', clueId: 'clue-1', word: 'тест', count: 1 }, { now: 14_000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_HOST_ONLY',
+  );
+
+  state = applyAction(state, redCap, { type: 'captain_edit_clue', clueId: 'clue-1', word: 'опечатка', count: 3 }, { now: 14_000 });
+  assert.equal(state.clue.clue.raw, 'опечатка');
+  assert.equal(state.clue.count, 3);
+  assert.equal(state.clue.captainEdited, true);
+  assert.equal(state.lastCue.kind, 'captain_clue_edited');
+  assert.equal(getRemainingTimerMs(state.timer, 14_000), 56_000);
+
+  assert.throws(
+    () => applyAction(state, redCap, { type: 'captain_edit_clue', clueId: 'clue-1', word: 'повтор', count: 1 }, { now: 15_000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_EDIT_ALREADY_USED',
+  );
+
+  const redCard = state.cards.find((c) => c.role === 'red');
+  state = applyAction(state, redOp, { type: 'reveal_card', cardId: redCard.id }, { now: 16_000 });
+  state = applyAction(state, hostBlueOp, { type: 'host_edit_clue', clueId: 'clue-1', word: 'хостправка', count: 3 }, { now: 40_000 });
+  assert.equal(state.clue.clue.raw, 'хостправка');
+  assert.equal(state.clue.editedByHost, true);
+  assert.equal(state.lastCue.kind, 'host_clue_edited');
+
+  state = applyAction(state, redOp, { type: 'end_turn' }, { now: 41_000 });
+  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'синий', count: 1 }, { now: 42_000 });
+  assert.throws(
+    () => applyAction(state, blueCap, { type: 'captain_edit_clue', clueId: 'clue-2', word: 'поздно', count: 1 }, { now: 53_000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_EDIT_WINDOW_EXPIRED',
+  );
+});
+
+test('dispute pauses timer, Host uphold skips turn & grants strictly own-color bonus word; statute of limitations expires after 2 clues', () => {
+  let state = createGame({ words: DEFAULT_WORDS, seed: 30, now: 0, startingTeam: 'red' });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'спорное', count: 2 }, { now: 5_000 });
+  assert.equal(isClueDisputable(state, 'clue-1'), true);
+
+  state = applyAction(state, blueOp, { type: 'file_dispute', clueId: 'clue-1', reason: 'однокоренное' }, { now: 15_000 });
+  assert.equal(state.timer.pausedByDispute, true);
+  assert.equal(getRemainingTimerMs(state.timer, 35_000), 50_000);
+
+  state = applyAction(state, hostBlueOp, { type: 'resolve_dispute', disputeId: 1, uphold: true }, { now: 35_000 });
+  assert.equal(state.timer.pausedByDispute, false);
+  assert.equal(state.activeTeam, 'blue');
+  assert.equal(state.phase, 'clue');
+  assert.equal(state.pendingPenaltyBonusFor, 'blue');
+
+  const neutral = state.cards.find((c) => c.role === 'neutral');
+  const redCard = state.cards.find((c) => c.role === 'red');
+  const assassin = state.cards.find((c) => c.role === 'assassin');
+  const blueCard = state.cards.find((c) => c.role === 'blue');
+
+  assert.throws(
+    () => applyAction(state, blueCap, { type: 'select_bonus_card', cardId: neutral.id }, { now: 36_000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_BONUS_WRONG_COLOR',
+  );
+  assert.throws(
+    () => applyAction(state, blueCap, { type: 'select_bonus_card', cardId: redCard.id }, { now: 36_000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_BONUS_WRONG_COLOR',
+  );
+  assert.throws(
+    () => applyAction(state, blueCap, { type: 'select_bonus_card', cardId: assassin.id }, { now: 36_000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_BONUS_WRONG_COLOR',
+  );
+
+  state = applyAction(state, blueCap, { type: 'select_bonus_card', cardId: blueCard.id }, { now: 36_000 });
+  state = applyAction(state, blueCap, { type: 'confirm_bonus_reveal' }, { now: 37_000 });
+  assert.equal(state.cards[Number(blueCard.id)].revealed, true);
+  assert.equal(state.cards[Number(blueCard.id)].isBonus, true);
+  assert.equal(state.unattachedBonusPicks.length, 1);
+
+  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'бонус', count: 1 }, { now: 38_000 });
+  assert.equal(state.unattachedBonusPicks.length, 0);
+  assert.equal(state.turnLog[1].bonusPicks.length, 1);
+  assert.equal(isClueDisputable(state, 'clue-2'), true);
+
+  state = applyAction(state, blueOp, { type: 'end_turn' }, { now: 39_000 });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'третий', count: 1 }, { now: 40_000 });
+  assert.equal(isClueDisputable(state, 'clue-2'), true);
+  state = applyAction(state, redOp, { type: 'end_turn' }, { now: 41_000 });
+  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'четвёртый', count: 1 }, { now: 42_000 });
+  assert.equal(isClueDisputable(state, 'clue-2'), false);
+});
+
+test('clean journal omits turn swaps, timeouts, and regular card reveals', () => {
+  let state = createGame({ words: DEFAULT_WORDS, seed: 9, now: 0, startingTeam: 'red' });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'вода', count: 1 }, { now: 1000 });
+  const redCard = state.cards.find((c) => c.role === 'red');
+  state = applyAction(state, redOp, { type: 'reveal_card', cardId: redCard.id }, { now: 2000 });
+  state = applyAction(state, redOp, { type: 'end_turn' }, { now: 3000 });
+  state = expireTurn(state, { now: 130_000 });
+
+  assert.deepEqual(state.journal.map((e) => e.code), ['GAME_CREATED']);
+
+  state = applyAction(state, blueCap, { type: 'toggle_no_random_guess' }, { now: 131_000 });
+  assert.equal(state.noRandomGuess, false);
+  const reshuffled = reshuffleWords(state, { words: DEFAULT_WORDS, seed: 10, now: 132_000 });
+  assert.equal(reshuffled.noRandomGuess, false);
+  assert.equal(reshuffled.journal[0].code, 'WORDS_RESHUFFLED');
+});
+
+test('hyphenateText preserves raw, handles Russian & English, and inserts soft hyphens cleanly', () => {
+  const ru = hyphenateText('Достопримечательность');
+  assert.equal(ru.raw, 'Достопримечательность');
+  assert.ok(ru.formatted.includes('\u00AD'));
+  assert.equal(ru.formatted.replaceAll('\u00AD', ''), ru.raw);
+
+  const compound = hyphenateText('Санкт-Петербург');
+  assert.equal(compound.raw, 'Санкт-Петербург');
+  assert.equal(compound.formatted.replaceAll('\u00AD', ''), 'Санкт-Петербург');
+
+  const stress = hyphenateText('замОк');
+  assert.equal(stress.raw, 'замОк');
+});

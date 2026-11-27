@@ -1,5 +1,14 @@
 import { hyphenateText, sanitizeWord } from '../mocks/hyphenate.mock';
-import { OTHER_TEAM } from './constants';
+import {
+  CARD_LAYOUT,
+  CLUE_EDIT_GRACE_MS,
+  DEFAULT_TIMER_CONFIG,
+  DISPUTE_TIMEOUT_MS,
+  MAX_BOARD_WORD_LENGTH,
+  MAX_CLUE_LENGTH,
+  OTHER_TEAM,
+  TIMER_GRACE_MS,
+} from './constants';
 import { mulberry32, shuffled } from './prng';
 import type {
   CardKind,
@@ -7,20 +16,23 @@ import type {
   ClueDTO,
   CodenamesAction,
   CodenamesCard,
+  CodenamesDispute,
   CodenamesErrorCode,
+  CodenamesJournalEntry,
   CodenamesState,
+  CodenamesTimer,
   CodenamesViewer,
   CreateGameOptions,
+  CueKind,
+  GameMode,
   HyphenatedText,
+  JournalEntryCode,
+  PickedWordDTO,
+  ReshuffleWordsOptions,
   StepContext,
   Team,
+  TimerConfig,
 } from './types';
-
-export const DEFAULT_CLUE_DURATION_MS = 90_000;
-export const DEFAULT_GUESS_DURATION_MS = 90_000;
-export const TIMER_GRACE_MS = 400;
-export const MAX_CLUE_LENGTH = 28;
-export const MAX_BOARD_WORD_LENGTH = 40;
 
 export class CodenamesRuleError extends Error {
   readonly code: CodenamesErrorCode;
@@ -32,8 +44,35 @@ export class CodenamesRuleError extends Error {
   }
 }
 
+export function normalizeTimerConfig(raw?: Partial<TimerConfig>): TimerConfig {
+  const positiveOr = (val: unknown, fallback: number, allowZero: boolean): number => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) {
+      return fallback;
+    }
+    const floored = Math.floor(n);
+    if (allowZero ? floored < 0 : floored < 1) {
+      return fallback;
+    }
+    return floored;
+  };
+
+  return {
+    enabled: raw?.enabled !== false,
+    firstCaptainSeconds: positiveOr(raw?.firstCaptainSeconds, DEFAULT_TIMER_CONFIG.firstCaptainSeconds, false),
+    captainSeconds: positiveOr(raw?.captainSeconds, DEFAULT_TIMER_CONFIG.captainSeconds, false),
+    guessSeconds: positiveOr(raw?.guessSeconds, DEFAULT_TIMER_CONFIG.guessSeconds, false),
+    correctBonusSeconds: positiveOr(raw?.correctBonusSeconds, DEFAULT_TIMER_CONFIG.correctBonusSeconds, true),
+  };
+}
+
 function comparisonKey(value: string): string {
-  return value.normalize('NFKC').trim().toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
+  return value
+    .normalize('NFKC')
+    .replace(/[\u0300\u0301]/g, '')
+    .trim()
+    .toLocaleLowerCase('ru-RU')
+    .replaceAll('ё', 'е');
 }
 
 export function normalizeClueText(word: string): string {
@@ -46,31 +85,93 @@ export function normalizeClueText(word: string): string {
     .trim();
 }
 
+export function wordLengthWithoutStress(word: string): number {
+  return Array.from(word.replace(/[\u0300\u0301]/g, '')).length;
+}
+
 export function hasClueCharacterSpam(word: string): boolean {
   return /(.)\1{4,}/u.test(normalizeClueText(word));
 }
 
-export function isValidClue(word: string): boolean {
-  const normalized = normalizeClueText(word);
-  const length = Array.from(normalized).length;
-  return length >= 1
-    && length <= MAX_CLUE_LENGTH
-    && /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)?$/u.test(normalized)
-    && !hasClueCharacterSpam(normalized);
+export function isValidClue(word: string, mode: GameMode = 'casual'): boolean {
+  const clean = normalizeClueText(word);
+  if (!clean || /\s/.test(clean)) {
+    return false;
+  }
+  const len = wordLengthWithoutStress(clean);
+  if (len < 1 || len > MAX_CLUE_LENGTH) {
+    return false;
+  }
+  if (/\d/.test(clean) || hasClueCharacterSpam(clean)) {
+    return false;
+  }
+  if (mode === 'advanced') {
+    return /^[а-яА-ЯёЁa-zA-Z\u0301\u0300]+$/u.test(clean);
+  }
+  return /^[а-яА-ЯёЁa-zA-Z\-\u0301\u0300]+$/u.test(clean)
+    && !clean.startsWith('-')
+    && !clean.endsWith('-')
+    && !clean.includes('--');
 }
 
-function isValidCount(count: ClueCount, remainingTeamWords: number): boolean {
-  return Number.isInteger(count) && count >= 0 && count <= remainingTeamWords;
+export function getRemainingCounts(cards: readonly CodenamesCard[]): Record<Team, number> {
+  let red = 0;
+  let blue = 0;
+  for (const card of cards) {
+    if (!card.revealed) {
+      if (card.role === 'red') {
+        red += 1;
+      } else if (card.role === 'blue') {
+        blue += 1;
+      }
+    }
+  }
+  return { red, blue };
 }
 
-function timerFor(now: number, durationMs: number) {
-  return { startedAt: now, endsAt: now + durationMs };
+export function isTimerPaused(timer: CodenamesTimer, phase: CodenamesState['phase']): boolean {
+  return phase === 'finished' || !timer.enabled || timer.stage === 'off' || timer.manualPaused || timer.pausedByDispute;
 }
 
-export function createGame(options: CreateGameOptions): CodenamesState {
+export function getRemainingTimerMs(timer: CodenamesTimer, now: number): number {
+  if (!timer.enabled || timer.stage === 'off') {
+    return 0;
+  }
+  if (timer.pausedRemainingMs !== null) {
+    return Math.max(0, timer.pausedRemainingMs);
+  }
+  return Math.max(0, timer.endsAt - now);
+}
+
+export function getEditGraceRemainingMs(clue: ClueDTO, now: number): number {
+  if (clue.captainEdited) {
+    return 0;
+  }
+  if (clue.editRemainingGraceMs !== null) {
+    return Math.max(0, clue.editRemainingGraceMs);
+  }
+  return Math.max(0, clue.editExpiresAt - now);
+}
+
+export function hasPendingDispute(state: CodenamesState): boolean {
+  return state.disputes.some((dispute) => dispute.status === 'pending');
+}
+
+export function isClueDisputable(state: CodenamesState, clueId: string): boolean {
+  if (state.phase === 'finished' || hasPendingDispute(state)) {
+    return false;
+  }
+  const record = state.turnLog.find((entry) => entry.id === clueId);
+  if (!record || record.disputeStatus !== 'none') {
+    return false;
+  }
+  return state.turnLog.length - record.turn < 2;
+}
+
+function buildCards(wordsInput: readonly HyphenatedText[], seed: number, startingTeam: Team): CodenamesCard[] {
   const uniqueWords = new Map<string, HyphenatedText>();
 
-  for (const sourceText of options.words) {
+  for (const sourceText of wordsInput) {
     const raw = sanitizeWord(sourceText.raw);
     const length = Array.from(raw).length;
 
@@ -88,28 +189,172 @@ export function createGame(options: CreateGameOptions): CodenamesState {
     throw new Error('Codenames requires at least 25 unique words');
   }
 
-  const random = mulberry32(options.seed);
+  const random = mulberry32(seed);
   const words = shuffled([...uniqueWords.values()], random).slice(0, 25);
-  const startingTeam = options.startingTeam ?? (random() < 0.5 ? 'red' : 'blue');
   const otherTeam = OTHER_TEAM[startingTeam];
   const kinds: CardKind[] = [
-    ...Array.from({ length: 9 }, () => startingTeam),
-    ...Array.from({ length: 8 }, () => otherTeam),
-    ...Array.from({ length: 7 }, () => 'neutral' as const),
+    ...Array.from({ length: CARD_LAYOUT.starting }, () => startingTeam),
+    ...Array.from({ length: CARD_LAYOUT.second }, () => otherTeam),
+    ...Array.from({ length: CARD_LAYOUT.neutral }, () => 'neutral' as const),
     'assassin',
   ];
   const cardKinds = shuffled(kinds, random);
-  const cards = words.map((text, index): CodenamesCard => {
-    const role = cardKinds[index];
 
+  return words.map((text, index): CodenamesCard => {
+    const role = cardKinds[index];
     if (!text || !role) {
       throw new Error('Failed to create the board');
     }
-
-    return { id: String(index), text, role, revealed: false };
+    return {
+      id: String(index),
+      text,
+      role,
+      revealed: false,
+      revealedBy: null,
+      isBonus: false,
+    };
   });
+}
+
+function makeInitialTimer(now: number, config: TimerConfig): CodenamesTimer {
+  if (!config.enabled) {
+    return {
+      enabled: false,
+      stage: 'off',
+      isFirstCaptainTurn: true,
+      startedAt: now,
+      endsAt: now,
+      pausedRemainingMs: null,
+      manualPaused: false,
+      pausedByDispute: false,
+    };
+  }
 
   return {
+    enabled: true,
+    stage: 'captain',
+    isFirstCaptainTurn: true,
+    startedAt: now,
+    endsAt: now + config.firstCaptainSeconds * 1000,
+    pausedRemainingMs: null,
+    manualPaused: false,
+    pausedByDispute: false,
+  };
+}
+
+function appendJournal(
+  state: CodenamesState,
+  ts: number,
+  code: JournalEntryCode,
+  params: Record<string, string | number | boolean> = {},
+  hostOnly = false,
+): CodenamesState {
+  const entry: CodenamesJournalEntry = {
+    id: state.nextIds.journal,
+    ts,
+    code,
+    params,
+    ...(hostOnly ? { hostOnly: true } : {}),
+  };
+
+  return {
+    ...state,
+    journal: [entry, ...state.journal],
+    nextIds: { ...state.nextIds, journal: state.nextIds.journal + 1 },
+  };
+}
+
+function withCue(state: CodenamesState, kind: CueKind, hostOnly = false): CodenamesState {
+  const seq = state.nextIds.cue;
+  return {
+    ...state,
+    nextIds: { ...state.nextIds, cue: seq + 1 },
+    lastCue: { seq, kind, hostOnly },
+  };
+}
+
+function syncPauseState(state: CodenamesState, now: number): CodenamesState {
+  const shouldPause = state.phase === 'finished' || state.timer.manualPaused || state.timer.pausedByDispute;
+
+  let nextTimer = state.timer;
+  if (state.timer.enabled && state.timer.stage !== 'off') {
+    if (shouldPause && state.timer.pausedRemainingMs === null) {
+      nextTimer = {
+        ...state.timer,
+        pausedRemainingMs: Math.max(0, state.timer.endsAt - now),
+      };
+    } else if (!shouldPause && state.timer.pausedRemainingMs !== null) {
+      nextTimer = {
+        ...state.timer,
+        startedAt: now,
+        endsAt: now + state.timer.pausedRemainingMs,
+        pausedRemainingMs: null,
+      };
+    }
+  }
+
+  let nextClue = state.clue;
+  let nextTurnLog = state.turnLog;
+  if (nextClue && !nextClue.captainEdited) {
+    if (shouldPause && nextClue.editRemainingGraceMs === null) {
+      const rem = Math.max(0, nextClue.editExpiresAt - now);
+      nextClue = { ...nextClue, editRemainingGraceMs: rem };
+    } else if (!shouldPause && nextClue.editRemainingGraceMs !== null) {
+      nextClue = {
+        ...nextClue,
+        editExpiresAt: now + nextClue.editRemainingGraceMs,
+        editRemainingGraceMs: null,
+      };
+    }
+
+    if (nextClue !== state.clue) {
+      const clueSnapshot = nextClue;
+      nextTurnLog = state.turnLog.map((record) =>
+        record.id === clueSnapshot.id ? clueSnapshot : record,
+      );
+    }
+  }
+
+  return {
+    ...state,
+    timer: nextTimer,
+    clue: nextClue,
+    turnLog: nextTurnLog,
+  };
+}
+
+function expireActiveGrace(state: CodenamesState, now: number): CodenamesState {
+  if (!state.clue) {
+    return state;
+  }
+  const expiredClue: ClueDTO = {
+    ...state.clue,
+    editExpiresAt: now,
+    editRemainingGraceMs: 0,
+  };
+  return {
+    ...state,
+    clue: expiredClue,
+    turnLog: state.turnLog.map((record) =>
+      record.id === expiredClue.id ? expiredClue : record,
+    ),
+  };
+}
+
+function closeCurrentClues(turnLog: readonly ClueDTO[]): ClueDTO[] {
+  return turnLog.map((record) => (record.isCurrent ? { ...record, isCurrent: false } : record));
+}
+
+export function createGame(options: CreateGameOptions): CodenamesState {
+  const mode: GameMode = options.mode === 'advanced' ? 'advanced' : 'casual';
+  const timerConfig = normalizeTimerConfig(options.timerConfig);
+  const random = mulberry32(options.seed);
+  const startingTeam: Team = options.startingTeam ?? (random() < 0.5 ? 'red' : 'blue');
+  const cards = buildCards(options.words, options.seed, startingTeam);
+  const noRandomGuess = options.noRandomGuess ?? true;
+
+  const baseState: CodenamesState = {
+    mode,
     cards,
     phase: 'clue',
     activeTeam: startingTeam,
@@ -119,82 +364,246 @@ export function createGame(options: CreateGameOptions): CodenamesState {
     winner: null,
     finishReason: null,
     turn: 1,
-    timer: timerFor(options.now, options.clueDurationMs ?? DEFAULT_CLUE_DURATION_MS),
+    noRandomGuess,
+    timerConfig,
+    timer: makeInitialTimer(options.now, timerConfig),
     pings: {},
     turnLog: [],
+    unattachedBonusPicks: [],
+    disputes: [],
+    pendingPenaltyBonusFor: null,
+    selectedBonusCardId: null,
+    journal: [],
+    nextIds: { clue: 1, dispute: 1, journal: 1, cue: 1 },
+    lastCue: null,
   };
+
+  return appendJournal(baseState, options.now, 'GAME_CREATED', {
+    mode,
+    startingTeam,
+  });
 }
 
-function appendReveal(state: CodenamesState, card: CodenamesCard): CodenamesState {
-  const lastIndex = state.turnLog.length - 1;
-  const current = state.turnLog[lastIndex];
+export function reshuffleWords(state: CodenamesState, options: ReshuffleWordsOptions): CodenamesState {
+  const random = mulberry32(options.seed);
+  const startingTeam: Team = options.startingTeam ?? (random() < 0.5 ? 'red' : 'blue');
+  const cards = buildCards(options.words, options.seed, startingTeam);
 
-  if (!current) {
-    return state;
+  const resetState: CodenamesState = {
+    ...state,
+    cards,
+    phase: 'clue',
+    activeTeam: startingTeam,
+    startingTeam,
+    clue: null,
+    revealedThisTurn: 0,
+    winner: null,
+    finishReason: null,
+    turn: 1,
+    timer: makeInitialTimer(options.now, state.timerConfig),
+    pings: {},
+    turnLog: [],
+    unattachedBonusPicks: [],
+    disputes: [],
+    pendingPenaltyBonusFor: null,
+    selectedBonusCardId: null,
+    lastCue: null,
+  };
+
+  return appendJournal(resetState, options.now, 'WORDS_RESHUFFLED', {
+    mode: state.mode,
+    startingTeam,
+    noRandomGuess: state.noRandomGuess,
+  });
+}
+
+function validateClueTokens(
+  state: CodenamesState,
+  team: Team,
+  rawWord: string,
+  count: ClueCount,
+  maxCountOverride?: number,
+): { word: string; count: number } {
+  const word = normalizeClueText(rawWord);
+
+  if (!word || /\s/.test(word)) {
+    throw new CodenamesRuleError('ERR_CLUE_FORMAT');
   }
 
-  const clue: ClueDTO = {
-    ...current,
-    picks: [...current.picks, { cardId: card.id, word: card.text.raw, role: card.role }],
-  };
+  if (/\d/.test(word)) {
+    throw new CodenamesRuleError('ERR_CLUE_HAS_DIGITS');
+  }
 
-  return {
-    ...state,
-    clue,
-    turnLog: state.turnLog.map((record, index) => index === lastIndex ? clue : record),
-  };
-}
+  if (hasClueCharacterSpam(word)) {
+    throw new CodenamesRuleError('ERR_CLUE_SPAM');
+  }
 
-function closeCurrentClue(turnLog: ClueDTO[]): ClueDTO[] {
-  return turnLog.map((record) => record.isCurrent ? { ...record, isCurrent: false } : record);
+  if (wordLengthWithoutStress(word) > MAX_CLUE_LENGTH) {
+    throw new CodenamesRuleError('ERR_CLUE_TOO_LONG');
+  }
+
+  if (state.mode === 'advanced') {
+    if (word.includes('-')) {
+      throw new CodenamesRuleError('ERR_CLUE_HYPHEN_ADVANCED');
+    }
+    if (!/^[а-яА-ЯёЁa-zA-Z\u0301\u0300]+$/u.test(word)) {
+      throw new CodenamesRuleError('ERR_CLUE_INVALID_CHARS');
+    }
+  } else if (
+    !/^[а-яА-ЯёЁa-zA-Z\-\u0301\u0300]+$/u.test(word)
+    || word.startsWith('-')
+    || word.endsWith('-')
+    || word.includes('--')
+  ) {
+    throw new CodenamesRuleError('ERR_CLUE_INVALID_CHARS');
+  }
+
+  const remaining = getRemainingCounts(state.cards)[team];
+  const maxAllowed = maxCountOverride ?? remaining;
+  if (!Number.isInteger(count) || count < 0 || count > maxAllowed) {
+    throw new CodenamesRuleError('ERR_CLUE_COUNT_RANGE');
+  }
+
+  const normalizedClue = comparisonKey(word);
+  for (const card of state.cards) {
+    if (!card.revealed && comparisonKey(card.text.raw) === normalizedClue) {
+      throw new CodenamesRuleError('ERR_CLUE_MATCHES_BOARD');
+    }
+  }
+
+  return { word, count };
 }
 
 function assertRole(state: CodenamesState, actor: CodenamesViewer, role: 'captain' | 'operative'): void {
   if (state.phase === 'finished') {
     throw new CodenamesRuleError('ERR_GAME_FINISHED');
   }
-
   if (actor.role !== role || actor.team !== state.activeTeam) {
     throw new CodenamesRuleError('ERR_NOT_YOUR_TURN');
   }
 }
 
-function nextTurn(state: CodenamesState, context: StepContext): CodenamesState {
+function transitionToNextCaptain(state: CodenamesState, atMs: number, nextTeam?: Team): CodenamesState {
+  const targetTeam = nextTeam ?? OTHER_TEAM[state.activeTeam];
+  const nextTimer: CodenamesTimer = state.timerConfig.enabled
+    ? {
+        enabled: true,
+        stage: 'captain',
+        isFirstCaptainTurn: false,
+        startedAt: atMs,
+        endsAt: atMs + state.timerConfig.captainSeconds * 1000,
+        pausedRemainingMs: state.timer.manualPaused || state.timer.pausedByDispute
+          ? state.timerConfig.captainSeconds * 1000
+          : null,
+        manualPaused: state.timer.manualPaused,
+        pausedByDispute: state.timer.pausedByDispute,
+      }
+    : {
+        ...state.timer,
+        enabled: false,
+        stage: 'off',
+        isFirstCaptainTurn: false,
+        pausedRemainingMs: null,
+      };
+
   return {
     ...state,
     phase: 'clue',
-    activeTeam: OTHER_TEAM[state.activeTeam],
+    activeTeam: targetTeam,
     clue: null,
     revealedThisTurn: 0,
     turn: state.turn + 1,
-    timer: timerFor(context.now, context.clueDurationMs),
+    timer: nextTimer,
     pings: {},
-    turnLog: closeCurrentClue(state.turnLog),
+    turnLog: closeCurrentClues(state.turnLog),
   };
 }
 
-function finish(
+function expireOldDisputes(state: CodenamesState, now: number): CodenamesState {
+  const currentCluesCount = state.turnLog.length;
+  let nextState = state;
+  let changed = false;
+
+  const updatedDisputes = nextState.disputes.map((dispute) => {
+    if (dispute.status === 'pending' && currentCluesCount - dispute.clueTurn >= 2) {
+      changed = true;
+      return { ...dispute, status: 'expired' as const };
+    }
+    return dispute;
+  });
+
+  if (!changed) {
+    return nextState;
+  }
+
+  const expiredIds = new Set(
+    updatedDisputes
+      .filter((d, idx) => d.status === 'expired' && nextState.disputes[idx]?.status === 'pending')
+      .map((d) => d.clueId),
+  );
+
+  const updatedTurnLog = nextState.turnLog.map((record) =>
+    expiredIds.has(record.id) ? { ...record, disputeStatus: 'expired' as const } : record,
+  );
+
+  const stillPending = updatedDisputes.some((d) => d.status === 'pending');
+
+  nextState = {
+    ...nextState,
+    disputes: updatedDisputes,
+    turnLog: updatedTurnLog,
+    timer: {
+      ...nextState.timer,
+      pausedByDispute: stillPending,
+    },
+  };
+
+  for (const d of updatedDisputes) {
+    if (expiredIds.has(d.clueId)) {
+      nextState = appendJournal(nextState, now, 'DISPUTE_EXPIRED', {
+        clueWord: d.clueWord,
+        clueCount: d.clueCount,
+      });
+    }
+  }
+
+  return syncPauseState(nextState, now);
+}
+
+function finishGame(
   state: CodenamesState,
   cards: CodenamesCard[],
   winner: Team,
-  reason: 'assassin' | 'all_words',
+  reason: 'assassin' | 'all_words' | 'bonus_card',
+  now: number,
+  cueKind: CueKind,
 ): CodenamesState {
-  return {
-    ...state,
-    cards,
-    phase: 'finished',
-    clue: state.clue ? { ...state.clue, isCurrent: false } : null,
-    winner,
-    finishReason: reason,
-    pings: {},
-    turnLog: closeCurrentClue(state.turnLog),
-  };
+  const paused = syncPauseState(
+    {
+      ...state,
+      cards,
+      phase: 'finished',
+      clue: state.clue ? { ...state.clue, isCurrent: false } : null,
+      winner,
+      finishReason: reason,
+      pendingPenaltyBonusFor: null,
+      selectedBonusCardId: null,
+      pings: {},
+      turnLog: closeCurrentClues(state.turnLog),
+    },
+    now,
+  );
+
+  return withCue(
+    appendJournal(paused, now, 'GAME_WON', { winner, reason }),
+    cueKind,
+  );
 }
 
 function submitClue(
   state: CodenamesState,
   actor: CodenamesViewer,
-  word: string,
+  rawWord: string,
   count: ClueCount,
   context: StepContext,
 ): CodenamesState {
@@ -204,49 +613,212 @@ function submitClue(
     throw new CodenamesRuleError('ERR_INVALID_ACTION');
   }
 
-  const remainingTeamWords = state.cards.filter(
-    (card) => card.role === state.activeTeam && !card.revealed,
-  ).length;
+  const { word, count: validCount } = validateClueTokens(state, state.activeTeam, rawWord, count);
 
-  if (!isValidCount(count, remainingTeamWords) || !isValidClue(word)) {
-    throw new CodenamesRuleError('ERR_INVALID_CLUE');
-  }
+  const clearedPrevTurnLog = closeCurrentClues(state.turnLog).map((record) => ({
+    ...record,
+    editExpiresAt: context.now,
+    editRemainingGraceMs: 0,
+  }));
+
+  const clueSeq = state.nextIds.clue;
+  const clueId = `clue-${clueSeq}`;
+  const clueTurn = state.turnLog.length + 1;
+  const paused = state.timer.manualPaused || state.timer.pausedByDispute;
+
+  const bonusPicks = state.unattachedBonusPicks.filter((pick) => pick.role === state.activeTeam);
+  const remainingUnattached = state.unattachedBonusPicks.filter(
+    (pick) => !bonusPicks.some((used) => used.cardId === pick.cardId),
+  );
 
   const clue: ClueDTO = {
-    id: `clue-${state.turn}`,
+    id: clueId,
+    turn: clueTurn,
     team: state.activeTeam,
-    clue: hyphenateText(normalizeClueText(word)),
-    count,
+    clue: hyphenateText(word),
+    count: validCount,
     picks: [],
+    bonusPicks,
     isCurrent: true,
+    submittedAt: context.now,
+    editExpiresAt: context.now + CLUE_EDIT_GRACE_MS,
+    editRemainingGraceMs: paused ? CLUE_EDIT_GRACE_MS : null,
+    captainEdited: false,
+    editedByHost: false,
+    disputeStatus: 'none',
   };
 
-  return {
+  let nextTimer = state.timer;
+  if (state.timerConfig.enabled) {
+    if (state.timer.stage === 'guessers_waiting_clue') {
+      nextTimer = {
+        ...state.timer,
+        stage: 'guessers',
+        isFirstCaptainTurn: false,
+      };
+    } else {
+      const guessMs = state.timerConfig.guessSeconds * 1000;
+      nextTimer = {
+        ...state.timer,
+        stage: 'guessers',
+        isFirstCaptainTurn: false,
+        startedAt: context.now,
+        endsAt: context.now + guessMs,
+        pausedRemainingMs: paused ? guessMs : null,
+      };
+    }
+  }
+
+  const nextState: CodenamesState = {
     ...state,
     phase: 'guess',
     clue,
     revealedThisTurn: 0,
-    timer: timerFor(context.now, context.guessDurationMs),
+    timer: nextTimer,
     pings: {},
-    turnLog: [...closeCurrentClue(state.turnLog), clue],
+    turnLog: [...clearedPrevTurnLog, clue],
+    unattachedBonusPicks: remainingUnattached,
+    nextIds: { ...state.nextIds, clue: clueSeq + 1 },
   };
+
+  return withCue(expireOldDisputes(nextState, context.now), 'clue_submitted');
 }
 
-function cancelClue(state: CodenamesState, actor: CodenamesViewer, context: StepContext): CodenamesState {
+function captainEditClue(
+  state: CodenamesState,
+  actor: CodenamesViewer,
+  clueId: string,
+  rawWord: string,
+  count: ClueCount,
+  context: StepContext,
+): CodenamesState {
   assertRole(state, actor, 'captain');
 
-  if (state.phase !== 'guess' || state.revealedThisTurn !== 0) {
+  if (state.phase !== 'guess' || !state.clue || state.clue.id !== clueId) {
     throw new CodenamesRuleError('ERR_INVALID_ACTION');
   }
 
-  return {
-    ...state,
-    phase: 'clue',
-    clue: null,
-    timer: timerFor(context.now, context.clueDurationMs),
-    pings: {},
-    turnLog: state.turnLog.slice(0, -1),
+  if (state.revealedThisTurn > 0) {
+    throw new CodenamesRuleError('ERR_EDIT_AFTER_REVEAL');
+  }
+
+  if (state.clue.captainEdited) {
+    throw new CodenamesRuleError('ERR_EDIT_ALREADY_USED');
+  }
+
+  if (getEditGraceRemainingMs(state.clue, context.now) <= 0) {
+    throw new CodenamesRuleError('ERR_EDIT_WINDOW_EXPIRED');
+  }
+
+  const { word, count: validCount } = validateClueTokens(state, state.clue.team, rawWord, count);
+
+  const updatedClue: ClueDTO = {
+    ...state.clue,
+    clue: hyphenateText(word),
+    count: validCount,
+    captainEdited: true,
+    editExpiresAt: context.now,
+    editRemainingGraceMs: 0,
   };
+
+  const updatedTurnLog = state.turnLog.map((record) =>
+    record.id === clueId ? updatedClue : record,
+  );
+
+  const updatedDisputes = state.disputes.map((dispute) =>
+    dispute.clueId === clueId ? { ...dispute, clueWord: word, clueCount: validCount } : dispute,
+  );
+
+  return withCue(
+    {
+      ...state,
+      clue: updatedClue,
+      turnLog: updatedTurnLog,
+      disputes: updatedDisputes,
+    },
+    'captain_clue_edited',
+  );
+}
+
+function hostEditClue(
+  state: CodenamesState,
+  actor: CodenamesViewer,
+  clueId: string,
+  rawWord: string,
+  count: ClueCount,
+  context: StepContext,
+): CodenamesState {
+  if (!actor.isHost) {
+    throw new CodenamesRuleError('ERR_HOST_ONLY');
+  }
+  if (state.phase === 'finished') {
+    throw new CodenamesRuleError('ERR_GAME_FINISHED');
+  }
+
+  const recordIndex = state.turnLog.findIndex((record) => record.id === clueId);
+  const record = state.turnLog[recordIndex];
+  if (!record) {
+    throw new CodenamesRuleError('ERR_INVALID_ACTION');
+  }
+
+  const currentRemaining = getRemainingCounts(state.cards)[record.team];
+  let ownRevealedFromRecord = 0;
+  for (let i = recordIndex; i < state.turnLog.length; i++) {
+    const rec = state.turnLog[i];
+    if (!rec) {
+      continue;
+    }
+    for (const hit of rec.picks) {
+      if (hit.role === record.team) {
+        ownRevealedFromRecord += 1;
+      }
+    }
+    for (const bonus of rec.bonusPicks) {
+      if (bonus.role === record.team) {
+        ownRevealedFromRecord += 1;
+      }
+    }
+  }
+  const maxAllowed = Math.min(CARD_LAYOUT.starting, currentRemaining + ownRevealedFromRecord);
+
+  const { word, count: validCount } = validateClueTokens(state, record.team, rawWord, count, maxAllowed);
+  const oldWord = record.clue.raw;
+  const oldCount = record.count;
+  const withinGrace = getEditGraceRemainingMs(record, context.now) > 0;
+
+  const updatedClue: ClueDTO = {
+    ...record,
+    clue: hyphenateText(word),
+    count: validCount,
+    editedByHost: true,
+  };
+
+  const updatedTurnLog = state.turnLog.map((entry) =>
+    entry.id === clueId ? updatedClue : entry,
+  );
+
+  const updatedDisputes = state.disputes.map((dispute) =>
+    dispute.clueId === clueId ? { ...dispute, clueWord: word, clueCount: validCount } : dispute,
+  );
+
+  const nextState: CodenamesState = {
+    ...state,
+    clue: state.clue?.id === clueId ? updatedClue : state.clue,
+    turnLog: updatedTurnLog,
+    disputes: updatedDisputes,
+  };
+
+  return withCue(
+    appendJournal(nextState, context.now, 'HOST_CLUE_EDITED', {
+      team: record.team,
+      oldWord,
+      oldCount,
+      newWord: word,
+      newCount: validCount,
+      withinGrace,
+    }),
+    'host_clue_edited',
+  );
 }
 
 function togglePing(state: CodenamesState, actor: CodenamesViewer, cardId: string): CodenamesState {
@@ -257,18 +829,15 @@ function togglePing(state: CodenamesState, actor: CodenamesViewer, cardId: strin
   }
 
   const card = state.cards.find((candidate) => candidate.id === cardId);
-
   if (!card) {
     throw new CodenamesRuleError('ERR_CARD_NOT_FOUND');
   }
-
   if (card.revealed) {
     throw new CodenamesRuleError('ERR_CARD_REVEALED');
   }
 
   const pings = { ...state.pings };
   const existing = pings[actor.playerId];
-
   if (existing?.cardId === cardId) {
     delete pings[actor.playerId];
   } else if (actor.team) {
@@ -284,6 +853,15 @@ function revealCard(
   cardId: string,
   context: StepContext,
 ): CodenamesState {
+  if (
+    state.phase === 'clue'
+    && state.timer.stage === 'guessers_waiting_clue'
+    && actor.role === 'operative'
+    && actor.team === state.activeTeam
+  ) {
+    throw new CodenamesRuleError('ERR_WAITING_CLUE_OVERTIME');
+  }
+
   assertRole(state, actor, 'operative');
 
   if (state.phase !== 'guess') {
@@ -292,22 +870,45 @@ function revealCard(
 
   const cardIndex = state.cards.findIndex((candidate) => candidate.id === cardId);
   const card = state.cards[cardIndex];
-
   if (!card) {
     throw new CodenamesRuleError('ERR_CARD_NOT_FOUND');
   }
-
   if (card.revealed) {
     throw new CodenamesRuleError('ERR_CARD_REVEALED');
   }
 
-  const cards = state.cards.map((candidate, index) =>
-    index === cardIndex ? { ...candidate, revealed: true } : candidate,
+  let nextState = expireActiveGrace(state, context.now);
+
+  const cards = nextState.cards.map((candidate, index) =>
+    index === cardIndex
+      ? { ...candidate, revealed: true, revealedBy: nextState.activeTeam }
+      : candidate,
   );
-  state = appendReveal({ ...state, cards }, card);
+
+  const pick: PickedWordDTO = {
+    cardId: card.id,
+    word: card.text.raw,
+    role: card.role,
+  };
+
+  const lastIndex = nextState.turnLog.length - 1;
+  const lastRecord = nextState.turnLog[lastIndex];
+  const updatedCurrent: ClueDTO | null = lastRecord
+    ? { ...lastRecord, picks: [...lastRecord.picks, pick] }
+    : nextState.clue;
+  const turnLog = nextState.turnLog.map((record, index) =>
+    index === lastIndex && updatedCurrent ? updatedCurrent : record,
+  );
+
+  nextState = {
+    ...nextState,
+    cards,
+    clue: updatedCurrent,
+    turnLog,
+  };
 
   if (card.role === 'assassin') {
-    return finish(state, cards, OTHER_TEAM[state.activeTeam], 'assassin');
+    return finishGame(nextState, cards, OTHER_TEAM[nextState.activeTeam], 'assassin', context.now, 'card_assassin');
   }
 
   const winningTeam = (['red', 'blue'] as const).find((team) =>
@@ -315,18 +916,38 @@ function revealCard(
   );
 
   if (winningTeam) {
-    return finish(state, cards, winningTeam, 'all_words');
+    return finishGame(nextState, cards, winningTeam, 'all_words', context.now, 'game_won');
   }
 
-  if (card.role !== state.activeTeam) {
-    return nextTurn(state, context);
+  if (card.role !== nextState.activeTeam) {
+    return withCue(transitionToNextCaptain(nextState, context.now), 'card_miss');
   }
 
-  return {
-    ...state,
-    revealedThisTurn: state.revealedThisTurn + 1,
-    pings: {},
-  };
+  let nextTimer = nextState.timer;
+  if (nextState.timerConfig.enabled && nextState.timerConfig.correctBonusSeconds > 0 && nextState.timer.stage === 'guessers') {
+    const bonusMs = nextState.timerConfig.correctBonusSeconds * 1000;
+    if (nextState.timer.pausedRemainingMs !== null) {
+      nextTimer = {
+        ...nextState.timer,
+        pausedRemainingMs: nextState.timer.pausedRemainingMs + bonusMs,
+      };
+    } else {
+      nextTimer = {
+        ...nextState.timer,
+        endsAt: nextState.timer.endsAt + bonusMs,
+      };
+    }
+  }
+
+  return withCue(
+    {
+      ...nextState,
+      revealedThisTurn: nextState.revealedThisTurn + 1,
+      timer: nextTimer,
+      pings: {},
+    },
+    'card_own',
+  );
 }
 
 function endTurn(state: CodenamesState, actor: CodenamesViewer, context: StepContext): CodenamesState {
@@ -336,7 +957,409 @@ function endTurn(state: CodenamesState, actor: CodenamesViewer, context: StepCon
     throw new CodenamesRuleError('ERR_INVALID_ACTION');
   }
 
-  return nextTurn(state, context);
+  return transitionToNextCaptain(expireActiveGrace(state, context.now), context.now);
+}
+
+function toggleNoRandomGuess(state: CodenamesState, actor: CodenamesViewer, context: StepContext): CodenamesState {
+  if (state.phase === 'finished') {
+    throw new CodenamesRuleError('ERR_GAME_FINISHED');
+  }
+  if (actor.role !== 'captain' || !actor.team) {
+    throw new CodenamesRuleError('ERR_CAPTAIN_ONLY');
+  }
+
+  const nextValue = !state.noRandomGuess;
+  return appendJournal(
+    { ...state, noRandomGuess: nextValue },
+    context.now,
+    'NO_RANDOM_TOGGLED',
+    { team: actor.team, enabled: nextValue },
+  );
+}
+
+function toggleTimerPause(state: CodenamesState, actor: CodenamesViewer, context: StepContext): CodenamesState {
+  if (!actor.isHost) {
+    throw new CodenamesRuleError('ERR_HOST_ONLY');
+  }
+  if (!state.timerConfig.enabled || state.timer.stage === 'off') {
+    throw new CodenamesRuleError('ERR_TIMER_DISABLED');
+  }
+  if (state.phase === 'finished') {
+    throw new CodenamesRuleError('ERR_GAME_FINISHED');
+  }
+
+  const nextManualPaused = !state.timer.manualPaused;
+  const synced = syncPauseState(
+    {
+      ...state,
+      timer: {
+        ...state.timer,
+        manualPaused: nextManualPaused,
+      },
+    },
+    context.now,
+  );
+
+  return appendJournal(
+    synced,
+    context.now,
+    nextManualPaused ? 'TIMER_PAUSED' : 'TIMER_RESUMED',
+  );
+}
+
+function fileDispute(
+  state: CodenamesState,
+  actor: CodenamesViewer,
+  clueId: string,
+  rawReason: string,
+  filedByLabel: string | undefined,
+  context: StepContext,
+): CodenamesState {
+  if (state.phase === 'finished') {
+    throw new CodenamesRuleError('ERR_GAME_FINISHED');
+  }
+  if (actor.role === 'spectator') {
+    throw new CodenamesRuleError('ERR_INVALID_ACTION');
+  }
+  if (hasPendingDispute(state)) {
+    throw new CodenamesRuleError('ERR_DISPUTE_PENDING');
+  }
+  if (!isClueDisputable(state, clueId)) {
+    throw new CodenamesRuleError('ERR_DISPUTE_UNAVAILABLE');
+  }
+
+  const record = state.turnLog.find((entry) => entry.id === clueId);
+  if (!record) {
+    throw new CodenamesRuleError('ERR_DISPUTE_UNAVAILABLE');
+  }
+
+  const disputeId = state.nextIds.dispute;
+  const dispute: CodenamesDispute = {
+    id: disputeId,
+    clueId: record.id,
+    clueTurn: record.turn,
+    clueTeam: record.team,
+    clueWord: record.clue.raw,
+    clueCount: record.count,
+    filedByPlayerId: actor.playerId,
+    filedByLabel: filedByLabel?.trim() || actor.playerId,
+    reason: rawReason.trim().slice(0, 200),
+    status: 'pending',
+    createdAt: context.now,
+    expiresAt: context.now + DISPUTE_TIMEOUT_MS,
+  };
+
+  const updatedTurnLog = state.turnLog.map((entry) =>
+    entry.id === clueId ? { ...entry, disputeStatus: 'pending' as const } : entry,
+  );
+
+  const paused = syncPauseState(
+    {
+      ...state,
+      disputes: [...state.disputes, dispute],
+      turnLog: updatedTurnLog,
+      clue: state.clue?.id === clueId ? { ...state.clue, disputeStatus: 'pending' as const } : state.clue,
+      timer: {
+        ...state.timer,
+        pausedByDispute: true,
+      },
+      nextIds: { ...state.nextIds, dispute: disputeId + 1 },
+    },
+    context.now,
+  );
+
+  return withCue(
+    appendJournal(
+      paused,
+      context.now,
+      'DISPUTE_FILED',
+      {
+        clueWord: dispute.clueWord,
+        clueCount: dispute.clueCount,
+        clueTeam: dispute.clueTeam,
+        filedByLabel: dispute.filedByLabel,
+      },
+      true,
+    ),
+    'dispute_filed',
+    true,
+  );
+}
+
+function resolveDispute(
+  state: CodenamesState,
+  actor: CodenamesViewer,
+  disputeId: number,
+  uphold: boolean,
+  context: StepContext,
+): CodenamesState {
+  if (!actor.isHost) {
+    throw new CodenamesRuleError('ERR_HOST_ONLY');
+  }
+  if (state.phase === 'finished') {
+    throw new CodenamesRuleError('ERR_GAME_FINISHED');
+  }
+
+  const dispute = state.disputes.find((d) => d.id === disputeId);
+  if (!dispute) {
+    throw new CodenamesRuleError('ERR_DISPUTE_NOT_FOUND');
+  }
+  if (dispute.status === 'expired') {
+    throw new CodenamesRuleError('ERR_DISPUTE_EXPIRED');
+  }
+  if (dispute.status !== 'pending') {
+    throw new CodenamesRuleError('ERR_DISPUTE_ALREADY_RESOLVED');
+  }
+  if (state.turnLog.length - dispute.clueTurn >= 2) {
+    throw new CodenamesRuleError('ERR_DISPUTE_EXPIRED');
+  }
+
+  const newStatus = uphold ? ('upheld' as const) : ('rejected' as const);
+  const updatedDisputes = state.disputes.map((d) => (d.id === disputeId ? { ...d, status: newStatus } : d));
+  const updatedTurnLog = state.turnLog.map((entry) =>
+    entry.id === dispute.clueId ? { ...entry, disputeStatus: newStatus } : entry,
+  );
+  const stillPending = updatedDisputes.some((d) => d.status === 'pending');
+
+  let nextState = syncPauseState(
+    {
+      ...state,
+      disputes: updatedDisputes,
+      turnLog: updatedTurnLog,
+      clue: state.clue?.id === dispute.clueId ? { ...state.clue, disputeStatus: newStatus } : state.clue,
+      timer: {
+        ...state.timer,
+        pausedByDispute: stillPending,
+      },
+    },
+    context.now,
+  );
+
+  if (!uphold) {
+    return withCue(
+      appendJournal(nextState, context.now, 'DISPUTE_REJECTED', {
+        clueWord: dispute.clueWord,
+        clueCount: dispute.clueCount,
+      }),
+      'dispute_rejected',
+    );
+  }
+
+  const violatingTeam = dispute.clueTeam;
+  const beneficiaryTeam = OTHER_TEAM[violatingTeam];
+
+  if (nextState.activeTeam === violatingTeam) {
+    nextState = transitionToNextCaptain(nextState, context.now, beneficiaryTeam);
+  }
+
+  nextState = {
+    ...nextState,
+    pendingPenaltyBonusFor: beneficiaryTeam,
+    selectedBonusCardId: null,
+  };
+
+  return withCue(
+    appendJournal(nextState, context.now, 'DISPUTE_UPHELD', {
+      clueWord: dispute.clueWord,
+      clueCount: dispute.clueCount,
+      violatingTeam,
+      beneficiaryTeam,
+    }),
+    'dispute_upheld',
+  );
+}
+
+function selectBonusCard(
+  state: CodenamesState,
+  actor: CodenamesViewer,
+  cardId: string,
+): CodenamesState {
+  if (state.phase === 'finished') {
+    throw new CodenamesRuleError('ERR_GAME_FINISHED');
+  }
+  if (actor.role !== 'captain' || !actor.team || state.pendingPenaltyBonusFor !== actor.team) {
+    throw new CodenamesRuleError('ERR_BONUS_UNAVAILABLE');
+  }
+
+  const card = state.cards.find((candidate) => candidate.id === cardId);
+  if (!card) {
+    throw new CodenamesRuleError('ERR_CARD_NOT_FOUND');
+  }
+  if (card.revealed) {
+    throw new CodenamesRuleError('ERR_CARD_REVEALED');
+  }
+  if (card.role !== actor.team) {
+    throw new CodenamesRuleError('ERR_BONUS_WRONG_COLOR');
+  }
+
+  return {
+    ...state,
+    selectedBonusCardId: state.selectedBonusCardId === cardId ? null : cardId,
+  };
+}
+
+function confirmBonusReveal(
+  state: CodenamesState,
+  actor: CodenamesViewer,
+  context: StepContext,
+): CodenamesState {
+  if (state.phase === 'finished') {
+    throw new CodenamesRuleError('ERR_GAME_FINISHED');
+  }
+  if (actor.role !== 'captain' || !actor.team || state.pendingPenaltyBonusFor !== actor.team) {
+    throw new CodenamesRuleError('ERR_BONUS_UNAVAILABLE');
+  }
+  if (state.selectedBonusCardId === null) {
+    throw new CodenamesRuleError('ERR_BONUS_NOT_SELECTED');
+  }
+
+  const cardIndex = state.cards.findIndex((candidate) => candidate.id === state.selectedBonusCardId);
+  const card = state.cards[cardIndex];
+  if (!card || card.revealed) {
+    throw new CodenamesRuleError('ERR_CARD_REVEALED');
+  }
+  if (card.role !== actor.team) {
+    throw new CodenamesRuleError('ERR_BONUS_WRONG_COLOR');
+  }
+
+  const cards = state.cards.map((candidate, index) =>
+    index === cardIndex
+      ? { ...candidate, revealed: true, revealedBy: 'bonus' as const, isBonus: true }
+      : candidate,
+  );
+
+  const bonusHit: PickedWordDTO = {
+    cardId: card.id,
+    word: card.text.raw,
+    role: card.role,
+    isBonus: true,
+  };
+
+  let turnLog = state.turnLog;
+  let clue = state.clue;
+  let unattachedBonusPicks = state.unattachedBonusPicks;
+
+  if (state.clue && state.clue.team === actor.team && state.phase === 'guess') {
+    const activeClueId = state.clue.id;
+    clue = { ...state.clue, bonusPicks: [...state.clue.bonusPicks, bonusHit] };
+    turnLog = state.turnLog.map((record) =>
+      record.id === activeClueId ? { ...record, bonusPicks: [...record.bonusPicks, bonusHit] } : record,
+    );
+  } else {
+    unattachedBonusPicks = [...state.unattachedBonusPicks, bonusHit];
+  }
+
+  const nextState = appendJournal(
+    {
+      ...state,
+      cards,
+      clue,
+      turnLog,
+      unattachedBonusPicks,
+      pendingPenaltyBonusFor: null,
+      selectedBonusCardId: null,
+    },
+    context.now,
+    'BONUS_REVEALED',
+    { team: actor.team, word: card.text.raw },
+  );
+
+  const allTeamRevealed = cards
+    .filter((candidate) => candidate.role === actor.team)
+    .every((candidate) => candidate.revealed);
+
+  if (allTeamRevealed) {
+    return finishGame(nextState, cards, actor.team, 'bonus_card', context.now, 'game_won');
+  }
+
+  return withCue(nextState, 'bonus_revealed');
+}
+
+function expirePendingDisputes(state: CodenamesState, now: number, graceMs: number): CodenamesState {
+  if (state.phase === 'finished') {
+    return state;
+  }
+
+  const overdue = state.disputes.filter(
+    (dispute) => dispute.status === 'pending' && now > dispute.expiresAt + graceMs,
+  );
+  if (overdue.length === 0) {
+    return state;
+  }
+
+  const overdueIds = new Set(overdue.map((dispute) => dispute.id));
+  const overdueClueIds = new Set(overdue.map((dispute) => dispute.clueId));
+  const resumeAt = Math.max(...overdue.map((dispute) => dispute.expiresAt));
+
+  const updatedDisputes = state.disputes.map((dispute) =>
+    overdueIds.has(dispute.id) ? { ...dispute, status: 'rejected' as const } : dispute,
+  );
+  const updatedTurnLog = state.turnLog.map((record) =>
+    overdueClueIds.has(record.id) ? { ...record, disputeStatus: 'rejected' as const } : record,
+  );
+  const stillPending = updatedDisputes.some((dispute) => dispute.status === 'pending');
+
+  let nextState = syncPauseState(
+    {
+      ...state,
+      disputes: updatedDisputes,
+      turnLog: updatedTurnLog,
+      clue: state.clue && overdueClueIds.has(state.clue.id)
+        ? { ...state.clue, disputeStatus: 'rejected' as const }
+        : state.clue,
+      timer: {
+        ...state.timer,
+        pausedByDispute: stillPending,
+      },
+    },
+    resumeAt,
+  );
+
+  for (const dispute of overdue) {
+    nextState = appendJournal(nextState, resumeAt, 'DISPUTE_AUTO_REJECTED', {
+      clueWord: dispute.clueWord,
+      clueCount: dispute.clueCount,
+    });
+  }
+
+  return withCue(nextState, 'dispute_rejected');
+}
+
+export function expireTurn(state: CodenamesState, context: StepContext): CodenamesState {
+  const graceMs = context.graceMs ?? TIMER_GRACE_MS;
+  let nextState = expirePendingDisputes(state, context.now, graceMs);
+
+  if (isTimerPaused(nextState.timer, nextState.phase)) {
+    return nextState;
+  }
+
+  while (
+    nextState.phase !== 'finished'
+    && nextState.timer.enabled
+    && nextState.timer.stage !== 'off'
+    && !nextState.timer.manualPaused
+    && !nextState.timer.pausedByDispute
+    && context.now > nextState.timer.endsAt + graceMs
+  ) {
+    const expiredAt = nextState.timer.endsAt;
+
+    if (nextState.timer.stage === 'captain') {
+      nextState = {
+        ...nextState,
+        timer: {
+          ...nextState.timer,
+          stage: 'guessers_waiting_clue',
+          isFirstCaptainTurn: false,
+          startedAt: expiredAt,
+          endsAt: expiredAt + nextState.timerConfig.guessSeconds * 1000,
+        },
+      };
+    } else {
+      nextState = transitionToNextCaptain(expireActiveGrace(nextState, expiredAt), expiredAt);
+    }
+  }
+
+  return nextState;
 }
 
 export function applyAction(
@@ -345,28 +1368,40 @@ export function applyAction(
   action: CodenamesAction,
   context: StepContext,
 ): CodenamesState {
-  if (state.phase !== 'finished' && context.now > state.timer.endsAt + TIMER_GRACE_MS) {
-    throw new CodenamesRuleError('ERR_NOT_YOUR_TURN');
+  const graceMs = context.graceMs ?? TIMER_GRACE_MS;
+  const current =
+    action.type === 'toggle_timer_pause' || action.type === 'resolve_dispute'
+      ? expirePendingDisputes(state, context.now, graceMs)
+      : expireTurn(state, context);
+
+  if (action.type !== 'resolve_dispute' && hasPendingDispute(current)) {
+    throw new CodenamesRuleError('ERR_DISPUTE_PENDING');
   }
 
   switch (action.type) {
     case 'submit_clue':
-      return submitClue(state, actor, action.word, action.count, context);
-    case 'cancel_clue':
-      return cancelClue(state, actor, context);
+      return submitClue(current, actor, action.word, action.count, context);
+    case 'captain_edit_clue':
+      return captainEditClue(current, actor, action.clueId, action.word, action.count, context);
+    case 'host_edit_clue':
+      return hostEditClue(current, actor, action.clueId, action.word, action.count, context);
     case 'toggle_ping':
-      return togglePing(state, actor, action.cardId);
+      return togglePing(current, actor, action.cardId);
     case 'reveal_card':
-      return revealCard(state, actor, action.cardId, context);
+      return revealCard(current, actor, action.cardId, context);
     case 'end_turn':
-      return endTurn(state, actor, context);
+      return endTurn(current, actor, context);
+    case 'toggle_no_random_guess':
+      return toggleNoRandomGuess(current, actor, context);
+    case 'toggle_timer_pause':
+      return toggleTimerPause(current, actor, context);
+    case 'file_dispute':
+      return fileDispute(current, actor, action.clueId, action.reason, action.filedByLabel, context);
+    case 'resolve_dispute':
+      return resolveDispute(current, actor, action.disputeId, action.uphold, context);
+    case 'select_bonus_card':
+      return selectBonusCard(current, actor, action.cardId);
+    case 'confirm_bonus_reveal':
+      return confirmBonusReveal(current, actor, context);
   }
-}
-
-export function expireTurn(state: CodenamesState, context: StepContext): CodenamesState {
-  if (state.phase === 'finished' || context.now <= state.timer.endsAt + TIMER_GRACE_MS) {
-    return state;
-  }
-
-  return nextTurn(state, context);
 }

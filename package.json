@@ -10,6 +10,7 @@
     "dev": "pnpm --filter @tabletop/web dev",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
-    "check": "pnpm typecheck"
+    "test": "pnpm -r --if-present test",
+    "check": "pnpm build && pnpm typecheck && pnpm test"
   }
 }

@@ -2,9 +2,12 @@ export type Team = 'red' | 'blue';
 export type CardRole = 'red' | 'blue' | 'neutral' | 'assassin';
 export type CardKind = CardRole;
 export type PlayerRole = 'captain' | 'operative' | 'spectator';
+export type GameMode = 'casual' | 'advanced';
 export type GamePhase = 'clue' | 'guess' | 'finished';
+export type TimerStage = 'captain' | 'guessers_waiting_clue' | 'guessers' | 'off';
 export type ClueCount = number;
-export type FinishReason = 'assassin' | 'all_words' | null;
+export type FinishReason = 'assassin' | 'all_words' | 'bonus_card' | null;
+export type DisputeStatus = 'none' | 'pending' | 'upheld' | 'rejected' | 'expired';
 
 export interface HyphenatedText {
   raw: string;
@@ -16,36 +19,97 @@ export interface BoardCardDTO {
   text: HyphenatedText;
   role?: CardRole;
   revealed: boolean;
+  isBonus?: boolean;
 }
 
 export interface PickedWordDTO {
   cardId: string;
   word: string;
   role: CardRole;
+  isBonus?: boolean;
 }
 
 export interface ClueDTO {
   id: string;
+  turn: number;
   team: Team;
   clue: HyphenatedText;
   count: ClueCount;
   picks: PickedWordDTO[];
+  bonusPicks: PickedWordDTO[];
   isCurrent: boolean;
+  submittedAt: number;
+  editExpiresAt: number;
+  editRemainingGraceMs: number | null;
+  captainEdited: boolean;
+  editedByHost: boolean;
+  disputeStatus: DisputeStatus;
+}
+
+export type CueKind =
+  | 'clue_submitted'
+  | 'captain_clue_edited'
+  | 'host_clue_edited'
+  | 'card_own'
+  | 'card_miss'
+  | 'card_assassin'
+  | 'dispute_filed'
+  | 'dispute_upheld'
+  | 'dispute_rejected'
+  | 'bonus_revealed'
+  | 'game_won';
+
+export interface CodenamesCue {
+  seq: number;
+  kind: CueKind;
+  hostOnly: boolean;
 }
 
 export interface CodenamesViewer {
   playerId: string;
   role: PlayerRole;
   team: Team | null;
+  isHost?: boolean;
 }
 
 export interface CodenamesCard extends BoardCardDTO {
   role: CardRole;
+  revealedBy: Team | 'bonus' | null;
+  isBonus: boolean;
+}
+
+export interface CodenamesDispute {
+  id: number;
+  clueId: string;
+  clueTurn: number;
+  clueTeam: Team;
+  clueWord: string;
+  clueCount: number;
+  filedByPlayerId: string;
+  filedByLabel: string;
+  reason: string;
+  status: 'pending' | 'upheld' | 'rejected' | 'expired';
+  createdAt: number;
+  expiresAt: number;
+}
+
+export interface TimerConfig {
+  enabled: boolean;
+  firstCaptainSeconds: number;
+  captainSeconds: number;
+  guessSeconds: number;
+  correctBonusSeconds: number;
 }
 
 export interface CodenamesTimer {
+  enabled: boolean;
+  stage: TimerStage;
+  isFirstCaptainTurn: boolean;
   startedAt: number;
   endsAt: number;
+  pausedRemainingMs: number | null;
+  manualPaused: boolean;
+  pausedByDispute: boolean;
 }
 
 export interface PingMark {
@@ -53,7 +117,31 @@ export interface PingMark {
   team: Team;
 }
 
+export type JournalEntryCode =
+  | 'GAME_CREATED'
+  | 'WORDS_RESHUFFLED'
+  | 'NO_RANDOM_TOGGLED'
+  | 'HOST_CLUE_EDITED'
+  | 'DISPUTE_FILED'
+  | 'DISPUTE_UPHELD'
+  | 'DISPUTE_REJECTED'
+  | 'DISPUTE_AUTO_REJECTED'
+  | 'DISPUTE_EXPIRED'
+  | 'BONUS_REVEALED'
+  | 'TIMER_PAUSED'
+  | 'TIMER_RESUMED'
+  | 'GAME_WON';
+
+export interface CodenamesJournalEntry {
+  id: number;
+  ts: number;
+  code: JournalEntryCode;
+  params: Record<string, string | number | boolean>;
+  hostOnly?: boolean;
+}
+
 export interface CodenamesState {
+  mode: GameMode;
   cards: CodenamesCard[];
   phase: GamePhase;
   activeTeam: Team;
@@ -63,48 +151,88 @@ export interface CodenamesState {
   winner: Team | null;
   finishReason: FinishReason;
   turn: number;
+  noRandomGuess: boolean;
+  timerConfig: TimerConfig;
   timer: CodenamesTimer;
   pings: Record<string, PingMark>;
   turnLog: ClueDTO[];
+  unattachedBonusPicks: PickedWordDTO[];
+  disputes: CodenamesDispute[];
+  pendingPenaltyBonusFor: Team | null;
+  selectedBonusCardId: string | null;
+  journal: CodenamesJournalEntry[];
+  nextIds: {
+    clue: number;
+    dispute: number;
+    journal: number;
+    cue: number;
+  };
+  lastCue: CodenamesCue | null;
 }
 
 export type CodenamesPublicCard = BoardCardDTO;
 
 export interface CodenamesView {
+  mode: GameMode;
   cards: CodenamesPublicCard[];
   phase: GamePhase;
   activeTeam: Team;
+  startingTeam: Team;
   clue: ClueDTO | null;
   revealedThisTurn: number;
   winner: Team | null;
   finishReason: FinishReason;
   turn: number;
+  noRandomGuess: boolean;
+  timerConfig: TimerConfig;
   timer: CodenamesTimer;
   remaining: Record<Team, number>;
   pings: Record<string, string>;
   turnLog: ClueDTO[];
+  unattachedBonusPicks: PickedWordDTO[];
+  disputes: CodenamesDispute[];
+  activeDispute: CodenamesDispute | null;
+  disputeExpiresAt: number | null;
+  pendingPenaltyBonusFor: Team | null;
+  selectedBonusCardId: string | null;
+  journal: CodenamesJournalEntry[];
+  lastCue: { seq: number; kind: CueKind } | null;
 }
 
 export type CodenamesAction =
   | { type: 'submit_clue'; word: string; count: ClueCount }
-  | { type: 'cancel_clue' }
+  | { type: 'captain_edit_clue'; clueId: string; word: string; count: ClueCount }
+  | { type: 'host_edit_clue'; clueId: string; word: string; count: ClueCount }
   | { type: 'toggle_ping'; cardId: string }
   | { type: 'reveal_card'; cardId: string }
-  | { type: 'end_turn' };
+  | { type: 'end_turn' }
+  | { type: 'toggle_no_random_guess' }
+  | { type: 'toggle_timer_pause' }
+  | { type: 'file_dispute'; clueId: string; reason: string; filedByLabel?: string }
+  | { type: 'resolve_dispute'; disputeId: number; uphold: boolean }
+  | { type: 'select_bonus_card'; cardId: string }
+  | { type: 'confirm_bonus_reveal' };
 
 export interface CreateGameOptions {
   words: readonly HyphenatedText[];
   seed: number;
   now: number;
+  mode?: GameMode;
   startingTeam?: Team;
-  clueDurationMs?: number;
-  guessDurationMs?: number;
+  timerConfig?: Partial<TimerConfig>;
+  noRandomGuess?: boolean;
+}
+
+export interface ReshuffleWordsOptions {
+  words: readonly HyphenatedText[];
+  seed: number;
+  now: number;
+  startingTeam?: Team;
 }
 
 export interface StepContext {
   now: number;
-  clueDurationMs: number;
-  guessDurationMs: number;
+  graceMs?: number;
 }
 
 export type CodenamesErrorCode =
@@ -112,5 +240,28 @@ export type CodenamesErrorCode =
   | 'ERR_NOT_YOUR_TURN'
   | 'ERR_INVALID_ACTION'
   | 'ERR_INVALID_CLUE'
+  | 'ERR_CLUE_FORMAT'
+  | 'ERR_CLUE_TOO_LONG'
+  | 'ERR_CLUE_SPAM'
+  | 'ERR_CLUE_HAS_DIGITS'
+  | 'ERR_CLUE_HYPHEN_ADVANCED'
+  | 'ERR_CLUE_INVALID_CHARS'
+  | 'ERR_CLUE_COUNT_RANGE'
+  | 'ERR_CLUE_MATCHES_BOARD'
+  | 'ERR_EDIT_WINDOW_EXPIRED'
+  | 'ERR_EDIT_ALREADY_USED'
+  | 'ERR_EDIT_AFTER_REVEAL'
+  | 'ERR_HOST_ONLY'
+  | 'ERR_CAPTAIN_ONLY'
+  | 'ERR_WAITING_CLUE_OVERTIME'
+  | 'ERR_DISPUTE_UNAVAILABLE'
+  | 'ERR_DISPUTE_PENDING'
+  | 'ERR_DISPUTE_NOT_FOUND'
+  | 'ERR_DISPUTE_ALREADY_RESOLVED'
+  | 'ERR_DISPUTE_EXPIRED'
+  | 'ERR_BONUS_UNAVAILABLE'
+  | 'ERR_BONUS_WRONG_COLOR'
+  | 'ERR_BONUS_NOT_SELECTED'
+  | 'ERR_TIMER_DISABLED'
   | 'ERR_CARD_NOT_FOUND'
   | 'ERR_CARD_REVEALED';

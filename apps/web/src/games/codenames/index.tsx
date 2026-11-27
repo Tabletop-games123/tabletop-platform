@@ -137,6 +137,15 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const lastAutoOpenedDisputeId = useRef<number | null>(null);
   const spectatorsRef = useRef<HTMLDivElement>(null);
 
+  const activeOperativeIds = useMemo(
+    () => members
+      .filter((member) => member.team === state.activeTeam && member.role === 'operative' && member.connected)
+      .map((member) => member.id),
+    [members, state.activeTeam],
+  );
+  const activeOperativesRef = useRef<readonly string[]>(activeOperativeIds);
+  activeOperativesRef.current = activeOperativeIds;
+
   const appendRoomJournal = (text: string) => {
     setRoomJournal((curr) => [
       { id: `room-${Date.now()}-${curr.length}`, ts: Date.now(), text },
@@ -147,8 +156,11 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   useEffect(() => {
     const interval = window.setInterval(() => {
       const now = Date.now();
-      setState((current) => expireTurn(current, { now }));
-    }, 350);
+      setState((current) => expireTurn(current, {
+        now,
+        activeOperativeIds: activeOperativesRef.current,
+      }));
+    }, 150);
 
     return () => window.clearInterval(interval);
   }, []);
@@ -249,7 +261,10 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
   const handleAction = (action: CodenamesAction) => {
     try {
-      const nextState = applyAction(state, viewer, action, { now: Date.now() });
+      const nextState = applyAction(state, viewer, action, {
+        now: Date.now(),
+        activeOperativeIds: activeOperativesRef.current,
+      });
       setState(nextState);
       setErrorCode(null);
       return true;
@@ -523,6 +538,24 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         </div>
 
         <div className="demo-topbar__center">
+          <span
+            className={`demo-topbar__mode demo-topbar__mode--${view.mode}`}
+            title={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}
+          >
+            {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
+          </span>
+        </div>
+
+        <div className="demo-topbar__right">
+          {viewerIsHost && view.activeDispute && (
+            <button
+              className="demo-topbar__dispute-btn"
+              type="button"
+              onClick={() => setDisputesOpen(true)}
+            >
+              Спор · {disputeSecLeft}с
+            </button>
+          )}
           <div className="demo-spectators-wrap" ref={spectatorsRef}>
             <button
               className={`demo-topbar__admin${spectatorsOpen ? ' is-active' : ''}`}
@@ -536,7 +569,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               <span>{spectators.length}</span>
             </button>
             {spectatorsOpen && (
-              <div className="demo-spectators-popover demo-spectators-popover--center" role="dialog" aria-label="Список зрителей">
+              <div className="demo-spectators-popover" role="dialog" aria-label="Список зрителей">
                 <header className="demo-spectators-popover__header">
                   <strong>Зрители в лобби</strong>
                   <span>{spectators.length}</span>
@@ -566,18 +599,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               </div>
             )}
           </div>
-        </div>
-
-        <div className="demo-topbar__right">
-          {viewerIsHost && view.activeDispute && (
-            <button
-              className="demo-topbar__dispute-btn"
-              type="button"
-              onClick={() => setDisputesOpen(true)}
-            >
-              Спор · {disputeSecLeft}с
-            </button>
-          )}
           <button
             className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
             type="button"

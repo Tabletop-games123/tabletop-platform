@@ -54,6 +54,32 @@
   white-space: nowrap;
 }
 
+.demo-topbar__mode {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  user-select: none;
+}
+
+.demo-topbar__mode--casual {
+  border-color: rgba(141, 185, 155, 0.5);
+  background: rgba(141, 185, 155, 0.14);
+  color: #a8d5b6;
+}
+
+.demo-topbar__mode--advanced {
+  border-color: rgba(180, 160, 255, 0.52);
+  background: rgba(180, 160, 255, 0.14);
+  color: #c5b5ff;
+}
+
 .tabletop-game {
   display: flex;
   flex: 1;

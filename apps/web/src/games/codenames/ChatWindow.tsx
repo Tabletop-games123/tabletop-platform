@@ -11,9 +11,11 @@ import type { ChatMessage, RoomMember } from './lobby';
 interface ChatWindowProps {
   messages: ChatMessage[];
   members: RoomMember[];
+  mutedIds: string[];
   currentPlayerId: string;
   onSend: (text: string) => void;
   onMute: (memberId: string) => void;
+  onUnmute: (memberId: string) => void;
   onClose: () => void;
 }
 
@@ -127,7 +129,16 @@ function MuteIcon() {
   );
 }
 
-export function ChatWindow({ messages, members, currentPlayerId, onSend, onMute, onClose }: ChatWindowProps) {
+export function ChatWindow({
+  messages,
+  members,
+  mutedIds,
+  currentPlayerId,
+  onSend,
+  onMute,
+  onUnmute,
+  onClose,
+}: ChatWindowProps) {
   const [draft, setDraft] = useState('');
   const [layout, setLayout] = useState<ChatLayout>(loadLayout);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
@@ -264,7 +275,12 @@ export function ChatWindow({ messages, members, currentPlayerId, onSend, onMute,
   };
 
   const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-    const deltas = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] };
+    const deltas = {
+      ArrowLeft: [-16, 0],
+      ArrowRight: [16, 0],
+      ArrowUp: [0, -16],
+      ArrowDown: [0, 16],
+    } as const;
     const delta = deltas[event.key as keyof typeof deltas];
     if (!delta) {
       return;
@@ -304,6 +320,22 @@ export function ChatWindow({ messages, members, currentPlayerId, onSend, onMute,
           </div>
           <button type="button" onClick={onClose} aria-label="Скрыть чат">×</button>
         </header>
+        {mutedIds.length > 0 && (
+          <div className="demo-chat-window__muted-bar" aria-label="Заглушенные игроки">
+            <span>Заглушены:</span>
+            {mutedIds.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="demo-chat-window__unmute"
+                title={`Вернуть сообщения от ${memberName(id)}`}
+                onClick={() => onUnmute(id)}
+              >
+                {memberName(id)} ×
+              </button>
+            ))}
+          </div>
+        )}
         <div className="demo-chat-window__messages" ref={scrollRef}>
           {messages.length === 0 ? (
             <span className="demo-chat-window__empty">Сообщений пока нет</span>

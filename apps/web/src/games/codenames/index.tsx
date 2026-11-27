@@ -1,37 +1,59 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   applyAction,
   CodenamesRuleError,
   createGame,
+  DEFAULT_TIMER_CONFIG,
   DEFAULT_WORDS,
   expireTurn,
+  getRemainingTimerMs,
+  isTimerPaused,
   projectState,
+  reshuffleWords,
 } from '@tabletop/game-codenames/core';
 import type {
   CodenamesAction,
   CodenamesErrorCode,
   CodenamesViewer,
+  GameMode,
   HyphenatedText,
+  Team,
+  TimerConfig,
 } from '@tabletop/game-codenames/core';
 
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
-import { MemberMenu } from './MemberMenu';
-import { HostSettings } from './HostSettings';
-import { ChatWindow } from './ChatWindow';
 import { AdminPanel } from './AdminPanel';
-import { ChatIcon, DemoIcon, SettingsIcon } from './icons';
+import { ChatWindow } from './ChatWindow';
+import { HostSettings } from './HostSettings';
+import { MemberMenu } from './MemberMenu';
+import { DisputesModal, JournalModal, RulesModal } from './RoomModals';
+import {
+  ChatIcon,
+  DemoIcon,
+  EyeIcon,
+  JournalIcon,
+  RulesIcon,
+  SettingsIcon,
+  SoundOffIcon,
+  SoundOnIcon,
+} from './icons';
 import {
   addRandomMember,
   assignRole,
   assignTeam,
+  formatCoreJournalEntry,
+  freeCaptainSlot,
   INITIAL_MEMBERS,
   removeMember,
   removeRandomMember,
+  renameMember,
   shuffleTeams,
+  teamLabelRu,
   transferHost,
 } from './lobby';
-import type { ChatMessage, RoomMember, RoomSettings } from './lobby';
+import type { ChatMessage, RoomJournalItem, RoomMember, RoomRole, RoomSettings } from './lobby';
+import { loadSoundMuted, playCueSound, playUrgentTick, saveSoundMuted } from './sound';
 
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
@@ -46,58 +68,109 @@ interface CodenamesDemoProps {
 }
 
 const INITIAL_SETTINGS: RoomSettings = {
-  clueSeconds: 90,
-  guessSeconds: 90,
+  mode: 'casual',
+  timerConfig: DEFAULT_TIMER_CONFIG,
   rolesLocked: false,
+  chatEnabled: true,
 };
 
-function createDemoGame(seed: number, words: readonly HyphenatedText[]) {
+function createDemoGame(seed: number, words: readonly HyphenatedText[], mode: GameMode, timerConfig: TimerConfig) {
   return createGame({
     words: [...words],
     seed,
     now: Date.now(),
-    startingTeam: 'red',
+    mode,
+    timerConfig,
+    noRandomGuess: true,
   });
 }
 
 export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
-  const [currentPlayerId, setCurrentPlayerId] = useState('anya');
-  const [matchSeed, setMatchSeed] = useState(20261126);
+  const [currentPlayerId, setCurrentPlayerId] = useState('maxim');
+  const [matchSeed, setMatchSeed] = useState(20261127);
   const [useLongestWords, setUseLongestWords] = useState(false);
-  const [state, setState] = useState(() => createDemoGame(20261126, DEFAULT_WORDS));
+  const [settings, setSettings] = useState<RoomSettings>(INITIAL_SETTINGS);
+  const [state, setState] = useState(() =>
+    createDemoGame(20261127, DEFAULT_WORDS, INITIAL_SETTINGS.mode, INITIAL_SETTINGS.timerConfig),
+  );
   const [errorCode, setErrorCode] = useState<CodenamesErrorCode | null>(null);
   const [members, setMembers] = useState<RoomMember[]>(INITIAL_MEMBERS);
   const [bannedMembers, setBannedMembers] = useState<RoomMember[]>([]);
-  const [settings, setSettings] = useState<RoomSettings>(INITIAL_SETTINGS);
+  const [roomJournal, setRoomJournal] = useState<RoomJournalItem[]>([]);
+  const [adminError, setAdminError] = useState<string | null>(null);
+
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [journalOpen, setJournalOpen] = useState(false);
+  const [disputesOpen, setDisputesOpen] = useState(false);
+  const [spectatorsOpen, setSpectatorsOpen] = useState(false);
+  const [disputeSecLeft, setDisputeSecLeft] = useState(0);
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
-  const [chatOpen, setChatOpen] = useState(true);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
 
   const currentMember = members.find((member) => member.id === currentPlayerId);
   const viewer: CodenamesViewer = useMemo(() => ({
     playerId: currentMember?.id ?? currentPlayerId,
     role: currentMember?.role ?? 'spectator',
     team: currentMember?.team ?? null,
+    isHost: currentMember?.isHost ?? false,
   }), [currentMember, currentPlayerId]);
+
   const menuMember = members.find((member) => member.id === menuMemberId) ?? null;
   const view = projectState(state, viewer);
+  const lastPlayedCueSeq = useRef<number>(0);
+  const lastUrgentSec = useRef<number>(-1);
+  const lastAutoOpenedDisputeId = useRef<number | null>(null);
+  const spectatorsRef = useRef<HTMLDivElement>(null);
 
-  const gameContext = () => ({
-    now: Date.now(),
-    clueDurationMs: settings.clueSeconds * 1000,
-    guessDurationMs: settings.guessSeconds * 1000,
-  });
+  const appendRoomJournal = (text: string) => {
+    setRoomJournal((curr) => [
+      { id: `room-${Date.now()}-${curr.length}`, ts: Date.now(), text },
+      ...curr,
+    ]);
+  };
 
   useEffect(() => {
     const interval = window.setInterval(() => {
-      setState((current) => expireTurn(current, gameContext()));
-    }, 500);
+      const now = Date.now();
+      setState((current) => expireTurn(current, { now }));
+    }, 350);
 
     return () => window.clearInterval(interval);
-  }, [settings.clueSeconds, settings.guessSeconds]);
+  }, []);
+
+  // Play cue sounds (including captain/host clue edit sounds & host dispute alert)
+  useEffect(() => {
+    if (!view.lastCue || view.lastCue.seq === lastPlayedCueSeq.current) {
+      return;
+    }
+    lastPlayedCueSeq.current = view.lastCue.seq;
+    playCueSound(view.lastCue.kind, soundMuted);
+  }, [view.lastCue, soundMuted]);
+
+  // Subtle tick during final 10 seconds when timer is active and running
+  useEffect(() => {
+    if (soundMuted || isTimerPaused(view.timer, view.phase)) {
+      lastUrgentSec.current = -1;
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      const remMs = getRemainingTimerMs(view.timer, Date.now());
+      const sec = Math.ceil(remMs / 1000);
+      if (sec >= 1 && sec <= 10 && sec !== lastUrgentSec.current) {
+        lastUrgentSec.current = sec;
+        playUrgentTick(soundMuted);
+      }
+    }, 250);
+
+    return () => window.clearInterval(interval);
+  }, [view.timer, view.phase, soundMuted]);
 
   useEffect(() => {
     setErrorCode(null);
@@ -109,9 +182,62 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     }
   }, [currentPlayerId, members]);
 
+  useEffect(() => {
+    if (!settings.chatEnabled && chatOpen) {
+      setChatOpen(false);
+    }
+  }, [settings.chatEnabled, chatOpen]);
+
+  // Auto-open dispute dialog for Host when a dispute appears; close when resolved or auto-rejected (30s)
+  useEffect(() => {
+    if (viewer.isHost && view.activeDispute) {
+      if (lastAutoOpenedDisputeId.current !== view.activeDispute.id) {
+        lastAutoOpenedDisputeId.current = view.activeDispute.id;
+        setDisputesOpen(true);
+      }
+    } else if (!view.activeDispute && disputesOpen) {
+      setDisputesOpen(false);
+    }
+  }, [viewer.isHost, view.activeDispute, disputesOpen]);
+
+  useEffect(() => {
+    if (view.disputeExpiresAt === null) {
+      setDisputeSecLeft(0);
+      return;
+    }
+    const update = () => {
+      setDisputeSecLeft(Math.max(0, Math.ceil(((view.disputeExpiresAt ?? 0) - Date.now()) / 1000)));
+    };
+    update();
+    const timer = window.setInterval(update, 250);
+    return () => window.clearInterval(timer);
+  }, [view.disputeExpiresAt]);
+
+  useEffect(() => {
+    if (!spectatorsOpen) {
+      return;
+    }
+    const handlePointerDown = (event: PointerEvent) => {
+      if (spectatorsRef.current && !spectatorsRef.current.contains(event.target as Node)) {
+        setSpectatorsOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSpectatorsOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [spectatorsOpen]);
+
   const handleAction = (action: CodenamesAction) => {
     try {
-      const nextState = applyAction(state, viewer, action, gameContext());
+      const nextState = applyAction(state, viewer, action, { now: Date.now() });
       setState(nextState);
       setErrorCode(null);
       return true;
@@ -125,11 +251,29 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     }
   };
 
-  const handleRestart = () => {
+  const activeWords = () => (useLongestWords ? LONGEST_WORDS : DEFAULT_WORDS);
+
+  const handleNewGame = (overrideMode?: GameMode, overrideTimers?: TimerConfig) => {
+    const nextSeed = matchSeed + 1;
+    const mode = overrideMode ?? settings.mode;
+    const timerConfig = overrideTimers ?? settings.timerConfig;
+    setMatchSeed(nextSeed);
+    setMembers((curr) => shuffleTeams(curr));
+    setState(createDemoGame(nextSeed, activeWords(), mode, timerConfig));
+    setErrorCode(null);
+    setDisputesOpen(false);
+  };
+
+  const handleReshuffleWords = () => {
     const nextSeed = matchSeed + 1;
     setMatchSeed(nextSeed);
-    setState(createDemoGame(nextSeed, useLongestWords ? LONGEST_WORDS : DEFAULT_WORDS));
+    setState((current) => reshuffleWords(current, {
+      words: [...activeWords()],
+      seed: nextSeed,
+      now: Date.now(),
+    }));
     setErrorCode(null);
+    setSettingsOpen(false);
   };
 
   const handleToggleLongest = () => {
@@ -137,23 +281,68 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     setUseLongestWords(next);
     const nextSeed = matchSeed + 1;
     setMatchSeed(nextSeed);
-    setState(createDemoGame(nextSeed, next ? LONGEST_WORDS : DEFAULT_WORDS));
+    setState((current) => reshuffleWords(current, {
+      words: [...(next ? LONGEST_WORDS : DEFAULT_WORDS)],
+      seed: nextSeed,
+      now: Date.now(),
+    }));
     setErrorCode(null);
   };
 
-  const handleRole = (memberId: string, role: 'captain' | 'operative' | 'spectator') => {
-    setMembers((current) => assignRole(current, memberId, role));
+  const handleRole = (memberId: string, role: RoomRole) => {
+    const res = assignRole(members, memberId, role);
+    if (!res.ok) {
+      setAdminError(res.error ?? 'Не удалось сменить роль.');
+      return;
+    }
+    setAdminError(null);
+    setMembers(res.members);
     setMenuMemberId(null);
   };
 
-  const handleTeam = (memberId: string, team: 'red' | 'blue') => {
-    setMembers((current) => assignTeam(current, memberId, team));
+  const handleFreeCaptain = (team: Team) => {
+    const res = freeCaptainSlot(members, team);
+    if (!res.ok) {
+      setAdminError(res.error ?? 'Слот уже свободен.');
+      return;
+    }
+    setAdminError(null);
+    setMembers(res.members);
+    setMenuMemberId(null);
+  };
+
+  const handleTeam = (memberId: string, team: Team) => {
+    const res = assignTeam(members, memberId, team);
+    if (!res.ok) {
+      setAdminError(res.error ?? 'Не удалось сменить команду.');
+      return;
+    }
+    setAdminError(null);
+    setMembers(res.members);
+    setMenuMemberId(null);
+  };
+
+  const handleRenameMember = (memberId: string, newName: string) => {
+    const res = renameMember(members, memberId, newName);
+    if (!res.ok) {
+      setAdminError(res.error ?? 'Не удалось сменить никнейм.');
+      return;
+    }
+    setAdminError(null);
+    setMembers(res.members);
+    if (res.oldName && res.newName) {
+      appendRoomJournal(`Игрок «${res.oldName}» сменил ник на «${res.newName}».`);
+    }
     setMenuMemberId(null);
   };
 
   const handleKick = () => {
     if (menuMemberId) {
+      const target = members.find((m) => m.id === menuMemberId);
       setMembers((current) => removeMember(current, menuMemberId));
+      if (target) {
+        appendRoomJournal(`Хост исключил игрока ${target.name} из комнаты.`);
+      }
     }
     setMenuMemberId(null);
   };
@@ -164,6 +353,7 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
       if (target) {
         setBannedMembers((current) => [...current, target]);
         setMembers((current) => removeMember(current, menuMemberId));
+        appendRoomJournal(`Хост забанил игрока ${target.name}.`);
       }
     }
     setMenuMemberId(null);
@@ -174,34 +364,50 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     setBannedMembers((current) => current.filter((member) => member.id !== memberId));
     if (target) {
       setMembers((current) => [...current, { ...target, role: 'spectator', team: null }]);
+      appendRoomJournal(`Хост разбанил игрока ${target.name}.`);
     }
   };
 
-  const handleShuffleTeams = () => {
-    setMembers((current) => shuffleTeams(current));
-    setSettingsOpen(false);
-  };
-
-  const handleShuffleWords = () => {
-    handleRestart();
-    setSettingsOpen(false);
-  };
-
   const handleTransferHost = (memberId: string) => {
+    const target = members.find((m) => m.id === memberId);
     setMembers((current) => transferHost(current, memberId));
+    if (target) {
+      appendRoomJournal(`Права хоста переданы игроку ${target.name}.`);
+    }
     setMenuMemberId(null);
     setSettingsOpen(false);
   };
 
-  const handleAddRandom = () => {
-    setMembers((current) => addRandomMember(current));
+  const handleUpdateSettings = (patch: Partial<RoomSettings>) => {
+    if (patch.rolesLocked !== undefined && patch.rolesLocked !== settings.rolesLocked) {
+      appendRoomJournal(
+        patch.rolesLocked ? 'Хост заблокировал переходы по слотам.' : 'Хост разблокировал переходы по слотам.',
+      );
+    }
+    if (patch.chatEnabled !== undefined && patch.chatEnabled !== settings.chatEnabled) {
+      appendRoomJournal(
+        patch.chatEnabled ? 'Хост включил текстовый чат в комнате.' : 'Хост отключил текстовый чат в комнате.',
+      );
+    }
+    setSettings((current) => ({ ...current, ...patch }));
   };
 
-  const handleRemoveRandom = () => {
-    setMembers((current) => removeRandomMember(current));
+  const handleChangeMode = (mode: GameMode) => {
+    setSettings((curr) => ({ ...curr, mode }));
+    handleNewGame(mode, settings.timerConfig);
+    setSettingsOpen(false);
+  };
+
+  const handleApplyTimerConfig = (timerConfig: TimerConfig) => {
+    setSettings((curr) => ({ ...curr, timerConfig }));
+    handleNewGame(settings.mode, timerConfig);
+    setSettingsOpen(false);
   };
 
   const handleSendMessage = (rawText: string) => {
+    if (!settings.chatEnabled) {
+      return;
+    }
     const text = sanitizeUserText(rawText, CHAT_MESSAGE_MAX_LENGTH);
     if (!text) {
       return;
@@ -214,10 +420,38 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   };
 
   const handleMute = (memberId: string) => {
-    setMutedIds((current) => current.includes(memberId) ? current : [...current, memberId]);
+    setMutedIds((current) => (current.includes(memberId) ? current : [...current, memberId]));
+  };
+
+  const handleUnmute = (memberId: string) => {
+    setMutedIds((current) => current.filter((id) => id !== memberId));
+  };
+
+  const handleToggleSound = () => {
+    setSoundMuted((curr) => {
+      const next = !curr;
+      saveSoundMuted(next);
+      return next;
+    });
   };
 
   const visibleMessages = messages.filter((message) => !mutedIds.includes(message.authorId));
+
+  const combinedJournal = useMemo<RoomJournalItem[]>(() => {
+    const coreItems: RoomJournalItem[] = view.journal.map((entry) => ({
+      id: `core-${entry.id}`,
+      ts: entry.ts,
+      text: formatCoreJournalEntry(entry),
+    }));
+    return [...coreItems, ...roomJournal].sort((a, b) => b.ts - a.ts);
+  }, [view.journal, roomJournal]);
+
+  const viewerIsHost = currentMember?.isHost ?? false;
+  const viewerIsCaptain = currentMember?.role === 'captain';
+  const spectators = useMemo(
+    () => members.filter((member) => member.role === 'spectator'),
+    [members],
+  );
 
   return (
     <div className="demo-room">
@@ -225,41 +459,135 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
         <div className="demo-topbar__identity">
           <strong>КОДОВЫЕ СЛОВА</strong>
           <span>КОМНАТА · {roomCode.toUpperCase()}</span>
+          <span className="demo-topbar__viewer">
+            {currentMember?.name ?? 'Наблюдатель'} ({currentMember?.team ? teamLabelRu(currentMember.team) : 'Зритель'})
+          </span>
         </div>
+
         <div className="demo-topbar__actions">
+          {viewerIsHost && view.activeDispute && (
+            <button
+              className="demo-topbar__dispute-btn"
+              type="button"
+              onClick={() => setDisputesOpen(true)}
+            >
+              Спор · {disputeSecLeft}с
+            </button>
+          )}
+          <div className="demo-spectators-wrap" ref={spectatorsRef}>
+            <button
+              className={`demo-topbar__admin${spectatorsOpen ? ' is-active' : ''}`}
+              type="button"
+              aria-expanded={spectatorsOpen}
+              aria-label={`Зрители в лобби: ${spectators.length}`}
+              title="Зрители в лобби"
+              onClick={() => setSpectatorsOpen((curr) => !curr)}
+            >
+              <EyeIcon />
+              <span>{spectators.length}</span>
+            </button>
+            {spectatorsOpen && (
+              <div className="demo-spectators-popover" role="dialog" aria-label="Список зрителей">
+                <header className="demo-spectators-popover__header">
+                  <strong>Зрители в лобби</strong>
+                  <span>{spectators.length}</span>
+                </header>
+                {spectators.length === 0 ? (
+                  <p className="demo-spectators-popover__empty">Зрителей сейчас нет</p>
+                ) : (
+                  <ul className="demo-spectators-popover__list">
+                    {spectators.map((spec) => (
+                      <li key={spec.id}>
+                        <button
+                          type="button"
+                          className={`demo-spectators-popover__item${spec.id === currentPlayerId ? ' is-self' : ''}`}
+                          onClick={() => {
+                            setMenuMemberId(spec.id);
+                            setSpectatorsOpen(false);
+                          }}
+                        >
+                          <span className={`demo-spectator-dot${spec.connected ? ' is-online' : ''}`} />
+                          <span>{spec.name}{spec.id === currentPlayerId ? ' (вы)' : ''}</span>
+                          {spec.isHost && <b>Хост</b>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+          <button
+            className={`demo-topbar__admin${rulesOpen ? ' is-active' : ''}`}
+            type="button"
+            onClick={() => setRulesOpen(true)}
+            aria-label="Правила игры"
+          >
+            <RulesIcon />
+            <span>Правила</span>
+          </button>
+          <button
+            className={`demo-topbar__admin${journalOpen ? ' is-active' : ''}`}
+            type="button"
+            onClick={() => setJournalOpen(true)}
+            aria-label="Журнал партии"
+          >
+            <JournalIcon />
+            <span>Журнал ({combinedJournal.length})</span>
+          </button>
+          <button
+            className={`demo-topbar__icon-button${soundMuted ? '' : ' is-active'}`}
+            type="button"
+            aria-label={soundMuted ? 'Включить звук' : 'Выключить звук'}
+            title={soundMuted ? 'Звук выключен (нажми чтобы включить)' : 'Звук включён (Mute)'}
+            onClick={handleToggleSound}
+          >
+            {soundMuted ? <SoundOffIcon /> : <SoundOnIcon />}
+          </button>
           <button
             className={`demo-topbar__admin${adminOpen ? ' is-active' : ''}`}
             type="button"
             aria-expanded={adminOpen}
             aria-controls="demo-admin"
             aria-label="Открыть демо-панель"
-            onClick={() => setAdminOpen(true)}
+            onClick={() => {
+              setAdminError(null);
+              setAdminOpen(true);
+            }}
           >
             <DemoIcon />
             <span>Демо</span>
           </button>
-          {(currentMember?.isHost ?? false) && (
-            <button
-              className="demo-topbar__icon-button"
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Настройки лобби"
-            >
-              <SettingsIcon />
-            </button>
-          )}
           <button
-            className={`demo-topbar__icon-button${chatOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
             type="button"
-            aria-expanded={chatOpen}
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Настройки комнаты"
+            title="Настройки комнаты"
+          >
+            <SettingsIcon />
+          </button>
+          <button
+            className={`demo-topbar__icon-button${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
+            type="button"
+            disabled={!settings.chatEnabled}
+            aria-expanded={chatOpen && settings.chatEnabled}
             aria-controls="room-chat"
-            aria-label={chatOpen ? 'Скрыть чат' : 'Открыть чат'}
+            aria-label={
+              !settings.chatEnabled
+                ? 'Чат отключён хостом'
+                : chatOpen
+                  ? 'Скрыть чат'
+                  : 'Открыть чат'
+            }
+            title={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}
             onClick={() => setChatOpen((current) => !current)}
           >
             <ChatIcon />
           </button>
         </div>
       </header>
+
       <div className="tabletop-game">
         <div className="demo-game-area">
           <Suspense fallback={<div className="game-loading">Загружаем игровой стол…</div>}>
@@ -270,21 +598,24 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
               viewer={viewer}
               players={members}
               onPlayerClick={setMenuMemberId}
+              onOpenDisputes={() => setDisputesOpen(true)}
               errorCode={errorCode}
               onAction={handleAction}
-              onRestart={handleRestart}
+              onRestart={() => handleNewGame()}
             />
           </Suspense>
         </div>
       </div>
 
-      {chatOpen && (
+      {settings.chatEnabled && chatOpen && (
         <ChatWindow
           messages={visibleMessages}
           members={members}
+          mutedIds={mutedIds}
           currentPlayerId={currentPlayerId}
           onSend={handleSendMessage}
           onMute={handleMute}
+          onUnmute={handleUnmute}
           onClose={() => setChatOpen(false)}
         />
       )}
@@ -294,11 +625,13 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
           members={members}
           currentPlayerId={currentPlayerId}
           useLongestWords={useLongestWords}
+          actionError={adminError}
           onWatch={setCurrentPlayerId}
           onToggleLongest={handleToggleLongest}
-          onAddRandom={handleAddRandom}
-          onRemoveRandom={handleRemoveRandom}
+          onAddRandom={() => setMembers((curr) => addRandomMember(curr))}
+          onRemoveRandom={() => setMembers((curr) => removeRandomMember(curr))}
           onRole={handleRole}
+          onFreeCaptain={handleFreeCaptain}
           onTeam={handleTeam}
           onTransferHost={handleTransferHost}
           onClose={() => setAdminOpen(false)}
@@ -308,12 +641,21 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
       {settingsOpen && (
         <HostSettings
           settings={settings}
+          noRandomGuess={view.noRandomGuess}
+          viewerIsHost={viewerIsHost}
+          viewerIsCaptain={viewerIsCaptain}
           members={members}
           bannedMembers={bannedMembers}
           currentPlayerId={currentPlayerId}
-          onChange={(patch) => setSettings((current) => ({ ...current, ...patch }))}
-          onShuffleWords={handleShuffleWords}
-          onShuffleTeams={handleShuffleTeams}
+          onChangeSettings={handleUpdateSettings}
+          onChangeMode={handleChangeMode}
+          onToggleNoRandomGuess={() => handleAction({ type: 'toggle_no_random_guess' })}
+          onApplyTimerConfig={handleApplyTimerConfig}
+          onReshuffleWords={handleReshuffleWords}
+          onNewGame={() => {
+            handleNewGame();
+            setSettingsOpen(false);
+          }}
           onTransferHost={handleTransferHost}
           onUnban={handleUnban}
           onClose={() => setSettingsOpen(false)}
@@ -323,18 +665,32 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
       {menuMember && (
         <MemberMenu
           member={menuMember}
+          members={members}
           isSelf={menuMember.id === currentPlayerId}
-          viewerIsHost={currentMember?.isHost ?? false}
+          viewerIsHost={viewerIsHost}
           rolesLocked={settings.rolesLocked}
           onClose={() => setMenuMemberId(null)}
           onRole={(role) => handleRole(menuMember.id, role)}
+          onFreeCaptain={handleFreeCaptain}
           onTeam={(team) => handleTeam(menuMember.id, team)}
+          onRename={(newName) => handleRenameMember(menuMember.id, newName)}
           onWatch={() => {
             setCurrentPlayerId(menuMember.id);
             setMenuMemberId(null);
           }}
           onKick={handleKick}
           onBan={handleBan}
+        />
+      )}
+
+      {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
+      {journalOpen && <JournalModal entries={combinedJournal} onClose={() => setJournalOpen(false)} />}
+      {disputesOpen && viewerIsHost && (
+        <DisputesModal
+          activeDispute={view.activeDispute}
+          disputes={view.disputes}
+          onResolve={(disputeId, uphold) => handleAction({ type: 'resolve_dispute', disputeId, uphold })}
+          onClose={() => setDisputesOpen(false)}
         />
       )}
     </div>

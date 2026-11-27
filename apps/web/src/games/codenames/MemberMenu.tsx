@@ -1,13 +1,21 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+
+import type { Team } from '@tabletop/game-codenames/core';
+
 import type { RoomMember, RoomRole } from './lobby';
 
 interface MemberMenuProps {
   member: RoomMember;
+  members: RoomMember[];
   isSelf: boolean;
   viewerIsHost: boolean;
   rolesLocked: boolean;
   onClose: () => void;
   onRole: (role: RoomRole) => void;
-  onTeam: (team: 'red' | 'blue') => void;
+  onFreeCaptain: (team: Team) => void;
+  onTeam: (team: Team) => void;
+  onRename: (newName: string) => void;
   onWatch: () => void;
   onKick: () => void;
   onBan: () => void;
@@ -15,19 +23,35 @@ interface MemberMenuProps {
 
 export function MemberMenu({
   member,
+  members,
   isSelf,
   viewerIsHost,
   rolesLocked,
   onClose,
   onRole,
+  onFreeCaptain,
   onTeam,
+  onRename,
   onWatch,
   onKick,
   onBan,
 }: MemberMenuProps) {
+  const [nameDraft, setNameDraft] = useState(member.name);
   const canEditRoles = viewerIsHost || (isSelf && !rolesLocked);
+  const canRename = isSelf || viewerIsHost;
   const roleLabel = member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель';
   const teamLabel = member.team === 'red' ? 'Красные' : member.team === 'blue' ? 'Синие' : 'Без команды';
+  const targetTeam = member.team ?? 'red';
+  const existingCaptain = members.find(
+    (candidate) => candidate.id !== member.id && candidate.team === targetTeam && candidate.role === 'captain',
+  );
+
+  const handleRenameSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (nameDraft.trim()) {
+      onRename(nameDraft);
+    }
+  };
 
   return (
     <div className="demo-modal-backdrop" onClick={onClose}>
@@ -44,11 +68,43 @@ export function MemberMenu({
           <button className="demo-modal__action" type="button" onClick={onWatch}>Смотреть от этого игрока</button>
         </div>
 
-        {canEditRoles && (
+        {canRename && (
+          <form className="demo-modal__section" onSubmit={handleRenameSubmit}>
+            <span className="demo-modal__caption">Никнейм</span>
+            <div className="demo-inline-form">
+              <input
+                value={nameDraft}
+                onChange={(event) => setNameDraft(event.target.value)}
+                maxLength={20}
+                placeholder="Новый никнейм"
+                autoComplete="off"
+              />
+              <button className="demo-modal__action" type="submit" disabled={!nameDraft.trim()}>
+                Сохранить
+              </button>
+            </div>
+          </form>
+        )}
+
+        {canEditRoles ? (
           <div className="demo-modal__section">
             <span className="demo-modal__caption">Роль и команда</span>
+            {member.role === 'captain' && member.team && (
+              <button className="demo-modal__action" type="button" onClick={() => onFreeCaptain(member.team as Team)}>
+                Освободить слот капитана
+              </button>
+            )}
             {member.role !== 'captain' && (
-              <button className="demo-modal__action" type="button" onClick={() => onRole('captain')}>Сделать капитаном</button>
+              <button
+                className="demo-modal__action"
+                type="button"
+                disabled={Boolean(existingCaptain)}
+                onClick={() => onRole('captain')}
+              >
+                {existingCaptain
+                  ? `Слот капитана занят (${existingCaptain.name})`
+                  : 'Занять слот капитана'}
+              </button>
             )}
             {member.role !== 'operative' && (
               <button className="demo-modal__action" type="button" onClick={() => onRole('operative')}>В отгадывающие</button>
@@ -63,6 +119,12 @@ export function MemberMenu({
               <button className="demo-modal__action" type="button" onClick={() => onTeam('blue')}>В синие</button>
             )}
           </div>
+        ) : (
+          isSelf && rolesLocked && (
+            <div className="demo-modal__section">
+              <span className="demo-modal__hint">Слоты закрыты хостом — менять команду и роль сейчас нельзя.</span>
+            </div>
+          )
         )}
 
         {viewerIsHost && !member.isHost && (

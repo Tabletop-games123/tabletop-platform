@@ -1,4 +1,6 @@
-import type { Team } from '@tabletop/game-codenames/core';
+import type { CodenamesJournalEntry, GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
+
+import { sanitizeUserText } from '../../lib/userText';
 
 export type RoomRole = 'captain' | 'operative' | 'spectator';
 
@@ -12,9 +14,10 @@ export interface RoomMember {
 }
 
 export interface RoomSettings {
-  clueSeconds: number;
-  guessSeconds: number;
+  mode: GameMode;
+  timerConfig: TimerConfig;
   rolesLocked: boolean;
+  chatEnabled: boolean;
 }
 
 export interface ChatMessage {
@@ -24,56 +27,131 @@ export interface ChatMessage {
   ts: number;
 }
 
-export const INITIAL_MEMBERS: RoomMember[] = [
-  { id: 'anya', name: 'Аня', role: 'operative', team: 'red', connected: true, isHost: false },
-  { id: 'maxim', name: 'Максим', role: 'captain', team: 'red', connected: true, isHost: true },
-  { id: 'ilya', name: 'Илья', role: 'operative', team: 'blue', connected: true, isHost: false },
-  { id: 'sofia', name: 'София', role: 'captain', team: 'blue', connected: true, isHost: false },
-];
-
-export function assignRole(members: RoomMember[], memberId: string, role: RoomRole): RoomMember[] {
-  const target = members.find((member) => member.id === memberId);
-  if (!target) {
-    return members;
-  }
-
-  return members.map((member) => {
-    if (member.id === memberId) {
-      return {
-        ...member,
-        role,
-        team: role === 'spectator' ? null : member.team ?? 'red',
-      };
-    }
-
-    if (role === 'captain' && member.role === 'captain' && member.team === target.team) {
-      return { ...member, role: 'operative' };
-    }
-
-    return member;
-  });
+export interface RoomJournalItem {
+  id: string;
+  ts: number;
+  text: string;
 }
 
-export function assignTeam(members: RoomMember[], memberId: string, team: Team): RoomMember[] {
-  return members.map((member) => {
-    if (member.id !== memberId) {
-      return member;
-    }
+export interface LobbyActionResult {
+  ok: boolean;
+  members: RoomMember[];
+  error?: string;
+}
 
-    const otherCaptain = members.find(
-      (candidate) => candidate.id !== memberId && candidate.team === team && candidate.role === 'captain',
+export const INITIAL_MEMBERS: RoomMember[] = [
+  { id: 'maxim', name: 'Максим', role: 'captain', team: 'red', connected: true, isHost: true },
+  { id: 'anya', name: 'Аня', role: 'operative', team: 'red', connected: true, isHost: false },
+  { id: 'dima', name: 'Дима', role: 'operative', team: 'red', connected: true, isHost: false },
+  { id: 'sofia', name: 'София', role: 'captain', team: 'blue', connected: true, isHost: false },
+  { id: 'ilya', name: 'Илья', role: 'operative', team: 'blue', connected: true, isHost: false },
+  { id: 'olya', name: 'Оля', role: 'operative', team: 'blue', connected: true, isHost: false },
+];
+
+export function teamLabelRu(team: Team | string): string {
+  return team === 'red' ? 'Красная' : 'Синяя';
+}
+
+export function assignRole(members: RoomMember[], memberId: string, role: RoomRole): LobbyActionResult {
+  const target = members.find((member) => member.id === memberId);
+  if (!target) {
+    return { ok: false, members, error: 'Участник не найден.' };
+  }
+
+  const targetTeam: Team | null = role === 'spectator' ? null : (target.team ?? 'red');
+
+  if (role === 'captain' && targetTeam) {
+    const existingCaptain = members.find(
+      (member) => member.id !== memberId && member.role === 'captain' && member.team === targetTeam,
     );
+    if (existingCaptain) {
+      return {
+        ok: false,
+        members,
+        error: `Слот капитана (${teamLabelRu(targetTeam)}) уже занят игроком ${existingCaptain.name}. Сначала освободите слот.`,
+      };
+    }
+  }
 
-    return {
-      ...member,
-      team,
-      role: member.role === 'spectator'
-        ? 'operative'
-        : member.role === 'captain' && otherCaptain
+  return {
+    ok: true,
+    members: members.map((member) =>
+      member.id === memberId
+        ? { ...member, role, team: targetTeam }
+        : member,
+    ),
+  };
+}
+
+export function freeCaptainSlot(members: RoomMember[], team: Team): LobbyActionResult {
+  const captain = members.find((member) => member.team === team && member.role === 'captain');
+  if (!captain) {
+    return { ok: false, members, error: 'Слот капитана уже свободен.' };
+  }
+
+  return {
+    ok: true,
+    members: members.map((member) =>
+      member.id === captain.id ? { ...member, role: 'operative' } : member,
+    ),
+  };
+}
+
+export function assignTeam(members: RoomMember[], memberId: string, team: Team): LobbyActionResult {
+  const target = members.find((member) => member.id === memberId);
+  if (!target) {
+    return { ok: false, members, error: 'Участник не найден.' };
+  }
+
+  const otherCaptain = members.find(
+    (candidate) => candidate.id !== memberId && candidate.team === team && candidate.role === 'captain',
+  );
+
+  return {
+    ok: true,
+    members: members.map((member) => {
+      if (member.id !== memberId) {
+        return member;
+      }
+
+      return {
+        ...member,
+        team,
+        role: member.role === 'spectator'
           ? 'operative'
-          : member.role,
-    };
-  });
+          : member.role === 'captain' && otherCaptain
+            ? 'operative'
+            : member.role,
+      };
+    }),
+  };
+}
+
+export function renameMember(
+  members: RoomMember[],
+  memberId: string,
+  rawName: string,
+): { ok: boolean; members: RoomMember[]; oldName?: string; newName?: string; error?: string } {
+  const target = members.find((member) => member.id === memberId);
+  if (!target) {
+    return { ok: false, members, error: 'Участник не найден.' };
+  }
+
+  const clean = sanitizeUserText(rawName, 20);
+  if (!clean) {
+    return { ok: false, members, error: 'Никнейм не может быть пустым.' };
+  }
+
+  if (clean === target.name) {
+    return { ok: true, members };
+  }
+
+  return {
+    ok: true,
+    oldName: target.name,
+    newName: clean,
+    members: members.map((member) => (member.id === memberId ? { ...member, name: clean } : member)),
+  };
 }
 
 export function removeMember(members: RoomMember[], memberId: string): RoomMember[] {
@@ -88,7 +166,7 @@ export function transferHost(members: RoomMember[], memberId: string): RoomMembe
   return members.map((member) => ({ ...member, isHost: member.id === memberId }));
 }
 
-const RANDOM_MEMBER_NAMES = ['Вика', 'Дима', 'Егор', 'Женя', 'Ксения', 'Лев', 'Мила', 'Никита', 'Оля', 'Павел'];
+const RANDOM_MEMBER_NAMES = ['Вика', 'Егор', 'Женя', 'Ксения', 'Лев', 'Мила', 'Никита', 'Павел', 'Кира', 'Роман'];
 
 export function addRandomMember(members: RoomMember[]): RoomMember[] {
   const usedNames = new Set(members.map((member) => member.name));
@@ -96,7 +174,9 @@ export function addRandomMember(members: RoomMember[]): RoomMember[] {
   const name = availableNames.length > 0
     ? availableNames[Math.floor(Math.random() * availableNames.length)] ?? `Игрок ${members.length + 1}`
     : `Игрок ${members.length + 1}`;
-  const team = Math.random() < 0.5 ? 'red' : 'blue';
+  const redCount = members.filter((member) => member.team === 'red').length;
+  const blueCount = members.filter((member) => member.team === 'blue').length;
+  const team: Team = redCount <= blueCount ? 'red' : 'blue';
 
   return [
     ...members,
@@ -135,4 +215,36 @@ export function shuffleTeams(members: RoomMember[]): RoomMember[] {
     })),
     ...spectators,
   ];
+}
+
+export function formatCoreJournalEntry(entry: CodenamesJournalEntry): string {
+  const p = entry.params;
+  switch (entry.code) {
+    case 'GAME_CREATED':
+      return `Новая партия (${p.mode === 'advanced' ? 'Advanced' : 'Casual'}). Начинает ${teamLabelRu(String(p.startingTeam))} команда (10 слов против 9). «Не тыкать наугад» включён.`;
+    case 'WORDS_RESHUFFLED':
+      return `Решафл слов (${p.mode === 'advanced' ? 'Advanced' : 'Casual'}). Начинает ${teamLabelRu(String(p.startingTeam))} команда; «Не тыкать наугад»: ${p.noRandomGuess ? 'ВКЛ' : 'ВЫКЛ'}.`;
+    case 'NO_RANDOM_TOGGLED':
+      return `${teamLabelRu(String(p.team))} капитан переключил «Не тыкать наугад»: ${p.enabled ? 'ВКЛ' : 'ВЫКЛ'}.`;
+    case 'HOST_CLUE_EDITED':
+      return `Хост исправил шифр (${teamLabelRu(String(p.team))}): «${p.oldWord} ${p.oldCount}» → «${p.newWord} ${p.newCount}»${p.withinGrace ? ' (в 10с окне)' : ''}.`;
+    case 'DISPUTE_FILED':
+      return `${p.filedByLabel} оспаривает шифр (${teamLabelRu(String(p.clueTeam))}): «${p.clueWord} ${p.clueCount}».`;
+    case 'DISPUTE_UPHELD':
+      return `Хост подтвердил нарушение шифра «${p.clueWord} ${p.clueCount}»: ${teamLabelRu(String(p.violatingTeam))} пропускает ход, ${teamLabelRu(String(p.beneficiaryTeam))} получает бонусное слово.`;
+    case 'DISPUTE_REJECTED':
+      return `Хост отклонил оспаривание шифра «${p.clueWord} ${p.clueCount}».`;
+    case 'DISPUTE_AUTO_REJECTED':
+      return `Жалоба по шифру «${p.clueWord} ${p.clueCount}» отклонена автоматически (30с истекли).`;
+    case 'DISPUTE_EXPIRED':
+      return `Срок давности по спору на шифр «${p.clueWord} ${p.clueCount}» истёк (прошёл полный круг).`;
+    case 'BONUS_REVEALED':
+      return `Бонусное слово (${teamLabelRu(String(p.team))}): «${p.word}» открыто.`;
+    case 'TIMER_PAUSED':
+      return 'Хост поставил таймер на паузу.';
+    case 'TIMER_RESUMED':
+      return 'Хост снял таймер с паузы.';
+    case 'GAME_WON':
+      return `Победа: ${teamLabelRu(String(p.winner))} команда (${p.reason === 'assassin' ? 'соперник открыл чёрное слово' : p.reason === 'bonus_card' ? 'бонусным словом открыты все агенты' : 'все слова открыты'}).`;
+  }
 }

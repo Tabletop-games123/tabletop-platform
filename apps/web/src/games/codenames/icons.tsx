@@ -26,3 +26,48 @@ export function DemoIcon() {
     </svg>
   );
 }
+
+export function SoundOnIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M3 8 H6.5 L10.5 4.5 V15.5 L6.5 12 H3 Z" />
+      <path d="M13.5 7.2 C14.7 8.4 14.7 11.6 13.5 12.8" />
+      <path d="M15.8 5.2 C17.8 7.5 17.8 12.5 15.8 14.8" />
+    </svg>
+  );
+}
+
+export function SoundOffIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M3 8 H6.5 L10.5 4.5 V15.5 L6.5 12 H3 Z" />
+      <path d="M13.5 7.5 L17.5 12.5 M17.5 7.5 L13.5 12.5" />
+    </svg>
+  );
+}
+
+export function RulesIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M4.5 3.5 H13.5 L16 6 V16.5 H4.5 Z" />
+      <path d="M7.5 8.5 H13 M7.5 11.5 H13 M7.5 14 H10.5" />
+    </svg>
+  );
+}
+
+export function JournalIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M4 5 H16 M4 10 H16 M4 15 H12" />
+    </svg>
+  );
+}
+
+export function EyeIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M2.2 10 C4.3 6.3 7 4.7 10 4.7 C13 4.7 15.7 6.3 17.8 10 C15.7 13.7 13 15.3 10 15.3 C7 15.3 4.3 13.7 2.2 10 Z" />
+      <circle cx="10" cy="10" r="2.4" />
+    </svg>
+  );
+}

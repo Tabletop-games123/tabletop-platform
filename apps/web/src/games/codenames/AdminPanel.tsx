@@ -1,35 +1,42 @@
 import { useEffect, useState } from 'react';
 
+import type { Team } from '@tabletop/game-codenames/core';
+
 import type { RoomMember, RoomRole } from './lobby';
 
 interface AdminPanelProps {
   members: RoomMember[];
   currentPlayerId: string;
   useLongestWords: boolean;
+  actionError: string | null;
   onWatch: (memberId: string) => void;
   onToggleLongest: () => void;
   onAddRandom: () => void;
   onRemoveRandom: () => void;
   onRole: (memberId: string, role: RoomRole) => void;
-  onTeam: (memberId: string, team: 'red' | 'blue') => void;
+  onFreeCaptain: (team: Team) => void;
+  onTeam: (memberId: string, team: Team) => void;
   onTransferHost: (memberId: string) => void;
   onClose: () => void;
 }
 
 function memberLabel(member: RoomMember) {
   const role = member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель';
-  return `${member.name} · ${role}`;
+  const team = member.team === 'red' ? 'Красные' : member.team === 'blue' ? 'Синие' : 'Зритель';
+  return `${member.name} · ${role} (${team})${member.isHost ? ' · Хост' : ''}`;
 }
 
 export function AdminPanel({
   members,
   currentPlayerId,
   useLongestWords,
+  actionError,
   onWatch,
   onToggleLongest,
   onAddRandom,
   onRemoveRandom,
   onRole,
+  onFreeCaptain,
   onTeam,
   onTransferHost,
   onClose,
@@ -61,10 +68,12 @@ export function AdminPanel({
         <header className="demo-modal__header">
           <div>
             <strong>Демо-панель</strong>
-            <span>Локальные контролы для проверки интерфейса</span>
+            <span>Локальные контролы для проверки интерфейса и ролей</span>
           </div>
           <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
         </header>
+
+        {actionError && <div className="demo-modal__error" role="alert">{actionError}</div>}
 
         <div className="demo-modal__section">
           <span className="demo-modal__caption">Просмотр</span>
@@ -86,12 +95,12 @@ export function AdminPanel({
             <button className="demo-modal__action" type="button" onClick={onAddRandom}>Добавить случайного</button>
             <button className="demo-modal__action" type="button" onClick={onRemoveRandom}>Удалить случайного</button>
           </div>
-          <span className="demo-modal__hint">Случайный игрок занимает место отгадывающего в одной из команд. Хост не удаляется.</span>
+          <span className="demo-modal__hint">Случайный игрок занимает место отгадывающего. Хост не удаляется.</span>
         </div>
 
         {selectedMember && (
           <div className="demo-modal__section">
-            <span className="demo-modal__caption">Назначения</span>
+            <span className="demo-modal__caption">Назначения (с блокировкой занятого слота капитана)</span>
             <label className="demo-setting">
               <span>Участник</span>
               <select value={selectedMember.id} onChange={(event) => setSelectedMemberId(event.target.value)}>
@@ -99,9 +108,17 @@ export function AdminPanel({
               </select>
             </label>
             <div className="demo-admin-grid">
-              <button className="demo-modal__action" type="button" disabled={selectedMember.role === 'captain'} onClick={() => onRole(selectedMember.id, 'captain')}>Сделать капитаном</button>
-              <button className="demo-modal__action" type="button" disabled={selectedMember.role === 'operative'} onClick={() => onRole(selectedMember.id, 'operative')}>Сделать отгадывающим</button>
-              <button className="demo-modal__action" type="button" disabled={selectedMember.role === 'spectator'} onClick={() => onRole(selectedMember.id, 'spectator')}>Сделать зрителем</button>
+              {selectedMember.role === 'captain' && selectedMember.team ? (
+                <button className="demo-modal__action" type="button" onClick={() => onFreeCaptain(selectedMember.team as Team)}>
+                  Освободить слот капитана
+                </button>
+              ) : (
+                <button className="demo-modal__action" type="button" onClick={() => onRole(selectedMember.id, 'captain')}>
+                  Занять слот капитана
+                </button>
+              )}
+              <button className="demo-modal__action" type="button" disabled={selectedMember.role === 'operative'} onClick={() => onRole(selectedMember.id, 'operative')}>В отгадывающие</button>
+              <button className="demo-modal__action" type="button" disabled={selectedMember.role === 'spectator'} onClick={() => onRole(selectedMember.id, 'spectator')}>В зрители</button>
               <button className="demo-modal__action" type="button" disabled={selectedMember.team === 'red'} onClick={() => onTeam(selectedMember.id, 'red')}>В красные</button>
               <button className="demo-modal__action" type="button" disabled={selectedMember.team === 'blue'} onClick={() => onTeam(selectedMember.id, 'blue')}>В синие</button>
               <button className="demo-modal__action" type="button" disabled={selectedMember.isHost} onClick={() => onTransferHost(selectedMember.id)}>Назначить хостом</button>

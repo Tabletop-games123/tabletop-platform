@@ -11,6 +11,7 @@ export interface RoomMember {
   team: Team | null;
   connected: boolean;
   isHost: boolean;
+  color?: string;
 }
 
 export interface RoomSettings {

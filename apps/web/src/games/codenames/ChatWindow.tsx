@@ -133,6 +133,47 @@ function MuteIcon() {
   );
 }
 
+function BellOnIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M5.5 13.5 C5.5 13.5 6.5 12 6.5 8.5 A3.5 3.5 0 0 1 13.5 8.5 C13.5 12 14.5 13.5 14.5 13.5 H5.5 Z" />
+      <path d="M4 13.5 H16" />
+      <path d="M8.5 15.8 A1.6 1.6 0 0 0 11.5 15.8" />
+    </svg>
+  );
+}
+
+function BellOffIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M5.5 13.5 C5.5 13.5 6.5 12 6.5 8.5 C6.5 7.4 6.9 6.5 7.5 5.9" />
+      <path d="M10.4 5 A3.5 3.5 0 0 1 13.5 8.5 C13.5 12 14.5 13.5 14.5 13.5 H5.5" />
+      <path d="M4 13.5 H16" />
+      <path d="M8.5 15.8 A1.6 1.6 0 0 0 11.5 15.8" />
+      <path d="M3.5 3.5 L16.5 16.5" />
+    </svg>
+  );
+}
+
+function EmojiFaceIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="7.5" />
+      <circle cx="7.4" cy="8.2" r="0.85" fill="currentColor" stroke="none" />
+      <circle cx="12.6" cy="8.2" r="0.85" fill="currentColor" stroke="none" />
+      <path d="M6.8 11.8 C7.7 13.4 9 14 10 14 C11 14 12.3 13.4 13.2 11.8" />
+    </svg>
+  );
+}
+
+function SendPlaneIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M17.5 3.2 L2.5 9.6 L7.9 11.9 L15.2 5.7 L9.8 12.9 L10.2 17 L13.1 13.7 L15.8 15.2 Z" />
+    </svg>
+  );
+}
+
 export function ChatWindow({
   messages,
   members,
@@ -332,7 +373,6 @@ export function ChatWindow({
         >
           <div>
             <strong>Чат</strong>
-            <span>Общий</span>
           </div>
           <div className="demo-chat-window__header-actions">
             <button
@@ -342,7 +382,7 @@ export function ChatWindow({
               aria-label={chatSoundMuted ? 'Включить звук сообщений чата' : 'Выключить звук сообщений чата'}
               title={chatSoundMuted ? 'Звук чата выключен' : 'Звук чата включён'}
             >
-              {chatSoundMuted ? '🔇' : '🔔'}
+              {chatSoundMuted ? <BellOffIcon /> : <BellOnIcon />}
             </button>
             <button type="button" onClick={onClose} aria-label="Скрыть чат">×</button>
           </div>
@@ -424,7 +464,7 @@ export function ChatWindow({
             aria-expanded={emojiOpen}
             onClick={() => setEmojiOpen((curr) => !curr)}
           >
-            😊
+            <EmojiFaceIcon />
           </button>
           <input
             value={draft}
@@ -435,7 +475,14 @@ export function ChatWindow({
             aria-label="Сообщение в чат"
             enterKeyHint="send"
           />
-          <button type="submit" disabled={!draft.trim()} aria-label="Отправить сообщение">→</button>
+          <button
+            type="submit"
+            className="demo-chat-window__send-btn"
+            disabled={!draft.trim()}
+            aria-label="Отправить сообщение"
+          >
+            <SendPlaneIcon />
+          </button>
         </form>
         {!mobile && (['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
           <button

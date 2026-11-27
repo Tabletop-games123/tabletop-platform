@@ -10,10 +10,8 @@ export function ChatIcon() {
 export function SettingsIcon() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <path d="M3 5 H8 M12 5 H17 M3 10 H13 M16 10 H17 M3 15 H6 M10 15 H17" />
-      <circle cx="10" cy="5" r="2" />
-      <circle cx="14.5" cy="10" r="2" />
-      <circle cx="8" cy="15" r="2" />
+      <circle cx="10" cy="10" r="2.7" />
+      <path d="M10 2.6 L11.1 4.3 L13 4 L13.8 5.8 L15.7 6.3 L15.4 8.2 L17 9.4 L16 11.1 L17 12.8 L15.4 13.8 L15.5 15.7 L13.6 16 L12.6 17.6 L10.8 16.9 L9.2 17.6 L8.1 16 L6.2 15.8 L6.2 13.9 L4.5 12.8 L5.3 11.1 L4.4 9.3 L6 8.2 L5.8 6.2 L7.6 5.8 L8.5 4 L10.4 4.3 Z" />
     </svg>
   );
 }

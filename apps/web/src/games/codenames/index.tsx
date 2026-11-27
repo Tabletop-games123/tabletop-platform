@@ -49,7 +49,6 @@ import {
   removeRandomMember,
   renameMember,
   shuffleTeams,
-  teamLabelRu,
   transferHost,
 } from './lobby';
 import type { ChatMessage, RoomJournalItem, RoomMember, RoomRole, RoomSettings } from './lobby';
@@ -72,7 +71,7 @@ const LONGEST_WORDS = [...DEFAULT_WORDS]
   .slice(0, 25);
 
 interface CodenamesDemoProps {
-  roomCode: string;
+  roomCode?: string;
 }
 
 const INITIAL_SETTINGS: RoomSettings = {
@@ -93,7 +92,7 @@ function createDemoGame(seed: number, words: readonly HyphenatedText[], mode: Ga
   });
 }
 
-export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
+export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [currentPlayerId, setCurrentPlayerId] = useState('maxim');
   const [matchSeed, setMatchSeed] = useState(20261127);
   const [useLongestWords, setUseLongestWords] = useState(false);
@@ -460,6 +459,12 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     });
   };
 
+  const handlePlayerColorChange = (playerId: string, color: string) => {
+    setMembers((curr) => curr.map((member) => (
+      member.id === playerId ? { ...member, color } : member
+    )));
+  };
+
   const visibleMessages = messages.filter((message) => !mutedIds.includes(message.authorId));
 
   const combinedJournal = useMemo<RoomJournalItem[]>(() => {
@@ -481,24 +486,43 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   return (
     <div className="demo-room">
       <header className="demo-topbar">
-        <div className="demo-topbar__identity">
-          <strong>КОДОВЫЕ СЛОВА</strong>
-          <span>КОМНАТА · {roomCode.toUpperCase()}</span>
-          <span className="demo-topbar__viewer">
-            {currentMember?.name ?? 'Наблюдатель'} ({currentMember?.team ? teamLabelRu(currentMember.team) : 'Зритель'})
-          </span>
+        <div className="demo-topbar__left">
+          <strong className="demo-topbar__brand">CODENAMES</strong>
+          <button
+            className={`demo-topbar__admin${rulesOpen ? ' is-active' : ''}`}
+            type="button"
+            onClick={() => setRulesOpen(true)}
+            aria-label="Правила игры"
+          >
+            <RulesIcon />
+            <span>Правила</span>
+          </button>
+          <button
+            className={`demo-topbar__admin${journalOpen ? ' is-active' : ''}`}
+            type="button"
+            onClick={() => setJournalOpen(true)}
+            aria-label="Журнал партии"
+          >
+            <JournalIcon />
+            <span>Журнал ({combinedJournal.length})</span>
+          </button>
+          <button
+            className={`demo-topbar__admin${adminOpen ? ' is-active' : ''}`}
+            type="button"
+            aria-expanded={adminOpen}
+            aria-controls="demo-admin"
+            aria-label="Открыть демо-панель"
+            onClick={() => {
+              setAdminError(null);
+              setAdminOpen(true);
+            }}
+          >
+            <DemoIcon />
+            <span>Демо</span>
+          </button>
         </div>
 
-        <div className="demo-topbar__actions">
-          {viewerIsHost && view.activeDispute && (
-            <button
-              className="demo-topbar__dispute-btn"
-              type="button"
-              onClick={() => setDisputesOpen(true)}
-            >
-              Спор · {disputeSecLeft}с
-            </button>
-          )}
+        <div className="demo-topbar__center">
           <div className="demo-spectators-wrap" ref={spectatorsRef}>
             <button
               className={`demo-topbar__admin${spectatorsOpen ? ' is-active' : ''}`}
@@ -512,7 +536,7 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
               <span>{spectators.length}</span>
             </button>
             {spectatorsOpen && (
-              <div className="demo-spectators-popover" role="dialog" aria-label="Список зрителей">
+              <div className="demo-spectators-popover demo-spectators-popover--center" role="dialog" aria-label="Список зрителей">
                 <header className="demo-spectators-popover__header">
                   <strong>Зрители в лобби</strong>
                   <span>{spectators.length}</span>
@@ -542,23 +566,26 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
               </div>
             )}
           </div>
+        </div>
+
+        <div className="demo-topbar__right">
+          {viewerIsHost && view.activeDispute && (
+            <button
+              className="demo-topbar__dispute-btn"
+              type="button"
+              onClick={() => setDisputesOpen(true)}
+            >
+              Спор · {disputeSecLeft}с
+            </button>
+          )}
           <button
-            className={`demo-topbar__admin${rulesOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
             type="button"
-            onClick={() => setRulesOpen(true)}
-            aria-label="Правила игры"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Настройки комнаты"
+            title="Настройки комнаты"
           >
-            <RulesIcon />
-            <span>Правила</span>
-          </button>
-          <button
-            className={`demo-topbar__admin${journalOpen ? ' is-active' : ''}`}
-            type="button"
-            onClick={() => setJournalOpen(true)}
-            aria-label="Журнал партии"
-          >
-            <JournalIcon />
-            <span>Журнал ({combinedJournal.length})</span>
+            <SettingsIcon />
           </button>
           <button
             className={`demo-topbar__icon-button${soundMuted ? '' : ' is-active'}`}
@@ -568,29 +595,6 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
             onClick={handleToggleSound}
           >
             {soundMuted ? <SoundOffIcon /> : <SoundOnIcon />}
-          </button>
-          <button
-            className={`demo-topbar__admin${adminOpen ? ' is-active' : ''}`}
-            type="button"
-            aria-expanded={adminOpen}
-            aria-controls="demo-admin"
-            aria-label="Открыть демо-панель"
-            onClick={() => {
-              setAdminError(null);
-              setAdminOpen(true);
-            }}
-          >
-            <DemoIcon />
-            <span>Демо</span>
-          </button>
-          <button
-            className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Настройки комнаты"
-            title="Настройки комнаты"
-          >
-            <SettingsIcon />
           </button>
           <button
             className={`demo-topbar__icon-button${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
@@ -628,6 +632,7 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
               viewer={viewer}
               players={members}
               onPlayerClick={setMenuMemberId}
+              onPlayerColorChange={handlePlayerColorChange}
               onOpenDisputes={() => setDisputesOpen(true)}
               errorCode={errorCode}
               onAction={handleAction}

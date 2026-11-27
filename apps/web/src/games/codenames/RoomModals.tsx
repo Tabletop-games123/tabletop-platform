@@ -172,7 +172,7 @@ export function DisputesModal({ activeDispute, disputes, onResolve, onClose }: D
   return (
     <div className="demo-modal-backdrop" onClick={onClose}>
       <div
-        className="demo-modal demo-admin-panel"
+        className="demo-modal demo-disputes-modal"
         role="dialog"
         aria-modal="true"
         aria-label="Спор по шифру (Хост)"
@@ -180,8 +180,8 @@ export function DisputesModal({ activeDispute, disputes, onResolve, onClose }: D
       >
         <header className="demo-modal__header">
           <div>
-            <strong>Решение по спору (Хост)</strong>
-            <span>Игра на паузе до решения или истечения 30с</span>
+            <strong>Рассмотрение спора</strong>
+            <span>Пауза до решения Хоста · автоотклонение через 30с</span>
           </div>
           <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
         </header>
@@ -198,40 +198,44 @@ export function DisputesModal({ activeDispute, disputes, onResolve, onClose }: D
               return (
                 <article className={`demo-dispute-card is-${dispute.status}`} key={dispute.id}>
                   <div className="demo-dispute-card__top">
-                    <strong>{teamLabelRu(dispute.clueTeam)} · «{dispute.clueWord} {dispute.clueCount}»</strong>
-                    <span>{dispute.filedByLabel}</span>
+                    <div className="demo-dispute-card__clue">
+                      <span className={`demo-dispute-dot demo-dispute-dot--${dispute.clueTeam}`} aria-hidden="true" />
+                      <strong>«{dispute.clueWord.toUpperCase()} {dispute.clueCount}»</strong>
+                      <span className="demo-dispute-card__team">{teamLabelRu(dispute.clueTeam)}</span>
+                    </div>
+                    {dispute.status === 'pending' ? (
+                      <span className="demo-dispute-timer" aria-label={`Осталось ${secLeft} секунд`}>
+                        {secLeft}с
+                      </span>
+                    ) : (
+                      <span className="demo-dispute-status">
+                        {dispute.status === 'upheld'
+                          ? 'Штраф'
+                          : dispute.status === 'rejected'
+                            ? 'Отклонён'
+                            : 'Истёк'}
+                      </span>
+                    )}
                   </div>
-                  {dispute.reason && <p className="demo-dispute-card__reason">Причина: {dispute.reason}</p>}
-                  {dispute.status === 'pending' ? (
-                    <>
-                      <div className="demo-dispute-timer">
-                        Осталось на решение: <strong>{secLeft}с</strong> (иначе отклонится автоматически)
-                      </div>
-                      <div className="demo-admin-grid">
-                        <button
-                          className="demo-modal__action demo-modal__action--danger"
-                          type="button"
-                          onClick={() => onResolve(dispute.id, true)}
-                        >
-                          Нарушение (штраф)
-                        </button>
-                        <button
-                          className="demo-modal__action"
-                          type="button"
-                          onClick={() => onResolve(dispute.id, false)}
-                        >
-                          Отклонить
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <span className="demo-modal__hint">
-                      {dispute.status === 'upheld'
-                        ? 'Вердикт: нарушение подтверждено'
-                        : dispute.status === 'rejected'
-                          ? 'Вердикт: отклонено'
-                          : 'Срок давности истёк'}
-                    </span>
+                  <div className="demo-dispute-card__meta">Жалоба от: {dispute.filedByLabel}</div>
+                  {dispute.reason && <p className="demo-dispute-card__reason">{dispute.reason}</p>}
+                  {dispute.status === 'pending' && (
+                    <div className="demo-admin-grid">
+                      <button
+                        className="demo-modal__action demo-modal__action--danger"
+                        type="button"
+                        onClick={() => onResolve(dispute.id, true)}
+                      >
+                        Нарушение (штраф)
+                      </button>
+                      <button
+                        className="demo-modal__action"
+                        type="button"
+                        onClick={() => onResolve(dispute.id, false)}
+                      >
+                        Отклонить
+                      </button>
+                    </div>
                   )}
                 </article>
               );

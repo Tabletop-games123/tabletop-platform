@@ -9,8 +9,8 @@
   --cn-text-muted: #6f767c;
   --cn-accent: #b4a0ff;
   --cn-accent-contrast: #17141f;
-  --cn-red-panel: rgba(145, 72, 68, 0.16);
-  --cn-red-line: rgba(207, 136, 128, 0.42);
+  --cn-red-panel: rgba(176, 68, 62, 0.34);
+  --cn-red-line: rgba(224, 128, 120, 0.56);
   --cn-red-text: #e3aaa3;
   --cn-red-highlight: #fca5a5;
   --cn-red-highlight-glow: rgba(252, 165, 165, 0.35);
@@ -19,8 +19,8 @@
   --cn-red-current-ring: rgba(252, 165, 165, 0.28);
   --cn-red-captain-ring: rgba(252, 165, 165, 0.8);
   --cn-red-captain-glow: rgba(252, 165, 165, 0.25);
-  --cn-blue-panel: rgba(65, 105, 133, 0.17);
-  --cn-blue-line: rgba(131, 171, 198, 0.42);
+  --cn-blue-panel: rgba(58, 118, 162, 0.36);
+  --cn-blue-line: rgba(122, 178, 218, 0.56);
   --cn-blue-text: #a6c6dc;
   --cn-blue-highlight: #93c5fd;
   --cn-blue-highlight-glow: rgba(147, 197, 253, 0.35);
@@ -39,10 +39,10 @@
   --cn-neutral-card-text: #55534d;
   --cn-assassin-card: #454649;
   --cn-assassin-card-text: #dedbd3;
-  --cn-red-spent-text: #8a605a;
-  --cn-blue-spent-text: #587386;
-  --cn-neutral-spent-text: #5f5b54;
-  --cn-assassin-spent-text: #626468;
+  --cn-red-spent-text: #1c0f0f;
+  --cn-blue-spent-text: #0f1821;
+  --cn-neutral-spent-text: #161513;
+  --cn-assassin-spent-text: #090a0b;
   --cn-red-clue-active: #2a2426;
   --cn-blue-clue-active: #202a34;
   --cn-neutral-highlight: #e7e5e4;

@@ -81,6 +81,23 @@ function disputeStatusLabel(status: DisputeStatus): string | null {
   }
 }
 
+function FlagIcon() {
+  return (
+    <svg className="cn-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3.5 14 V2.5" />
+      <path d="M3.5 3 H12.5 L10.5 5.8 L12.5 8.6 H3.5" />
+    </svg>
+  );
+}
+
+function EditIcon() {
+  return (
+    <svg className="cn-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M11.2 2.8 L13.2 4.8 L5.6 12.4 L2.8 13.2 L3.6 10.4 Z" />
+    </svg>
+  );
+}
+
 export function ClueHistory({
   records,
   unattachedBonusPicks = [],
@@ -411,7 +428,8 @@ export function ClueHistory({
                       title={`Исправить опечатку (${graceSec}с)`}
                       onClick={() => onStartEditClue?.(record, 'captain')}
                     >
-                      ✎ {graceSec}с
+                      <EditIcon />
+                      <span>{graceSec}с</span>
                     </button>
                   )}
                   {!canCaptainEdit && canHostEdit && (
@@ -421,16 +439,18 @@ export function ClueHistory({
                       title="Редактировать шифр (Хост)"
                       onClick={() => onStartEditClue?.(record, 'host')}
                     >
-                      ✎
+                      <EditIcon />
                     </button>
                   )}
                   {disputable && (
                     <button
-                      className="cn-mini-button cn-mini-button--warn"
+                      className="cn-mini-button cn-mini-button--dispute"
                       type="button"
+                      title="Оспорить шифр (жалоба Хосту)"
                       onClick={() => onStartDispute?.(record)}
                     >
-                      {disputeLabel}
+                      <FlagIcon />
+                      <span>{disputeLabel}</span>
                     </button>
                   )}
                   {statusText && (

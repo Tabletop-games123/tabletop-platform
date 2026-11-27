@@ -21,6 +21,7 @@ import type {
   Team,
 } from '../core/types';
 import { ClueHistory } from './ClueHistory';
+import { ColorPickerPopover, isLightHexColor } from './ColorPickerPopover';
 
 const CARD_WIDTH = 196;
 const CARD_HEIGHT = 118;
@@ -36,6 +37,7 @@ export interface CodenamesTablePlayer {
   team: Team | null;
   connected: boolean;
   isHost?: boolean;
+  color?: string | undefined;
 }
 
 export interface CodenamesLabels {
@@ -93,6 +95,7 @@ export interface CodenamesArenaProps {
   gameId?: string | number | undefined;
   players?: readonly CodenamesTablePlayer[] | undefined;
   onPlayerClick?: ((playerId: string) => void) | undefined;
+  onPlayerColorChange?: ((playerId: string, color: string) => void) | undefined;
   onOpenDisputes?: (() => void) | undefined;
   errorCode?: string | null | undefined;
   now?: number | undefined;
@@ -299,6 +302,15 @@ function OperativeIcon() {
   );
 }
 
+function HostIcon() {
+  return (
+    <svg className="cn-icon cn-icon--host" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 1.8 L13.4 4 V7.9 C13.4 11.2 11.1 13.5 8 14.5 C4.9 13.5 2.6 11.2 2.6 7.9 V4 Z" />
+      <path d="M8 5.2 L8.8 6.9 L10.7 7.1 L9.3 8.4 L9.7 10.2 L8 9.3 L6.3 10.2 L6.7 8.4 L5.3 7.1 L7.2 6.9 Z" />
+    </svg>
+  );
+}
+
 interface TeamPanelProps {
   team: Team;
   view: CodenamesView;
@@ -306,6 +318,7 @@ interface TeamPanelProps {
   currentTime: number;
   players: readonly CodenamesTablePlayer[];
   onPlayerClick: ((playerId: string) => void) | undefined;
+  onOpenColorPicker: (playerId: string, anchor: HTMLElement) => void;
   onStartEditClue: (record: ClueDTO, mode: 'captain' | 'host') => void;
   onStartDispute: (record: ClueDTO) => void;
   onHoverCard: (cardId: string | null) => void;
@@ -320,6 +333,7 @@ function TeamPanel({
   currentTime,
   players,
   onPlayerClick,
+  onOpenColorPicker,
   onStartEditClue,
   onStartDispute,
   onHoverCard,
@@ -334,26 +348,48 @@ function TeamPanel({
   const teamUnattachedBonus = view.unattachedBonusPicks.filter((pick) => pick.role === team);
 
   const renderMember = (member: CodenamesTablePlayer) => (
-    <button
+    <div
       className={`cn-player${viewer.playerId === member.id ? ' is-viewer' : ''}`}
-      type="button"
       key={member.id}
-      disabled={!onPlayerClick}
-      onClick={() => onPlayerClick?.(member.id)}
     >
-      <span className={`cn-player__status${member.connected ? ' is-online' : ''}`} />
-      <span className="cn-player__name">{member.name}</span>
-      {member.isHost && <span className="cn-player__host" title="Хост комнаты">Хост</span>}
-    </button>
+      <button
+        type="button"
+        className="cn-player__status-btn"
+        aria-label={`Цвет метки игрока ${member.name}`}
+        title="Выбрать цвет метки"
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenColorPicker(member.id, event.currentTarget);
+        }}
+      >
+        <span
+          className={`cn-player__status${member.connected ? ' is-online' : ''}`}
+          style={member.color ? { backgroundColor: member.color } : undefined}
+        />
+      </button>
+      <button
+        className="cn-player__select"
+        type="button"
+        disabled={!onPlayerClick}
+        onClick={() => onPlayerClick?.(member.id)}
+      >
+        <span className="cn-player__name">{member.name}</span>
+        {member.isHost && (
+          <span className="cn-player__host-icon" title="Хост комнаты" aria-label="Хост комнаты">
+            <HostIcon />
+          </span>
+        )}
+      </button>
+    </div>
   );
 
   return (
-    <aside className={`cn-team-panel cn-team-panel--${team}${view.activeTeam === team && view.phase !== 'finished' ? ' is-active' : ''}`}>
+    <aside
+      className={`cn-team-panel cn-team-panel--${team}${view.activeTeam === team && view.phase !== 'finished' ? ' is-active' : ''}`}
+      aria-label={teamName}
+    >
       <header className="cn-team-panel__header">
-        <div>
-          <span className="cn-team-panel__dot" aria-hidden="true" />
-          <strong>{teamName}</strong>
-        </div>
+        <span className="cn-team-panel__dot" aria-hidden="true" />
         {view.activeTeam === team && view.phase !== 'finished' && <span className="cn-team-panel__turn">ХОД</span>}
       </header>
 
@@ -416,6 +452,7 @@ export function CodenamesArena({
   gameId = 'current-match',
   players = [],
   onPlayerClick,
+  onPlayerColorChange,
   onOpenDisputes,
   errorCode,
   now,
@@ -448,6 +485,7 @@ export function CodenamesArena({
 
   const [disputeTarget, setDisputeTarget] = useState<ClueDTO | null>(null);
   const [disputeReason, setDisputeReason] = useState('');
+  const [colorPickerTarget, setColorPickerTarget] = useState<{ playerId: string; anchor: HTMLElement } | null>(null);
 
   const [captainWaveActive, setCaptainWaveActive] = useState(false);
   const [counterHighlightActive, setCounterHighlightActive] = useState(false);
@@ -513,18 +551,14 @@ export function CodenamesArena({
     && !view.clue.captainEdited
     && currentGraceMs > 0,
   );
-  const canDisputeCurrent = Boolean(
-    !blockedByDispute
-    && view.phase === 'guess'
-    && currentClueRecord
-    && viewer.role !== 'spectator'
-    && currentClueRecord.disputeStatus === 'none'
-    && view.turnLog.length - currentClueRecord.turn < 2,
-  );
 
   const errorMessage = errorCode ? labels.errors[errorCode] ?? errorCode : null;
   const teamLabel = (team: Team) => (team === 'red' ? labels.redTeam : labels.blueTeam);
   const playerName = (playerId: string) => players.find((p) => p.id === playerId)?.name ?? playerId;
+  const playerColor = (playerId: string) => players.find((p) => p.id === playerId)?.color;
+  const handleOpenColorPicker = useCallback((playerId: string, anchor: HTMLElement) => {
+    setColorPickerTarget((curr) => (curr?.playerId === playerId ? null : { playerId, anchor }));
+  }, []);
 
   const clueErrorText = (code: ClueInputError, maxWords: number) => {
     switch (code) {
@@ -776,6 +810,7 @@ export function CodenamesArena({
         currentTime={currentTime}
         players={players}
         onPlayerClick={onPlayerClick}
+        onOpenColorPicker={handleOpenColorPicker}
         onStartEditClue={openEditDialog}
         onStartDispute={openDisputeDialog}
         onHoverCard={setHoveredCardId}
@@ -784,11 +819,8 @@ export function CodenamesArena({
       />
 
       <div className="cn-center">
-        <header className="cn-table-status">
-          <div className={`cn-phase cn-phase--${view.activeTeam}`}>
-            <span>{view.phase === 'finished' ? labels.finished : teamLabel(view.activeTeam)}</span>
-            <strong>{phaseLabel}</strong>
-          </div>
+        <header className="cn-table-status" aria-label={`${teamLabel(view.activeTeam)}: ${phaseLabel}`}>
+          <div className="cn-status-spacer" aria-hidden="true" />
 
           <div className="cn-timer-wrap">
             <time
@@ -799,6 +831,7 @@ export function CodenamesArena({
                 paused ? 'is-paused' : '',
                 isWaitingClueOvertime ? 'is-overtime' : '',
               ].filter(Boolean).join(' ')}
+              title={phaseLabel}
             >
               {timeLabel}
             </time>
@@ -941,9 +974,22 @@ export function CodenamesArena({
                     )}
                     {pings.length > 0 && !card.revealed && (
                       <span className="cn-card__pings" aria-label={`Меток: ${pings.length}`}>
-                        {pings.slice(0, 3).map(([playerId]) => (
-                          <span className="cn-ping" key={playerId}>{playerName(playerId).slice(0, 1).toUpperCase()}</span>
-                        ))}
+                        {pings.slice(0, 3).map(([playerId]) => {
+                          const pColor = playerColor(playerId);
+                          return (
+                            <span
+                              className="cn-ping"
+                              key={playerId}
+                              style={pColor ? {
+                                backgroundColor: pColor,
+                                color: isLightHexColor(pColor) ? '#14161a' : '#f2f0ea',
+                                borderColor: isLightHexColor(pColor) ? 'rgba(0, 0, 0, 0.25)' : 'rgba(255, 255, 255, 0.35)',
+                              } : undefined}
+                            >
+                              {playerName(playerId).slice(0, 1).toUpperCase()}
+                            </span>
+                          );
+                        })}
                       </span>
                     )}
                   </div>
@@ -1018,15 +1064,6 @@ export function CodenamesArena({
                 </span>
                 <strong>{selectedCard?.text.formatted ?? '—'}</strong>
               </div>
-              {canDisputeCurrent && currentClueRecord && (
-                <button
-                  className="cn-secondary-button cn-secondary-button--warn"
-                  type="button"
-                  onClick={() => openDisputeDialog(currentClueRecord)}
-                >
-                  {labels.disputeClue}
-                </button>
-              )}
               <button className="cn-secondary-button" type="button" onClick={() => onAction({ type: 'end_turn' })}>{labels.endTurn}</button>
               <button className="cn-primary-button" type="button" disabled={!canReveal} onClick={handleReveal}>{labels.reveal}</button>
             </div>
@@ -1042,7 +1079,7 @@ export function CodenamesArena({
                       : view.phase === 'clue'
                         ? labels.waitingCaptain
                         : view.clue
-                          ? `Шифр: ${view.clue.clue.raw.toUpperCase()} (${view.clue.count}) — ${labels.guessPhase.toLowerCase()}`
+                          ? `Шифр: ${view.clue.clue.raw.toUpperCase()} (${view.clue.count})`
                           : labels.selectCard}
               </span>
               {canCaptainEditCurrent && currentClueRecord && (
@@ -1052,15 +1089,6 @@ export function CodenamesArena({
                   onClick={() => openEditDialog(currentClueRecord, 'captain')}
                 >
                   {labels.editClue} ({Math.ceil(currentGraceMs / 1000)}с)
-                </button>
-              )}
-              {canDisputeCurrent && currentClueRecord && (
-                <button
-                  className="cn-secondary-button cn-secondary-button--warn"
-                  type="button"
-                  onClick={() => openDisputeDialog(currentClueRecord)}
-                >
-                  {labels.disputeClue}
                 </button>
               )}
             </div>
@@ -1075,12 +1103,27 @@ export function CodenamesArena({
         currentTime={currentTime}
         players={players}
         onPlayerClick={onPlayerClick}
+        onOpenColorPicker={handleOpenColorPicker}
         onStartEditClue={openEditDialog}
         onStartDispute={openDisputeDialog}
         onHoverCard={setHoveredCardId}
         onCounterHighlight={handleCounterHighlight}
         labels={labels}
       />
+
+      {colorPickerTarget && (() => {
+        const targetPlayer = players.find((p) => p.id === colorPickerTarget.playerId);
+        if (!targetPlayer) return null;
+        return (
+          <ColorPickerPopover
+            anchorEl={colorPickerTarget.anchor}
+            color={targetPlayer.color ?? (targetPlayer.connected ? '#8db99b' : '#6f767c')}
+            playerName={targetPlayer.name}
+            onChange={(hex) => onPlayerColorChange?.(targetPlayer.id, hex)}
+            onClose={() => setColorPickerTarget(null)}
+          />
+        );
+      })()}
 
       {editTarget && (
         <div className="cn-dialog-backdrop" onClick={() => setEditTarget(null)}>

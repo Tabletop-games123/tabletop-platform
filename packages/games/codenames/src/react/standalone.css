@@ -29,6 +29,10 @@
   --cn-neutral-card-text: #55534d;
   --cn-assassin-card: #454649;
   --cn-assassin-card-text: #dedbd3;
+  --cn-red-spent-text: #8a605a;
+  --cn-blue-spent-text: #587386;
+  --cn-neutral-spent-text: #5f5b54;
+  --cn-assassin-spent-text: #626468;
   --cn-neutral-highlight: #e7e5e4;
   --cn-neutral-highlight-glow: rgba(231, 229, 228, 0.3);
   --cn-assassin-highlight: #f4f4f5;

@@ -688,11 +688,11 @@
 }
 
 .cn-card--text-md .cn-card__word {
-  font-size: clamp(13px, 1.25vw, 18px);
+  font-size: clamp(17px, 1.6vw, 24px);
 }
 
 .cn-card--text-sm .cn-card__word {
-  font-size: clamp(12px, 1.12vw, 16px);
+  font-size: clamp(15px, 1.43vw, 22px);
 }
 
 .cn-card--red {
@@ -743,24 +743,24 @@
 .cn-card--red.is-spent {
   border-color: rgba(87, 45, 42, 0.35);
   background: #453331;
-  color: rgba(227, 170, 163, 0.45);
+  color: var(--cn-red-spent-text);
 }
 
 .cn-card--blue.is-spent {
   border-color: rgba(38, 63, 82, 0.35);
   background: #2b3942;
-  color: rgba(166, 198, 220, 0.45);
+  color: var(--cn-blue-spent-text);
 }
 
 .cn-card--neutral.is-spent {
   border-color: rgba(85, 83, 77, 0.35);
   background: #a09c92;
-  color: rgba(85, 83, 77, 0.75);
+  color: var(--cn-neutral-spent-text);
 }
 
 .cn-card--assassin.is-spent {
   background: #232426;
-  color: rgba(222, 219, 211, 0.4);
+  color: var(--cn-assassin-spent-text);
 }
 
 .cn-icon {

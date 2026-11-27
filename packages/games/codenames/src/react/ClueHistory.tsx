@@ -320,14 +320,14 @@ export function ClueHistory({
               key={record.id}
             >
               <div className="cn-clue-log__head">
-                <button
-                  className="cn-clue-log__head-btn"
-                  type="button"
-                  aria-expanded={expanded}
-                  aria-controls={detailsId}
-                  onClick={() => setExpandedClueId(expanded ? null : record.id)}
-                >
-                  <span className="cn-clue-log__clue-main">
+                <div className="cn-clue-log__head-lead">
+                  <button
+                    className="cn-clue-log__head-btn"
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={detailsId}
+                    onClick={() => setExpandedClueId(expanded ? null : record.id)}
+                  >
                     <span className="cn-clue-log__word-wrap">
                       <strong
                         className={`cn-clue-log__word cn-clue-log__word--${clueTextSize(record.clue.raw)}`}
@@ -344,11 +344,29 @@ export function ClueHistory({
                         <span className="cn-clue-log__grace" title="Окно быстрой правки опечатки">({graceSec}с)</span>
                       )}
                     </span>
-                    <b className="cn-clue-log__count">{record.count}</b>
-                  </span>
-                </button>
+                  </button>
+                  {disputable && (
+                    <button
+                      className="cn-mini-icon-btn cn-mini-icon-btn--dispute"
+                      type="button"
+                      aria-label={disputeLabel}
+                      title="Оспорить шифр (жалоба Хосту)"
+                      onClick={() => onStartDispute?.(record)}
+                    >
+                      <FlagIcon />
+                    </button>
+                  )}
+                  <button
+                    className="cn-clue-log__spacer-btn"
+                    type="button"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    onClick={() => setExpandedClueId(expanded ? null : record.id)}
+                  />
+                </div>
 
                 <div className="cn-clue-log__head-actions">
+                  <b className="cn-clue-log__count">{record.count}</b>
                   {canCaptainEdit && (
                     <button
                       className="cn-mini-icon-btn"
@@ -369,17 +387,6 @@ export function ClueHistory({
                       onClick={() => onStartEditClue?.(record, 'host')}
                     >
                       <EditIcon />
-                    </button>
-                  )}
-                  {disputable && (
-                    <button
-                      className="cn-mini-icon-btn cn-mini-icon-btn--dispute"
-                      type="button"
-                      aria-label={disputeLabel}
-                      title="Оспорить шифр (жалоба Хосту)"
-                      onClick={() => onStartDispute?.(record)}
-                    >
-                      <FlagIcon />
                     </button>
                   )}
                   {statusText && (

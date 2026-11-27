@@ -101,8 +101,8 @@
 }
 
 .cn-team-panel.is-loser {
-  opacity: 0.4;
-  filter: saturate(0.42);
+  opacity: 0.72;
+  filter: saturate(0.72);
   box-shadow: none;
 }
 
@@ -198,7 +198,7 @@
   align-items: center;
   gap: 5px;
   margin: 0;
-  color: rgba(237, 240, 242, 0.78);
+  color: rgba(237, 240, 242, 0.44);
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.07em;
@@ -285,17 +285,17 @@
 .cn-player__host-icon {
   display: grid;
   flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   place-items: center;
-  color: #e6be6a;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+  color: #f0c96e;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
 }
 
-.cn-icon--host {
-  width: 16px;
-  height: 16px;
-  stroke-width: 1.7;
+.cn-icon.cn-icon--host {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.85;
 }
 
 .cn-team-panel__empty {
@@ -341,8 +341,8 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  margin-top: 8px;
-  padding-top: 8px;
+  margin: 8px -6px 0;
+  padding: 8px 0 0;
   overflow-y: auto;
   border-top: 1px solid var(--cn-border-subtle);
 }
@@ -350,6 +350,7 @@
 .cn-team-panel__log-title {
   flex: 0 0 auto;
   margin: 0 0 6px;
+  padding: 0 6px;
   color: var(--cn-text-muted);
   font-size: 10px;
   font-weight: 600;
@@ -358,6 +359,7 @@
 }
 
 .cn-team-panel__log-empty {
+  padding: 0 6px;
   color: var(--cn-text-muted);
   font-size: 11px;
 }
@@ -367,7 +369,7 @@
   flex-direction: column;
   gap: 5px;
   margin: 0;
-  padding: 6px 6px 8px;
+  padding: 6px 2px 8px;
   list-style: none;
 }
 
@@ -409,9 +411,17 @@
   padding: 6px 6px 2px 7px;
 }
 
-.cn-clue-log__head-btn {
+.cn-clue-log__head-lead {
   display: flex;
   flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+
+.cn-clue-log__head-btn {
+  display: inline-flex;
+  flex: 0 1 auto;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -419,6 +429,16 @@
   color: inherit;
   cursor: pointer;
   text-align: left;
+}
+
+.cn-clue-log__spacer-btn {
+  flex: 1 1 6px;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .cn-clue-log__head-actions {
@@ -430,8 +450,9 @@
 
 .cn-mini-icon-btn {
   display: grid;
-  width: 20px;
-  height: 20px;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
   padding: 0;
   place-items: center;
   border: 1px solid transparent;
@@ -543,7 +564,7 @@
 
 .cn-clue-log__word-wrap {
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px;
@@ -1065,7 +1086,7 @@
   min-width: 0;
   min-height: 0;
   padding: 8px;
-  overflow: hidden;
+  overflow: visible;
   border: 2px solid rgba(40, 38, 34, 0.22);
   border-radius: 8px;
   background: var(--cn-closed-card);
@@ -1138,7 +1159,7 @@
 .cn-card--assassin {
   border-color: rgba(222, 219, 211, 0.18);
   background: var(--cn-assassin-card);
-  background-image: repeating-linear-gradient(135deg, transparent, transparent 8px, rgba(255, 255, 255, 0.018) 8px, rgba(255, 255, 255, 0.018) 11px);
+  background-image: repeating-linear-gradient(135deg, transparent, transparent 8px, rgba(255, 255, 255, 0.032) 8px, rgba(255, 255, 255, 0.032) 11px);
   color: var(--cn-assassin-card-text);
 }
 
@@ -1149,42 +1170,43 @@
 }
 
 .cn-card.is-spent {
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.42);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.22);
   filter: none;
 }
 
 .cn-card.is-spent .cn-card__word {
   text-decoration: line-through;
   text-decoration-thickness: 1px;
+  opacity: 0.78;
 }
 
 .cn-card.is-spent .cn-card__done {
-  background: rgba(0, 0, 0, 0.22);
-  color: rgba(255, 255, 255, 0.36);
+  background: rgba(20, 22, 24, 0.34);
+  color: rgba(255, 255, 255, 0.64);
 }
 
 .cn-card--red.is-spent {
-  border-color: rgba(207, 136, 128, 0.24);
-  background: #6e4440;
+  border-color: rgba(87, 45, 42, 0.24);
+  background: var(--cn-red-card);
   color: var(--cn-red-spent-text);
 }
 
 .cn-card--blue.is-spent {
-  border-color: rgba(131, 171, 198, 0.24);
-  background: #41596b;
+  border-color: rgba(38, 63, 82, 0.24);
+  background: var(--cn-blue-card);
   color: var(--cn-blue-spent-text);
 }
 
 .cn-card--neutral.is-spent {
-  border-color: rgba(210, 207, 199, 0.22);
-  background: #63625e;
+  border-color: rgba(85, 83, 77, 0.2);
+  background: var(--cn-neutral-card);
   color: var(--cn-neutral-spent-text);
 }
 
 .cn-card--assassin.is-spent {
-  border-color: rgba(255, 255, 255, 0.08);
-  background: #222428;
-  background-image: none;
+  border-color: rgba(222, 219, 211, 0.16);
+  background-color: var(--cn-assassin-card);
+  background-image: repeating-linear-gradient(135deg, transparent, transparent 8px, rgba(255, 255, 255, 0.032) 8px, rgba(255, 255, 255, 0.032) 11px);
   color: var(--cn-assassin-spent-text);
 }
 
@@ -1318,7 +1340,8 @@
   border: 1.5px solid rgba(255, 255, 255, 0.85);
   border-radius: 50%;
   background: #8db99b;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  opacity: 0.8;
 }
 
 .cn-card__ping-layer {
@@ -1351,17 +1374,17 @@
 
 .cn-card__countdown-svg {
   position: absolute;
-  inset: -1px;
-  width: calc(100% + 2px);
-  height: calc(100% + 2px);
+  inset: -9px;
+  width: calc(100% + 18px);
+  height: calc(100% + 18px);
   pointer-events: none;
   z-index: 2;
-  transition: opacity 180ms ease-in;
+  transition: opacity 140ms ease-out;
 }
 
 .cn-card__countdown-svg rect {
   fill: none;
-  stroke-width: 4;
+  stroke-width: 6;
   stroke-linecap: round;
 }
 
@@ -1371,14 +1394,6 @@
 
 .cn-card__countdown-svg--blue rect {
   stroke: #8ab4f8;
-}
-
-.cn-card__countdown-svg.is-reverting {
-  opacity: 0;
-}
-
-.cn-card__countdown-svg.is-reverting rect {
-  transition: stroke-dashoffset 180ms ease-in;
 }
 
 .cn-control-zone {

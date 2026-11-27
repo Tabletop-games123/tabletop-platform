@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, FormEvent } from 'react';
 
-import { KIND_LABELS, MAX_CLUE_LENGTH, OTHER_TEAM } from '../core/constants';
+import { KIND_LABELS, MAX_CLUE_LENGTH, OPPONENT_PING_COOLDOWN_MS, OTHER_TEAM, PICK_FILL_MS } from '../core/constants';
 import {
   getEditGraceRemainingMs,
   getRemainingTimerMs,
@@ -177,7 +177,7 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
     ERR_TIMER_DISABLED: 'Таймер отключён (режим «Без таймера»)',
     ERR_CARD_NOT_FOUND: 'Карта больше не доступна',
     ERR_CARD_REVEALED: 'Эта карта уже открыта',
-    ERR_PING_COOLDOWN: 'Перезарядка пинга соперника — 15 секунд',
+    ERR_PING_COOLDOWN: 'Перезарядка пинга соперника — 5 секунд',
   },
 };
 
@@ -502,14 +502,8 @@ export function CodenamesArena({
   const [disputeReason, setDisputeReason] = useState('');
   const [colorPickerTarget, setColorPickerTarget] = useState<{ playerId: string; anchor: HTMLElement } | null>(null);
 
-  const [consensusBar, setConsensusBar] = useState<{
-    cardId: string;
-    team: Team;
-    offset: number;
-    reverting: boolean;
-  } | null>(null);
-  const prevConsensusRef = useRef<{ cardId: string; team: Team; offset: number } | null>(null);
-  const revertTimeoutRef = useRef<number | null>(null);
+  const [pickBars, setPickBars] = useState<Record<string, { cardId: string; team: Team; fill: number }>>({});
+  const displayFillsRef = useRef<Record<string, { cardId: string; team: Team; fill: number }>>({});
 
   const [activePingFx, setActivePingFx] = useState<Array<{ id: string; cardId: string; color: string }>>([]);
   const seenPingIdsRef = useRef<Set<string> | null>(null);
@@ -535,7 +529,10 @@ export function CodenamesArena({
     && viewer.team !== view.activeTeam
     && view.phase !== 'finished';
   const opponentCooldownSec = canOpponentPing
-    ? Math.max(0, Math.ceil((view.viewerOpponentPingReadyAt - currentTime) / 1000))
+    ? Math.min(
+      Math.ceil(OPPONENT_PING_COOLDOWN_MS / 1000),
+      Math.max(0, Math.ceil((view.viewerOpponentPingReadyAt - currentTime) / 1000)),
+    )
     : 0;
   const isSelectingBonus = viewer.role === 'captain'
     && viewer.team !== null
@@ -701,58 +698,82 @@ export function CodenamesArena({
       window.clearTimeout(timeout);
     }
     pingTimeoutsRef.current = [];
-    if (revertTimeoutRef.current !== null) {
-      window.clearTimeout(revertTimeoutRef.current);
-    }
   }, []);
 
   useEffect(() => {
-    if (revertTimeoutRef.current !== null) {
-      window.clearTimeout(revertTimeoutRef.current);
-      revertTimeoutRef.current = null;
-    }
-
-    const pending = view.pendingConsensus;
-    if (!pending) {
-      const prev = prevConsensusRef.current;
-      prevConsensusRef.current = null;
-      if (!prev) {
-        setConsensusBar(null);
-        return;
-      }
-
-      const prevCard = view.cards.find((c) => c.id === prev.cardId);
-      if (!prevCard || prevCard.revealed || view.phase === 'finished') {
-        setConsensusBar(null);
-        return;
-      }
-
-      setConsensusBar({ cardId: prev.cardId, team: prev.team, offset: prev.offset, reverting: true });
-      const raf = window.requestAnimationFrame(() => {
-        setConsensusBar((curr) => (curr?.reverting ? { ...curr, offset: 0 } : curr));
-      });
-      revertTimeoutRef.current = window.setTimeout(() => {
-        setConsensusBar(null);
-        revertTimeoutRef.current = null;
-      }, 200);
-      return () => window.cancelAnimationFrame(raf);
-    }
+    const paused = view.phase !== 'guess' || view.timer.pausedByDispute || view.timer.manualPaused;
+    const activeMap = new Map(paused ? [] : view.pickTimers.map((timer) => [timer.cardId, timer]));
+    const revealedIds = new Set(view.cards.filter((card) => card.revealed).map((card) => card.id));
+    const activeTeam = view.activeTeam;
 
     let rafId = 0;
-    const duration = Math.max(1, pending.endsAt - pending.startedAt);
-    const update = () => {
-      const progress = Math.max(0, Math.min(1, (pending.endsAt - Date.now()) / duration));
-      const offset = -(1 - progress) * 100;
-      prevConsensusRef.current = { cardId: pending.cardId, team: view.activeTeam, offset };
-      setConsensusBar({ cardId: pending.cardId, team: view.activeTeam, offset, reverting: false });
-      if (progress > 0) {
-        rafId = window.requestAnimationFrame(update);
+    let lastFrameTime = Date.now();
+
+    const tick = () => {
+      const nowMs = Date.now();
+      const dt = Math.max(0, Math.min(100, nowMs - lastFrameTime));
+      lastFrameTime = nowMs;
+
+      const nextBars: Record<string, { cardId: string; team: Team; fill: number }> = {};
+      const allIds = new Set([
+        ...Object.keys(displayFillsRef.current),
+        ...activeMap.keys(),
+      ]);
+      let needsNextFrame = false;
+
+      for (const cardId of allIds) {
+        if (revealedIds.has(cardId) || view.phase === 'finished') {
+          continue;
+        }
+
+        const prev = displayFillsRef.current[cardId];
+        const prevFill = prev?.fill ?? 0;
+        const timer = activeMap.get(cardId);
+
+        if (timer) {
+          const teamSize = Math.max(1, timer.teamSize);
+          let rawTarget = 0;
+          let anyStillFilling = false;
+          for (const startedAt of timer.activeStartTimes) {
+            const elapsed = Math.max(0, nowMs - startedAt);
+            if (elapsed < PICK_FILL_MS) {
+              anyStillFilling = true;
+            }
+            rawTarget += Math.min(1, elapsed / PICK_FILL_MS) / teamSize;
+          }
+          const targetFill = Math.min(1, rawTarget);
+
+          // Smoothly drain when a teammate unpicks while active picks remain.
+          let nextFill = targetFill;
+          if (targetFill < prevFill - 0.004) {
+            nextFill = Math.max(targetFill, prevFill - dt / 180);
+          }
+          if (anyStillFilling || Math.abs(nextFill - targetFill) > 0.004) {
+            needsNextFrame = true;
+          }
+          if (nextFill > 0.001 || targetFill > 0) {
+            nextBars[cardId] = { cardId, team: activeTeam, fill: nextFill };
+          }
+        } else if (!paused && prevFill > 0.004) {
+          const nextFill = Math.max(0, prevFill - dt / 180);
+          if (nextFill > 0.004) {
+            nextBars[cardId] = { cardId, team: prev?.team ?? activeTeam, fill: nextFill };
+            needsNextFrame = true;
+          }
+        }
+      }
+
+      displayFillsRef.current = nextBars;
+      setPickBars(nextBars);
+
+      if (needsNextFrame) {
+        rafId = window.requestAnimationFrame(tick);
       }
     };
-    update();
 
+    tick();
     return () => window.cancelAnimationFrame(rafId);
-  }, [view.pendingConsensus, view.activeTeam, view.phase, view.cards]);
+  }, [view.pickTimers, view.activeTeam, view.phase, view.timer.pausedByDispute, view.timer.manualPaused, view.cards]);
 
   useEffect(() => {
     if (canGiveClue) {
@@ -1020,7 +1041,7 @@ export function CodenamesArena({
                   : null;
                 const pings = Object.entries(view.pings).filter(([, cardId]) => cardId === card.id);
                 const cardPingFx = activePingFx.filter((fx) => fx.cardId === card.id).slice(-4);
-                const cardConsensus = consensusBar?.cardId === card.id ? consensusBar : null;
+                const cardPickBar = pickBars[card.id] ?? null;
                 const isSelected = isSelectingBonus && view.selectedBonusCardId === card.id;
                 const isBonusEligible = isSelectingBonus && !card.revealed && card.role === viewer.team;
                 const isBonusIneligible = isSelectingBonus && !card.revealed && card.role !== viewer.team;
@@ -1095,22 +1116,23 @@ export function CodenamesArena({
                         ))}
                       </span>
                     )}
-                    {cardConsensus && (
+                    {cardPickBar && (
                       <svg
-                        className={`cn-card__countdown-svg cn-card__countdown-svg--${cardConsensus.team}${cardConsensus.reverting ? ' is-reverting' : ''}`}
-                        viewBox="0 0 196 118"
+                        className={`cn-card__countdown-svg cn-card__countdown-svg--${cardPickBar.team}`}
+                        viewBox="0 0 210 132"
                         preserveAspectRatio="none"
                         aria-hidden="true"
+                        style={{ opacity: cardPickBar.fill > 0.005 ? 1 : 0 }}
                       >
                         <rect
-                          x="2"
-                          y="2"
-                          width="192"
-                          height="114"
-                          rx="7"
+                          x="3"
+                          y="3"
+                          width="204"
+                          height="126"
+                          rx="12"
                           pathLength={100}
-                          strokeDasharray="100"
-                          strokeDashoffset={cardConsensus.offset}
+                          strokeDasharray="100 100"
+                          strokeDashoffset={(1 - Math.max(0, Math.min(1, cardPickBar.fill))) * 100}
                         />
                       </svg>
                     )}

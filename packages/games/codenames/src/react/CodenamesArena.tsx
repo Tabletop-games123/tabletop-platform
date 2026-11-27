@@ -90,7 +90,7 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   guessPhase: 'Команда выбирает',
   finished: 'Партия завершена',
   cluePlaceholder: 'Подсказка и число, например: космос 3',
-  clueFormatHint: 'Формат: одно слово и целое число, например: «космос 3»',
+  clueFormatHint: 'Формат: слово до 28 символов, пробел и число из одной или двух цифр',
   clueLengthHint: 'Слово-подсказка должно содержать от 1 до 28 символов',
   clueSpamHint: 'Не повторяйте один символ больше четырёх раз подряд',
   clueCountLimit: (remaining) => `Максимум для вашей команды сейчас: ${remaining}. Введите целое число от 0 до ${remaining}`,
@@ -151,6 +151,19 @@ type ParsedClueInput =
   | { value: { word: string; count: ClueCount }; error?: never }
   | { value?: never; error: ClueInputError };
 
+function constrainClueInput(rawValue: string): string {
+  const separator = /\s/u.exec(rawValue);
+  const rawWord = separator ? rawValue.slice(0, separator.index) : rawValue;
+  const word = Array.from(rawWord).slice(0, MAX_CLUE_LENGTH).join('');
+
+  if (!separator) {
+    return word;
+  }
+
+  const count = rawValue.slice(separator.index + 1).replace(/\D/g, '').slice(0, 2);
+  return `${word} ${count}`;
+}
+
 function parseClueInput(rawValue: string, remainingTeamWords: number): ParsedClueInput {
   const input = normalizeClueText(rawValue);
   const match = input.match(/^(\S+)\s+(\S+)$/u);
@@ -172,7 +185,7 @@ function parseClueInput(rawValue: string, remainingTeamWords: number): ParsedClu
 
   const countToken = match[2];
   const count = Number(countToken);
-  if (!/^\d+$/u.test(countToken) || !Number.isInteger(count) || count > remainingTeamWords) {
+  if (!/^\d{1,2}$/u.test(countToken) || !Number.isInteger(count) || count > remainingTeamWords) {
     return { error: 'count' };
   }
 
@@ -374,7 +387,7 @@ export function CodenamesArena({
   };
 
   const handleClueChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setClueText(event.target.value);
+    setClueText(constrainClueInput(event.target.value));
     setClueInputError(null);
   };
 
@@ -538,7 +551,7 @@ export function CodenamesArena({
                 value={clueText}
                 onChange={handleClueChange}
                 placeholder={labels.cluePlaceholder}
-                maxLength={MAX_CLUE_LENGTH + 5}
+                maxLength={MAX_CLUE_LENGTH + 3}
                 autoComplete="off"
                 enterKeyHint="send"
                 aria-label={labels.cluePlaceholder}

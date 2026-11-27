@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, FormEvent } from 'react';
 
-import { KIND_LABELS } from '../core/constants';
+import { KIND_LABELS, MAX_CLUE_LENGTH, OTHER_TEAM } from '../core/constants';
 import {
+  getEditGraceRemainingMs,
+  getRemainingTimerMs,
   hasClueCharacterSpam,
+  isTimerPaused,
   isValidClue,
-  MAX_CLUE_LENGTH,
   normalizeClueText,
+  wordLengthWithoutStress,
 } from '../core/engine';
 import type {
   ClueCount,
+  ClueDTO,
   CodenamesAction,
   CodenamesView,
   CodenamesViewer,
+  GameMode,
   Team,
 } from '../core/types';
 import { ClueHistory } from './ClueHistory';
@@ -30,6 +35,7 @@ export interface CodenamesTablePlayer {
   role: 'captain' | 'operative' | 'spectator';
   team: Team | null;
   connected: boolean;
+  isHost?: boolean;
 }
 
 export interface CodenamesLabels {
@@ -38,25 +44,34 @@ export interface CodenamesLabels {
   captain: string;
   operative: string;
   cluePhase: string;
+  clueOvertimePhase: string;
   guessPhase: string;
+  pausedPhase: string;
+  pausedDisputePhase: string;
   finished: string;
   cluePlaceholder: string;
   clueFormatHint: string;
+  clueDigitsHint: string;
+  clueHyphenAdvancedHint: string;
+  clueCharsHint: string;
   clueLengthHint: string;
   clueSpamHint: string;
   clueCountLimit: (remaining: number) => string;
   submitClue: string;
   reveal: string;
   endTurn: string;
-  cancelClue: string;
+  editClue: string;
+  disputeClue: string;
   selectCard: string;
   waitingCaptain: string;
+  waitingCaptainOvertime: string;
   waitingTeam: string;
   observer: string;
   newGame: string;
   victory: string;
   assassinEnding: string;
   allWordsEnding: string;
+  bonusCardEnding: string;
   wordsLeft: string;
   emptyTeam: string;
   historyTitle: string;
@@ -65,6 +80,8 @@ export interface CodenamesLabels {
   skippedTurn: string;
   captainGroup: string;
   operativesGroup: string;
+  bonusBeforeClue: string;
+  confirmBonus: string;
   errors: Record<string, string>;
 }
 
@@ -76,6 +93,7 @@ export interface CodenamesArenaProps {
   gameId?: string | number | undefined;
   players?: readonly CodenamesTablePlayer[] | undefined;
   onPlayerClick?: ((playerId: string) => void) | undefined;
+  onOpenDisputes?: (() => void) | undefined;
   errorCode?: string | null | undefined;
   now?: number | undefined;
   labels?: Partial<CodenamesLabels> | undefined;
@@ -88,25 +106,34 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   captain: 'Капитан',
   operative: 'Отгадывающий',
   cluePhase: 'Придумайте подсказку',
+  clueOvertimePhase: 'Овертайм — нужен шифр!',
   guessPhase: 'Команда выбирает',
+  pausedPhase: 'Таймер на паузе',
+  pausedDisputePhase: 'Пауза — спор у Хоста',
   finished: 'Партия завершена',
   cluePlaceholder: 'Подсказка и число, например: космос 3',
-  clueFormatHint: 'Формат: слово до 28 символов, пробел и число из одной или двух цифр',
+  clueFormatHint: 'Формат: слово до 28 символов, пробел и целое число из одной или двух цифр',
+  clueDigitsHint: 'Цифры внутри или вместо слова-подсказки запрещены',
+  clueHyphenAdvancedHint: 'В режиме Advanced дефисы в подсказке запрещены',
+  clueCharsHint: 'Слово-подсказка должно состоять из русских или английских букв',
   clueLengthHint: 'Слово-подсказка должно содержать от 1 до 28 символов',
   clueSpamHint: 'Не повторяйте один символ больше четырёх раз подряд',
   clueCountLimit: (remaining) => `Максимум для вашей команды сейчас: ${remaining}. Введите целое число от 0 до ${remaining}`,
   submitClue: 'Передать',
   reveal: 'Открыть',
   endTurn: 'Завершить ход',
-  cancelClue: 'Отменить подсказку',
+  editClue: 'Править шифр',
+  disputeClue: 'Оспорить',
   selectCard: 'Выберите карту на столе',
   waitingCaptain: 'Капитан придумывает подсказку',
+  waitingCaptainOvertime: 'Время капитана вышло — отгадывание заблокировано до шифра',
   waitingTeam: 'Сейчас ходит другая команда',
   observer: 'Режим наблюдателя',
   newGame: 'Новая партия',
   victory: 'Победа',
   assassinEnding: 'Открыт убийца',
   allWordsEnding: 'Все агенты найдены',
+  bonusCardEnding: 'Все агенты открыты (бонусное слово)',
   wordsLeft: 'слов осталось',
   emptyTeam: 'Свободные места',
   historyTitle: 'Подсказки',
@@ -115,11 +142,36 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   skippedTurn: 'Пропуск хода',
   captainGroup: 'Капитан',
   operativesGroup: 'Отгадывающие',
+  bonusBeforeClue: 'Бонус до шифра',
+  confirmBonus: 'Открыть бонусное слово',
   errors: {
     ERR_GAME_FINISHED: 'Партия уже завершена',
     ERR_NOT_YOUR_TURN: 'Сейчас не ваш ход',
     ERR_INVALID_ACTION: 'Действие недоступно в текущей фазе',
     ERR_INVALID_CLUE: 'Проверьте слово и целое число подсказки: число не может превышать остаток слов команды',
+    ERR_CLUE_FORMAT: 'Формат: слово до 28 символов, пробел и целое число из одной или двух цифр',
+    ERR_CLUE_TOO_LONG: 'Слово-подсказка должно содержать от 1 до 28 символов',
+    ERR_CLUE_HAS_DIGITS: 'Цифры внутри или вместо слова-подсказки запрещены',
+    ERR_CLUE_HYPHEN_ADVANCED: 'В режиме Advanced дефисы в подсказке запрещены',
+    ERR_CLUE_INVALID_CHARS: 'Слово-подсказка должно состоять из русских или английских букв',
+    ERR_CLUE_SPAM: 'Не повторяйте один символ больше четырёх раз подряд',
+    ERR_CLUE_COUNT_RANGE: 'Число должно быть от 0 до количества оставшихся слов вашей команды',
+    ERR_CLUE_MATCHES_BOARD: 'Нельзя загадывать слово, которое ещё не открыто на столе',
+    ERR_EDIT_WINDOW_EXPIRED: '10-секундное окно быстрой правки уже истекло',
+    ERR_EDIT_ALREADY_USED: 'Капитан может отредактировать свой шифр только 1 раз',
+    ERR_EDIT_AFTER_REVEAL: 'Нельзя править шифр капитану после того, как открыта хотя бы одна карта',
+    ERR_HOST_ONLY: 'Это действие доступно только Хосту комнаты',
+    ERR_CAPTAIN_ONLY: 'Это действие доступно только Капитану',
+    ERR_WAITING_CLUE_OVERTIME: 'Время капитана вышло — нельзя открывать карты, пока капитан не даст шифр',
+    ERR_DISPUTE_UNAVAILABLE: 'Этот шифр уже нельзя оспорить (круг прошёл или спор уже подан)',
+    ERR_DISPUTE_PENDING: 'Игра на паузе — дождитесь решения Хоста по спору',
+    ERR_DISPUTE_NOT_FOUND: 'Спор не найден',
+    ERR_DISPUTE_ALREADY_RESOLVED: 'По этому спору уже вынесен вердикт',
+    ERR_DISPUTE_EXPIRED: 'Срок давности истёк (прошёл полный круг двух ходов)',
+    ERR_BONUS_UNAVAILABLE: 'Сейчас нет доступного бонусного слова',
+    ERR_BONUS_WRONG_COLOR: 'Бонусным словом можно выбрать только закрытую карточку своего цвета',
+    ERR_BONUS_NOT_SELECTED: 'Сначала выберите закрытую карточку своего цвета на поле',
+    ERR_TIMER_DISABLED: 'Таймер отключён (режим «Без таймера»)',
     ERR_CARD_NOT_FOUND: 'Карта больше не доступна',
     ERR_CARD_REVEALED: 'Эта карта уже открыта',
   },
@@ -147,15 +199,31 @@ function formatTime(remainingMs: number): string {
   return `${minutes}:${seconds}`;
 }
 
-type ClueInputError = 'format' | 'length' | 'spam' | 'count';
+type ClueInputError = 'format' | 'length' | 'digits' | 'hyphen_advanced' | 'chars' | 'spam' | 'count';
 type ParsedClueInput =
   | { value: { word: string; count: ClueCount }; error?: never }
   | { value?: never; error: ClueInputError };
 
+function sliceClueWord(rawWord: string): string {
+  let baseCount = 0;
+  let result = '';
+  for (const ch of rawWord) {
+    const isStress = ch === '\u0300' || ch === '\u0301';
+    if (!isStress) {
+      if (baseCount >= MAX_CLUE_LENGTH) {
+        break;
+      }
+      baseCount += 1;
+    }
+    result += ch;
+  }
+  return result;
+}
+
 function constrainClueInput(rawValue: string): string {
   const separator = /\s/u.exec(rawValue);
   const rawWord = separator ? rawValue.slice(0, separator.index) : rawValue;
-  const word = Array.from(rawWord).slice(0, MAX_CLUE_LENGTH).join('');
+  const word = sliceClueWord(rawWord);
 
   if (!separator) {
     return word;
@@ -165,7 +233,7 @@ function constrainClueInput(rawValue: string): string {
   return `${word} ${count}`;
 }
 
-function parseClueInput(rawValue: string, remainingTeamWords: number): ParsedClueInput {
+function parseClueInput(rawValue: string, mode: GameMode, remainingTeamWords: number): ParsedClueInput {
   const input = normalizeClueText(rawValue);
   const match = input.match(/^(\S+)\s+(\S+)$/u);
 
@@ -174,19 +242,26 @@ function parseClueInput(rawValue: string, remainingTeamWords: number): ParsedClu
   }
 
   const word = match[1];
+  if (/\d/u.test(word)) {
+    return { error: 'digits' };
+  }
   if (hasClueCharacterSpam(word)) {
     return { error: 'spam' };
   }
-  if (Array.from(word).length > MAX_CLUE_LENGTH) {
+  const len = wordLengthWithoutStress(word);
+  if (len < 1 || len > MAX_CLUE_LENGTH) {
     return { error: 'length' };
   }
-  if (!isValidClue(word)) {
-    return { error: 'format' };
+  if (mode === 'advanced' && word.includes('-')) {
+    return { error: 'hyphen_advanced' };
+  }
+  if (!isValidClue(word, mode)) {
+    return { error: 'chars' };
   }
 
   const countToken = match[2];
   const count = Number(countToken);
-  if (!/^\d{1,2}$/u.test(countToken) || !Number.isInteger(count) || count > remainingTeamWords) {
+  if (!/^\d{1,2}$/u.test(countToken) || !Number.isInteger(count) || count < 0 || count > remainingTeamWords) {
     return { error: 'count' };
   }
 
@@ -228,19 +303,35 @@ interface TeamPanelProps {
   team: Team;
   view: CodenamesView;
   viewer: CodenamesViewer;
+  currentTime: number;
   players: readonly CodenamesTablePlayer[];
   onPlayerClick: ((playerId: string) => void) | undefined;
+  onStartEditClue: (record: ClueDTO, mode: 'captain' | 'host') => void;
+  onStartDispute: (record: ClueDTO) => void;
   onHoverCard: (cardId: string | null) => void;
   onCounterHighlight: (team: Team, active: boolean) => void;
   labels: CodenamesLabels;
 }
 
-function TeamPanel({ team, view, viewer, players, onPlayerClick, onHoverCard, onCounterHighlight, labels }: TeamPanelProps) {
+function TeamPanel({
+  team,
+  view,
+  viewer,
+  currentTime,
+  players,
+  onPlayerClick,
+  onStartEditClue,
+  onStartDispute,
+  onHoverCard,
+  onCounterHighlight,
+  labels,
+}: TeamPanelProps) {
   const members = players.filter((player) => player.team === team);
   const captain = members.find((member) => member.role === 'captain');
   const operatives = members.filter((member) => member.role !== 'captain');
   const teamName = team === 'red' ? labels.redTeam : labels.blueTeam;
   const teamLog = [...view.turnLog].filter((record) => record.team === team).reverse();
+  const teamUnattachedBonus = view.unattachedBonusPicks.filter((pick) => pick.role === team);
 
   const renderMember = (member: CodenamesTablePlayer) => (
     <button
@@ -252,11 +343,12 @@ function TeamPanel({ team, view, viewer, players, onPlayerClick, onHoverCard, on
     >
       <span className={`cn-player__status${member.connected ? ' is-online' : ''}`} />
       <span className="cn-player__name">{member.name}</span>
+      {member.isHost && <span className="cn-player__host" title="Хост комнаты">Хост</span>}
     </button>
   );
 
   return (
-    <aside className={`cn-team-panel cn-team-panel--${team}${view.activeTeam === team ? ' is-active' : ''}`}>
+    <aside className={`cn-team-panel cn-team-panel--${team}${view.activeTeam === team && view.phase !== 'finished' ? ' is-active' : ''}`}>
       <header className="cn-team-panel__header">
         <div>
           <span className="cn-team-panel__dot" aria-hidden="true" />
@@ -289,13 +381,25 @@ function TeamPanel({ team, view, viewer, players, onPlayerClick, onHoverCard, on
 
       <div className="cn-team-panel__log">
         <h3 className="cn-team-panel__log-title">{labels.historyTitle}</h3>
-        {teamLog.length === 0 ? (
+        {teamLog.length === 0 && teamUnattachedBonus.length === 0 ? (
           <span className="cn-team-panel__log-empty">{labels.noClues}</span>
         ) : (
           <ClueHistory
             records={teamLog}
+            unattachedBonusPicks={teamUnattachedBonus}
+            bonusLabel={labels.bonusBeforeClue}
             waitingLabel={labels.waitingPicks}
             skippedLabel={labels.skippedTurn}
+            disputeLabel={labels.disputeClue}
+            phase={view.phase}
+            activeClueId={view.clue?.id ?? null}
+            revealedThisTurn={view.revealedThisTurn}
+            pausedByDispute={view.timer.pausedByDispute}
+            totalTurnLogLength={view.turnLog.length}
+            viewer={viewer}
+            currentTime={currentTime}
+            onStartEditClue={onStartEditClue}
+            onStartDispute={onStartDispute}
             onHoverCard={onHoverCard}
           />
         )}
@@ -312,13 +416,21 @@ export function CodenamesArena({
   gameId = 'current-match',
   players = [],
   onPlayerClick,
+  onOpenDisputes,
   errorCode,
   now,
   labels: labelOverrides,
   className,
 }: CodenamesArenaProps) {
   const labels = useMemo(
-    () => ({ ...DEFAULT_CODENAMES_LABELS, ...labelOverrides }),
+    () => ({
+      ...DEFAULT_CODENAMES_LABELS,
+      ...labelOverrides,
+      errors: {
+        ...DEFAULT_CODENAMES_LABELS.errors,
+        ...labelOverrides?.errors,
+      },
+    }),
     [labelOverrides],
   );
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -329,11 +441,20 @@ export function CodenamesArena({
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
   const [clueText, setClueText] = useState('');
   const [clueInputError, setClueInputError] = useState<ClueInputError | null>(null);
+
+  const [editTarget, setEditTarget] = useState<{ record: ClueDTO; mode: 'captain' | 'host' } | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+  const [editInputError, setEditInputError] = useState<ClueInputError | null>(null);
+
+  const [disputeTarget, setDisputeTarget] = useState<ClueDTO | null>(null);
+  const [disputeReason, setDisputeReason] = useState('');
+
   const [captainWaveActive, setCaptainWaveActive] = useState(false);
   const [counterHighlightActive, setCounterHighlightActive] = useState(false);
   const captainWaveStartRef = useRef<number | null>(null);
   const captainWaveEndRef = useRef<number | null>(null);
   const captainWaveSeenRef = useRef<Set<string>>(new Set());
+
   const localNow = useLocalNow(view.phase !== 'finished');
   const currentTime = now ?? localNow;
   const selectedCard = view.cards.find((card) => card.id === selectedCardId) ?? null;
@@ -341,21 +462,88 @@ export function CodenamesArena({
   const isCaptainHighlightActive = captainWaveActive || counterHighlightActive;
   const isActivePlayer = viewer.team === view.activeTeam && viewer.role !== 'spectator';
   const canGiveClue = viewer.role === 'captain' && isActivePlayer && view.phase === 'clue';
+  const isWaitingClueOvertime = view.phase === 'clue' && view.timer.stage === 'guessers_waiting_clue';
   const remainingTeamWords = view.remaining[view.activeTeam];
-  const canCancelClue = viewer.role === 'captain'
-    && isActivePlayer
-    && view.phase === 'guess'
-    && view.revealedThisTurn === 0;
   const canSelect = viewer.role === 'operative' && isActivePlayer && view.phase === 'guess';
   const canReveal = canSelect && selectedCard !== null && !selectedCard.revealed;
-  const phaseLabel = view.phase === 'clue'
-    ? labels.cluePhase
-    : view.phase === 'guess'
-      ? labels.guessPhase
-      : labels.finished;
-  const timeLabel = view.phase === 'finished' ? '—' : formatTime(view.timer.endsAt - currentTime);
+  const isSelectingBonus = viewer.role === 'captain'
+    && viewer.team !== null
+    && view.pendingPenaltyBonusFor === viewer.team
+    && view.phase !== 'finished';
+  const selectedBonusCard = isSelectingBonus && view.selectedBonusCardId !== null
+    ? view.cards.find((card) => card.id === view.selectedBonusCardId) ?? null
+    : null;
+
+  const paused = isTimerPaused(view.timer, view.phase);
+  const blockedByDispute = view.timer.pausedByDispute;
+  const disputeSecLeft = view.disputeExpiresAt !== null
+    ? Math.max(0, Math.ceil((view.disputeExpiresAt - currentTime) / 1000))
+    : 0;
+  const remainingTimerMs = getRemainingTimerMs(view.timer, currentTime);
+  const timeLabel = view.phase === 'finished'
+    ? '—'
+    : !view.timer.enabled
+      ? '∞'
+      : formatTime(remainingTimerMs);
+
+  const phaseLabel = view.phase === 'finished'
+    ? labels.finished
+    : blockedByDispute
+      ? `${labels.pausedDisputePhase}${view.disputeExpiresAt !== null ? ` (${disputeSecLeft}с)` : ''}`
+      : view.timer.manualPaused
+        ? labels.pausedPhase
+        : isWaitingClueOvertime
+          ? labels.clueOvertimePhase
+          : view.phase === 'clue'
+            ? labels.cluePhase
+            : labels.guessPhase;
+
+  const currentClueRecord = view.clue
+    ? view.turnLog.find((entry) => entry.id === view.clue?.id) ?? null
+    : null;
+  const currentGraceMs = view.clue ? getEditGraceRemainingMs(view.clue, currentTime) : 0;
+  const canCaptainEditCurrent = Boolean(
+    !blockedByDispute
+    && view.phase === 'guess'
+    && view.clue
+    && currentClueRecord
+    && viewer.role === 'captain'
+    && viewer.team === view.clue.team
+    && view.revealedThisTurn === 0
+    && !view.clue.captainEdited
+    && currentGraceMs > 0,
+  );
+  const canDisputeCurrent = Boolean(
+    !blockedByDispute
+    && view.phase === 'guess'
+    && currentClueRecord
+    && viewer.role !== 'spectator'
+    && currentClueRecord.disputeStatus === 'none'
+    && view.turnLog.length - currentClueRecord.turn < 2,
+  );
+
   const errorMessage = errorCode ? labels.errors[errorCode] ?? errorCode : null;
-  const teamLabel = (team: Team) => team === 'red' ? labels.redTeam : labels.blueTeam;
+  const teamLabel = (team: Team) => (team === 'red' ? labels.redTeam : labels.blueTeam);
+  const playerName = (playerId: string) => players.find((p) => p.id === playerId)?.name ?? playerId;
+
+  const clueErrorText = (code: ClueInputError, maxWords: number) => {
+    switch (code) {
+      case 'spam':
+        return labels.clueSpamHint;
+      case 'length':
+        return labels.clueLengthHint;
+      case 'digits':
+        return labels.clueDigitsHint;
+      case 'hyphen_advanced':
+        return labels.clueHyphenAdvancedHint;
+      case 'chars':
+        return labels.clueCharsHint;
+      case 'count':
+        return labels.clueCountLimit(maxWords);
+      default:
+        return labels.clueFormatHint;
+    }
+  };
 
   const clearCaptainWaveTimers = useCallback(() => {
     if (captainWaveStartRef.current !== null) {
@@ -413,6 +601,20 @@ export function CodenamesArena({
   }, [canGiveClue]);
 
   useEffect(() => {
+    if (!editTarget && !disputeTarget) {
+      return;
+    }
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setEditTarget(null);
+        setDisputeTarget(null);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [editTarget, disputeTarget]);
+
+  useEffect(() => {
     cancelCaptainWave();
     setCounterHighlightActive(false);
 
@@ -456,6 +658,15 @@ export function CodenamesArena({
   };
 
   const handleCardClick = (cardId: string) => {
+    if (isSelectingBonus) {
+      const card = view.cards.find((candidate) => candidate.id === cardId);
+      if (!card || card.revealed || card.role !== viewer.team) {
+        return;
+      }
+      onAction({ type: 'select_bonus_card', cardId });
+      return;
+    }
+
     if (!canSelect) {
       return;
     }
@@ -474,7 +685,7 @@ export function CodenamesArena({
 
   const handleClueSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const parsed = parseClueInput(clueText, remainingTeamWords);
+    const parsed = parseClueInput(clueText, view.mode, remainingTeamWords);
 
     if (parsed.error) {
       setClueInputError(parsed.error);
@@ -503,6 +714,57 @@ export function CodenamesArena({
     onAction({ type: 'reveal_card', cardId });
   };
 
+  const openEditDialog = (record: ClueDTO, mode: 'captain' | 'host') => {
+    setEditTarget({ record, mode });
+    setEditDraft(`${record.clue.raw} ${record.count}`);
+    setEditInputError(null);
+  };
+
+  const handleEditSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editTarget) {
+      return;
+    }
+    const maxCount = editTarget.mode === 'captain' ? view.remaining[editTarget.record.team] : 10;
+    const parsed = parseClueInput(editDraft, view.mode, maxCount);
+    if (parsed.error) {
+      setEditInputError(parsed.error);
+      return;
+    }
+
+    const accepted = editTarget.mode === 'captain'
+      ? onAction({ type: 'captain_edit_clue', clueId: editTarget.record.id, word: parsed.value.word, count: parsed.value.count })
+      : onAction({ type: 'host_edit_clue', clueId: editTarget.record.id, word: parsed.value.word, count: parsed.value.count });
+
+    if (accepted !== false) {
+      setEditTarget(null);
+      setEditInputError(null);
+    }
+  };
+
+  const openDisputeDialog = (record: ClueDTO) => {
+    setDisputeTarget(record);
+    setDisputeReason('');
+  };
+
+  const handleDisputeSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!disputeTarget) {
+      return;
+    }
+    const viewerLabel = `${playerName(viewer.playerId)} (${viewer.team ? teamLabel(viewer.team) : ''})`;
+    const accepted = onAction({
+      type: 'file_dispute',
+      clueId: disputeTarget.id,
+      reason: disputeReason,
+      filedByLabel: viewerLabel,
+    });
+    if (accepted !== false) {
+      setDisputeTarget(null);
+      setDisputeReason('');
+    }
+  };
+
   const rootClassName = ['cn-arena', className].filter(Boolean).join(' ');
 
   return (
@@ -511,28 +773,90 @@ export function CodenamesArena({
         team="red"
         view={view}
         viewer={viewer}
+        currentTime={currentTime}
         players={players}
         onPlayerClick={onPlayerClick}
+        onStartEditClue={openEditDialog}
+        onStartDispute={openDisputeDialog}
         onHoverCard={setHoveredCardId}
         onCounterHighlight={handleCounterHighlight}
         labels={labels}
       />
+
       <div className="cn-center">
         <header className="cn-table-status">
           <div className={`cn-phase cn-phase--${view.activeTeam}`}>
             <span>{view.phase === 'finished' ? labels.finished : teamLabel(view.activeTeam)}</span>
             <strong>{phaseLabel}</strong>
           </div>
-          <time
-            className={[
-              'cn-timer',
-              `cn-timer--${view.phase === 'finished' ? 'finished' : view.activeTeam}`,
-              view.phase !== 'finished' && view.timer.endsAt - currentTime <= 10_000 ? 'is-urgent' : '',
-            ].filter(Boolean).join(' ')}
-          >
-            {timeLabel}
-          </time>
+
+          <div className="cn-timer-wrap">
+            <time
+              className={[
+                'cn-timer',
+                `cn-timer--${view.phase === 'finished' ? 'finished' : view.activeTeam}`,
+                !paused && view.timer.enabled && remainingTimerMs <= 10_000 ? 'is-urgent' : '',
+                paused ? 'is-paused' : '',
+                isWaitingClueOvertime ? 'is-overtime' : '',
+              ].filter(Boolean).join(' ')}
+            >
+              {timeLabel}
+            </time>
+            {viewer.isHost && view.timer.enabled && view.phase !== 'finished' && (
+              <button
+                className={`cn-timer-pause${view.timer.manualPaused ? ' is-paused' : ''}`}
+                type="button"
+                disabled={blockedByDispute}
+                aria-label={view.timer.manualPaused ? 'Снять таймер с паузы' : 'Поставить таймер на паузу'}
+                title={blockedByDispute ? 'Пауза спора' : view.timer.manualPaused ? 'Продолжить таймер (Хост)' : 'Пауза таймера (Хост)'}
+                onClick={() => onAction({ type: 'toggle_timer_pause' })}
+              >
+                {view.timer.manualPaused ? '▶' : '⏸'}
+              </button>
+            )}
+          </div>
+
+          <div className="cn-status-meta">
+            <span className={`cn-mode-pill cn-mode-pill--${view.mode}`}>
+              {view.mode === 'advanced' ? 'Advanced' : 'Casual'}
+            </span>
+            {viewer.isHost && view.activeDispute && (
+              <button
+                className="cn-dispute-alert"
+                type="button"
+                onClick={() => onOpenDisputes?.()}
+              >
+                Спор · {disputeSecLeft}с
+              </button>
+            )}
+          </div>
         </header>
+
+        {view.pendingPenaltyBonusFor && view.phase !== 'finished' && (
+          <div className={`cn-bonus-banner cn-bonus-banner--${view.pendingPenaltyBonusFor}`} role="status">
+            {isSelectingBonus ? (
+              <>
+                <span>
+                  {selectedBonusCard
+                    ? `Бонус за нарушение: выбрано «${selectedBonusCard.text.raw}»`
+                    : 'Штрафной бонус: выберите 1 закрытое слово своего цвета на поле'}
+                </span>
+                <button
+                  className="cn-primary-button cn-primary-button--compact"
+                  type="button"
+                  disabled={!selectedBonusCard || blockedByDispute}
+                  onClick={() => onAction({ type: 'confirm_bonus_reveal' })}
+                >
+                  {labels.confirmBonus}
+                </button>
+              </>
+            ) : (
+              <span>
+                ★ Команда «{teamLabel(view.pendingPenaltyBonusFor)}» выбирает 1 бонусное слово своего цвета (штраф за нарушение)
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="cn-board-viewport" ref={viewportRef}>
           <div
@@ -550,10 +874,17 @@ export function CodenamesArena({
                   ? card.role ?? null
                   : null;
                 const pings = Object.entries(view.pings).filter(([, cardId]) => cardId === card.id);
-                const isSelected = selectedCardId === card.id && canSelect;
+                const isSelected = (selectedCardId === card.id && canSelect)
+                  || (isSelectingBonus && view.selectedBonusCardId === card.id);
+                const isBonusEligible = isSelectingBonus && !card.revealed && card.role === viewer.team;
+                const isBonusIneligible = isSelectingBonus && !card.revealed && card.role !== viewer.team;
                 const hasPings = pings.length > 0 && !card.revealed && viewer.team !== null;
                 const cardLabel = visibleKind ? `${card.text.raw}, ${KIND_LABELS[visibleKind]}` : card.text.raw;
-                const isInteractive = canSelect && !card.revealed && view.phase !== 'finished';
+                const isInteractive = !blockedByDispute && (
+                  isSelectingBonus
+                    ? isBonusEligible
+                    : canSelect && !card.revealed && view.phase !== 'finished'
+                );
                 const textSize = getCardTextSize(card.text.raw);
                 const isOwnHighlightedCard = isCaptainHighlightActive
                   && isCaptain
@@ -570,6 +901,8 @@ export function CodenamesArena({
                   card.revealed ? 'is-revealed' : '',
                   card.revealed && viewer.role === 'captain' ? 'is-spent' : '',
                   hasPings ? `cn-card--ping-${viewer.team}` : '',
+                  isBonusEligible ? 'is-bonus-eligible' : '',
+                  isBonusIneligible ? 'is-bonus-ineligible' : '',
                   isSelected ? 'is-selected' : '',
                   isOwnHighlightedCard ? 'is-captain-highlight' : '',
                   isCaptainDimmed ? 'is-captain-dimmed' : '',
@@ -600,13 +933,16 @@ export function CodenamesArena({
                     }}
                   >
                     <span className="cn-card__word">{card.text.formatted}</span>
+                    {card.isBonus && card.revealed && (
+                      <span className="cn-card__bonus-tag" title="Бонусное слово за нарушение">★</span>
+                    )}
                     {card.revealed && (
                       <span className="cn-card__done" aria-hidden="true"><CheckIcon /></span>
                     )}
                     {pings.length > 0 && !card.revealed && (
                       <span className="cn-card__pings" aria-label={`Меток: ${pings.length}`}>
                         {pings.slice(0, 3).map(([playerId]) => (
-                          <span className="cn-ping" key={playerId}>{playerId.slice(0, 1).toUpperCase()}</span>
+                          <span className="cn-ping" key={playerId}>{playerName(playerId).slice(0, 1).toUpperCase()}</span>
                         ))}
                       </span>
                     )}
@@ -624,9 +960,32 @@ export function CodenamesArena({
             <div className="cn-finished">
               <div>
                 <strong>{view.winner ? `${labels.victory}: ${teamLabel(view.winner)}` : labels.finished}</strong>
-                <span>{view.finishReason === 'assassin' ? labels.assassinEnding : labels.allWordsEnding}</span>
+                <span>
+                  {view.finishReason === 'assassin'
+                    ? labels.assassinEnding
+                    : view.finishReason === 'bonus_card'
+                      ? labels.bonusCardEnding
+                      : labels.allWordsEnding}
+                </span>
               </div>
               {onRestart && <button className="cn-primary-button" type="button" onClick={onRestart}>{labels.newGame}</button>}
+            </div>
+          ) : blockedByDispute ? (
+            <div className="cn-status-message">
+              <span>
+                {viewer.isHost
+                  ? `Игра на паузе: примите решение по спору (${disputeSecLeft}с)`
+                  : `Игра на паузе — Хост рассматривает спор (${disputeSecLeft}с)`}
+              </span>
+              {viewer.isHost && view.activeDispute && (
+                <button
+                  className="cn-secondary-button cn-secondary-button--warn"
+                  type="button"
+                  onClick={() => onOpenDisputes?.()}
+                >
+                  Решить спор ({disputeSecLeft}с)
+                </button>
+              )}
             </div>
           ) : canGiveClue ? (
             <form className="cn-clue-form" onSubmit={handleClueSubmit}>
@@ -636,7 +995,7 @@ export function CodenamesArena({
                 onChange={handleClueChange}
                 onFocus={cancelCaptainWave}
                 placeholder={labels.cluePlaceholder}
-                maxLength={MAX_CLUE_LENGTH + 3}
+                maxLength={MAX_CLUE_LENGTH + 4}
                 autoComplete="off"
                 enterKeyHint="send"
                 aria-label={labels.cluePlaceholder}
@@ -647,22 +1006,27 @@ export function CodenamesArena({
               <button className="cn-primary-button" type="submit" disabled={!clueText.trim()}>{labels.submitClue}</button>
               {clueInputError && (
                 <span className="cn-clue-hint" id={clueHintId} role="alert">
-                  {clueInputError === 'spam'
-                    ? labels.clueSpamHint
-                    : clueInputError === 'length'
-                      ? labels.clueLengthHint
-                      : clueInputError === 'count'
-                        ? labels.clueCountLimit(remainingTeamWords)
-                        : labels.clueFormatHint}
+                  {clueErrorText(clueInputError, remainingTeamWords)}
                 </span>
               )}
             </form>
           ) : canSelect ? (
             <div className="cn-selection-controls">
               <div className="cn-selection">
-                <span>{labels.selectCard}</span>
-                <strong>{selectedCard?.text.raw ?? '—'}</strong>
+                <span>
+                  {view.clue ? `Шифр: ${view.clue.clue.raw.toUpperCase()} · ${view.clue.count}` : labels.selectCard}
+                </span>
+                <strong>{selectedCard?.text.formatted ?? '—'}</strong>
               </div>
+              {canDisputeCurrent && currentClueRecord && (
+                <button
+                  className="cn-secondary-button cn-secondary-button--warn"
+                  type="button"
+                  onClick={() => openDisputeDialog(currentClueRecord)}
+                >
+                  {labels.disputeClue}
+                </button>
+              )}
               <button className="cn-secondary-button" type="button" onClick={() => onAction({ type: 'end_turn' })}>{labels.endTurn}</button>
               <button className="cn-primary-button" type="button" disabled={!canReveal} onClick={handleReveal}>{labels.reveal}</button>
             </div>
@@ -671,14 +1035,33 @@ export function CodenamesArena({
               <span>
                 {viewer.role === 'spectator'
                   ? labels.observer
-                  : !isActivePlayer
-                    ? labels.waitingTeam
-                    : view.phase === 'clue'
-                      ? labels.waitingCaptain
-                      : labels.selectCard}
+                  : isWaitingClueOvertime
+                    ? labels.waitingCaptainOvertime
+                    : !isActivePlayer
+                      ? labels.waitingTeam
+                      : view.phase === 'clue'
+                        ? labels.waitingCaptain
+                        : view.clue
+                          ? `Шифр: ${view.clue.clue.raw.toUpperCase()} (${view.clue.count}) — ${labels.guessPhase.toLowerCase()}`
+                          : labels.selectCard}
               </span>
-              {canCancelClue && (
-                <button className="cn-secondary-button" type="button" onClick={() => onAction({ type: 'cancel_clue' })}>{labels.cancelClue}</button>
+              {canCaptainEditCurrent && currentClueRecord && (
+                <button
+                  className="cn-secondary-button"
+                  type="button"
+                  onClick={() => openEditDialog(currentClueRecord, 'captain')}
+                >
+                  {labels.editClue} ({Math.ceil(currentGraceMs / 1000)}с)
+                </button>
+              )}
+              {canDisputeCurrent && currentClueRecord && (
+                <button
+                  className="cn-secondary-button cn-secondary-button--warn"
+                  type="button"
+                  onClick={() => openDisputeDialog(currentClueRecord)}
+                >
+                  {labels.disputeClue}
+                </button>
               )}
             </div>
           )}
@@ -689,12 +1072,101 @@ export function CodenamesArena({
         team="blue"
         view={view}
         viewer={viewer}
+        currentTime={currentTime}
         players={players}
         onPlayerClick={onPlayerClick}
+        onStartEditClue={openEditDialog}
+        onStartDispute={openDisputeDialog}
         onHoverCard={setHoveredCardId}
         onCounterHighlight={handleCounterHighlight}
         labels={labels}
       />
+
+      {editTarget && (
+        <div className="cn-dialog-backdrop" onClick={() => setEditTarget(null)}>
+          <div
+            className="cn-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={editTarget.mode === 'captain' ? 'Исправить опечатку в шифре' : 'Редактировать шифр (Хост)'}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="cn-dialog__header">
+              <div>
+                <strong>{editTarget.mode === 'captain' ? 'Исправить опечатку' : 'Правка шифра (Хост)'}</strong>
+                <span>
+                  {editTarget.mode === 'captain'
+                    ? `1 попытка без сброса таймера · осталось ${Math.ceil(getEditGraceRemainingMs(editTarget.record, currentTime) / 1000)}с`
+                    : `Шифр #${editTarget.record.turn} (${teamLabel(editTarget.record.team)})`}
+                </span>
+              </div>
+              <button className="cn-dialog__close" type="button" onClick={() => setEditTarget(null)} aria-label="Закрыть">×</button>
+            </header>
+            <form className="cn-dialog__form" onSubmit={handleEditSubmit}>
+              <input
+                value={editDraft}
+                onChange={(event) => {
+                  setEditDraft(constrainClueInput(event.target.value));
+                  setEditInputError(null);
+                }}
+                maxLength={MAX_CLUE_LENGTH + 4}
+                autoFocus
+                autoComplete="off"
+                placeholder="слово число"
+              />
+              {editInputError && (
+                <span className="cn-clue-hint" role="alert">
+                  {clueErrorText(editInputError, editTarget.mode === 'captain' ? view.remaining[editTarget.record.team] : 10)}
+                </span>
+              )}
+              <div className="cn-dialog__actions">
+                <button className="cn-secondary-button" type="button" onClick={() => setEditTarget(null)}>Отмена</button>
+                <button className="cn-primary-button" type="submit">Сохранить</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {disputeTarget && (
+        <div className="cn-dialog-backdrop" onClick={() => setDisputeTarget(null)}>
+          <div
+            className="cn-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Оспорить шифр"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="cn-dialog__header">
+              <div>
+                <strong>Оспорить шифр</strong>
+                <span>
+                  {teamLabel(disputeTarget.team)} · «{disputeTarget.clue.raw} {disputeTarget.count}»
+                </span>
+              </div>
+              <button className="cn-dialog__close" type="button" onClick={() => setDisputeTarget(null)} aria-label="Закрыть">×</button>
+            </header>
+            <form className="cn-dialog__form" onSubmit={handleDisputeSubmit}>
+              <input
+                value={disputeReason}
+                onChange={(event) => setDisputeReason(event.target.value)}
+                maxLength={200}
+                autoFocus
+                autoComplete="off"
+                placeholder="Причина (необязательно): однокоренное / сленг / нет 100к"
+              />
+              <span className="cn-dialog__note">
+                Таймер поставится на паузу. Уведомление придёт только Хосту комнаты.
+                Если Хост подтвердит нарушение, {teamLabel(disputeTarget.team)} пропустят ход, а {teamLabel(OTHER_TEAM[disputeTarget.team])} получат 1 бонусное слово.
+              </span>
+              <div className="cn-dialog__actions">
+                <button className="cn-secondary-button" type="button" onClick={() => setDisputeTarget(null)}>Отмена</button>
+                <button className="cn-primary-button" type="submit">Отправить Хосту</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

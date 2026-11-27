@@ -1,12 +1,25 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import type { CardRole, ClueDTO, PickedWordDTO } from '../core/types';
+import { getEditGraceRemainingMs } from '../core/engine';
+import type { CardRole, ClueDTO, CodenamesViewer, DisputeStatus, GamePhase, PickedWordDTO } from '../core/types';
 
 interface ClueHistoryProps {
   records: readonly ClueDTO[];
+  unattachedBonusPicks?: readonly PickedWordDTO[];
+  bonusLabel?: string;
   waitingLabel: string;
   skippedLabel: string;
+  disputeLabel?: string;
+  phase?: GamePhase;
+  activeClueId?: string | null;
+  revealedThisTurn?: number;
+  pausedByDispute?: boolean;
+  totalTurnLogLength?: number;
+  viewer?: CodenamesViewer;
+  currentTime?: number;
+  onStartEditClue?: (record: ClueDTO, mode: 'captain' | 'host') => void;
+  onStartDispute?: (record: ClueDTO) => void;
   onHoverCard: (cardId: string | null) => void;
 }
 
@@ -53,7 +66,39 @@ function clueTextSize(raw: string): 'md' | 'sm' | 'xs' {
   return raw.length <= 18 ? 'sm' : 'xs';
 }
 
-export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }: ClueHistoryProps) {
+function disputeStatusLabel(status: DisputeStatus): string | null {
+  switch (status) {
+    case 'pending':
+      return 'У Хоста';
+    case 'upheld':
+      return 'Штраф';
+    case 'rejected':
+      return 'Отклонён';
+    case 'expired':
+      return 'Круг прошёл';
+    default:
+      return null;
+  }
+}
+
+export function ClueHistory({
+  records,
+  unattachedBonusPicks = [],
+  bonusLabel = 'Бонус до шифра',
+  waitingLabel,
+  skippedLabel,
+  disputeLabel = 'Оспорить',
+  phase,
+  activeClueId = null,
+  revealedThisTurn = 0,
+  pausedByDispute = false,
+  totalTurnLogLength = records.length,
+  viewer,
+  currentTime = 0,
+  onStartEditClue,
+  onStartDispute,
+  onHoverCard,
+}: ClueHistoryProps) {
   const [expandedClueId, setExpandedClueId] = useState<string | null>(null);
   const [newClueId, setNewClueId] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
@@ -183,10 +228,69 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
   return (
     <>
       <ol className="cn-clue-log" ref={historyRef}>
+        {unattachedBonusPicks.length > 0 && (
+          <li className="cn-clue-log__item cn-clue-log__item--bonus">
+            <div className="cn-clue-log__clue">
+              <strong className="cn-clue-log__word cn-clue-log__word--sm">{bonusLabel}</strong>
+            </div>
+            <div className="cn-clue-log__hits">
+              {unattachedBonusPicks.map((pick) => (
+                <span
+                  className={`cn-clue-log__hit cn-clue-log__hit--${pick.role} is-bonus`}
+                  key={`unattached-${pick.cardId}`}
+                  aria-label={pick.word}
+                  aria-describedby={tooltip?.cardId === pick.cardId ? tooltipId : undefined}
+                  onMouseEnter={(event: ReactMouseEvent<HTMLElement>) => (
+                    showTooltip(pick, event.currentTarget, true)
+                  )}
+                  onMouseLeave={handleLeave}
+                >
+                  ★ {pick.word}
+                </span>
+              ))}
+            </div>
+          </li>
+        )}
         {records.map((record) => {
           const expanded = expandedClueId === record.id;
           const detailsId = `${tooltipId}-${record.id}-details`;
-          const rows = balancePicks(record.picks);
+          const allDots = [
+            ...record.bonusPicks.map((pick) => ({ ...pick, isBonus: true })),
+            ...record.picks.map((pick) => ({ ...pick, isBonus: false })),
+          ];
+          const hasPicks = allDots.length > 0;
+          const rows = balancePicks(allDots);
+          const isCurrentClue = activeClueId === record.id && phase === 'guess';
+          const graceMs = isCurrentClue ? getEditGraceRemainingMs(record, currentTime) : 0;
+          const graceSec = Math.ceil(graceMs / 1000);
+          const canCaptainEdit = Boolean(
+            viewer
+            && onStartEditClue
+            && !pausedByDispute
+            && isCurrentClue
+            && viewer.role === 'captain'
+            && viewer.team === record.team
+            && revealedThisTurn === 0
+            && !record.captainEdited
+            && graceMs > 0,
+          );
+          const canHostEdit = Boolean(
+            viewer
+            && onStartEditClue
+            && !pausedByDispute
+            && viewer.isHost === true
+            && phase !== 'finished',
+          );
+          const disputable = Boolean(
+            viewer
+            && onStartDispute
+            && !pausedByDispute
+            && phase !== 'finished'
+            && viewer.role !== 'spectator'
+            && record.disputeStatus === 'none'
+            && totalTurnLogLength - record.turn < 2,
+          );
+          const statusText = disputeStatusLabel(record.disputeStatus);
 
           return (
             <li
@@ -207,12 +311,22 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
               >
                 <span className="cn-clue-log__clue">
                   <span className="cn-clue-log__clue-main">
-                    <strong
-                      className={`cn-clue-log__word cn-clue-log__word--${clueTextSize(record.clue.raw)}`}
-                      aria-label={record.clue.raw}
-                    >
-                      {record.clue.formatted}
-                    </strong>
+                    <span className="cn-clue-log__word-wrap">
+                      <strong
+                        className={`cn-clue-log__word cn-clue-log__word--${clueTextSize(record.clue.raw)}`}
+                        aria-label={record.clue.raw}
+                      >
+                        {record.clue.formatted}
+                      </strong>
+                      {(record.captainEdited || record.editedByHost) && (
+                        <span className="cn-clue-log__edited">
+                          {record.editedByHost ? '(ред. хоста)' : '(ред.)'}
+                        </span>
+                      )}
+                      {graceSec > 0 && !record.captainEdited && (
+                        <span className="cn-clue-log__grace" title="Окно быстрой правки опечатки">({graceSec}с)</span>
+                      )}
+                    </span>
                     <b className="cn-clue-log__count">{record.count}</b>
                   </span>
                   <span className={`cn-clue-log__chevron${expanded ? ' is-open' : ''}`} aria-hidden="true">
@@ -222,7 +336,7 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
                   </span>
                 </span>
 
-                {record.picks.length === 0 ? (
+                {!hasPicks ? (
                   <span className="cn-clue-log__status">
                     {record.isCurrent ? waitingLabel : skippedLabel}
                   </span>
@@ -233,13 +347,13 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
                         {row.map((pick) => (
                           <span
                             className="cn-clue-log__dot-hit"
-                            key={pick.cardId}
+                            key={`${pick.isBonus ? 'b-' : ''}${pick.cardId}`}
                             aria-label={pick.word}
                             aria-describedby={tooltip?.cardId === pick.cardId ? tooltipId : undefined}
                             onMouseEnter={(event) => showTooltip(pick, event.currentTarget)}
                             onMouseLeave={handleLeave}
                           >
-                            <span className={`cn-clue-log__dot cn-clue-log__dot--${pick.role}`} />
+                            <span className={`cn-clue-log__dot cn-clue-log__dot--${pick.role}${pick.isBonus ? ' is-bonus' : ''}`} />
                           </span>
                         ))}
                       </span>
@@ -252,8 +366,22 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
                   id={detailsId}
                 >
                   <span className="cn-clue-log__details-inner">
-                    {expanded && record.picks.length > 0 && (
+                    {expanded && hasPicks && (
                       <span className="cn-clue-log__hits">
+                        {record.bonusPicks.map((pick) => (
+                          <span
+                            className={`cn-clue-log__hit cn-clue-log__hit--${pick.role} is-bonus`}
+                            key={`bonus-${pick.cardId}`}
+                            aria-label={pick.word}
+                            aria-describedby={tooltip?.cardId === pick.cardId ? tooltipId : undefined}
+                            onMouseEnter={(event: ReactMouseEvent<HTMLElement>) => (
+                              showTooltip(pick, event.currentTarget, true)
+                            )}
+                            onMouseLeave={handleLeave}
+                          >
+                            ★ {pick.word}
+                          </span>
+                        ))}
                         {record.picks.map((pick) => (
                           <span
                             className={`cn-clue-log__hit cn-clue-log__hit--${pick.role}`}
@@ -273,6 +401,45 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
                   </span>
                 </span>
               </button>
+
+              {(canHostEdit || canCaptainEdit || disputable || statusText) && (
+                <div className="cn-clue-log__footer">
+                  {canCaptainEdit && (
+                    <button
+                      className="cn-mini-button"
+                      type="button"
+                      title={`Исправить опечатку (${graceSec}с)`}
+                      onClick={() => onStartEditClue?.(record, 'captain')}
+                    >
+                      ✎ {graceSec}с
+                    </button>
+                  )}
+                  {!canCaptainEdit && canHostEdit && (
+                    <button
+                      className="cn-mini-button"
+                      type="button"
+                      title="Редактировать шифр (Хост)"
+                      onClick={() => onStartEditClue?.(record, 'host')}
+                    >
+                      ✎
+                    </button>
+                  )}
+                  {disputable && (
+                    <button
+                      className="cn-mini-button cn-mini-button--warn"
+                      type="button"
+                      onClick={() => onStartDispute?.(record)}
+                    >
+                      {disputeLabel}
+                    </button>
+                  )}
+                  {statusText && (
+                    <span className={`cn-dispute-tag cn-dispute-tag--${record.disputeStatus}`}>
+                      {statusText}
+                    </span>
+                  )}
+                </div>
+              )}
             </li>
           );
         })}

@@ -51,4 +51,7 @@
   --cn-assassin-highlight-glow: rgba(255, 255, 255, 0.35);
   --cn-tooltip-border: rgba(255, 255, 255, 0.12);
   --cn-tooltip-shadow: rgba(0, 0, 0, 0.55);
+  --cn-warning-bg: rgba(46, 38, 24, 0.88);
+  --cn-warning-line: rgba(246, 193, 119, 0.48);
+  --cn-warning-text: #fce4be;
 }

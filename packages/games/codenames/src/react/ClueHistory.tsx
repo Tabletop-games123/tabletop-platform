@@ -319,14 +319,14 @@ export function ClueHistory({
               ].filter(Boolean).join(' ')}
               key={record.id}
             >
-              <button
-                className="cn-clue-log__toggle"
-                type="button"
-                aria-expanded={expanded}
-                aria-controls={detailsId}
-                onClick={() => setExpandedClueId(expanded ? null : record.id)}
-              >
-                <span className="cn-clue-log__clue">
+              <div className="cn-clue-log__head">
+                <button
+                  className="cn-clue-log__head-btn"
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={detailsId}
+                  onClick={() => setExpandedClueId(expanded ? null : record.id)}
+                >
                   <span className="cn-clue-log__clue-main">
                     <span className="cn-clue-log__word-wrap">
                       <strong
@@ -346,13 +346,67 @@ export function ClueHistory({
                     </span>
                     <b className="cn-clue-log__count">{record.count}</b>
                   </span>
-                  <span className={`cn-clue-log__chevron${expanded ? ' is-open' : ''}`} aria-hidden="true">
-                    <svg className="cn-icon" viewBox="0 0 16 16">
+                </button>
+
+                <div className="cn-clue-log__head-actions">
+                  {canCaptainEdit && (
+                    <button
+                      className="cn-mini-icon-btn"
+                      type="button"
+                      aria-label={`Исправить опечатку (${graceSec}с)`}
+                      title={`Исправить опечатку (${graceSec}с)`}
+                      onClick={() => onStartEditClue?.(record, 'captain')}
+                    >
+                      <EditIcon />
+                    </button>
+                  )}
+                  {!canCaptainEdit && canHostEdit && (
+                    <button
+                      className="cn-mini-icon-btn"
+                      type="button"
+                      aria-label="Редактировать шифр (Хост)"
+                      title="Редактировать шифр (Хост)"
+                      onClick={() => onStartEditClue?.(record, 'host')}
+                    >
+                      <EditIcon />
+                    </button>
+                  )}
+                  {disputable && (
+                    <button
+                      className="cn-mini-icon-btn cn-mini-icon-btn--dispute"
+                      type="button"
+                      aria-label={disputeLabel}
+                      title="Оспорить шифр (жалоба Хосту)"
+                      onClick={() => onStartDispute?.(record)}
+                    >
+                      <FlagIcon />
+                    </button>
+                  )}
+                  {statusText && (
+                    <span className={`cn-dispute-tag cn-dispute-tag--${record.disputeStatus}`}>
+                      {statusText}
+                    </span>
+                  )}
+                  <button
+                    className={`cn-clue-log__chevron${expanded ? ' is-open' : ''}`}
+                    type="button"
+                    aria-label={expanded ? 'Свернуть слова' : 'Показать слова'}
+                    onClick={() => setExpandedClueId(expanded ? null : record.id)}
+                  >
+                    <svg className="cn-icon" viewBox="0 0 16 16" aria-hidden="true">
                       <path d="M4 6 L8 10 L12 6" />
                     </svg>
-                  </span>
-                </span>
+                  </button>
+                </div>
+              </div>
 
+              <button
+                className="cn-clue-log__toggle-body"
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={detailsId}
+                onClick={() => setExpandedClueId(expanded ? null : record.id)}
+              >
                 {!hasPicks ? (
                   <span className="cn-clue-log__status">
                     {record.isCurrent ? waitingLabel : skippedLabel}
@@ -418,48 +472,6 @@ export function ClueHistory({
                   </span>
                 </span>
               </button>
-
-              {(canHostEdit || canCaptainEdit || disputable || statusText) && (
-                <div className="cn-clue-log__footer">
-                  {canCaptainEdit && (
-                    <button
-                      className="cn-mini-button"
-                      type="button"
-                      title={`Исправить опечатку (${graceSec}с)`}
-                      onClick={() => onStartEditClue?.(record, 'captain')}
-                    >
-                      <EditIcon />
-                      <span>{graceSec}с</span>
-                    </button>
-                  )}
-                  {!canCaptainEdit && canHostEdit && (
-                    <button
-                      className="cn-mini-button"
-                      type="button"
-                      title="Редактировать шифр (Хост)"
-                      onClick={() => onStartEditClue?.(record, 'host')}
-                    >
-                      <EditIcon />
-                    </button>
-                  )}
-                  {disputable && (
-                    <button
-                      className="cn-mini-button cn-mini-button--dispute"
-                      type="button"
-                      title="Оспорить шифр (жалоба Хосту)"
-                      onClick={() => onStartDispute?.(record)}
-                    >
-                      <FlagIcon />
-                      <span>{disputeLabel}</span>
-                    </button>
-                  )}
-                  {statusText && (
-                    <span className={`cn-dispute-tag cn-dispute-tag--${record.disputeStatus}`}>
-                      {statusText}
-                    </span>
-                  )}
-                </div>
-              )}
             </li>
           );
         })}

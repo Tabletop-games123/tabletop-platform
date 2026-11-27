@@ -88,6 +88,24 @@
   box-shadow: 0 0 18px rgba(131, 171, 198, 0.26);
 }
 
+.cn-team-panel--red.is-winner {
+  border-color: rgba(252, 165, 165, 0.78);
+  background: linear-gradient(160deg, rgba(206, 84, 76, 0.54) 0%, rgba(148, 56, 52, 0.34) 65%, rgba(78, 34, 34, 0.24) 100%), #1d1516;
+  box-shadow: 0 0 24px rgba(242, 139, 130, 0.32);
+}
+
+.cn-team-panel--blue.is-winner {
+  border-color: rgba(147, 197, 253, 0.78);
+  background: linear-gradient(200deg, rgba(76, 152, 206, 0.54) 0%, rgba(52, 106, 148, 0.34) 65%, rgba(30, 52, 72, 0.24) 100%), #141b23;
+  box-shadow: 0 0 24px rgba(138, 180, 248, 0.32);
+}
+
+.cn-team-panel.is-loser {
+  opacity: 0.4;
+  filter: saturate(0.42);
+  box-shadow: none;
+}
+
 .cn-team-panel__header,
 .cn-team-panel__header > div {
   display: flex;
@@ -96,20 +114,53 @@
 
 .cn-team-panel__header {
   justify-content: space-between;
-  min-height: 22px;
+  min-height: 24px;
   gap: 8px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--cn-border-subtle);
 }
 
-.cn-team-panel--red .cn-team-panel__dot,
+.cn-team-panel__header strong {
+  overflow: hidden;
+  font-family: 'Inter Tight', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cn-team-panel--red .cn-team-panel__header strong,
 .cn-team-panel--red .cn-team-panel__turn {
   color: var(--cn-red-text);
 }
 
-.cn-team-panel--blue .cn-team-panel__dot,
+.cn-team-panel--blue .cn-team-panel__header strong,
 .cn-team-panel--blue .cn-team-panel__turn {
   color: var(--cn-blue-text);
+}
+
+.cn-team-panel__turn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.cn-team-panel__turn.is-victory {
+  animation: cn-victory-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cn-victory-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .cn-team-panel__dot {
@@ -147,7 +198,7 @@
   align-items: center;
   gap: 5px;
   margin: 0;
-  color: var(--cn-text-muted);
+  color: rgba(237, 240, 242, 0.78);
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.07em;
@@ -234,16 +285,17 @@
 .cn-player__host-icon {
   display: grid;
   flex: 0 0 auto;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   place-items: center;
-  color: var(--cn-text-secondary);
+  color: #e6be6a;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
 }
 
 .cn-icon--host {
-  width: 13px;
-  height: 13px;
-  stroke-width: 1.6;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.7;
 }
 
 .cn-team-panel__empty {
@@ -324,13 +376,14 @@
   overflow: hidden;
   border: 1px solid var(--cn-border-subtle);
   border-radius: 7px;
-  background: var(--cn-bg-elevated);
+  background: rgba(18, 20, 24, 0.56);
   opacity: 1;
   transition: opacity 300ms ease, box-shadow 300ms ease, border-color 300ms ease;
 }
 
 .cn-clue-log__item.is-archived {
-  opacity: 0.8;
+  background: rgba(18, 20, 24, 0.44);
+  opacity: 0.85;
 }
 
 .cn-clue-log__item.is-archived:hover,
@@ -339,13 +392,80 @@
 }
 
 .cn-team-panel--red .cn-clue-log__item.is-current {
-  background: var(--cn-red-clue-active);
+  background: rgba(44, 24, 26, 0.62);
   box-shadow: inset 0 0 0 1px var(--cn-red-current-ring);
 }
 
 .cn-team-panel--blue .cn-clue-log__item.is-current {
-  background: var(--cn-blue-clue-active);
+  background: rgba(22, 34, 46, 0.62);
   box-shadow: inset 0 0 0 1px var(--cn-blue-current-ring);
+}
+
+.cn-clue-log__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 6px 2px 7px;
+}
+
+.cn-clue-log__head-btn {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cn-clue-log__head-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.cn-mini-icon-btn {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--cn-text-secondary);
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+
+.cn-mini-icon-btn:hover {
+  border-color: var(--cn-border-subtle);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--cn-text-primary);
+}
+
+.cn-mini-icon-btn--dispute:hover {
+  border-color: var(--cn-warning-line);
+  background: rgba(246, 193, 119, 0.12);
+  color: var(--cn-warning-text);
+}
+
+.cn-clue-log__toggle-body {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 7px 6px;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
 }
 
 @keyframes cn-clue-enter {
@@ -560,11 +680,20 @@
 .cn-clue-log__chevron {
   display: grid;
   flex: 0 0 auto;
-  width: 14px;
-  height: 22px;
+  width: 18px;
+  height: 20px;
+  padding: 0;
   place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
   color: var(--cn-text-muted);
-  transition: transform 200ms ease-out;
+  cursor: pointer;
+  transition: transform 200ms ease-out, color 140ms ease;
+}
+
+.cn-clue-log__chevron:hover {
+  color: var(--cn-text-primary);
 }
 
 .cn-clue-log__chevron.is-open {
@@ -1020,7 +1149,7 @@
 }
 
 .cn-card.is-spent {
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.42);
   filter: none;
 }
 
@@ -1030,31 +1159,31 @@
 }
 
 .cn-card.is-spent .cn-card__done {
-  background: rgba(0, 0, 0, 0.24);
-  color: rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.22);
+  color: rgba(255, 255, 255, 0.36);
 }
 
 .cn-card--red.is-spent {
-  border-color: rgba(255, 255, 255, 0.05);
-  background: #352121;
+  border-color: rgba(207, 136, 128, 0.24);
+  background: #6e4440;
   color: var(--cn-red-spent-text);
 }
 
 .cn-card--blue.is-spent {
-  border-color: rgba(255, 255, 255, 0.05);
-  background: #1f2a34;
+  border-color: rgba(131, 171, 198, 0.24);
+  background: #41596b;
   color: var(--cn-blue-spent-text);
 }
 
 .cn-card--neutral.is-spent {
-  border-color: rgba(255, 255, 255, 0.05);
-  background: #2b2a27;
+  border-color: rgba(210, 207, 199, 0.22);
+  background: #63625e;
   color: var(--cn-neutral-spent-text);
 }
 
 .cn-card--assassin.is-spent {
-  border-color: rgba(255, 255, 255, 0.04);
-  background: #1a1b1d;
+  border-color: rgba(255, 255, 255, 0.08);
+  background: #222428;
   background-image: none;
   color: var(--cn-assassin-spent-text);
 }
@@ -1177,25 +1306,79 @@
 
 .cn-card__pings {
   position: absolute;
-  right: 6px;
-  bottom: 6px;
+  right: 7px;
+  bottom: 7px;
   display: flex;
-  gap: 3px;
+  gap: 4px;
 }
 
 .cn-ping {
-  display: grid;
-  width: 20px;
-  height: 20px;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
   border-radius: 50%;
-  background: #34373a;
-  color: #f2f0ea;
-  font-family: 'Golos Text', sans-serif;
-  font-size: 9px;
-  font-weight: 600;
-  text-transform: none;
+  background: #8db99b;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.cn-card__ping-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.cn-card__ping-fx {
+  position: absolute;
+  inset: 0;
+  border: 2.5px solid var(--ping-color, #b4a0ff);
+  border-radius: inherit;
+  box-shadow: inset 0 0 14px var(--ping-color, #b4a0ff);
+  opacity: 0;
+  animation: cn-card-ping-fx 680ms ease-out forwards;
+}
+
+@keyframes cn-card-ping-fx {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+
+.cn-card__countdown-svg {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity 180ms ease-in;
+}
+
+.cn-card__countdown-svg rect {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.cn-card__countdown-svg--red rect {
+  stroke: #f28b82;
+}
+
+.cn-card__countdown-svg--blue rect {
+  stroke: #8ab4f8;
+}
+
+.cn-card__countdown-svg.is-reverting {
+  opacity: 0;
+}
+
+.cn-card__countdown-svg.is-reverting rect {
+  transition: stroke-dashoffset 180ms ease-in;
 }
 
 .cn-control-zone {
@@ -1787,7 +1970,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cn-clue-log__item.is-new {
+  .cn-clue-log__item.is-new,
+  .cn-card__ping-fx,
+  .cn-team-panel__turn.is-victory {
     animation: none;
   }
 

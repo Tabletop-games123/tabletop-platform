@@ -1,6 +1,7 @@
 import type { CueKind } from '@tabletop/game-codenames/core';
 
 const SOUND_MUTE_KEY = 'codenames-sound-muted-v1';
+const CHAT_SOUND_MUTE_KEY = 'codenames-chat-sound-muted-v1';
 
 let audioCtx: AudioContext | null = null;
 
@@ -36,6 +37,22 @@ export function loadSoundMuted(): boolean {
 export function saveSoundMuted(muted: boolean): void {
   try {
     window.localStorage.setItem(SOUND_MUTE_KEY, muted ? '1' : '0');
+  } catch {
+    return;
+  }
+}
+
+export function loadChatSoundMuted(): boolean {
+  try {
+    return window.localStorage.getItem(CHAT_SOUND_MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveChatSoundMuted(muted: boolean): void {
+  try {
+    window.localStorage.setItem(CHAT_SOUND_MUTE_KEY, muted ? '1' : '0');
   } catch {
     return;
   }
@@ -160,4 +177,14 @@ export function playUrgentTick(muted: boolean): void {
     return;
   }
   playTones([{ freq: 880, delay: 0, duration: 0.04, gain: 0.03, type: 'sine' }]);
+}
+
+export function playChatSendSound(muted: boolean): void {
+  if (muted) {
+    return;
+  }
+  playTones([
+    { freq: 587.33, delay: 0, duration: 0.045, gain: 0.045, type: 'sine' },
+    { freq: 783.99, delay: 0.035, duration: 0.06, gain: 0.04, type: 'sine' },
+  ]);
 }

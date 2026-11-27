@@ -53,7 +53,15 @@ import {
   transferHost,
 } from './lobby';
 import type { ChatMessage, RoomJournalItem, RoomMember, RoomRole, RoomSettings } from './lobby';
-import { loadSoundMuted, playCueSound, playUrgentTick, saveSoundMuted } from './sound';
+import {
+  loadChatSoundMuted,
+  loadSoundMuted,
+  playChatSendSound,
+  playCueSound,
+  playUrgentTick,
+  saveChatSoundMuted,
+  saveSoundMuted,
+} from './sound';
 
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
@@ -111,7 +119,9 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
   const [chatOpen, setChatOpen] = useState(false);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
+  const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(loadChatSoundMuted);
 
   const currentMember = members.find((member) => member.id === currentPlayerId);
   const viewer: CodenamesViewer = useMemo(() => ({
@@ -185,6 +195,9 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
   useEffect(() => {
     if (!settings.chatEnabled && chatOpen) {
       setChatOpen(false);
+    }
+    if (chatOpen) {
+      setUnreadChatCount(0);
     }
   }, [settings.chatEnabled, chatOpen]);
 
@@ -417,6 +430,10 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
       ...current,
       { id: Date.now() + current.length, authorId: currentPlayerId, text, ts: Date.now() },
     ]);
+    if (!chatOpen) {
+      setUnreadChatCount((curr) => curr + 1);
+    }
+    playChatSendSound(soundMuted || chatSoundMuted);
   };
 
   const handleMute = (memberId: string) => {
@@ -431,6 +448,14 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
     setSoundMuted((curr) => {
       const next = !curr;
       saveSoundMuted(next);
+      return next;
+    });
+  };
+
+  const handleToggleChatSound = () => {
+    setChatSoundMuted((curr) => {
+      const next = !curr;
+      saveChatSoundMuted(next);
       return next;
     });
   };
@@ -584,6 +609,11 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
             onClick={() => setChatOpen((current) => !current)}
           >
             <ChatIcon />
+            {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
+              <span className="demo-topbar__badge" aria-label={`Непрочитанных сообщений: ${unreadChatCount}`}>
+                {unreadChatCount > 9 ? '9+' : unreadChatCount}
+              </span>
+            )}
           </button>
         </div>
       </header>
@@ -613,6 +643,8 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
           members={members}
           mutedIds={mutedIds}
           currentPlayerId={currentPlayerId}
+          chatSoundMuted={chatSoundMuted}
+          onToggleChatSound={handleToggleChatSound}
           onSend={handleSendMessage}
           onMute={handleMute}
           onUnmute={handleUnmute}

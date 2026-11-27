@@ -8,11 +8,15 @@ import type {
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
 import type { ChatMessage, RoomMember } from './lobby';
 
+const CHAT_EMOJIS = ['👍', '👎', '🔥', '😂', '🤔', '👀', '❤️', '🎉', '💀', '🤯', '👏', '🙏'] as const;
+
 interface ChatWindowProps {
   messages: ChatMessage[];
   members: RoomMember[];
   mutedIds: string[];
   currentPlayerId: string;
+  chatSoundMuted: boolean;
+  onToggleChatSound: () => void;
   onSend: (text: string) => void;
   onMute: (memberId: string) => void;
   onUnmute: (memberId: string) => void;
@@ -134,12 +138,15 @@ export function ChatWindow({
   members,
   mutedIds,
   currentPlayerId,
+  chatSoundMuted,
+  onToggleChatSound,
   onSend,
   onMute,
   onUnmute,
   onClose,
 }: ChatWindowProps) {
   const [draft, setDraft] = useState('');
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [layout, setLayout] = useState<ChatLayout>(loadLayout);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   const layoutRef = useRef(layout);
@@ -194,7 +201,16 @@ export function ChatWindow({
     if (text) {
       onSend(text);
       setDraft('');
+      setEmojiOpen(false);
     }
+  };
+
+  const handlePickEmoji = (emoji: string) => {
+    setDraft((current) => {
+      const next = `${current}${emoji}`;
+      return Array.from(next).slice(0, CHAT_MESSAGE_MAX_LENGTH).join('');
+    });
+    setEmojiOpen(false);
   };
 
   const handleDragStart = (event: ReactPointerEvent<HTMLElement>) => {
@@ -318,7 +334,18 @@ export function ChatWindow({
             <strong>Чат</strong>
             <span>Общий</span>
           </div>
-          <button type="button" onClick={onClose} aria-label="Скрыть чат">×</button>
+          <div className="demo-chat-window__header-actions">
+            <button
+              type="button"
+              className={chatSoundMuted ? 'is-muted' : undefined}
+              onClick={onToggleChatSound}
+              aria-label={chatSoundMuted ? 'Включить звук сообщений чата' : 'Выключить звук сообщений чата'}
+              title={chatSoundMuted ? 'Звук чата выключен' : 'Звук чата включён'}
+            >
+              {chatSoundMuted ? '🔇' : '🔔'}
+            </button>
+            <button type="button" onClick={onClose} aria-label="Скрыть чат">×</button>
+          </div>
         </header>
         {mutedIds.length > 0 && (
           <div className="demo-chat-window__muted-bar" aria-label="Заглушенные игроки">
@@ -376,6 +403,29 @@ export function ChatWindow({
           })}
         </div>
         <form className="demo-chat-window__form" onSubmit={handleSubmit}>
+          {emojiOpen && (
+            <div className="demo-chat-window__emoji-popover" role="listbox" aria-label="Выбрать эмодзи">
+              {CHAT_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  className="demo-chat-window__emoji-item"
+                  onClick={() => handlePickEmoji(emoji)}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            className={`demo-chat-window__emoji-btn${emojiOpen ? ' is-active' : ''}`}
+            aria-label="Добавить эмодзи"
+            aria-expanded={emojiOpen}
+            onClick={() => setEmojiOpen((curr) => !curr)}
+          >
+            😊
+          </button>
           <input
             value={draft}
             onChange={(event) => setDraft(event.target.value)}

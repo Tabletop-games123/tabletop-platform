@@ -11,7 +11,7 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 12px;
+  padding: 8px;
   overflow: hidden;
   background: var(--cn-bg-canvas);
   color: var(--cn-text-primary);
@@ -42,7 +42,7 @@
   grid-row: 1 / -1;
   grid-column: 2;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
   min-height: 0;
 }
@@ -529,8 +529,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  flex: 0 0 40px;
-  gap: 10px;
+  flex: 0 0 32px;
+  gap: 8px;
   min-width: 0;
   padding: 0 2px;
   user-select: none;
@@ -612,7 +612,7 @@
   justify-content: center;
   min-width: 0;
   min-height: 0;
-  padding: 22px 24px;
+  padding: 6px 8px;
   overflow: visible;
 }
 
@@ -859,11 +859,11 @@
 .cn-control-zone {
   position: relative;
   display: flex;
-  flex: 0 0 46px;
+  flex: 0 0 42px;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: 2px 6px;
+  padding: 1px 6px;
 }
 
 .cn-selection-controls,
@@ -1036,7 +1036,7 @@
   .cn-arena {
     grid-template-columns: 190px minmax(0, 1fr) 190px;
     gap: 10px;
-    padding: 10px;
+    padding: 8px;
   }
 
   .cn-team-panel {
@@ -1101,7 +1101,7 @@
 
   .cn-table-status {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    flex-basis: 40px;
+    flex-basis: 36px;
     gap: 6px;
   }
 
@@ -1116,11 +1116,11 @@
   }
 
   .cn-board-viewport {
-    padding: 12px;
+    padding: 6px;
   }
 
   .cn-control-zone {
-    flex-basis: 46px;
+    flex-basis: 40px;
     padding: 2px 4px;
   }
 }
@@ -1133,7 +1133,7 @@
   }
 
   .cn-center {
-    gap: 5px;
+    gap: 4px;
   }
 
   .cn-team-panel {
@@ -1149,7 +1149,7 @@
   }
 
   .cn-table-status {
-    flex-basis: 40px;
+    flex-basis: 36px;
   }
 
   .cn-phase > span {
@@ -1157,11 +1157,11 @@
   }
 
   .cn-board-viewport {
-    padding: 10px;
+    padding: 4px;
   }
 
   .cn-control-zone {
-    flex-basis: 44px;
+    flex-basis: 40px;
     padding: 2px 3px;
   }
 

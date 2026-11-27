@@ -2,7 +2,12 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { ChangeEvent, FormEvent } from 'react';
 
 import { KIND_LABELS } from '../core/constants';
-import { isValidClue, MAX_CLUE_LENGTH, normalizeClueText } from '../core/engine';
+import {
+  hasClueCharacterSpam,
+  isValidClue,
+  MAX_CLUE_LENGTH,
+  normalizeClueText,
+} from '../core/engine';
 import type {
   ClueCount,
   CodenamesAction,
@@ -10,6 +15,7 @@ import type {
   CodenamesViewer,
   Team,
 } from '../core/types';
+import { ClueHistory } from './ClueHistory';
 
 const CARD_WIDTH = 196;
 const CARD_HEIGHT = 118;
@@ -36,6 +42,8 @@ export interface CodenamesLabels {
   finished: string;
   cluePlaceholder: string;
   clueFormatHint: string;
+  clueLengthHint: string;
+  clueSpamHint: string;
   submitClue: string;
   reveal: string;
   endTurn: string;
@@ -52,6 +60,8 @@ export interface CodenamesLabels {
   emptyTeam: string;
   historyTitle: string;
   noClues: string;
+  waitingPicks: string;
+  skippedTurn: string;
   captainGroup: string;
   operativesGroup: string;
   errors: Record<string, string>;
@@ -79,7 +89,9 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   guessPhase: 'Команда выбирает',
   finished: 'Партия завершена',
   cluePlaceholder: 'Подсказка и число, например: космос 3',
-  clueFormatHint: 'Введите подсказку и число от 0 до 9, например: «космос 3»',
+  clueFormatHint: 'Формат: одно слово и число 0–9, ∞, - или «беск», например: «космос 3»',
+  clueLengthHint: 'Слово-подсказка должно содержать от 1 до 28 символов',
+  clueSpamHint: 'Не повторяйте один символ больше четырёх раз подряд',
   submitClue: 'Передать',
   reveal: 'Открыть',
   endTurn: 'Завершить ход',
@@ -96,13 +108,15 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   emptyTeam: 'Свободные места',
   historyTitle: 'Подсказки',
   noClues: 'Пока без подсказок',
+  waitingPicks: 'Ожидание выбора…',
+  skippedTurn: 'Пропуск хода',
   captainGroup: 'Капитан',
   operativesGroup: 'Отгадывающие',
   errors: {
     ERR_GAME_FINISHED: 'Партия уже завершена',
     ERR_NOT_YOUR_TURN: 'Сейчас не ваш ход',
     ERR_INVALID_ACTION: 'Действие недоступно в текущей фазе',
-    ERR_INVALID_CLUE: 'Введите подсказку и число от 0 до 9, например: «космос 3»',
+    ERR_INVALID_CLUE: 'Проверьте слово и число подсказки: одно слово до 28 символов и 0–9 или ∞',
     ERR_CARD_NOT_FOUND: 'Карта больше не доступна',
     ERR_CARD_REVEALED: 'Эта карта уже открыта',
   },
@@ -130,22 +144,41 @@ function formatTime(remainingMs: number): string {
   return `${minutes}:${seconds}`;
 }
 
-function parseClueInput(rawValue: string): { word: string; count: ClueCount } | null {
+type ClueInputError = 'format' | 'length' | 'spam';
+type ParsedClueInput =
+  | { value: { word: string; count: ClueCount }; error?: never }
+  | { value?: never; error: ClueInputError };
+
+function parseClueInput(rawValue: string): ParsedClueInput {
   const input = normalizeClueText(rawValue);
-  const numberMatch = input.match(/^(.*?)\s+(\d+)$/u);
+  const match = input.match(/^(\S+)\s+([0-9]|∞|-|беск)$/iu);
 
-  if (!numberMatch?.[1] || !numberMatch[2]) {
-    return null;
+  if (!match?.[1] || !match[2]) {
+    return { error: 'format' };
   }
 
-  const word = numberMatch[1].trim();
-  const count = Number.parseInt(numberMatch[2], 10);
-
-  if (!isValidClue(word) || !Number.isInteger(count) || count < 0 || count > 9) {
-    return null;
+  const word = match[1];
+  if (hasClueCharacterSpam(word)) {
+    return { error: 'spam' };
+  }
+  if (Array.from(word).length > MAX_CLUE_LENGTH) {
+    return { error: 'length' };
+  }
+  if (!isValidClue(word)) {
+    return { error: 'format' };
   }
 
-  return { word, count };
+  const countToken = match[2].toLocaleLowerCase('ru-RU');
+  const count = ['∞', '-', 'беск'].includes(countToken) ? '∞' : Number.parseInt(countToken, 10);
+  return { value: { word, count } };
+}
+
+function getCardTextSize(raw: string): 'md' | 'sm' | 'xs' {
+  const longestToken = Math.max(0, ...raw.split(/[\s-]+/).map((token) => token.length));
+  if (raw.length <= 10 && longestToken <= 10) {
+    return 'md';
+  }
+  return raw.length <= 15 && longestToken <= 13 ? 'sm' : 'xs';
 }
 
 function CheckIcon() {
@@ -180,10 +213,11 @@ interface TeamPanelProps {
   viewer: CodenamesViewer;
   players: readonly CodenamesTablePlayer[];
   onPlayerClick: ((playerId: string) => void) | undefined;
+  onHoverCard: (cardId: string | null) => void;
   labels: CodenamesLabels;
 }
 
-function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamPanelProps) {
+function TeamPanel({ team, view, viewer, players, onPlayerClick, onHoverCard, labels }: TeamPanelProps) {
   const members = players.filter((player) => player.team === team);
   const captain = members.find((member) => member.role === 'captain');
   const operatives = members.filter((member) => member.role !== 'captain');
@@ -236,25 +270,12 @@ function TeamPanel({ team, view, viewer, players, onPlayerClick, labels }: TeamP
         {teamLog.length === 0 ? (
           <span className="cn-team-panel__log-empty">{labels.noClues}</span>
         ) : (
-          <ol className="cn-clue-log">
-            {teamLog.map((record) => (
-              <li className="cn-clue-log__item" key={record.turn}>
-                <div className="cn-clue-log__clue">
-                  <strong>{record.clue.word}</strong>
-                  <b>{record.clue.count === 'unlimited' ? '∞' : record.clue.count}</b>
-                </div>
-                {record.revealed.length > 0 && (
-                  <ul className="cn-clue-log__hits">
-                    {record.revealed.map((hit) => (
-                      <li className={`cn-clue-log__hit cn-clue-log__hit--${hit.kind}`} key={hit.cardId}>
-                        {hit.word}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ol>
+          <ClueHistory
+            records={teamLog}
+            waitingLabel={labels.waitingPicks}
+            skippedLabel={labels.skippedTurn}
+            onHoverCard={onHoverCard}
+          />
         )}
       </div>
     </aside>
@@ -281,9 +302,10 @@ export function CodenamesArena({
   const clueInputRef = useRef<HTMLInputElement>(null);
   const clueHintId = useId();
   const [boardScale, setBoardScale] = useState(1);
-  const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
   const [clueText, setClueText] = useState('');
-  const [clueInputError, setClueInputError] = useState(false);
+  const [clueInputError, setClueInputError] = useState<ClueInputError | null>(null);
   const localNow = useLocalNow(view.phase !== 'finished');
   const currentTime = now ?? localNow;
   const selectedCard = view.cards.find((card) => card.id === selectedCardId) ?? null;
@@ -327,7 +349,7 @@ export function CodenamesArena({
   useEffect(() => {
     setSelectedCardId(null);
     setClueText('');
-    setClueInputError(false);
+    setClueInputError(null);
   }, [view.turn, viewer.playerId]);
 
   useEffect(() => {
@@ -336,7 +358,7 @@ export function CodenamesArena({
     }
   }, [canGiveClue]);
 
-  const handleCardClick = (cardId: number) => {
+  const handleCardClick = (cardId: string) => {
     if (!canSelect) {
       return;
     }
@@ -349,22 +371,26 @@ export function CodenamesArena({
 
   const handleClueChange = (event: ChangeEvent<HTMLInputElement>) => {
     setClueText(event.target.value);
-    setClueInputError(false);
+    setClueInputError(null);
   };
 
   const handleClueSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const parsed = parseClueInput(clueText);
 
-    if (!parsed) {
-      setClueInputError(true);
+    if (parsed.error) {
+      setClueInputError(parsed.error);
       return;
     }
 
-    const accepted = onAction({ type: 'submit_clue', word: parsed.word, count: parsed.count });
+    const accepted = onAction({
+      type: 'submit_clue',
+      word: parsed.value.word,
+      count: parsed.value.count,
+    });
     if (accepted !== false) {
       setClueText('');
-      setClueInputError(false);
+      setClueInputError(null);
       setSelectedCardId(null);
     }
   };
@@ -389,6 +415,7 @@ export function CodenamesArena({
         viewer={viewer}
         players={players}
         onPlayerClick={onPlayerClick}
+        onHoverCard={setHoveredCardId}
         labels={labels}
       />
       <div className="cn-center">
@@ -408,6 +435,19 @@ export function CodenamesArena({
           </time>
         </header>
 
+        <div className="cn-active-clue-zone" aria-live="polite">
+          {view.clue && (
+            <div className={`cn-active-clue cn-active-clue--${view.clue.team}`}>
+              <strong className="cn-active-clue__word" aria-label={view.clue.clue.raw}>
+                {view.clue.clue.formatted}
+              </strong>
+              <span className="cn-active-clue__count" aria-label={`Число: ${view.clue.count}`}>
+                {view.clue.count}
+              </span>
+            </div>
+          )}
+        </div>
+
         <div className="cn-board-viewport" ref={viewportRef}>
           <div
             className="cn-board-frame"
@@ -421,22 +461,23 @@ export function CodenamesArena({
             >
               {view.cards.map((card) => {
                 const visibleKind = viewer.role === 'captain' || card.revealed || view.phase === 'finished'
-                  ? card.kind
+                  ? card.role ?? null
                   : null;
                 const pings = Object.entries(view.pings).filter(([, cardId]) => cardId === card.id);
                 const isSelected = selectedCardId === card.id && canSelect;
                 const hasPings = pings.length > 0 && !card.revealed && viewer.team !== null;
-                const cardLabel = visibleKind ? `${card.word}, ${KIND_LABELS[visibleKind]}` : card.word;
+                const cardLabel = visibleKind ? `${card.text.raw}, ${KIND_LABELS[visibleKind]}` : card.text.raw;
                 const isInteractive = canSelect && !card.revealed && view.phase !== 'finished';
-                const wordLength = Array.from(card.word).length;
+                const textSize = getCardTextSize(card.text.raw);
                 const classes = [
                   'cn-card',
                   `cn-card--${visibleKind ?? 'closed'}`,
-                  wordLength >= 8 ? `cn-card--len-${Math.min(wordLength, 10)}` : '',
+                  `cn-card--text-${textSize}`,
                   card.revealed ? 'is-revealed' : '',
                   card.revealed && viewer.role === 'captain' ? 'is-spent' : '',
                   hasPings ? `cn-card--ping-${viewer.team}` : '',
                   isSelected ? 'is-selected' : '',
+                  card.revealed && card.id === hoveredCardId ? 'is-history-hovered' : '',
                   !isInteractive ? 'is-disabled' : '',
                 ].filter(Boolean).join(' ');
 
@@ -457,7 +498,7 @@ export function CodenamesArena({
                       }
                     }}
                   >
-                    <span className="cn-card__word">{card.word}</span>
+                    <span className="cn-card__word">{card.text.formatted}</span>
                     {card.revealed && (
                       <span className="cn-card__done" aria-hidden="true"><CheckIcon /></span>
                     )}
@@ -493,24 +534,30 @@ export function CodenamesArena({
                 value={clueText}
                 onChange={handleClueChange}
                 placeholder={labels.cluePlaceholder}
-                maxLength={MAX_CLUE_LENGTH + 2}
+                maxLength={MAX_CLUE_LENGTH + 5}
                 autoComplete="off"
                 enterKeyHint="send"
                 aria-label={labels.cluePlaceholder}
-                aria-invalid={clueInputError || undefined}
+                aria-invalid={clueInputError ? true : undefined}
                 aria-describedby={clueInputError ? clueHintId : undefined}
                 className={clueInputError ? 'is-invalid' : undefined}
               />
               <button className="cn-primary-button" type="submit" disabled={!clueText.trim()}>{labels.submitClue}</button>
               {clueInputError && (
-                <span className="cn-clue-hint" id={clueHintId} role="alert">{labels.clueFormatHint}</span>
+                <span className="cn-clue-hint" id={clueHintId} role="alert">
+                  {clueInputError === 'spam'
+                    ? labels.clueSpamHint
+                    : clueInputError === 'length'
+                      ? labels.clueLengthHint
+                      : labels.clueFormatHint}
+                </span>
               )}
             </form>
           ) : canSelect ? (
             <div className="cn-selection-controls">
               <div className="cn-selection">
                 <span>{labels.selectCard}</span>
-                <strong>{selectedCard?.word ?? '—'}</strong>
+                <strong>{selectedCard?.text.raw ?? '—'}</strong>
               </div>
               <button className="cn-secondary-button" type="button" onClick={() => onAction({ type: 'end_turn' })}>{labels.endTurn}</button>
               <button className="cn-primary-button" type="button" disabled={!canReveal} onClick={handleReveal}>{labels.reveal}</button>
@@ -540,6 +587,7 @@ export function CodenamesArena({
         viewer={viewer}
         players={players}
         onPlayerClick={onPlayerClick}
+        onHoverCard={setHoveredCardId}
         labels={labels}
       />
     </section>

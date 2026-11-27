@@ -1,9 +1,37 @@
 export type Team = 'red' | 'blue';
-export type CardKind = Team | 'neutral' | 'assassin';
+export type CardRole = 'red' | 'blue' | 'neutral' | 'assassin';
+export type CardKind = CardRole;
 export type PlayerRole = 'captain' | 'operative' | 'spectator';
 export type GamePhase = 'clue' | 'guess' | 'finished';
-export type ClueCount = number | 'unlimited';
+export type ClueCount = number | '∞';
 export type FinishReason = 'assassin' | 'all_words' | null;
+
+export interface HyphenatedText {
+  raw: string;
+  formatted: string;
+}
+
+export interface BoardCardDTO {
+  id: string;
+  text: HyphenatedText;
+  role?: CardRole;
+  revealed: boolean;
+}
+
+export interface PickedWordDTO {
+  cardId: string;
+  word: string;
+  role: CardRole;
+}
+
+export interface ClueDTO {
+  id: string;
+  team: Team;
+  clue: HyphenatedText;
+  count: ClueCount;
+  picks: PickedWordDTO[];
+  isCurrent: boolean;
+}
 
 export interface CodenamesViewer {
   playerId: string;
@@ -11,17 +39,8 @@ export interface CodenamesViewer {
   team: Team | null;
 }
 
-export interface CodenamesCard {
-  id: number;
-  word: string;
-  kind: CardKind;
-  revealed: boolean;
-}
-
-export interface CodenamesClue {
-  word: string;
-  count: ClueCount;
-  team: Team;
+export interface CodenamesCard extends BoardCardDTO {
+  role: CardRole;
 }
 
 export interface CodenamesTimer {
@@ -29,15 +48,8 @@ export interface CodenamesTimer {
   endsAt: number;
 }
 
-export interface CodenamesTurnRecord {
-  turn: number;
-  team: Team;
-  clue: CodenamesClue;
-  revealed: { cardId: number; word: string; kind: CardKind }[];
-}
-
 export interface PingMark {
-  cardId: number;
+  cardId: string;
   team: Team;
 }
 
@@ -46,47 +58,42 @@ export interface CodenamesState {
   phase: GamePhase;
   activeTeam: Team;
   startingTeam: Team;
-  clue: CodenamesClue | null;
+  clue: ClueDTO | null;
   revealedThisTurn: number;
   winner: Team | null;
   finishReason: FinishReason;
   turn: number;
   timer: CodenamesTimer;
   pings: Record<string, PingMark>;
-  turnLog: CodenamesTurnRecord[];
+  turnLog: ClueDTO[];
 }
 
-export interface CodenamesPublicCard {
-  id: number;
-  word: string;
-  kind: CardKind | null;
-  revealed: boolean;
-}
+export type CodenamesPublicCard = BoardCardDTO;
 
 export interface CodenamesView {
   cards: CodenamesPublicCard[];
   phase: GamePhase;
   activeTeam: Team;
-  clue: CodenamesClue | null;
+  clue: ClueDTO | null;
   revealedThisTurn: number;
   winner: Team | null;
   finishReason: FinishReason;
   turn: number;
   timer: CodenamesTimer;
   remaining: Record<Team, number>;
-  pings: Record<string, number>;
-  turnLog: CodenamesTurnRecord[];
+  pings: Record<string, string>;
+  turnLog: ClueDTO[];
 }
 
 export type CodenamesAction =
   | { type: 'submit_clue'; word: string; count: ClueCount }
   | { type: 'cancel_clue' }
-  | { type: 'toggle_ping'; cardId: number }
-  | { type: 'reveal_card'; cardId: number }
+  | { type: 'toggle_ping'; cardId: string }
+  | { type: 'reveal_card'; cardId: string }
   | { type: 'end_turn' };
 
 export interface CreateGameOptions {
-  words: string[];
+  words: readonly HyphenatedText[];
   seed: number;
   now: number;
   startingTeam?: Team;

@@ -12,6 +12,7 @@ import type {
   CodenamesAction,
   CodenamesErrorCode,
   CodenamesViewer,
+  HyphenatedText,
 } from '@tabletop/game-codenames/core';
 
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
@@ -37,7 +38,7 @@ const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((modul
 })));
 
 const LONGEST_WORDS = [...DEFAULT_WORDS]
-  .sort((a, b) => b.length - a.length || a.localeCompare(b, 'ru'))
+  .sort((a, b) => b.raw.length - a.raw.length || a.raw.localeCompare(b.raw, 'ru'))
   .slice(0, 25);
 
 interface CodenamesDemoProps {
@@ -50,7 +51,7 @@ const INITIAL_SETTINGS: RoomSettings = {
   rolesLocked: false,
 };
 
-function createDemoGame(seed: number, words: readonly string[]) {
+function createDemoGame(seed: number, words: readonly HyphenatedText[]) {
   return createGame({
     words: [...words],
     seed,

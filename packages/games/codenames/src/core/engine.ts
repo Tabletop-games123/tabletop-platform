@@ -1,14 +1,17 @@
+import { hyphenateText, sanitizeWord } from '../mocks/hyphenate.mock';
 import { OTHER_TEAM } from './constants';
 import { mulberry32, shuffled } from './prng';
 import type {
   CardKind,
   ClueCount,
+  ClueDTO,
   CodenamesAction,
   CodenamesCard,
   CodenamesErrorCode,
   CodenamesState,
   CodenamesViewer,
   CreateGameOptions,
+  HyphenatedText,
   StepContext,
   Team,
 } from './types';
@@ -16,7 +19,8 @@ import type {
 export const DEFAULT_CLUE_DURATION_MS = 90_000;
 export const DEFAULT_GUESS_DURATION_MS = 90_000;
 export const TIMER_GRACE_MS = 400;
-export const MAX_CLUE_LENGTH = 32;
+export const MAX_CLUE_LENGTH = 28;
+export const MAX_BOARD_WORD_LENGTH = 40;
 
 export class CodenamesRuleError extends Error {
   readonly code: CodenamesErrorCode;
@@ -36,19 +40,27 @@ export function normalizeClueText(word: string): string {
   return word
     .normalize('NFKC')
     .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
-    .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+    .replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
     .replace(/(\p{M}{2})\p{M}+/gu, '$1')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
+export function hasClueCharacterSpam(word: string): boolean {
+  return /(.)\1{4,}/u.test(normalizeClueText(word));
+}
+
 export function isValidClue(word: string): boolean {
-  const length = Array.from(normalizeClueText(word)).length;
-  return length >= 1 && length <= MAX_CLUE_LENGTH;
+  const normalized = normalizeClueText(word);
+  const length = Array.from(normalized).length;
+  return length >= 1
+    && length <= MAX_CLUE_LENGTH
+    && /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)?$/u.test(normalized)
+    && !hasClueCharacterSpam(normalized);
 }
 
 function isValidCount(count: ClueCount): boolean {
-  return count === 'unlimited' || (Number.isInteger(count) && count >= 0 && count <= 9);
+  return count === '∞' || (Number.isInteger(count) && count >= 0 && count <= 9);
 }
 
 function timerFor(now: number, durationMs: number) {
@@ -56,19 +68,19 @@ function timerFor(now: number, durationMs: number) {
 }
 
 export function createGame(options: CreateGameOptions): CodenamesState {
-  const uniqueWords = new Map<string, string>();
+  const uniqueWords = new Map<string, HyphenatedText>();
 
-  for (const sourceWord of options.words) {
-    const word = sourceWord.normalize('NFKC').trim();
-    const length = Array.from(word).length;
+  for (const sourceText of options.words) {
+    const raw = sanitizeWord(sourceText.raw);
+    const length = Array.from(raw).length;
 
-    if (length < 1 || length > 15) {
-      throw new Error(`Invalid board word length: ${word}`);
+    if (length < 1 || length > MAX_BOARD_WORD_LENGTH) {
+      throw new Error(`Invalid board word length: ${raw}`);
     }
 
-    const key = comparisonKey(word);
+    const key = comparisonKey(raw);
     if (!uniqueWords.has(key)) {
-      uniqueWords.set(key, word);
+      uniqueWords.set(key, raw === sourceText.raw ? sourceText : hyphenateText(raw));
     }
   }
 
@@ -87,14 +99,14 @@ export function createGame(options: CreateGameOptions): CodenamesState {
     'assassin',
   ];
   const cardKinds = shuffled(kinds, random);
-  const cards = words.map((word, id): CodenamesCard => {
-    const kind = cardKinds[id];
+  const cards = words.map((text, index): CodenamesCard => {
+    const role = cardKinds[index];
 
-    if (!word || !kind) {
+    if (!text || !role) {
       throw new Error('Failed to create the board');
     }
 
-    return { id, word, kind, revealed: false };
+    return { id: String(index), text, role, revealed: false };
   });
 
   return {
@@ -115,16 +127,26 @@ export function createGame(options: CreateGameOptions): CodenamesState {
 
 function appendReveal(state: CodenamesState, card: CodenamesCard): CodenamesState {
   const lastIndex = state.turnLog.length - 1;
-  const turnLog = state.turnLog.map((record, index) =>
-    index === lastIndex
-      ? {
-          ...record,
-          revealed: [...record.revealed, { cardId: card.id, word: card.word, kind: card.kind }],
-        }
-      : record,
-  );
+  const current = state.turnLog[lastIndex];
 
-  return { ...state, turnLog };
+  if (!current) {
+    return state;
+  }
+
+  const clue: ClueDTO = {
+    ...current,
+    picks: [...current.picks, { cardId: card.id, word: card.text.raw, role: card.role }],
+  };
+
+  return {
+    ...state,
+    clue,
+    turnLog: state.turnLog.map((record, index) => index === lastIndex ? clue : record),
+  };
+}
+
+function closeCurrentClue(turnLog: ClueDTO[]): ClueDTO[] {
+  return turnLog.map((record) => record.isCurrent ? { ...record, isCurrent: false } : record);
 }
 
 function assertRole(state: CodenamesState, actor: CodenamesViewer, role: 'captain' | 'operative'): void {
@@ -147,6 +169,7 @@ function nextTurn(state: CodenamesState, context: StepContext): CodenamesState {
     turn: state.turn + 1,
     timer: timerFor(context.now, context.clueDurationMs),
     pings: {},
+    turnLog: closeCurrentClue(state.turnLog),
   };
 }
 
@@ -160,9 +183,11 @@ function finish(
     ...state,
     cards,
     phase: 'finished',
+    clue: state.clue ? { ...state.clue, isCurrent: false } : null,
     winner,
     finishReason: reason,
     pings: {},
+    turnLog: closeCurrentClue(state.turnLog),
   };
 }
 
@@ -183,7 +208,14 @@ function submitClue(
     throw new CodenamesRuleError('ERR_INVALID_CLUE');
   }
 
-  const clue = { word: normalizeClueText(word), count, team: state.activeTeam };
+  const clue: ClueDTO = {
+    id: `clue-${state.turn}`,
+    team: state.activeTeam,
+    clue: hyphenateText(normalizeClueText(word)),
+    count,
+    picks: [],
+    isCurrent: true,
+  };
 
   return {
     ...state,
@@ -192,7 +224,7 @@ function submitClue(
     revealedThisTurn: 0,
     timer: timerFor(context.now, context.guessDurationMs),
     pings: {},
-    turnLog: [...state.turnLog, { turn: state.turn, team: state.activeTeam, clue, revealed: [] }],
+    turnLog: [...closeCurrentClue(state.turnLog), clue],
   };
 }
 
@@ -213,7 +245,7 @@ function cancelClue(state: CodenamesState, actor: CodenamesViewer, context: Step
   };
 }
 
-function togglePing(state: CodenamesState, actor: CodenamesViewer, cardId: number): CodenamesState {
+function togglePing(state: CodenamesState, actor: CodenamesViewer, cardId: string): CodenamesState {
   assertRole(state, actor, 'operative');
 
   if (state.phase !== 'guess') {
@@ -245,7 +277,7 @@ function togglePing(state: CodenamesState, actor: CodenamesViewer, cardId: numbe
 function revealCard(
   state: CodenamesState,
   actor: CodenamesViewer,
-  cardId: number,
+  cardId: string,
   context: StepContext,
 ): CodenamesState {
   assertRole(state, actor, 'operative');
@@ -270,19 +302,19 @@ function revealCard(
   );
   state = appendReveal({ ...state, cards }, card);
 
-  if (card.kind === 'assassin') {
+  if (card.role === 'assassin') {
     return finish(state, cards, OTHER_TEAM[state.activeTeam], 'assassin');
   }
 
   const winningTeam = (['red', 'blue'] as const).find((team) =>
-    cards.filter((candidate) => candidate.kind === team).every((candidate) => candidate.revealed),
+    cards.filter((candidate) => candidate.role === team).every((candidate) => candidate.revealed),
   );
 
   if (winningTeam) {
     return finish(state, cards, winningTeam, 'all_words');
   }
 
-  if (card.kind !== state.activeTeam) {
+  if (card.role !== state.activeTeam) {
     return nextTurn(state, context);
   }
 

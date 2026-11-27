@@ -103,7 +103,7 @@ export function playCueSound(kind: CueKind, muted: boolean): void {
       ]);
       break;
     case 'captain_clue_edited':
-      // Quick distinct chirp signaling captain's 10s typo fix
+      // Quick distinct chirp signaling captain's 5s typo fix
       playTones([
         { freq: 659.25, delay: 0, duration: 0.07, gain: 0.07, type: 'triangle' },
         { freq: 880, delay: 0.07, duration: 0.08, gain: 0.08, type: 'triangle' },

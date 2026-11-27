@@ -416,7 +416,7 @@
   flex: 1;
   align-items: center;
   min-width: 0;
-  gap: 6px;
+  gap: 4px;
 }
 
 .cn-clue-log__head-btn {
@@ -432,7 +432,7 @@
 }
 
 .cn-clue-log__spacer-btn {
-  flex: 1 1 6px;
+  flex: 1 1 4px;
   align-self: stretch;
   min-width: 0;
   padding: 0;
@@ -445,7 +445,7 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 
 .cn-mini-icon-btn {
@@ -475,12 +475,19 @@
   color: var(--cn-warning-text);
 }
 
+.cn-clue-log__body {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 2px 6px 6px 7px;
+}
+
 .cn-clue-log__toggle-body {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  width: 100%;
   min-width: 0;
-  padding: 2px 7px 6px;
+  padding: 0;
   gap: 4px;
   border: 0;
   background: transparent;
@@ -701,7 +708,7 @@
 .cn-clue-log__chevron {
   display: grid;
   flex: 0 0 auto;
-  width: 18px;
+  width: 24px;
   height: 20px;
   padding: 0;
   place-items: center;
@@ -1170,7 +1177,7 @@
 }
 
 .cn-card.is-spent {
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.42);
   filter: none;
 }
 
@@ -1181,31 +1188,31 @@
 }
 
 .cn-card.is-spent .cn-card__done {
-  background: rgba(20, 22, 24, 0.34);
-  color: rgba(255, 255, 255, 0.64);
+  background: rgba(0, 0, 0, 0.24);
+  color: rgba(255, 255, 255, 0.46);
 }
 
 .cn-card--red.is-spent {
-  border-color: rgba(87, 45, 42, 0.24);
-  background: var(--cn-red-card);
+  border-color: rgba(207, 136, 128, 0.24);
+  background: #6e4440;
   color: var(--cn-red-spent-text);
 }
 
 .cn-card--blue.is-spent {
-  border-color: rgba(38, 63, 82, 0.24);
-  background: var(--cn-blue-card);
+  border-color: rgba(131, 171, 198, 0.24);
+  background: #41596b;
   color: var(--cn-blue-spent-text);
 }
 
 .cn-card--neutral.is-spent {
-  border-color: rgba(85, 83, 77, 0.2);
-  background: var(--cn-neutral-card);
+  border-color: rgba(210, 207, 199, 0.22);
+  background: #63625e;
   color: var(--cn-neutral-spent-text);
 }
 
 .cn-card--assassin.is-spent {
-  border-color: rgba(222, 219, 211, 0.16);
-  background-color: var(--cn-assassin-card);
+  border-color: rgba(255, 255, 255, 0.1);
+  background-color: #222428;
   background-image: repeating-linear-gradient(135deg, transparent, transparent 8px, rgba(255, 255, 255, 0.032) 8px, rgba(255, 255, 255, 0.032) 11px);
   color: var(--cn-assassin-spent-text);
 }
@@ -1404,6 +1411,7 @@
   justify-content: center;
   min-width: 0;
   padding: 1px 6px;
+  overflow: visible;
 }
 
 .cn-selection-controls,
@@ -1415,6 +1423,67 @@
   gap: 10px;
   width: 100%;
   min-width: 0;
+}
+
+.cn-end-turn-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cn-end-turn-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  min-height: 34px;
+  padding: 6px 16px;
+}
+
+.cn-end-turn-btn.is-voted {
+  color: var(--cn-text-primary);
+}
+
+.cn-end-turn-btn.is-voted--red {
+  border-color: rgba(242, 139, 130, 0.55);
+  background: rgba(182, 72, 66, 0.24);
+}
+
+.cn-end-turn-btn.is-voted--blue {
+  border-color: rgba(138, 180, 248, 0.55);
+  background: rgba(64, 128, 174, 0.24);
+}
+
+.cn-end-turn-btn__count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.cn-end-turn-svg {
+  position: absolute;
+  inset: -5px;
+  width: calc(100% + 10px);
+  height: calc(100% + 10px);
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity 140ms ease-out;
+}
+
+.cn-end-turn-svg rect {
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+.cn-end-turn-svg--red rect {
+  stroke: #f28b82;
+}
+
+.cn-end-turn-svg--blue rect {
+  stroke: #8ab4f8;
 }
 
 .cn-clue-form {
@@ -1982,6 +2051,10 @@
   .cn-secondary-button {
     max-width: 70px;
   }
+
+  .cn-end-turn-btn {
+    max-width: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2003,6 +2076,7 @@
   .cn-clue-log__chevron,
   .cn-clue-log__details,
   .cn-clue-log__dot,
+  .cn-end-turn-svg,
   .cn-primary-button,
   .cn-secondary-button {
     transition: none;

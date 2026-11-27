@@ -280,6 +280,7 @@ export function ClueHistory({
           const isCurrentClue = activeClueId === record.id && phase === 'guess';
           const graceMs = isCurrentClue ? getEditGraceRemainingMs(record, currentTime) : 0;
           const graceSec = Math.ceil(graceMs / 1000);
+          const isLatestOfTeam = records.find((entry) => entry.team === record.team)?.id === record.id;
           const canCaptainEdit = Boolean(
             viewer
             && onStartEditClue
@@ -296,7 +297,8 @@ export function ClueHistory({
             && onStartEditClue
             && !pausedByDispute
             && viewer.isHost === true
-            && phase !== 'finished',
+            && phase !== 'finished'
+            && isLatestOfTeam,
           );
           const disputable = Boolean(
             viewer
@@ -308,6 +310,7 @@ export function ClueHistory({
             && totalTurnLogLength - record.turn < 2,
           );
           const statusText = disputeStatusLabel(record.disputeStatus);
+          const canEdit = canCaptainEdit || canHostEdit;
 
           return (
             <li
@@ -340,11 +343,22 @@ export function ClueHistory({
                           {record.editedByHost ? '(ред. хоста)' : '(ред.)'}
                         </span>
                       )}
-                      {graceSec > 0 && !record.captainEdited && (
-                        <span className="cn-clue-log__grace" title="Окно быстрой правки опечатки">({graceSec}с)</span>
-                      )}
                     </span>
                   </button>
+                  {canEdit && (
+                    <button
+                      className="cn-mini-icon-btn"
+                      type="button"
+                      aria-label={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать шифр (Хост)'}
+                      title={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать шифр (Хост)'}
+                      onClick={() => onStartEditClue?.(record, canCaptainEdit ? 'captain' : 'host')}
+                    >
+                      <EditIcon />
+                    </button>
+                  )}
+                  {graceSec > 0 && !record.captainEdited && (
+                    <span className="cn-clue-log__grace" title="Окно быстрой правки опечатки">({graceSec}с)</span>
+                  )}
                   {disputable && (
                     <button
                       className="cn-mini-icon-btn cn-mini-icon-btn--dispute"
@@ -366,119 +380,101 @@ export function ClueHistory({
                 </div>
 
                 <div className="cn-clue-log__head-actions">
-                  <b className="cn-clue-log__count">{record.count}</b>
-                  {canCaptainEdit && (
-                    <button
-                      className="cn-mini-icon-btn"
-                      type="button"
-                      aria-label={`Исправить опечатку (${graceSec}с)`}
-                      title={`Исправить опечатку (${graceSec}с)`}
-                      onClick={() => onStartEditClue?.(record, 'captain')}
-                    >
-                      <EditIcon />
-                    </button>
-                  )}
-                  {!canCaptainEdit && canHostEdit && (
-                    <button
-                      className="cn-mini-icon-btn"
-                      type="button"
-                      aria-label="Редактировать шифр (Хост)"
-                      title="Редактировать шифр (Хост)"
-                      onClick={() => onStartEditClue?.(record, 'host')}
-                    >
-                      <EditIcon />
-                    </button>
-                  )}
                   {statusText && (
                     <span className={`cn-dispute-tag cn-dispute-tag--${record.disputeStatus}`}>
                       {statusText}
                     </span>
                   )}
-                  <button
-                    className={`cn-clue-log__chevron${expanded ? ' is-open' : ''}`}
-                    type="button"
-                    aria-label={expanded ? 'Свернуть слова' : 'Показать слова'}
-                    onClick={() => setExpandedClueId(expanded ? null : record.id)}
-                  >
-                    <svg className="cn-icon" viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M4 6 L8 10 L12 6" />
-                    </svg>
-                  </button>
+                  <b className="cn-clue-log__count">{record.count}</b>
                 </div>
               </div>
 
-              <button
-                className="cn-clue-log__toggle-body"
-                type="button"
-                aria-expanded={expanded}
-                aria-controls={detailsId}
-                onClick={() => setExpandedClueId(expanded ? null : record.id)}
-              >
-                {!hasPicks ? (
-                  <span className="cn-clue-log__status">
-                    {record.isCurrent ? waitingLabel : skippedLabel}
-                  </span>
-                ) : !expanded ? (
-                  <span className="cn-clue-log__dots">
-                    {rows.map((row, rowIndex) => (
-                      <span className="cn-clue-log__dot-row" key={`${record.id}-row-${rowIndex}`}>
-                        {row.map((pick) => (
-                          <span
-                            className="cn-clue-log__dot-hit"
-                            key={`${pick.isBonus ? 'b-' : ''}${pick.cardId}`}
-                            aria-label={pick.word}
-                            aria-describedby={tooltip?.cardId === pick.cardId ? tooltipId : undefined}
-                            onMouseEnter={(event) => showTooltip(pick, event.currentTarget)}
-                            onMouseLeave={handleLeave}
-                          >
-                            <span className={`cn-clue-log__dot cn-clue-log__dot--${pick.role}${pick.isBonus ? ' is-bonus' : ''}`} />
-                          </span>
-                        ))}
-                      </span>
-                    ))}
-                  </span>
-                ) : null}
-
-                <span
-                  className={`cn-clue-log__details${expanded ? ' is-open' : ''}`}
-                  id={detailsId}
+              <div className="cn-clue-log__body">
+                <button
+                  className="cn-clue-log__toggle-body"
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={detailsId}
+                  onClick={() => setExpandedClueId(expanded ? null : record.id)}
                 >
-                  <span className="cn-clue-log__details-inner">
-                    {expanded && hasPicks && (
-                      <span className="cn-clue-log__hits">
-                        {record.bonusPicks.map((pick) => (
-                          <span
-                            className={`cn-clue-log__hit cn-clue-log__hit--${pick.role} is-bonus`}
-                            key={`bonus-${pick.cardId}`}
-                            aria-label={pick.word}
-                            aria-describedby={tooltip?.cardId === pick.cardId ? tooltipId : undefined}
-                            onMouseEnter={(event: ReactMouseEvent<HTMLElement>) => (
-                              showTooltip(pick, event.currentTarget, true)
-                            )}
-                            onMouseLeave={handleLeave}
-                          >
-                            ★ {pick.word}
-                          </span>
-                        ))}
-                        {record.picks.map((pick) => (
-                          <span
-                            className={`cn-clue-log__hit cn-clue-log__hit--${pick.role}`}
-                            key={pick.cardId}
-                            aria-label={pick.word}
-                            aria-describedby={tooltip?.cardId === pick.cardId ? tooltipId : undefined}
-                            onMouseEnter={(event: ReactMouseEvent<HTMLElement>) => (
-                              showTooltip(pick, event.currentTarget, true)
-                            )}
-                            onMouseLeave={handleLeave}
-                          >
-                            {pick.word}
-                          </span>
-                        ))}
-                      </span>
-                    )}
+                  {!hasPicks ? (
+                    <span className="cn-clue-log__status">
+                      {record.isCurrent ? waitingLabel : skippedLabel}
+                    </span>
+                  ) : !expanded ? (
+                    <span className="cn-clue-log__dots">
+                      {rows.map((row, rowIndex) => (
+                        <span className="cn-clue-log__dot-row" key={`${record.id}-row-${rowIndex}`}>
+                          {row.map((pick) => (
+                            <span
+                              className="cn-clue-log__dot-hit"
+                              key={`${pick.isBonus ? 'b-' : ''}${pick.cardId}`}
+                              aria-label={pick.word}
+                              aria-describedby={tooltip?.cardId === pick.cardId ? tooltipId : undefined}
+                              onMouseEnter={(event) => showTooltip(pick, event.currentTarget)}
+                              onMouseLeave={handleLeave}
+                            >
+                              <span className={`cn-clue-log__dot cn-clue-log__dot--${pick.role}${pick.isBonus ? ' is-bonus' : ''}`} />
+                            </span>
+                          ))}
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
+
+                  <span
+                    className={`cn-clue-log__details${expanded ? ' is-open' : ''}`}
+                    id={detailsId}
+                  >
+                    <span className="cn-clue-log__details-inner">
+                      {expanded && hasPicks && (
+                        <span className="cn-clue-log__hits">
+                          {record.bonusPicks.map((pick) => (
+                            <span
+                              className={`cn-clue-log__hit cn-clue-log__hit--${pick.role} is-bonus`}
+                              key={`bonus-${pick.cardId}`}
+                              aria-label={pick.word}
+                              aria-describedby={tooltip?.cardId === pick.cardId ? tooltipId : undefined}
+                              onMouseEnter={(event: ReactMouseEvent<HTMLElement>) => (
+                                showTooltip(pick, event.currentTarget, true)
+                              )}
+                              onMouseLeave={handleLeave}
+                            >
+                              ★ {pick.word}
+                            </span>
+                          ))}
+                          {record.picks.map((pick) => (
+                            <span
+                              className={`cn-clue-log__hit cn-clue-log__hit--${pick.role}`}
+                              key={pick.cardId}
+                              aria-label={pick.word}
+                              aria-describedby={tooltip?.cardId === pick.cardId ? tooltipId : undefined}
+                              onMouseEnter={(event: ReactMouseEvent<HTMLElement>) => (
+                                showTooltip(pick, event.currentTarget, true)
+                              )}
+                              onMouseLeave={handleLeave}
+                            >
+                              {pick.word}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </span>
                   </span>
-                </span>
-              </button>
+                </button>
+                <button
+                  className={`cn-clue-log__chevron${expanded ? ' is-open' : ''}`}
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={detailsId}
+                  aria-label={expanded ? 'Свернуть слова' : 'Показать слова'}
+                  onClick={() => setExpandedClueId(expanded ? null : record.id)}
+                >
+                  <svg className="cn-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4 6 L8 10 L12 6" />
+                  </svg>
+                </button>
+              </div>
             </li>
           );
         })}

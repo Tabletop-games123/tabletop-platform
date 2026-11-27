@@ -1,4 +1,4 @@
-import { getPickTimers, getRemainingCounts, hasPendingDispute, isTimerPaused } from './engine';
+import { getEndTurnTimer, getPickTimers, getRemainingCounts, hasPendingDispute, isTimerPaused } from './engine';
 import type { CodenamesState, CodenamesView, CodenamesViewer } from './types';
 
 export function projectState(state: CodenamesState, viewer: CodenamesViewer): CodenamesView {
@@ -37,6 +37,20 @@ export function projectState(state: CodenamesState, viewer: CodenamesViewer): Co
       ? getPickTimers(state)
       : [];
 
+  const canSeeTeamVotes =
+    viewer.team === state.activeTeam
+    && viewer.role !== 'spectator'
+    && state.phase === 'guess';
+  const endTurnVotes = canSeeTeamVotes
+    ? Object.entries(state.endTurnVotes)
+      .filter(([, vote]) => vote.team === state.activeTeam)
+      .map(([playerId]) => playerId)
+    : [];
+  const endTurnTimer =
+    canSeeTeamVotes && !isTimerPaused(state.timer, state.phase)
+      ? getEndTurnTimer(state)
+      : null;
+
   return {
     mode: state.mode,
     cards: state.cards.map((card) => ({
@@ -60,6 +74,8 @@ export function projectState(state: CodenamesState, viewer: CodenamesViewer): Co
     remaining: getRemainingCounts(state.cards),
     pings,
     pickTimers,
+    endTurnVotes,
+    endTurnTimer,
     recentPingEvents: state.recentPingEvents,
     viewerOpponentPingReadyAt: state.opponentPingReadyAt[viewer.playerId] ?? 0,
     turnLog: state.turnLog,

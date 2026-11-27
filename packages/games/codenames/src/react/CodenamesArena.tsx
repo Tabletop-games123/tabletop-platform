@@ -160,7 +160,7 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
     ERR_CLUE_SPAM: 'Не повторяйте один символ больше четырёх раз подряд',
     ERR_CLUE_COUNT_RANGE: 'Число должно быть от 0 до количества оставшихся слов вашей команды',
     ERR_CLUE_MATCHES_BOARD: 'Нельзя загадывать слово, которое ещё не открыто на столе',
-    ERR_EDIT_WINDOW_EXPIRED: '10-секундное окно быстрой правки уже истекло',
+    ERR_EDIT_WINDOW_EXPIRED: '5-секундное окно быстрой правки уже истекло',
     ERR_EDIT_ALREADY_USED: 'Капитан может отредактировать свой шифр только 1 раз',
     ERR_EDIT_AFTER_REVEAL: 'Нельзя править шифр капитану после того, как открыта хотя бы одна карта',
     ERR_HOST_ONLY: 'Это действие доступно только Хосту комнаты',
@@ -504,6 +504,10 @@ export function CodenamesArena({
 
   const [pickBars, setPickBars] = useState<Record<string, { cardId: string; team: Team; fill: number }>>({});
   const displayFillsRef = useRef<Record<string, { cardId: string; team: Team; fill: number }>>({});
+  const [endTurnBar, setEndTurnBar] = useState<{ team: Team; fill: number } | null>(null);
+  const displayEndTurnFillRef = useRef<{ team: Team; fill: number } | null>(null);
+  const endTurnWrapRef = useRef<HTMLDivElement>(null);
+  const [endTurnSize, setEndTurnSize] = useState<{ width: number; height: number }>({ width: 150, height: 34 });
 
   const [activePingFx, setActivePingFx] = useState<Array<{ id: string; cardId: string; color: string }>>([]);
   const seenPingIdsRef = useRef<Set<string> | null>(null);
@@ -524,6 +528,7 @@ export function CodenamesArena({
   const isWaitingClueOvertime = view.phase === 'clue' && view.timer.stage === 'guessers_waiting_clue';
   const remainingTeamWords = view.remaining[view.activeTeam];
   const canSelect = viewer.role === 'operative' && isActivePlayer && view.phase === 'guess';
+  const canActiveCluePing = viewer.role === 'operative' && isActivePlayer && view.phase === 'clue';
   const canOpponentPing = viewer.role === 'operative'
     && viewer.team !== null
     && viewer.team !== view.activeTeam
@@ -565,22 +570,6 @@ export function CodenamesArena({
           : view.phase === 'clue'
             ? labels.cluePhase
             : labels.guessPhase;
-
-  const currentClueRecord = view.clue
-    ? view.turnLog.find((entry) => entry.id === view.clue?.id) ?? null
-    : null;
-  const currentGraceMs = view.clue ? getEditGraceRemainingMs(view.clue, currentTime) : 0;
-  const canCaptainEditCurrent = Boolean(
-    !blockedByDispute
-    && view.phase === 'guess'
-    && view.clue
-    && currentClueRecord
-    && viewer.role === 'captain'
-    && viewer.team === view.clue.team
-    && view.revealedThisTurn === 0
-    && !view.clue.captainEdited
-    && currentGraceMs > 0,
-  );
 
   const errorMessage = errorCode ? labels.errors[errorCode] ?? errorCode : null;
   const teamLabel = (team: Team) => (team === 'red' ? labels.redTeam : labels.blueTeam);
@@ -700,11 +689,71 @@ export function CodenamesArena({
     pingTimeoutsRef.current = [];
   }, []);
 
+  useLayoutEffect(() => {
+    const wrap = endTurnWrapRef.current;
+    if (!wrap || !canSelect) {
+      return;
+    }
+
+    const updateEndTurnSize = () => {
+      const rect = wrap.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setEndTurnSize({ width: Math.round(rect.width), height: Math.round(rect.height) });
+      }
+    };
+
+    updateEndTurnSize();
+    const observer = new ResizeObserver(updateEndTurnSize);
+    observer.observe(wrap);
+    return () => observer.disconnect();
+  }, [canSelect, view.endTurnVotes.length]);
+
   useEffect(() => {
-    const paused = view.phase !== 'guess' || view.timer.pausedByDispute || view.timer.manualPaused;
-    const activeMap = new Map(paused ? [] : view.pickTimers.map((timer) => [timer.cardId, timer]));
+    const pausedState = view.phase !== 'guess' || view.timer.pausedByDispute || view.timer.manualPaused;
+    const activeMap = new Map(pausedState ? [] : view.pickTimers.map((timer) => [timer.cardId, timer]));
+    const activeEndTurnTimer = pausedState ? null : view.endTurnTimer;
     const revealedIds = new Set(view.cards.filter((card) => card.revealed).map((card) => card.id));
     const activeTeam = view.activeTeam;
+
+    const advanceAdditiveFill = (
+      prev: { team: Team; fill: number } | undefined,
+      timer: { activeStartTimes: readonly number[]; teamSize: number } | null | undefined,
+      nowMs: number,
+      dt: number,
+    ): { bar: { team: Team; fill: number } | null; needsNextFrame: boolean } => {
+      const prevFill = prev?.fill ?? 0;
+      if (timer) {
+        const teamSize = Math.max(1, timer.teamSize);
+        let rawTarget = 0;
+        let anyStillFilling = false;
+        for (const startedAt of timer.activeStartTimes) {
+          const elapsed = Math.max(0, nowMs - startedAt);
+          if (elapsed < PICK_FILL_MS) {
+            anyStillFilling = true;
+          }
+          rawTarget += Math.min(1, elapsed / PICK_FILL_MS) / teamSize;
+        }
+        const targetFill = Math.min(1, rawTarget);
+        let nextFill = targetFill;
+        if (targetFill < prevFill - 0.004) {
+          nextFill = Math.max(targetFill, prevFill - dt / 180);
+        }
+        const needsNextFrame = anyStillFilling || Math.abs(nextFill - targetFill) > 0.004;
+        if (nextFill > 0.001 || targetFill > 0) {
+          return { bar: { team: activeTeam, fill: nextFill }, needsNextFrame };
+        }
+        return { bar: null, needsNextFrame };
+      }
+
+      if (!pausedState && prevFill > 0.004) {
+        const nextFill = Math.max(0, prevFill - dt / 180);
+        if (nextFill > 0.004) {
+          return { bar: { team: prev?.team ?? activeTeam, fill: nextFill }, needsNextFrame: true };
+        }
+      }
+
+      return { bar: null, needsNextFrame: false };
+    };
 
     let rafId = 0;
     let lastFrameTime = Date.now();
@@ -725,46 +774,33 @@ export function CodenamesArena({
         if (revealedIds.has(cardId) || view.phase === 'finished') {
           continue;
         }
-
-        const prev = displayFillsRef.current[cardId];
-        const prevFill = prev?.fill ?? 0;
-        const timer = activeMap.get(cardId);
-
-        if (timer) {
-          const teamSize = Math.max(1, timer.teamSize);
-          let rawTarget = 0;
-          let anyStillFilling = false;
-          for (const startedAt of timer.activeStartTimes) {
-            const elapsed = Math.max(0, nowMs - startedAt);
-            if (elapsed < PICK_FILL_MS) {
-              anyStillFilling = true;
-            }
-            rawTarget += Math.min(1, elapsed / PICK_FILL_MS) / teamSize;
-          }
-          const targetFill = Math.min(1, rawTarget);
-
-          // Smoothly drain when a teammate unpicks while active picks remain.
-          let nextFill = targetFill;
-          if (targetFill < prevFill - 0.004) {
-            nextFill = Math.max(targetFill, prevFill - dt / 180);
-          }
-          if (anyStillFilling || Math.abs(nextFill - targetFill) > 0.004) {
-            needsNextFrame = true;
-          }
-          if (nextFill > 0.001 || targetFill > 0) {
-            nextBars[cardId] = { cardId, team: activeTeam, fill: nextFill };
-          }
-        } else if (!paused && prevFill > 0.004) {
-          const nextFill = Math.max(0, prevFill - dt / 180);
-          if (nextFill > 0.004) {
-            nextBars[cardId] = { cardId, team: prev?.team ?? activeTeam, fill: nextFill };
-            needsNextFrame = true;
-          }
+        const result = advanceAdditiveFill(displayFillsRef.current[cardId], activeMap.get(cardId), nowMs, dt);
+        if (result.needsNextFrame) {
+          needsNextFrame = true;
+        }
+        if (result.bar) {
+          nextBars[cardId] = { cardId, ...result.bar };
         }
       }
 
       displayFillsRef.current = nextBars;
       setPickBars(nextBars);
+
+      let nextEndTurnBar: { team: Team; fill: number } | null = null;
+      if (view.phase === 'guess') {
+        const endTurnResult = advanceAdditiveFill(
+          displayEndTurnFillRef.current ?? undefined,
+          activeEndTurnTimer,
+          nowMs,
+          dt,
+        );
+        if (endTurnResult.needsNextFrame) {
+          needsNextFrame = true;
+        }
+        nextEndTurnBar = endTurnResult.bar;
+      }
+      displayEndTurnFillRef.current = nextEndTurnBar;
+      setEndTurnBar(nextEndTurnBar);
 
       if (needsNextFrame) {
         rafId = window.requestAnimationFrame(tick);
@@ -773,7 +809,15 @@ export function CodenamesArena({
 
     tick();
     return () => window.cancelAnimationFrame(rafId);
-  }, [view.pickTimers, view.activeTeam, view.phase, view.timer.pausedByDispute, view.timer.manualPaused, view.cards]);
+  }, [
+    view.pickTimers,
+    view.endTurnTimer,
+    view.activeTeam,
+    view.phase,
+    view.timer.pausedByDispute,
+    view.timer.manualPaused,
+    view.cards,
+  ]);
 
   useEffect(() => {
     if (canGiveClue) {
@@ -850,6 +894,11 @@ export function CodenamesArena({
 
     if (canSelect) {
       onAction({ type: 'toggle_ping', cardId });
+      return;
+    }
+
+    if (canActiveCluePing && !blockedByDispute) {
+      onAction({ type: 'ping_card', cardId });
       return;
     }
 
@@ -1051,7 +1100,7 @@ export function CodenamesArena({
                   isSelectingBonus
                     ? isBonusEligible
                     : !card.revealed && view.phase !== 'finished' && (
-                      canSelect || (canOpponentPing && opponentCooldownSec === 0)
+                      canSelect || canActiveCluePing || (canOpponentPing && opponentCooldownSec === 0)
                     )
                 );
                 const cardTitle = canOpponentPing && !card.revealed && opponentCooldownSec > 0
@@ -1224,7 +1273,56 @@ export function CodenamesArena({
             </form>
           ) : canSelect ? (
             <div className="cn-selection-controls">
-              <button className="cn-secondary-button" type="button" onClick={() => onAction({ type: 'end_turn' })}>{labels.endTurn}</button>
+              {(() => {
+                const votedByViewer = view.endTurnVotes.includes(viewer.playerId);
+                const votedCount = view.endTurnVotes.length;
+                const teamSize = view.endTurnTimer?.teamSize
+                  ?? Math.max(
+                    1,
+                    players.filter(
+                      (player) => player.team === view.activeTeam && player.role === 'operative' && player.connected,
+                    ).length,
+                  );
+                const svgW = endTurnSize.width + 10;
+                const svgH = endTurnSize.height + 10;
+                return (
+                  <div className="cn-end-turn-wrap" ref={endTurnWrapRef}>
+                    {endTurnBar && (
+                      <svg
+                        className={`cn-end-turn-svg cn-end-turn-svg--${endTurnBar.team}`}
+                        viewBox={`0 0 ${svgW} ${svgH}`}
+                        aria-hidden="true"
+                        style={{ opacity: endTurnBar.fill > 0.005 ? 1 : 0 }}
+                      >
+                        <rect
+                          x="2.5"
+                          y="2.5"
+                          width={Math.max(1, svgW - 5)}
+                          height={Math.max(1, svgH - 5)}
+                          rx="10"
+                          pathLength={100}
+                          strokeDasharray="100 100"
+                          strokeDashoffset={(1 - Math.max(0, Math.min(1, endTurnBar.fill))) * 100}
+                        />
+                      </svg>
+                    )}
+                    <button
+                      className={`cn-secondary-button cn-end-turn-btn${votedByViewer ? ` is-voted is-voted--${view.activeTeam}` : ''}`}
+                      type="button"
+                      aria-pressed={votedByViewer}
+                      disabled={blockedByDispute}
+                      onClick={() => onAction({ type: 'end_turn' })}
+                    >
+                      <span>{labels.endTurn}</span>
+                      {votedCount > 0 && (
+                        <span className="cn-end-turn-btn__count">
+                          {votedCount}/{teamSize}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           ) : (
             <div className="cn-status-message">
@@ -1241,15 +1339,6 @@ export function CodenamesArena({
                           ? `Шифр: ${view.clue.clue.raw.toUpperCase()} (${view.clue.count})`
                           : labels.selectCard}
               </span>
-              {canCaptainEditCurrent && currentClueRecord && (
-                <button
-                  className="cn-secondary-button"
-                  type="button"
-                  onClick={() => openEditDialog(currentClueRecord, 'captain')}
-                >
-                  {labels.editClue} ({Math.ceil(currentGraceMs / 1000)}с)
-                </button>
-              )}
             </div>
           )}
         </div>

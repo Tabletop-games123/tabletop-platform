@@ -4,6 +4,8 @@ export {
   createGame,
   expireTurn,
   getEditGraceRemainingMs,
+  getEndTurnTimer,
+  getPickTimers,
   getRemainingCounts,
   getRemainingTimerMs,
   hasClueCharacterSpam,

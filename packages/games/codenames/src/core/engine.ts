@@ -29,6 +29,7 @@ import type {
   CodenamesViewer,
   CreateGameOptions,
   CueKind,
+  EndTurnTimer,
   GameMode,
   HyphenatedText,
   JournalEntryCode,
@@ -321,12 +322,10 @@ function syncPauseState(state: CodenamesState, now: number): CodenamesState {
   }
 
   let refreshedPings = state.pings;
+  let refreshedEndTurnVotes = state.endTurnVotes;
   if (!shouldPause && state.timer.pausedRemainingMs !== null) {
-    const nextPings: typeof state.pings = {};
-    for (const [playerId, ping] of Object.entries(state.pings)) {
-      nextPings[playerId] = { ...ping, selectedAt: now };
-    }
-    refreshedPings = nextPings;
+    refreshedPings = refreshMarkTimestamps(state.pings, now);
+    refreshedEndTurnVotes = refreshMarkTimestamps(state.endTurnVotes, now);
   }
 
   return {
@@ -335,6 +334,73 @@ function syncPauseState(state: CodenamesState, now: number): CodenamesState {
     clue: nextClue,
     turnLog: nextTurnLog,
     pings: refreshedPings,
+    endTurnVotes: refreshedEndTurnVotes,
+  };
+}
+
+function refreshMarkTimestamps<T extends { selectedAt: number }>(
+  marks: Record<string, T>,
+  now: number,
+): Record<string, T> {
+  const nextMarks: Record<string, T> = {};
+  for (const [playerId, mark] of Object.entries(marks)) {
+    nextMarks[playerId] = { ...mark, selectedAt: now };
+  }
+  return nextMarks;
+}
+
+function syncActiveOperatives(state: CodenamesState, context: StepContext): CodenamesState {
+  if (!context.activeOperativeIds) {
+    return state;
+  }
+
+  const allowed = new Set(context.activeOperativeIds);
+  const nextCount = Math.max(1, context.activeOperativeIds.length);
+  let changed = nextCount !== state.activeOperativeCount;
+
+  const nextVotes: typeof state.endTurnVotes = {};
+  for (const [playerId, vote] of Object.entries(state.endTurnVotes)) {
+    if (vote.team === state.activeTeam && allowed.has(playerId)) {
+      nextVotes[playerId] = vote;
+    } else {
+      changed = true;
+    }
+  }
+
+  const nextPings: typeof state.pings = {};
+  for (const [playerId, ping] of Object.entries(state.pings)) {
+    if (ping.team !== state.activeTeam || allowed.has(playerId)) {
+      nextPings[playerId] = ping;
+    } else {
+      changed = true;
+    }
+  }
+
+  if (!changed) {
+    return state;
+  }
+
+  return {
+    ...state,
+    activeOperativeCount: nextCount,
+    endTurnVotes: nextVotes,
+    pings: nextPings,
+  };
+}
+
+export function getEndTurnTimer(state: CodenamesState): EndTurnTimer | null {
+  const activeStartTimes: number[] = [];
+  for (const vote of Object.values(state.endTurnVotes)) {
+    if (vote.team === state.activeTeam) {
+      activeStartTimes.push(vote.selectedAt);
+    }
+  }
+  if (activeStartTimes.length === 0) {
+    return null;
+  }
+  return {
+    activeStartTimes,
+    teamSize: Math.max(1, state.activeOperativeCount),
   };
 }
 
@@ -404,6 +470,7 @@ export function createGame(options: CreateGameOptions): CodenamesState {
     timerConfig,
     timer: makeInitialTimer(options.now, timerConfig),
     pings: {},
+    endTurnVotes: {},
     activeOperativeCount: 1,
     opponentPingReadyAt: {},
     recentPingEvents: [],
@@ -441,6 +508,7 @@ export function reshuffleWords(state: CodenamesState, options: ReshuffleWordsOpt
     turn: 1,
     timer: makeInitialTimer(options.now, state.timerConfig),
     pings: {},
+    endTurnVotes: {},
     opponentPingReadyAt: {},
     recentPingEvents: [],
     turnLog: [],
@@ -556,6 +624,7 @@ function transitionToNextCaptain(state: CodenamesState, atMs: number, nextTeam?:
     turn: state.turn + 1,
     timer: nextTimer,
     pings: {},
+    endTurnVotes: {},
     turnLog: closeCurrentClues(state.turnLog),
   };
 }
@@ -630,6 +699,7 @@ function finishGame(
       pendingPenaltyBonusFor: null,
       selectedBonusCardId: null,
       pings: {},
+      endTurnVotes: {},
       turnLog: closeCurrentClues(state.turnLog),
     },
     now,
@@ -717,6 +787,7 @@ function submitClue(
     revealedThisTurn: 0,
     timer: nextTimer,
     pings: {},
+    endTurnVotes: {},
     turnLog: [...clearedPrevTurnLog, clue],
     unattachedBonusPicks: remainingUnattached,
     nextIds: { ...state.nextIds, clue: clueSeq + 1 },
@@ -799,6 +870,17 @@ function hostEditClue(
   const recordIndex = state.turnLog.findIndex((record) => record.id === clueId);
   const record = state.turnLog[recordIndex];
   if (!record) {
+    throw new CodenamesRuleError('ERR_INVALID_ACTION');
+  }
+
+  let latestTeamClueIndex = -1;
+  for (let i = state.turnLog.length - 1; i >= 0; i -= 1) {
+    if (state.turnLog[i]?.team === record.team) {
+      latestTeamClueIndex = i;
+      break;
+    }
+  }
+  if (recordIndex !== latestTeamClueIndex) {
     throw new CodenamesRuleError('ERR_INVALID_ACTION');
   }
 
@@ -898,7 +980,8 @@ function togglePing(
     throw new CodenamesRuleError('ERR_CARD_REVEALED');
   }
 
-  const pings = { ...state.pings };
+  const synced = syncActiveOperatives(state, context);
+  const pings = { ...synced.pings };
   const existing = pings[actor.playerId];
   let addedMark = false;
   if (existing?.cardId === cardId) {
@@ -908,14 +991,9 @@ function togglePing(
     addedMark = true;
   }
 
-  const activeOperativeCount = context.activeOperativeIds && context.activeOperativeIds.length > 0
-    ? context.activeOperativeIds.length
-    : state.activeOperativeCount;
-
   let nextState: CodenamesState = {
-    ...state,
+    ...synced,
     pings,
-    activeOperativeCount,
   };
 
   if (addedMark && actor.team) {
@@ -944,6 +1022,22 @@ function pingCard(
     throw new CodenamesRuleError('ERR_INVALID_ACTION');
   }
   if (actor.team === state.activeTeam) {
+    if (state.phase === 'clue') {
+      const card = state.cards.find((candidate) => candidate.id === cardId);
+      if (!card) {
+        throw new CodenamesRuleError('ERR_CARD_NOT_FOUND');
+      }
+      if (card.revealed) {
+        throw new CodenamesRuleError('ERR_CARD_REVEALED');
+      }
+      return appendPingEvent(state, {
+        cardId,
+        playerId: actor.playerId,
+        team: actor.team,
+        isOpponent: false,
+        createdAt: context.now,
+      });
+    }
     return togglePing(state, actor, cardId, context);
   }
 
@@ -1020,6 +1114,7 @@ function revealCardById(
     cards,
     clue: updatedCurrent,
     turnLog,
+    endTurnVotes: {},
   };
 
   if (card.role === 'assassin') {
@@ -1096,7 +1191,18 @@ function endTurn(state: CodenamesState, actor: CodenamesViewer, context: StepCon
     throw new CodenamesRuleError('ERR_INVALID_ACTION');
   }
 
-  return transitionToNextCaptain(expireActiveGrace(state, context.now), context.now);
+  const synced = syncActiveOperatives(state, context);
+  const endTurnVotes = { ...synced.endTurnVotes };
+  if (endTurnVotes[actor.playerId]) {
+    delete endTurnVotes[actor.playerId];
+  } else if (actor.team) {
+    endTurnVotes[actor.playerId] = { team: actor.team, selectedAt: context.now };
+  }
+
+  return {
+    ...synced,
+    endTurnVotes,
+  };
 }
 
 function toggleNoRandomGuess(state: CodenamesState, actor: CodenamesViewer, context: StepContext): CodenamesState {
@@ -1466,15 +1572,10 @@ function expirePendingDisputes(state: CodenamesState, now: number, graceMs: numb
 
 export function expireTurn(state: CodenamesState, context: StepContext): CodenamesState {
   const graceMs = context.graceMs ?? TIMER_GRACE_MS;
-  let nextState = expirePendingDisputes(state, context.now, graceMs);
-
-  if (
-    context.activeOperativeIds
-    && context.activeOperativeIds.length > 0
-    && context.activeOperativeIds.length !== nextState.activeOperativeCount
-  ) {
-    nextState = { ...nextState, activeOperativeCount: context.activeOperativeIds.length };
-  }
+  let nextState = syncActiveOperatives(
+    expirePendingDisputes(state, context.now, graceMs),
+    context,
+  );
 
   const freshPings = nextState.recentPingEvents.filter(
     (event) => context.now - event.createdAt <= RECENT_PING_TTL_MS,
@@ -1489,23 +1590,33 @@ export function expireTurn(state: CodenamesState, context: StepContext): Codenam
 
   if (nextState.phase === 'guess') {
     const timers = getPickTimers(nextState);
-    const completed = timers.find(
+    const completedPick = timers.find(
       (entry) => entry.activeStartTimes.length >= entry.teamSize,
     );
-    if (completed) {
-      const revealAt = Math.max(...completed.activeStartTimes) + PICK_FILL_MS;
-      if (
-        context.now >= revealAt
-        && (
-          !nextState.timer.enabled
-          || nextState.timer.stage === 'off'
-          || revealAt <= nextState.timer.endsAt + graceMs
-        )
-      ) {
-        nextState = revealCardById(nextState, completed.cardId, { ...context, now: revealAt });
-        if (isTimerPaused(nextState.timer, nextState.phase)) {
-          return nextState;
-        }
+    const revealAt = completedPick
+      ? Math.max(...completedPick.activeStartTimes) + PICK_FILL_MS
+      : Infinity;
+
+    const endTurnTimer = getEndTurnTimer(nextState);
+    const endTurnCompleted = endTurnTimer !== null && endTurnTimer.activeStartTimes.length >= endTurnTimer.teamSize;
+    const endTurnAt = endTurnCompleted
+      ? Math.max(...endTurnTimer.activeStartTimes) + PICK_FILL_MS
+      : Infinity;
+
+    const canTriggerBeforeTimeout = (atMs: number) =>
+      context.now >= atMs
+      && (
+        !nextState.timer.enabled
+        || nextState.timer.stage === 'off'
+        || atMs <= nextState.timer.endsAt + graceMs
+      );
+
+    if (endTurnAt < revealAt && canTriggerBeforeTimeout(endTurnAt)) {
+      nextState = transitionToNextCaptain(expireActiveGrace(nextState, endTurnAt), endTurnAt);
+    } else if (completedPick && canTriggerBeforeTimeout(revealAt)) {
+      nextState = revealCardById(nextState, completedPick.cardId, { ...context, now: revealAt });
+      if (isTimerPaused(nextState.timer, nextState.phase)) {
+        return nextState;
       }
     }
   }

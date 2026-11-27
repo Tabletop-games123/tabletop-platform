@@ -137,10 +137,11 @@ test('clue validation: 1..28 chars, spam, digits, Casual vs Advanced hyphens, cl
 
   state = applyAction(state, redOp, { type: 'reveal_card', cardId: closedRed.id }, { now: 2000 });
   state = applyAction(state, redOp, { type: 'end_turn' }, { now: 3000 });
-  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'замОк', count: 0 }, { now: 4000 });
+  state = expireTurn(state, { now: 4500 });
+  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'замОк', count: 0 }, { now: 5000 });
   const neutral = state.cards.find((c) => c.role === 'neutral');
-  state = applyAction(state, blueOp, { type: 'reveal_card', cardId: neutral.id }, { now: 5000 });
-  state = applyAction(state, redCap, { type: 'submit_clue', word: closedRed.text.raw.toLowerCase(), count: 1 }, { now: 6000 });
+  state = applyAction(state, blueOp, { type: 'reveal_card', cardId: neutral.id }, { now: 6000 });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: closedRed.text.raw.toLowerCase(), count: 1 }, { now: 7000 });
   assert.equal(state.clue.clue.raw, closedRed.text.raw.toLowerCase());
 
   const adv = createGame({ words: DEFAULT_WORDS, seed: 12, now: 0, mode: 'advanced', startingTeam: 'red' });
@@ -189,26 +190,26 @@ test('timers: 120s first captain -> overflow into guessers blocking reveals -> +
   assert.equal(getRemainingTimerMs(state.timer, 245_500), 59_500);
 });
 
-test('captain can edit clue ONCE within 10s before any reveal without resetting timer; Host can edit anytime', () => {
+test('captain can edit clue ONCE within 5s before any reveal without resetting timer; Host can edit only latest clues of each team', () => {
   let state = createGame({ words: DEFAULT_WORDS, seed: 22, now: 0, startingTeam: 'red' });
   state = applyAction(state, redCap, { type: 'submit_clue', word: 'ачипятка', count: 2 }, { now: 10_000 });
-  assert.equal(getEditGraceRemainingMs(state.clue, 10_000), 10_000);
-  assert.equal(getRemainingTimerMs(state.timer, 14_000), 56_000);
+  assert.equal(getEditGraceRemainingMs(state.clue, 10_000), 5_000);
+  assert.equal(getRemainingTimerMs(state.timer, 12_000), 58_000);
 
   assert.throws(
-    () => applyAction(state, redCap, { type: 'host_edit_clue', clueId: 'clue-1', word: 'тест', count: 1 }, { now: 14_000 }),
+    () => applyAction(state, redCap, { type: 'host_edit_clue', clueId: 'clue-1', word: 'тест', count: 1 }, { now: 12_000 }),
     (err) => err instanceof CodenamesRuleError && err.code === 'ERR_HOST_ONLY',
   );
 
-  state = applyAction(state, redCap, { type: 'captain_edit_clue', clueId: 'clue-1', word: 'опечатка', count: 3 }, { now: 14_000 });
+  state = applyAction(state, redCap, { type: 'captain_edit_clue', clueId: 'clue-1', word: 'опечатка', count: 3 }, { now: 12_000 });
   assert.equal(state.clue.clue.raw, 'опечатка');
   assert.equal(state.clue.count, 3);
   assert.equal(state.clue.captainEdited, true);
   assert.equal(state.lastCue.kind, 'captain_clue_edited');
-  assert.equal(getRemainingTimerMs(state.timer, 14_000), 56_000);
+  assert.equal(getRemainingTimerMs(state.timer, 12_000), 58_000);
 
   assert.throws(
-    () => applyAction(state, redCap, { type: 'captain_edit_clue', clueId: 'clue-1', word: 'повтор', count: 1 }, { now: 15_000 }),
+    () => applyAction(state, redCap, { type: 'captain_edit_clue', clueId: 'clue-1', word: 'повтор', count: 1 }, { now: 13_000 }),
     (err) => err instanceof CodenamesRuleError && err.code === 'ERR_EDIT_ALREADY_USED',
   );
 
@@ -220,11 +221,25 @@ test('captain can edit clue ONCE within 10s before any reveal without resetting 
   assert.equal(state.lastCue.kind, 'host_clue_edited');
 
   state = applyAction(state, redOp, { type: 'end_turn' }, { now: 41_000 });
-  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'синий', count: 1 }, { now: 42_000 });
+  state = expireTurn(state, { now: 42_500 });
+  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'синий', count: 1 }, { now: 43_000 });
   assert.throws(
-    () => applyAction(state, blueCap, { type: 'captain_edit_clue', clueId: 'clue-2', word: 'поздно', count: 1 }, { now: 53_000 }),
+    () => applyAction(state, blueCap, { type: 'captain_edit_clue', clueId: 'clue-2', word: 'поздно', count: 1 }, { now: 48_500 }),
     (err) => err instanceof CodenamesRuleError && err.code === 'ERR_EDIT_WINDOW_EXPIRED',
   );
+
+  // Host can still edit clue-1 (Red's latest) and clue-2 (Blue's latest), until Red gives clue-3
+  state = applyAction(state, blueOp, { type: 'end_turn' }, { now: 49_000 });
+  state = expireTurn(state, { now: 50_500 });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'новый', count: 1 }, { now: 51_000 });
+  assert.throws(
+    () => applyAction(state, hostBlueOp, { type: 'host_edit_clue', clueId: 'clue-1', word: 'старый', count: 1 }, { now: 52_000 }),
+    (err) => err instanceof CodenamesRuleError && err.code === 'ERR_INVALID_ACTION',
+  );
+  state = applyAction(state, hostBlueOp, { type: 'host_edit_clue', clueId: 'clue-2', word: 'синийправленный', count: 1 }, { now: 52_000 });
+  state = applyAction(state, hostBlueOp, { type: 'host_edit_clue', clueId: 'clue-3', word: 'красныйправленный', count: 1 }, { now: 53_000 });
+  assert.equal(state.turnLog[1].clue.raw, 'синийправленный');
+  assert.equal(state.turnLog[2].clue.raw, 'красныйправленный');
 });
 
 test('dispute pauses timer, Host uphold skips turn & grants strictly own-color bonus word; statute of limitations expires after 2 clues', () => {
@@ -272,10 +287,12 @@ test('dispute pauses timer, Host uphold skips turn & grants strictly own-color b
   assert.equal(isClueDisputable(state, 'clue-2'), true);
 
   state = applyAction(state, blueOp, { type: 'end_turn' }, { now: 39_000 });
-  state = applyAction(state, redCap, { type: 'submit_clue', word: 'третий', count: 1 }, { now: 40_000 });
+  state = expireTurn(state, { now: 40_500 });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'третий', count: 1 }, { now: 41_000 });
   assert.equal(isClueDisputable(state, 'clue-2'), true);
-  state = applyAction(state, redOp, { type: 'end_turn' }, { now: 41_000 });
-  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'четвёртый', count: 1 }, { now: 42_000 });
+  state = applyAction(state, redOp, { type: 'end_turn' }, { now: 42_000 });
+  state = expireTurn(state, { now: 43_500 });
+  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'четвёртый', count: 1 }, { now: 44_000 });
   assert.equal(isClueDisputable(state, 'clue-2'), false);
 });
 
@@ -285,6 +302,7 @@ test('clean journal omits turn swaps, timeouts, and regular card reveals', () =>
   const redCard = state.cards.find((c) => c.role === 'red');
   state = applyAction(state, redOp, { type: 'reveal_card', cardId: redCard.id }, { now: 2000 });
   state = applyAction(state, redOp, { type: 'end_turn' }, { now: 3000 });
+  state = expireTurn(state, { now: 4500 });
   state = expireTurn(state, { now: 130_000 });
 
   assert.deepEqual(state.journal.map((e) => e.code), ['GAME_CREATED']);
@@ -342,9 +360,54 @@ test('1.5s additive pick timer caps per player at 1/N, completes at 1.5s when N 
   assert.equal(state.cards.find((c) => c.id === redCard.id).revealed, true);
 });
 
-test('opponent operative can ping closed cards with 5s cooldown while opponent captain cannot', () => {
+test('consensus end_turn requires all active operatives for 1.5s and resets votes when a card is revealed', () => {
+  const redOp2 = { playerId: 'ro2', role: 'operative', team: 'red', isHost: false };
+  const ctx = (now) => ({ now, activeOperativeIds: ['ro', 'ro2'] });
+
+  let state = createGame({ words: DEFAULT_WORDS, seed: 13, now: 0, startingTeam: 'red' });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'море', count: 2 }, ctx(1000));
+
+  // Single operative vote does NOT end turn even after 5 seconds
+  state = applyAction(state, redOp, { type: 'end_turn' }, ctx(2000));
+  state = expireTurn(state, ctx(7000));
+  assert.equal(state.activeTeam, 'red');
+  assert.equal(state.phase, 'guess');
+  const viewOne = projectState(state, redOp);
+  assert.deepEqual(viewOne.endTurnVotes, ['ro']);
+  assert.equal(viewOne.endTurnTimer?.teamSize, 2);
+
+  // Revealing a card resets skip votes
+  const redCard = state.cards.find((c) => c.role === 'red');
+  state = applyAction(state, redOp, { type: 'reveal_card', cardId: redCard.id }, ctx(7500));
+  assert.deepEqual(projectState(state, redOp).endTurnVotes, []);
+  assert.equal(projectState(state, redOp).endTurnTimer, null);
+
+  // Both vote -> toggle off cancels -> both vote and hold 1.5s ends turn
+  state = applyAction(state, redOp, { type: 'end_turn' }, ctx(8000));
+  state = applyAction(state, redOp2, { type: 'end_turn' }, ctx(8500));
+  state = applyAction(state, redOp, { type: 'end_turn' }, ctx(9000));
+  state = expireTurn(state, ctx(11_000));
+  assert.equal(state.activeTeam, 'red');
+
+  state = applyAction(state, redOp, { type: 'end_turn' }, ctx(11_500));
+  assert.equal(expireTurn(state, ctx(12_900)).activeTeam, 'red');
+  state = expireTurn(state, ctx(13_000));
+  assert.equal(state.activeTeam, 'blue');
+  assert.equal(state.phase, 'clue');
+});
+
+test('active team operatives can ping without cooldown or dots during clue phase; opponents keep 5s cooldown', () => {
   let state = createGame({ words: DEFAULT_WORDS, seed: 12, now: 0, startingTeam: 'red' });
   const target = state.cards[0];
+  const target2 = state.cards[1];
+
+  // Active team operative during clue phase: no cooldown, no persistent dot, no pickTimer
+  state = applyAction(state, redOp, { type: 'ping_card', cardId: target.id }, { now: 500 });
+  state = applyAction(state, redOp, { type: 'ping_card', cardId: target2.id }, { now: 600 });
+  assert.equal(state.recentPingEvents.length, 2);
+  assert.equal(state.recentPingEvents[0].isOpponent, false);
+  assert.deepEqual(state.pings, {});
+  assert.deepEqual(projectState(state, redOp).pickTimers, []);
 
   assert.throws(
     () => applyAction(state, blueCap, { type: 'ping_card', cardId: target.id }, { now: 1000 }),
@@ -352,9 +415,9 @@ test('opponent operative can ping closed cards with 5s cooldown while opponent c
   );
 
   state = applyAction(state, blueOp, { type: 'ping_card', cardId: target.id }, { now: 1000 });
-  assert.equal(state.recentPingEvents.length, 1);
-  assert.equal(state.recentPingEvents[0].isOpponent, true);
-  assert.equal(state.recentPingEvents[0].team, 'blue');
+  assert.equal(state.recentPingEvents.length, 3);
+  assert.equal(state.recentPingEvents[2].isOpponent, true);
+  assert.equal(state.recentPingEvents[2].team, 'blue');
 
   const blueView = projectState(state, blueOp);
   assert.equal(blueView.viewerOpponentPingReadyAt, 6000);
@@ -365,6 +428,5 @@ test('opponent operative can ping closed cards with 5s cooldown while opponent c
   );
 
   state = applyAction(state, blueOp, { type: 'ping_card', cardId: target.id }, { now: 6000 });
-  assert.equal(state.recentPingEvents.length, 1);
   assert.equal(state.recentPingEvents[0].createdAt, 6000);
 });

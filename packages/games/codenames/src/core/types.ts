@@ -118,6 +118,11 @@ export interface PingMark {
   selectedAt: number;
 }
 
+export interface EndTurnVote {
+  team: Team;
+  selectedAt: number;
+}
+
 export interface CardPingEvent {
   id: string;
   cardId: string;
@@ -129,6 +134,11 @@ export interface CardPingEvent {
 
 export interface CardPickTimer {
   cardId: string;
+  activeStartTimes: number[];
+  teamSize: number;
+}
+
+export interface EndTurnTimer {
   activeStartTimes: number[];
   teamSize: number;
 }
@@ -171,6 +181,7 @@ export interface CodenamesState {
   timerConfig: TimerConfig;
   timer: CodenamesTimer;
   pings: Record<string, PingMark>;
+  endTurnVotes: Record<string, EndTurnVote>;
   activeOperativeCount: number;
   opponentPingReadyAt: Record<string, number>;
   recentPingEvents: CardPingEvent[];
@@ -209,6 +220,8 @@ export interface CodenamesView {
   remaining: Record<Team, number>;
   pings: Record<string, string>;
   pickTimers: CardPickTimer[];
+  endTurnVotes: string[];
+  endTurnTimer: EndTurnTimer | null;
   recentPingEvents: CardPingEvent[];
   viewerOpponentPingReadyAt: number;
   turnLog: ClueDTO[];

@@ -342,7 +342,7 @@
   display: grid;
   flex: 0 0 auto;
   min-width: 24px;
-  height: 24px;
+  height: 22px;
   padding: 0 4px;
   place-items: center;
   border-radius: 6px;
@@ -367,7 +367,7 @@
   display: grid;
   flex: 0 0 auto;
   width: 14px;
-  height: 24px;
+  height: 22px;
   place-items: center;
   color: var(--cn-text-muted);
   transition: transform 200ms ease-out;
@@ -391,22 +391,23 @@
 
 .cn-clue-log__dot-row {
   display: flex;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   min-height: 14px;
 }
 
 .cn-clue-log__dot-hit {
   display: grid;
-  width: 14px;
+  width: 10px;
   height: 14px;
-  flex: 0 0 14px;
+  flex: 0 0 10px;
   place-items: center;
 }
 
 .cn-clue-log__dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border: 1px solid transparent;
   border-radius: 50%;
   transition: box-shadow 120ms ease;
@@ -456,14 +457,15 @@
 }
 
 .cn-clue-log__hit {
-  max-width: calc(50% - 3px);
+  max-width: 100%;
   padding: 3px 8px;
   overflow: hidden;
   border-radius: 5px;
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 500;
   line-height: 1.25;
   text-overflow: ellipsis;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -490,19 +492,21 @@
 .cn-history-tooltip {
   position: fixed;
   z-index: 1000;
-  max-width: 260px;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 16px));
   padding: 5px 8px;
   overflow-wrap: anywhere;
-  border: 1px solid var(--cn-border-strong);
+  border: 1px solid var(--cn-tooltip-border);
   border-radius: 6px;
   background: var(--cn-bg-elevated);
-  box-shadow: 0 6px 18px var(--cn-bg-canvas);
+  box-shadow: 0 8px 20px var(--cn-tooltip-shadow);
   color: var(--cn-text-primary);
   font-family: 'Golos Text', system-ui, sans-serif;
   font-size: 11px;
   line-height: 1.3;
+  text-transform: uppercase;
   pointer-events: none;
-  transform: translate(-50%, -100%);
+  transform: translateY(-100%);
 }
 
 .cn-history-tooltip--red {
@@ -739,12 +743,7 @@
 }
 
 .cn-card--text-sm .cn-card__word {
-  font-size: clamp(11px, 1.05vw, 15px);
-}
-
-.cn-card--text-xs .cn-card__word {
-  font-size: clamp(10px, 0.9vw, 13px);
-  letter-spacing: -0.01em;
+  font-size: clamp(12px, 1.12vw, 16px);
 }
 
 .cn-card--red {
@@ -852,9 +851,25 @@
 }
 
 .cn-card.is-history-hovered {
-  outline: 2px solid var(--cn-accent);
-  outline-offset: 2px;
+  transform: translateY(-2px);
   filter: brightness(1.08);
+  transition: transform 150ms ease-out, box-shadow 150ms ease-out, filter 150ms ease-out;
+}
+
+.cn-card--red.is-history-hovered {
+  box-shadow: 0 0 0 2px var(--cn-red-highlight), 0 0 20px var(--cn-red-highlight-glow);
+}
+
+.cn-card--blue.is-history-hovered {
+  box-shadow: 0 0 0 2px var(--cn-blue-highlight), 0 0 20px var(--cn-blue-highlight-glow);
+}
+
+.cn-card--neutral.is-history-hovered {
+  box-shadow: 0 0 0 2px var(--cn-neutral-highlight), 0 0 18px var(--cn-neutral-highlight-glow);
+}
+
+.cn-card--assassin.is-history-hovered {
+  box-shadow: 0 0 0 2px var(--cn-assassin-highlight), 0 0 20px var(--cn-assassin-highlight-glow);
 }
 
 @keyframes cn-reveal {
@@ -1243,6 +1258,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cn-card,
+  .cn-card.is-history-hovered,
   .cn-team-panel,
   .cn-clue-log__chevron,
   .cn-clue-log__details,

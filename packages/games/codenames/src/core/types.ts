@@ -3,7 +3,7 @@ export type CardRole = 'red' | 'blue' | 'neutral' | 'assassin';
 export type CardKind = CardRole;
 export type PlayerRole = 'captain' | 'operative' | 'spectator';
 export type GamePhase = 'clue' | 'guess' | 'finished';
-export type ClueCount = number | '∞';
+export type ClueCount = number;
 export type FinishReason = 'assassin' | 'all_words' | null;
 
 export interface HyphenatedText {

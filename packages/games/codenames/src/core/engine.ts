@@ -59,8 +59,8 @@ export function isValidClue(word: string): boolean {
     && !hasClueCharacterSpam(normalized);
 }
 
-function isValidCount(count: ClueCount): boolean {
-  return count === '∞' || (Number.isInteger(count) && count >= 0 && count <= 9);
+function isValidCount(count: ClueCount, remainingTeamWords: number): boolean {
+  return Number.isInteger(count) && count >= 0 && count <= remainingTeamWords;
 }
 
 function timerFor(now: number, durationMs: number) {
@@ -204,7 +204,11 @@ function submitClue(
     throw new CodenamesRuleError('ERR_INVALID_ACTION');
   }
 
-  if (!isValidCount(count) || !isValidClue(word)) {
+  const remainingTeamWords = state.cards.filter(
+    (card) => card.role === state.activeTeam && !card.revealed,
+  ).length;
+
+  if (!isValidCount(count, remainingTeamWords) || !isValidClue(word)) {
     throw new CodenamesRuleError('ERR_INVALID_CLUE');
   }
 

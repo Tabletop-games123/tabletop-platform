@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { CardRole, ClueDTO, PickedWordDTO } from '../core/types';
 
 interface ClueHistoryProps {
@@ -9,12 +10,20 @@ interface ClueHistoryProps {
   onHoverCard: (cardId: string | null) => void;
 }
 
+const MAX_DOTS_PER_ROW = 10;
+const TOOLTIP_SCREEN_PADDING = 8;
+
 interface TooltipState {
   cardId: string;
   word: string;
   role: CardRole;
-  x: number;
-  y: number;
+  anchorX: number;
+  anchorY: number;
+}
+
+interface TooltipPosition {
+  left: number;
+  top: number;
 }
 
 export function balancePicks<T>(picks: readonly T[]): T[][] {
@@ -22,7 +31,7 @@ export function balancePicks<T>(picks: readonly T[]): T[][] {
     return [];
   }
 
-  const rowCount = Math.ceil(picks.length / 5);
+  const rowCount = Math.ceil(picks.length / MAX_DOTS_PER_ROW);
   const base = Math.floor(picks.length / rowCount);
   const remainder = picks.length % rowCount;
   const rows: T[][] = [];
@@ -44,16 +53,13 @@ function clueTextSize(raw: string): 'md' | 'sm' | 'xs' {
   return raw.length <= 18 ? 'sm' : 'xs';
 }
 
-function displayPickWord(word: string): string {
-  const characters = Array.from(word.toLocaleLowerCase('ru-RU'));
-  const first = characters[0];
-  return first ? first.toLocaleUpperCase('ru-RU') + characters.slice(1).join('') : word;
-}
-
 export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }: ClueHistoryProps) {
   const [expandedClueId, setExpandedClueId] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const [tooltipPosition, setTooltipPosition] = useState<TooltipPosition | null>(null);
   const tooltipTimerRef = useRef<number | null>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const historyRef = useRef<HTMLOListElement>(null);
   const tooltipId = useId();
   const latestClueId = records[0]?.id ?? null;
 
@@ -67,12 +73,27 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
     }
   }, []);
 
+  useLayoutEffect(() => {
+    if (!tooltip || !tooltipRef.current) {
+      return;
+    }
+
+    const tooltipWidth = tooltipRef.current.offsetWidth;
+    const idealLeft = tooltip.anchorX - tooltipWidth / 2;
+    const left = Math.max(
+      TOOLTIP_SCREEN_PADDING,
+      Math.min(idealLeft, window.innerWidth - tooltipWidth - TOOLTIP_SCREEN_PADDING),
+    );
+    setTooltipPosition({ left, top: tooltip.anchorY - 8 });
+  }, [tooltip]);
+
   const hideTooltip = () => {
     if (tooltipTimerRef.current !== null) {
       window.clearTimeout(tooltipTimerRef.current);
       tooltipTimerRef.current = null;
     }
     setTooltip(null);
+    setTooltipPosition(null);
   };
 
   const showTooltip = (
@@ -89,14 +110,16 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
     }
 
     hideTooltip();
-    const rect = target.getBoundingClientRect();
+    const anchor = target.querySelector('.cn-clue-log__dot') ?? target;
     tooltipTimerRef.current = window.setTimeout(() => {
+      const rect = anchor.getBoundingClientRect();
+      setTooltipPosition(null);
       setTooltip({
         cardId: pick.cardId,
         word: pick.word,
         role: pick.role,
-        x: Math.min(window.innerWidth - 140, Math.max(140, rect.left + rect.width / 2)),
-        y: rect.top - 7,
+        anchorX: rect.left + rect.width / 2,
+        anchorY: rect.top,
       });
       tooltipTimerRef.current = null;
     }, 100);
@@ -109,7 +132,7 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
 
   return (
     <>
-      <ol className="cn-clue-log">
+      <ol className="cn-clue-log" ref={historyRef}>
         {records.map((record) => {
           const expanded = expandedClueId === record.id;
           const detailsId = `${tooltipId}-${record.id}-details`;
@@ -184,7 +207,7 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
                             )}
                             onMouseLeave={handleLeave}
                           >
-                            {displayPickWord(pick.word)}
+                            {pick.word}
                           </span>
                         ))}
                       </span>
@@ -196,15 +219,21 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
           );
         })}
       </ol>
-      {tooltip && (
+      {tooltip && createPortal(
         <div
+          ref={tooltipRef}
           className={`cn-history-tooltip cn-history-tooltip--${tooltip.role}`}
           id={tooltipId}
           role="tooltip"
-          style={{ left: tooltip.x, top: tooltip.y }}
+          style={{
+            left: tooltipPosition?.left ?? 0,
+            top: tooltipPosition?.top ?? tooltip.anchorY - 8,
+            visibility: tooltipPosition ? 'visible' : 'hidden',
+          }}
         >
           {tooltip.word}
-        </div>
+        </div>,
+        historyRef.current?.closest('.cn-arena') ?? document.body,
       )}
     </>
   );

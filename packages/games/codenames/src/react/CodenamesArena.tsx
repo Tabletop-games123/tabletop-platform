@@ -44,6 +44,7 @@ export interface CodenamesLabels {
   clueFormatHint: string;
   clueLengthHint: string;
   clueSpamHint: string;
+  clueCountLimit: (remaining: number) => string;
   submitClue: string;
   reveal: string;
   endTurn: string;
@@ -89,9 +90,10 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   guessPhase: 'Команда выбирает',
   finished: 'Партия завершена',
   cluePlaceholder: 'Подсказка и число, например: космос 3',
-  clueFormatHint: 'Формат: одно слово и число 0–9, ∞, - или «беск», например: «космос 3»',
+  clueFormatHint: 'Формат: одно слово и целое число, например: «космос 3»',
   clueLengthHint: 'Слово-подсказка должно содержать от 1 до 28 символов',
   clueSpamHint: 'Не повторяйте один символ больше четырёх раз подряд',
+  clueCountLimit: (remaining) => `Максимум для вашей команды сейчас: ${remaining}. Введите целое число от 0 до ${remaining}`,
   submitClue: 'Передать',
   reveal: 'Открыть',
   endTurn: 'Завершить ход',
@@ -116,7 +118,7 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
     ERR_GAME_FINISHED: 'Партия уже завершена',
     ERR_NOT_YOUR_TURN: 'Сейчас не ваш ход',
     ERR_INVALID_ACTION: 'Действие недоступно в текущей фазе',
-    ERR_INVALID_CLUE: 'Проверьте слово и число подсказки: одно слово до 28 символов и 0–9 или ∞',
+    ERR_INVALID_CLUE: 'Проверьте слово и целое число подсказки: число не может превышать остаток слов команды',
     ERR_CARD_NOT_FOUND: 'Карта больше не доступна',
     ERR_CARD_REVEALED: 'Эта карта уже открыта',
   },
@@ -144,14 +146,14 @@ function formatTime(remainingMs: number): string {
   return `${minutes}:${seconds}`;
 }
 
-type ClueInputError = 'format' | 'length' | 'spam';
+type ClueInputError = 'format' | 'length' | 'spam' | 'count';
 type ParsedClueInput =
   | { value: { word: string; count: ClueCount }; error?: never }
   | { value?: never; error: ClueInputError };
 
-function parseClueInput(rawValue: string): ParsedClueInput {
+function parseClueInput(rawValue: string, remainingTeamWords: number): ParsedClueInput {
   const input = normalizeClueText(rawValue);
-  const match = input.match(/^(\S+)\s+([0-9]|∞|-|беск)$/iu);
+  const match = input.match(/^(\S+)\s+(\S+)$/u);
 
   if (!match?.[1] || !match[2]) {
     return { error: 'format' };
@@ -168,17 +170,18 @@ function parseClueInput(rawValue: string): ParsedClueInput {
     return { error: 'format' };
   }
 
-  const countToken = match[2].toLocaleLowerCase('ru-RU');
-  const count = ['∞', '-', 'беск'].includes(countToken) ? '∞' : Number.parseInt(countToken, 10);
+  const countToken = match[2];
+  const count = Number(countToken);
+  if (!/^\d+$/u.test(countToken) || !Number.isInteger(count) || count > remainingTeamWords) {
+    return { error: 'count' };
+  }
+
   return { value: { word, count } };
 }
 
-function getCardTextSize(raw: string): 'md' | 'sm' | 'xs' {
+function getCardTextSize(raw: string): 'md' | 'sm' {
   const longestToken = Math.max(0, ...raw.split(/[\s-]+/).map((token) => token.length));
-  if (raw.length <= 10 && longestToken <= 10) {
-    return 'md';
-  }
-  return raw.length <= 15 && longestToken <= 13 ? 'sm' : 'xs';
+  return raw.length >= 11 && raw.length <= 13 && longestToken === raw.length ? 'sm' : 'md';
 }
 
 function CheckIcon() {
@@ -311,6 +314,7 @@ export function CodenamesArena({
   const selectedCard = view.cards.find((card) => card.id === selectedCardId) ?? null;
   const isActivePlayer = viewer.team === view.activeTeam && viewer.role !== 'spectator';
   const canGiveClue = viewer.role === 'captain' && isActivePlayer && view.phase === 'clue';
+  const remainingTeamWords = view.remaining[view.activeTeam];
   const canCancelClue = viewer.role === 'captain'
     && isActivePlayer
     && view.phase === 'guess'
@@ -376,7 +380,7 @@ export function CodenamesArena({
 
   const handleClueSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const parsed = parseClueInput(clueText);
+    const parsed = parseClueInput(clueText, remainingTeamWords);
 
     if (parsed.error) {
       setClueInputError(parsed.error);
@@ -549,7 +553,9 @@ export function CodenamesArena({
                     ? labels.clueSpamHint
                     : clueInputError === 'length'
                       ? labels.clueLengthHint
-                      : labels.clueFormatHint}
+                      : clueInputError === 'count'
+                        ? labels.clueCountLimit(remainingTeamWords)
+                        : labels.clueFormatHint}
                 </span>
               )}
             </form>

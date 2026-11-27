@@ -2,19 +2,20 @@ import { hyphenateText, sanitizeWord } from '../mocks/hyphenate.mock';
 import {
   CARD_LAYOUT,
   CLUE_EDIT_GRACE_MS,
-  CONSENSUS_REVEAL_MS,
   DEFAULT_TIMER_CONFIG,
   DISPUTE_TIMEOUT_MS,
   MAX_BOARD_WORD_LENGTH,
   MAX_CLUE_LENGTH,
   OPPONENT_PING_COOLDOWN_MS,
   OTHER_TEAM,
+  PICK_FILL_MS,
   RECENT_PING_TTL_MS,
   TIMER_GRACE_MS,
 } from './constants';
 import { mulberry32, shuffled } from './prng';
 import type {
   CardKind,
+  CardPickTimer,
   CardPingEvent,
   ClueCount,
   ClueDTO,
@@ -319,13 +320,43 @@ function syncPauseState(state: CodenamesState, now: number): CodenamesState {
     }
   }
 
+  let refreshedPings = state.pings;
+  if (!shouldPause && state.timer.pausedRemainingMs !== null) {
+    const nextPings: typeof state.pings = {};
+    for (const [playerId, ping] of Object.entries(state.pings)) {
+      nextPings[playerId] = { ...ping, selectedAt: now };
+    }
+    refreshedPings = nextPings;
+  }
+
   return {
     ...state,
     timer: nextTimer,
     clue: nextClue,
     turnLog: nextTurnLog,
-    pendingConsensus: shouldPause ? null : state.pendingConsensus,
+    pings: refreshedPings,
   };
+}
+
+export function getPickTimers(state: CodenamesState): CardPickTimer[] {
+  const byCard = new Map<string, number[]>();
+  for (const ping of Object.values(state.pings)) {
+    if (ping.team !== state.activeTeam) {
+      continue;
+    }
+    const list = byCard.get(ping.cardId);
+    if (list) {
+      list.push(ping.selectedAt);
+    } else {
+      byCard.set(ping.cardId, [ping.selectedAt]);
+    }
+  }
+  const teamSize = Math.max(1, state.activeOperativeCount);
+  return Array.from(byCard.entries()).map(([cardId, activeStartTimes]) => ({
+    cardId,
+    activeStartTimes,
+    teamSize,
+  }));
 }
 
 function expireActiveGrace(state: CodenamesState, now: number): CodenamesState {
@@ -373,7 +404,7 @@ export function createGame(options: CreateGameOptions): CodenamesState {
     timerConfig,
     timer: makeInitialTimer(options.now, timerConfig),
     pings: {},
-    pendingConsensus: null,
+    activeOperativeCount: 1,
     opponentPingReadyAt: {},
     recentPingEvents: [],
     turnLog: [],
@@ -410,7 +441,6 @@ export function reshuffleWords(state: CodenamesState, options: ReshuffleWordsOpt
     turn: 1,
     timer: makeInitialTimer(options.now, state.timerConfig),
     pings: {},
-    pendingConsensus: null,
     opponentPingReadyAt: {},
     recentPingEvents: [],
     turnLog: [],
@@ -526,7 +556,6 @@ function transitionToNextCaptain(state: CodenamesState, atMs: number, nextTeam?:
     turn: state.turn + 1,
     timer: nextTimer,
     pings: {},
-    pendingConsensus: null,
     turnLog: closeCurrentClues(state.turnLog),
   };
 }
@@ -601,7 +630,6 @@ function finishGame(
       pendingPenaltyBonusFor: null,
       selectedBonusCardId: null,
       pings: {},
-      pendingConsensus: null,
       turnLog: closeCurrentClues(state.turnLog),
     },
     now,
@@ -876,34 +904,18 @@ function togglePing(
   if (existing?.cardId === cardId) {
     delete pings[actor.playerId];
   } else if (actor.team) {
-    pings[actor.playerId] = { cardId, team: actor.team };
+    pings[actor.playerId] = { cardId, team: actor.team, selectedAt: context.now };
     addedMark = true;
   }
 
-  const voters = context.activeOperativeIds && context.activeOperativeIds.length > 0
-    ? context.activeOperativeIds
-    : [actor.playerId];
-
-  const firstChoice = pings[voters[0] ?? actor.playerId]?.cardId;
-  const hasConsensus = Boolean(
-    firstChoice
-    && voters.every((id) => pings[id]?.cardId === firstChoice && pings[id]?.team === state.activeTeam),
-  );
-
-  const nextConsensus = hasConsensus && firstChoice
-    ? (state.pendingConsensus?.cardId === firstChoice
-      ? state.pendingConsensus
-      : {
-          cardId: firstChoice,
-          startedAt: context.now,
-          endsAt: context.now + CONSENSUS_REVEAL_MS,
-        })
-    : null;
+  const activeOperativeCount = context.activeOperativeIds && context.activeOperativeIds.length > 0
+    ? context.activeOperativeIds.length
+    : state.activeOperativeCount;
 
   let nextState: CodenamesState = {
     ...state,
     pings,
-    pendingConsensus: nextConsensus,
+    activeOperativeCount,
   };
 
   if (addedMark && actor.team) {
@@ -980,7 +992,7 @@ function revealCardById(
     throw new CodenamesRuleError('ERR_CARD_REVEALED');
   }
 
-  let nextState = expireActiveGrace({ ...state, pendingConsensus: null }, context.now);
+  let nextState = expireActiveGrace(state, context.now);
 
   const cards = nextState.cards.map((candidate, index) =>
     index === cardIndex
@@ -1048,7 +1060,6 @@ function revealCardById(
       revealedThisTurn: nextState.revealedThisTurn + 1,
       timer: nextTimer,
       pings: {},
-      pendingConsensus: null,
     },
     'card_own',
   );
@@ -1129,7 +1140,7 @@ function toggleTimerPause(state: CodenamesState, actor: CodenamesViewer, context
   );
 
   return appendJournal(
-    { ...synced, pendingConsensus: null },
+    synced,
     context.now,
     nextManualPaused ? 'TIMER_PAUSED' : 'TIMER_RESUMED',
   );
@@ -1457,6 +1468,14 @@ export function expireTurn(state: CodenamesState, context: StepContext): Codenam
   const graceMs = context.graceMs ?? TIMER_GRACE_MS;
   let nextState = expirePendingDisputes(state, context.now, graceMs);
 
+  if (
+    context.activeOperativeIds
+    && context.activeOperativeIds.length > 0
+    && context.activeOperativeIds.length !== nextState.activeOperativeCount
+  ) {
+    nextState = { ...nextState, activeOperativeCount: context.activeOperativeIds.length };
+  }
+
   const freshPings = nextState.recentPingEvents.filter(
     (event) => context.now - event.createdAt <= RECENT_PING_TTL_MS,
   );
@@ -1465,26 +1484,29 @@ export function expireTurn(state: CodenamesState, context: StepContext): Codenam
   }
 
   if (isTimerPaused(nextState.timer, nextState.phase)) {
-    return nextState.pendingConsensus ? { ...nextState, pendingConsensus: null } : nextState;
+    return nextState;
   }
 
-  if (
-    nextState.phase === 'guess'
-    && nextState.pendingConsensus
-    && context.now >= nextState.pendingConsensus.endsAt
-    && (
-      !nextState.timer.enabled
-      || nextState.timer.stage === 'off'
-      || nextState.pendingConsensus.endsAt <= nextState.timer.endsAt + graceMs
-    )
-  ) {
-    nextState = revealCardById(
-      nextState,
-      nextState.pendingConsensus.cardId,
-      { ...context, now: nextState.pendingConsensus.endsAt },
+  if (nextState.phase === 'guess') {
+    const timers = getPickTimers(nextState);
+    const completed = timers.find(
+      (entry) => entry.activeStartTimes.length >= entry.teamSize,
     );
-    if (isTimerPaused(nextState.timer, nextState.phase)) {
-      return nextState;
+    if (completed) {
+      const revealAt = Math.max(...completed.activeStartTimes) + PICK_FILL_MS;
+      if (
+        context.now >= revealAt
+        && (
+          !nextState.timer.enabled
+          || nextState.timer.stage === 'off'
+          || revealAt <= nextState.timer.endsAt + graceMs
+        )
+      ) {
+        nextState = revealCardById(nextState, completed.cardId, { ...context, now: revealAt });
+        if (isTimerPaused(nextState.timer, nextState.phase)) {
+          return nextState;
+        }
+      }
     }
   }
 

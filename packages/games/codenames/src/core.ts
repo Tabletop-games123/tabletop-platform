@@ -24,7 +24,6 @@ export { hyphenateText, sanitizeWord } from './mocks/hyphenate.mock';
 export {
   CARD_LAYOUT,
   CLUE_EDIT_GRACE_MS,
-  CONSENSUS_REVEAL_MS,
   DEFAULT_TIMER_CONFIG,
   DISPUTE_TIMEOUT_MS,
   KIND_LABELS,
@@ -32,6 +31,7 @@ export {
   MAX_CLUE_LENGTH,
   OPPONENT_PING_COOLDOWN_MS,
   OTHER_TEAM,
+  PICK_FILL_MS,
   RECENT_PING_TTL_MS,
   TEAM_LABELS,
   TIMER_GRACE_MS,

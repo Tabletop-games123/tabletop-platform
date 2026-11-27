@@ -115,6 +115,7 @@ export interface CodenamesTimer {
 export interface PingMark {
   cardId: string;
   team: Team;
+  selectedAt: number;
 }
 
 export interface CardPingEvent {
@@ -126,10 +127,10 @@ export interface CardPingEvent {
   createdAt: number;
 }
 
-export interface ConsensusState {
+export interface CardPickTimer {
   cardId: string;
-  startedAt: number;
-  endsAt: number;
+  activeStartTimes: number[];
+  teamSize: number;
 }
 
 export type JournalEntryCode =
@@ -170,7 +171,7 @@ export interface CodenamesState {
   timerConfig: TimerConfig;
   timer: CodenamesTimer;
   pings: Record<string, PingMark>;
-  pendingConsensus: ConsensusState | null;
+  activeOperativeCount: number;
   opponentPingReadyAt: Record<string, number>;
   recentPingEvents: CardPingEvent[];
   turnLog: ClueDTO[];
@@ -207,7 +208,7 @@ export interface CodenamesView {
   timer: CodenamesTimer;
   remaining: Record<Team, number>;
   pings: Record<string, string>;
-  pendingConsensus: ConsensusState | null;
+  pickTimers: CardPickTimer[];
   recentPingEvents: CardPingEvent[];
   viewerOpponentPingReadyAt: number;
   turnLog: ClueDTO[];

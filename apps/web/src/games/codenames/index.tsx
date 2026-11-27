@@ -264,7 +264,8 @@ export default function CodenamesDemo({ roomCode }: CodenamesDemoProps) {
         <div className="demo-game-area">
           <Suspense fallback={<div className="game-loading">Загружаем игровой стол…</div>}>
             <CodenamesArena
-              key={`${matchSeed}:${currentPlayerId}`}
+              key={matchSeed}
+              gameId={matchSeed}
               view={view}
               viewer={viewer}
               players={members}

@@ -1,5 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent, CSSProperties, FormEvent } from 'react';
 
 import { KIND_LABELS } from '../core/constants';
 import {
@@ -73,6 +73,7 @@ export interface CodenamesArenaProps {
   viewer: CodenamesViewer;
   onAction: (action: CodenamesAction) => boolean | void;
   onRestart?: (() => void) | undefined;
+  gameId?: string | number | undefined;
   players?: readonly CodenamesTablePlayer[] | undefined;
   onPlayerClick?: ((playerId: string) => void) | undefined;
   errorCode?: string | null | undefined;
@@ -230,10 +231,11 @@ interface TeamPanelProps {
   players: readonly CodenamesTablePlayer[];
   onPlayerClick: ((playerId: string) => void) | undefined;
   onHoverCard: (cardId: string | null) => void;
+  onCounterHighlight: (team: Team, active: boolean) => void;
   labels: CodenamesLabels;
 }
 
-function TeamPanel({ team, view, viewer, players, onPlayerClick, onHoverCard, labels }: TeamPanelProps) {
+function TeamPanel({ team, view, viewer, players, onPlayerClick, onHoverCard, onCounterHighlight, labels }: TeamPanelProps) {
   const members = players.filter((player) => player.team === team);
   const captain = members.find((member) => member.role === 'captain');
   const operatives = members.filter((member) => member.role !== 'captain');
@@ -276,7 +278,11 @@ function TeamPanel({ team, view, viewer, players, onPlayerClick, onHoverCard, la
         </div>
       </div>
 
-      <div className="cn-team-panel__count">
+      <div
+        className="cn-team-panel__count"
+        onMouseEnter={() => onCounterHighlight(team, true)}
+        onMouseLeave={() => onCounterHighlight(team, false)}
+      >
         <strong>{view.remaining[team]}</strong>
         <span>{labels.wordsLeft}</span>
       </div>
@@ -303,6 +309,7 @@ export function CodenamesArena({
   viewer,
   onAction,
   onRestart,
+  gameId = 'current-match',
   players = [],
   onPlayerClick,
   errorCode,
@@ -322,9 +329,16 @@ export function CodenamesArena({
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
   const [clueText, setClueText] = useState('');
   const [clueInputError, setClueInputError] = useState<ClueInputError | null>(null);
+  const [captainWaveActive, setCaptainWaveActive] = useState(false);
+  const [counterHighlightActive, setCounterHighlightActive] = useState(false);
+  const captainWaveStartRef = useRef<number | null>(null);
+  const captainWaveEndRef = useRef<number | null>(null);
+  const captainWaveSeenRef = useRef<Set<string>>(new Set());
   const localNow = useLocalNow(view.phase !== 'finished');
   const currentTime = now ?? localNow;
   const selectedCard = view.cards.find((card) => card.id === selectedCardId) ?? null;
+  const isCaptain = viewer.role === 'captain';
+  const isCaptainHighlightActive = captainWaveActive || counterHighlightActive;
   const isActivePlayer = viewer.team === view.activeTeam && viewer.role !== 'spectator';
   const canGiveClue = viewer.role === 'captain' && isActivePlayer && view.phase === 'clue';
   const remainingTeamWords = view.remaining[view.activeTeam];
@@ -342,6 +356,22 @@ export function CodenamesArena({
   const timeLabel = view.phase === 'finished' ? '—' : formatTime(view.timer.endsAt - currentTime);
   const errorMessage = errorCode ? labels.errors[errorCode] ?? errorCode : null;
   const teamLabel = (team: Team) => team === 'red' ? labels.redTeam : labels.blueTeam;
+
+  const clearCaptainWaveTimers = useCallback(() => {
+    if (captainWaveStartRef.current !== null) {
+      window.clearTimeout(captainWaveStartRef.current);
+      captainWaveStartRef.current = null;
+    }
+    if (captainWaveEndRef.current !== null) {
+      window.clearTimeout(captainWaveEndRef.current);
+      captainWaveEndRef.current = null;
+    }
+  }, []);
+
+  const cancelCaptainWave = useCallback(() => {
+    clearCaptainWaveTimers();
+    setCaptainWaveActive(false);
+  }, [clearCaptainWaveTimers]);
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
@@ -382,6 +412,49 @@ export function CodenamesArena({
     }
   }, [canGiveClue]);
 
+  useEffect(() => {
+    cancelCaptainWave();
+    setCounterHighlightActive(false);
+
+    if (!isCaptain || !viewer.team) {
+      return;
+    }
+
+    const waveKey = `${gameId}:${viewer.team}:true`;
+    if (captainWaveSeenRef.current.has(waveKey)) {
+      return;
+    }
+
+    captainWaveStartRef.current = window.setTimeout(() => {
+      captainWaveSeenRef.current.add(waveKey);
+      setCaptainWaveActive(true);
+      captainWaveStartRef.current = null;
+    }, 250);
+    captainWaveEndRef.current = window.setTimeout(() => {
+      setCaptainWaveActive(false);
+      captainWaveEndRef.current = null;
+    }, 1950);
+
+    return clearCaptainWaveTimers;
+  }, [gameId, viewer.playerId, viewer.role, viewer.team, isCaptain, cancelCaptainWave, clearCaptainWaveTimers]);
+
+  const handleCounterHighlight = (team: Team, active: boolean) => {
+    if (!isCaptain || viewer.team !== team) {
+      return;
+    }
+    if (active && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      return;
+    }
+    setCounterHighlightActive(active);
+  };
+
+  const handleCardMouseEnter = (card: CodenamesView['cards'][number]) => {
+    const isOwnHiddenCard = isCaptain && card.role === viewer.team && !card.revealed;
+    if (captainWaveActive && !isOwnHiddenCard) {
+      cancelCaptainWave();
+    }
+  };
+
   const handleCardClick = (cardId: string) => {
     if (!canSelect) {
       return;
@@ -394,6 +467,7 @@ export function CodenamesArena({
   };
 
   const handleClueChange = (event: ChangeEvent<HTMLInputElement>) => {
+    cancelCaptainWave();
     setClueText(constrainClueInput(event.target.value));
     setClueInputError(null);
   };
@@ -440,6 +514,7 @@ export function CodenamesArena({
         players={players}
         onPlayerClick={onPlayerClick}
         onHoverCard={setHoveredCardId}
+        onCounterHighlight={handleCounterHighlight}
         labels={labels}
       />
       <div className="cn-center">
@@ -470,7 +545,7 @@ export function CodenamesArena({
               aria-label="Поле 5 на 5"
               style={{ transform: `scale(${boardScale})` }}
             >
-              {view.cards.map((card) => {
+              {view.cards.map((card, index) => {
                 const visibleKind = viewer.role === 'captain' || card.revealed || view.phase === 'finished'
                   ? card.role ?? null
                   : null;
@@ -480,6 +555,14 @@ export function CodenamesArena({
                 const cardLabel = visibleKind ? `${card.text.raw}, ${KIND_LABELS[visibleKind]}` : card.text.raw;
                 const isInteractive = canSelect && !card.revealed && view.phase !== 'finished';
                 const textSize = getCardTextSize(card.text.raw);
+                const isOwnHighlightedCard = isCaptainHighlightActive
+                  && isCaptain
+                  && card.role === viewer.team
+                  && !card.revealed;
+                const isCaptainDimmed = isCaptainHighlightActive
+                  && isCaptain
+                  && !isOwnHighlightedCard
+                  && card.id !== hoveredCardId;
                 const classes = [
                   'cn-card',
                   `cn-card--${visibleKind ?? 'closed'}`,
@@ -488,6 +571,8 @@ export function CodenamesArena({
                   card.revealed && viewer.role === 'captain' ? 'is-spent' : '',
                   hasPings ? `cn-card--ping-${viewer.team}` : '',
                   isSelected ? 'is-selected' : '',
+                  isOwnHighlightedCard ? 'is-captain-highlight' : '',
+                  isCaptainDimmed ? 'is-captain-dimmed' : '',
                   card.revealed && card.id === hoveredCardId ? 'is-history-hovered' : '',
                   !isInteractive ? 'is-disabled' : '',
                 ].filter(Boolean).join(' ');
@@ -497,11 +582,16 @@ export function CodenamesArena({
                     className={classes}
                     role="gridcell"
                     key={card.id}
+                    style={{
+                      '--row': Math.floor(index / 5),
+                      '--col': index % 5,
+                    } as CSSProperties}
                     aria-label={cardLabel}
                     aria-pressed={isSelected}
                     aria-disabled={!isInteractive || undefined}
                     tabIndex={isInteractive ? 0 : undefined}
                     onClick={isInteractive ? () => handleCardClick(card.id) : undefined}
+                    onMouseEnter={() => handleCardMouseEnter(card)}
                     onKeyDown={(event) => {
                       if (isInteractive && (event.key === 'Enter' || event.key === ' ')) {
                         event.preventDefault();
@@ -544,6 +634,7 @@ export function CodenamesArena({
                 ref={clueInputRef}
                 value={clueText}
                 onChange={handleClueChange}
+                onFocus={cancelCaptainWave}
                 placeholder={labels.cluePlaceholder}
                 maxLength={MAX_CLUE_LENGTH + 3}
                 autoComplete="off"
@@ -601,6 +692,7 @@ export function CodenamesArena({
         players={players}
         onPlayerClick={onPlayerClick}
         onHoverCard={setHoveredCardId}
+        onCounterHighlight={handleCounterHighlight}
         labels={labels}
       />
     </section>

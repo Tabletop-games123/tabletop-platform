@@ -274,15 +274,79 @@
   flex-direction: column;
   gap: 5px;
   margin: 0;
-  padding: 0 2px 2px 0;
+  padding: 6px 6px 8px;
   list-style: none;
 }
 
 .cn-clue-log__item {
   min-width: 0;
   overflow: hidden;
+  border: 1px solid var(--cn-border-subtle);
   border-radius: 7px;
   background: var(--cn-bg-elevated);
+  opacity: 1;
+  transition: opacity 300ms ease, box-shadow 300ms ease, border-color 300ms ease;
+}
+
+.cn-clue-log__item.is-archived {
+  opacity: 0.8;
+}
+
+.cn-clue-log__item.is-archived:hover,
+.cn-clue-log__item.is-archived.is-expanded {
+  opacity: 1;
+}
+
+.cn-team-panel--red .cn-clue-log__item.is-current {
+  background: var(--cn-red-clue-active);
+  box-shadow: inset 0 0 0 1px var(--cn-red-current-ring);
+}
+
+.cn-team-panel--blue .cn-clue-log__item.is-current {
+  background: var(--cn-blue-clue-active);
+  box-shadow: inset 0 0 0 1px var(--cn-blue-current-ring);
+}
+
+@keyframes cn-clue-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cn-clue-pulse-red {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 1px var(--cn-red-current-ring);
+  }
+
+  50% {
+    box-shadow: inset 0 0 0 1.5px var(--cn-red-pulse-ring), 0 0 14px var(--cn-red-pulse-glow);
+  }
+}
+
+@keyframes cn-clue-pulse-blue {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 1px var(--cn-blue-current-ring);
+  }
+
+  50% {
+    box-shadow: inset 0 0 0 1.5px var(--cn-blue-pulse-ring), 0 0 14px var(--cn-blue-pulse-glow);
+  }
+}
+
+.cn-team-panel--red .cn-clue-log__item.is-new {
+  animation: cn-clue-enter 260ms cubic-bezier(0.22, 1, 0.36, 1), cn-clue-pulse-red 900ms ease-in-out 2;
+}
+
+.cn-team-panel--blue .cn-clue-log__item.is-new {
+  animation: cn-clue-enter 260ms cubic-bezier(0.22, 1, 0.36, 1), cn-clue-pulse-blue 900ms ease-in-out 2;
 }
 
 .cn-clue-log__toggle {
@@ -399,9 +463,9 @@
 
 .cn-clue-log__dot-hit {
   display: grid;
-  width: 10px;
+  width: 9px;
   height: 14px;
-  flex: 0 0 10px;
+  flex: 0 0 9px;
   place-items: center;
 }
 
@@ -654,7 +718,8 @@
   font-family: 'Rubik', 'Golos Text', system-ui, sans-serif;
   font-weight: 900;
   text-align: center;
-  transition: transform 140ms ease, filter 140ms ease, box-shadow 140ms ease;
+  transition: opacity 650ms ease-in-out, filter 650ms ease-in-out, box-shadow 650ms ease-in-out, transform 140ms ease;
+  transition-delay: 0ms;
   user-select: none;
 }
 
@@ -797,6 +862,30 @@
 .cn-card.is-selected {
   transform: translateY(-1px);
   box-shadow: 0 0 0 2px var(--cn-text-primary), 0 4px 0 rgba(0, 0, 0, 0.16);
+}
+
+.cn-card.is-captain-highlight,
+.cn-card.is-captain-dimmed {
+  transition: opacity 350ms ease, filter 350ms ease, box-shadow 350ms ease, transform 150ms ease-out;
+  transition-delay: calc((var(--row) + var(--col)) * 35ms);
+}
+
+.cn-card.is-captain-highlight {
+  opacity: 1;
+  filter: brightness(1.06);
+}
+
+.cn-card--red.is-captain-highlight {
+  box-shadow: 0 0 0 2px var(--cn-red-captain-ring), 0 0 16px var(--cn-red-captain-glow);
+}
+
+.cn-card--blue.is-captain-highlight {
+  box-shadow: 0 0 0 2px var(--cn-blue-captain-ring), 0 0 16px var(--cn-blue-captain-glow);
+}
+
+.cn-card.is-captain-dimmed {
+  opacity: 0.52;
+  filter: saturate(0.75);
 }
 
 .cn-card.is-history-hovered {
@@ -1205,6 +1294,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cn-clue-log__item.is-new {
+    animation: none;
+  }
+
+  .cn-card.is-captain-highlight,
+  .cn-card.is-captain-dimmed {
+    transition: opacity 200ms ease, filter 200ms ease, box-shadow 200ms ease;
+    transition-delay: 0ms;
+  }
+
   .cn-card,
   .cn-card.is-history-hovered,
   .cn-team-panel,

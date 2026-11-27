@@ -55,21 +55,71 @@ function clueTextSize(raw: string): 'md' | 'sm' | 'xs' {
 
 export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }: ClueHistoryProps) {
   const [expandedClueId, setExpandedClueId] = useState<string | null>(null);
+  const [newClueId, setNewClueId] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const [tooltipPosition, setTooltipPosition] = useState<TooltipPosition | null>(null);
   const tooltipTimerRef = useRef<number | null>(null);
+  const newClueTimerRef = useRef<number | null>(null);
+  const seenClueIdsRef = useRef<Set<string> | null>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const historyRef = useRef<HTMLOListElement>(null);
   const tooltipId = useId();
   const latestClueId = records[0]?.id ?? null;
+  const clueIdsKey = records.map((record) => record.id).join('|');
 
   useEffect(() => {
     setExpandedClueId(latestClueId);
   }, [latestClueId]);
 
+  useEffect(() => {
+    const currentIds = new Set(records.map((record) => record.id));
+    const seenIds = seenClueIdsRef.current;
+
+    if (seenIds === null) {
+      seenClueIdsRef.current = currentIds;
+      return;
+    }
+
+    const addedClue = records.find((record) => !seenIds.has(record.id));
+    for (const id of seenIds) {
+      if (!currentIds.has(id)) {
+        seenIds.delete(id);
+      }
+    }
+    seenClueIdsRef.current = currentIds;
+
+    if (newClueId && !currentIds.has(newClueId)) {
+      if (newClueTimerRef.current !== null) {
+        window.clearTimeout(newClueTimerRef.current);
+        newClueTimerRef.current = null;
+      }
+      setNewClueId(null);
+    }
+
+    if (!addedClue) {
+      return;
+    }
+
+    if (newClueTimerRef.current !== null) {
+      window.clearTimeout(newClueTimerRef.current);
+    }
+    setNewClueId(addedClue.id);
+    historyRef.current?.closest('.cn-team-panel__log')?.scrollTo({
+      top: 0,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+    newClueTimerRef.current = window.setTimeout(() => {
+      setNewClueId(null);
+      newClueTimerRef.current = null;
+    }, 1800);
+  }, [clueIdsKey]);
+
   useEffect(() => () => {
     if (tooltipTimerRef.current !== null) {
       window.clearTimeout(tooltipTimerRef.current);
+    }
+    if (newClueTimerRef.current !== null) {
+      window.clearTimeout(newClueTimerRef.current);
     }
   }, []);
 
@@ -139,7 +189,15 @@ export function ClueHistory({ records, waitingLabel, skippedLabel, onHoverCard }
           const rows = balancePicks(record.picks);
 
           return (
-            <li className="cn-clue-log__item" key={record.id}>
+            <li
+              className={[
+                'cn-clue-log__item',
+                record.isCurrent ? 'is-current' : 'is-archived',
+                expanded ? 'is-expanded' : '',
+                newClueId === record.id ? 'is-new' : '',
+              ].filter(Boolean).join(' ')}
+              key={record.id}
+            >
               <button
                 className="cn-clue-log__toggle"
                 type="button"

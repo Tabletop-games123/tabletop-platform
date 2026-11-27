@@ -351,7 +351,14 @@ export function CodenamesArena({
 
     const updateScale = () => {
       const { width, height } = viewport.getBoundingClientRect();
-      const nextScale = Math.min(width / BOARD_WIDTH, height / BOARD_HEIGHT, MAX_BOARD_SCALE);
+      const { paddingLeft, paddingRight, paddingTop, paddingBottom } = getComputedStyle(viewport);
+      const availableWidth = Math.max(0, width - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight));
+      const availableHeight = Math.max(0, height - Number.parseFloat(paddingTop) - Number.parseFloat(paddingBottom));
+      const nextScale = Math.min(
+        availableWidth / BOARD_WIDTH,
+        availableHeight / BOARD_HEIGHT,
+        MAX_BOARD_SCALE,
+      );
       if (Number.isFinite(nextScale) && nextScale > 0) {
         setBoardScale(nextScale);
       }
@@ -451,19 +458,6 @@ export function CodenamesArena({
             {timeLabel}
           </time>
         </header>
-
-        <div className="cn-active-clue-zone" aria-live="polite">
-          {view.clue && (
-            <div className={`cn-active-clue cn-active-clue--${view.clue.team}`}>
-              <strong className="cn-active-clue__word" aria-label={view.clue.clue.raw}>
-                {view.clue.clue.formatted}
-              </strong>
-              <span className="cn-active-clue__count" aria-label={`Число: ${view.clue.count}`}>
-                {view.clue.count}
-              </span>
-            </div>
-          )}
-        </div>
 
         <div className="cn-board-viewport" ref={viewportRef}>
           <div

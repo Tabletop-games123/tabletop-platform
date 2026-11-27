@@ -5,6 +5,7 @@ import type { HyphenatedText } from '../core/types';
 
 const SOFT_HYPHEN = '\u00AD';
 const MIN_WORD_LENGTH = 6;
+const MIN_COMPOUND_WORD_LENGTH = 11;
 const MIN_EDGE_CHARS = 3;
 const WORD_PATTERN = /[а-яёА-ЯЁ]+|[a-zA-Z]+/g;
 
@@ -24,22 +25,23 @@ function filterShortEdges(word: string): string {
   });
 }
 
-function hyphenateWord(word: string): string {
-  if (Array.from(word).length < MIN_WORD_LENGTH) {
+function hyphenateWord(word: string, minWordLength: number): string {
+  if (Array.from(word).length < minWordLength) {
     return word;
   }
 
   const hyphenate = /[а-яё]/i.test(word) ? hyphenateRussian : hyphenateEnglish;
   return filterShortEdges(hyphenate(word, {
     hyphenChar: SOFT_HYPHEN,
-    minWordLength: MIN_WORD_LENGTH,
+    minWordLength,
   }));
 }
 
 export function hyphenateText(raw: string): HyphenatedText {
   const clean = sanitizeWord(raw);
+  const minWordLength = /[\s-]/.test(clean) ? MIN_COMPOUND_WORD_LENGTH : MIN_WORD_LENGTH;
   return {
     raw: clean,
-    formatted: clean.replace(WORD_PATTERN, hyphenateWord),
+    formatted: clean.replace(WORD_PATTERN, (word) => hyphenateWord(word, minWordLength)),
   };
 }

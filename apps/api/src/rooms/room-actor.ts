@@ -31,6 +31,7 @@ import { activeMembers, resolveSeat, validateStart } from './validation';
 const DISCONNECT_GRACE_MS = 2_800;
 const HOST_TRANSFER_MS = 60_000;
 const COMMAND_CACHE_LIMIT = 200;
+const PING_MIN_INTERVAL_MS = 300;
 
 const MEMBER_COLORS = [
   '#f4a261', '#e76f51', '#e9c46a', '#2a9d8f',
@@ -80,6 +81,7 @@ export class RoomActor {
   private disconnectGraceTimers = new Map<string, NodeJS.Timeout>();
   private disconnectingPlayerIds = new Set<string>();
   private hostTransferTimer: NodeJS.Timeout | null = null;
+  private lastPingAt = new Map<string, number>();
   private startedAt = 0;
   private initialSnapshot: unknown = null;
   private actions: unknown[] = [];
@@ -278,6 +280,10 @@ export class RoomActor {
       const selfTarget = update.targetPlayerId === playerId;
       if (!isHost && !selfTarget) {
         throw new AppError('ERR_HOST_ONLY', 'Менять данные другого игрока может только хост');
+      }
+      // Цвет игрок меняет только у себя — хост тоже не может менять чужой цвет.
+      if (update.action === 'set_color' && !selfTarget) {
+        throw new AppError('ERR_HOST_ONLY', 'Цвет можно менять только у себя');
       }
       const target = this.members.get(update.targetPlayerId);
       if (!target) {
@@ -544,6 +550,13 @@ export class RoomActor {
       };
 
       const now = clock(this.deps);
+      if (actionType === 'toggle_ping' || actionType === 'ping_card') {
+        const last = this.lastPingAt.get(playerId) ?? 0;
+        if (now - last < PING_MIN_INTERVAL_MS) {
+          throw new AppError('ERR_PING_COOLDOWN', 'Слишком частый пинг');
+        }
+        this.lastPingAt.set(playerId, now);
+      }
       let nextGameState: unknown;
       try {
         nextGameState = this.deps.runtime.apply(this.gameState, actor, action, this.gameContext(now));

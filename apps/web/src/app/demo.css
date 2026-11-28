@@ -447,22 +447,22 @@
 
 .demo-chat-window__message--red {
   align-self: flex-end;
-  background: rgba(229, 72, 77, 0.2);
+  background: rgba(229, 72, 77, 0.4);
 }
 
 .demo-chat-window__message--blue {
   align-self: flex-end;
-  background: rgba(61, 139, 253, 0.2);
+  background: rgba(61, 139, 253, 0.4);
 }
 
 .demo-chat-window__message--spectator {
   align-self: flex-end;
-  background: rgba(220, 222, 232, 0.1);
+  background: rgba(220, 222, 232, 0.3);
 }
 
 .demo-chat-window__message--self {
   align-self: flex-start;
-  background: rgba(180, 160, 255, 0.26);
+  background: rgba(180, 160, 255, 0.46);
 }
 
 .demo-chat-window__meta {

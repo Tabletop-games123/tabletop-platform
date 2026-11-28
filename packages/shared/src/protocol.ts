@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
 import type {
+  ChatClearedEvent,
+  ChatFullClearPayload,
+  ChatMessageDTO,
+  ChatSendClaimPayload,
+} from './chat';
+import type {
   ChatSend,
   GameAction,
   HostAction,
@@ -12,7 +18,6 @@ import type {
 } from './actions';
 import type { ErrorCode } from './error-codes';
 import type {
-  ChatMessageDTO,
   LobbyJournalEntryDTO,
   RoomMemberDTO,
   RoomMetaDTO,
@@ -124,6 +129,8 @@ export interface ClientToServerEvents {
   'room:update_settings': (envelope: CommandEnvelope<UpdateSettings>, ack: (result: CommandAck) => void) => void;
   'room:host_action': (envelope: CommandEnvelope<HostAction>, ack: (result: CommandAck) => void) => void;
   'chat:send': (payload: ChatSend, ack: (result: Result) => void) => void;
+  'chat:claim': (payload: ChatSendClaimPayload, ack: (result: Result<ChatMessageDTO>) => void) => void;
+  'chat:fullclear': (payload: ChatFullClearPayload, ack: (result: Result<ChatClearedEvent>) => void) => void;
   'time:ping': (payload: TimePing, ack: (result: TimePong) => void) => void;
 }
 
@@ -131,5 +138,6 @@ export interface ServerToClientEvents {
   'room:state': (state: RoomStateMessage) => void;
   'game:events': (message: GameEventsMessage) => void;
   'chat:message': (message: ChatMessageDTO) => void;
+  'chat:cleared': (event: ChatClearedEvent) => void;
   'system:error': (error: ErrorPayload) => void;
 }

@@ -149,15 +149,6 @@ export interface RoomSummaryDTO {
   hostNickname: string;
 }
 
-export interface ChatMessageDTO {
-  id: string;
-  playerId: string;
-  authorName: string;
-  team: Team | null;
-  text: string;
-  createdAt: number;
-}
-
 /** Типизированные события лобби. Сервер не шлёт готовые строки — только коды и данные. */
 export type LobbyJournalCode =
   | 'MEMBER_JOINED'
@@ -169,7 +160,8 @@ export type LobbyJournalCode =
   | 'HOST_TRANSFERRED'
   | 'HOST_AUTO_TRANSFERRED'
   | 'ROLES_LOCK_TOGGLED'
-  | 'CHAT_TOGGLED';
+  | 'CHAT_TOGGLED'
+  | 'CHAT_CLEARED_BY_HOST';
 
 export interface LobbyJournalEntryDTO {
   id: number;

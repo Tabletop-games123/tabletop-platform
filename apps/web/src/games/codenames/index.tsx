@@ -32,9 +32,11 @@ import type {
   ChatPickBridge,
   ChatSlashCommand,
   ClaimChipTone,
+  ClaimEditRequest,
   SlashTokenSuggestion,
 } from '../../chat/types';
-import { resolveClaimChipTone } from './claim';
+import { ClaimDotsLazy } from './ClaimDotsLazy';
+import { canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from './claim';
 import { HostSettings } from './HostSettings';
 import { MemberMenu } from './MemberMenu';
 import { DisputesModal, JournalModal, RulesModal } from './RoomModals';
@@ -129,6 +131,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [claimBridge, setClaimBridge] = useState<ChatPickBridge | null>(null);
   const [claimWave, setClaimWave] = useState<ChatClaimWave | null>(null);
+  const [claimHoverCardId, setClaimHoverCardId] = useState<string | null>(null);
+  const [editClaim, setEditClaim] = useState<ClaimEditRequest | null>(null);
   const claimWaveTimers = useRef<number[]>([]);
   const claimBridgeRef = useRef<ChatPickBridge | null>(null);
   claimBridgeRef.current = claimBridge;
@@ -304,6 +308,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     setMatchSeed(nextSeed);
     setMembers((curr) => shuffleTeams(curr));
     setState(createDemoGame(nextSeed, activeWords(), mode, timerConfig));
+    setMessages((current) => current.filter((message) => message.kind !== 'claim'));
+    setEditClaim(null);
     setErrorCode(null);
     setDisputesOpen(false);
   };
@@ -525,6 +531,11 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
   const viewerIsHost = currentMember?.isHost ?? false;
   const viewerIsCaptain = currentMember?.role === 'captain';
+  const hasSentClaim = useMemo(() => messages.some((message) => (
+    message.kind === 'claim'
+    && message.matchId === demoMatchId
+    && message.senderId === currentPlayerId
+  )), [currentPlayerId, demoMatchId, messages]);
 
   const claimCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'claim',
@@ -548,7 +559,21 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           })),
       )
     ),
-    onExecute: ({ tokenIds }) => {
+    canSubmit: ({ messageId }) => canSubmitClaim({
+      phase: view.phase,
+      activeTeam: view.activeTeam,
+      viewerTeam: viewer.team,
+      hasSentClaim,
+      editing: Boolean(messageId),
+    }),
+    submitHint: ({ messageId }) => claimSubmitHint({
+      phase: view.phase,
+      activeTeam: view.activeTeam,
+      viewerTeam: viewer.team,
+      hasSentClaim,
+      editing: Boolean(messageId),
+    }),
+    onExecute: ({ tokenIds, messageId }) => {
       if (tokenIds.length === 0) {
         return;
       }
@@ -559,6 +584,15 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         })
         .filter((item): item is { cardId: string; word: string } => item !== null);
       if (items.length === 0) {
+        return;
+      }
+      if (messageId) {
+        setMessages((current) => current.map((message) => (
+          message.id === messageId && message.kind === 'claim'
+            ? { ...message, items }
+            : message
+        )));
+        setEditClaim(null);
         return;
       }
       const now = Date.now();
@@ -574,14 +608,16 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           teamAtSend: currentMember?.team ?? 'spectator',
           gameId: 'codenames',
           matchId: demoMatchId,
+          turn: state.turn,
           items,
         }];
       });
       if (!chatOpen) {
         setUnreadChatCount((count) => count + 1);
       }
+      setEditClaim(null);
     },
-  }), [chatOpen, currentMember?.name, currentMember?.team, currentPlayerId, demoMatchId, view]);
+  }), [chatOpen, currentMember?.name, currentMember?.team, currentPlayerId, demoMatchId, hasSentClaim, state.turn, view, viewer.role, viewer.team]);
 
   const getClaimChipTone = useCallback((
     message: ChatClaimMessage,
@@ -593,6 +629,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       cardExists: Boolean(card),
       isCaptain: viewer.role === 'captain',
       cardRole: card?.role ?? null,
+      revealed: card?.revealed ?? false,
     });
   }, [demoMatchId, view, viewer.role]);
 
@@ -632,7 +669,35 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
   useEffect(() => {
     claimBridgeRef.current?.clearDraft();
+    setEditClaim(null);
   }, [matchSeed]);
+
+  useEffect(() => {
+    if (!editClaim) {
+      return;
+    }
+    const exists = messages.some((message) => message.id === editClaim.messageId);
+    if (!exists) {
+      setEditClaim(null);
+    }
+  }, [editClaim, messages]);
+
+  const handleClaimMessageClick = useCallback((message: ChatClaimMessage) => {
+    if (message.matchId !== demoMatchId) {
+      return;
+    }
+    if (message.senderId === currentPlayerId
+      && viewer.role === 'operative'
+      && (view.phase === 'clue' || view.phase === 'guess')) {
+      setEditClaim({
+        messageId: message.id,
+        items: message.items,
+        nonce: Date.now(),
+      });
+      return;
+    }
+    startClaimWave(message);
+  }, [currentPlayerId, demoMatchId, startClaimWave, view.phase, viewer.role]);
 
   useEffect(() => () => {
     for (const timer of claimWaveTimers.current) {
@@ -853,6 +918,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               onRestart={() => handleNewGame()}
               claimPick={claimBridge}
               claimWave={claimWave}
+              externalHoveredCardId={claimHoverCardId}
             />
           </Suspense>
         </div>
@@ -873,8 +939,12 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           slashCommands={slashCommands}
           onPickStateChange={setClaimBridge}
           getClaimChipTone={getClaimChipTone}
-          onClaimMessageClick={startClaimWave}
+          onClaimMessageClick={handleClaimMessageClick}
           claimWave={claimWave}
+          claimTurn={state.turn}
+          ClaimContent={ClaimDotsLazy}
+          editClaim={editClaim}
+          onHoverClaimCard={setClaimHoverCardId}
           clearStorageKey="tt-chat:demo"
           onLocalClear={() => setUnreadChatCount(0)}
         />

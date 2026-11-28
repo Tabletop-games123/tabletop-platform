@@ -791,3 +791,10 @@
 .tt-chat__claim-mini-cancel {
   color: var(--text-secondary);
 }
+
+.tt-chat__claim-hint {
+  flex: 1 0 100%;
+  color: var(--text-muted);
+  font-size: 9.5px;
+  line-height: 1.3;
+}

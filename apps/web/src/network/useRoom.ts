@@ -54,7 +54,7 @@ export interface RoomState {
   sendSettings: (update: UpdateSettings) => void;
   sendHostAction: (action: HostAction) => void;
   sendChat: (text: string) => void;
-  sendClaim: (matchId: string, cardIds: readonly string[]) => void;
+  sendClaim: (matchId: string, cardIds: readonly string[], messageId?: string) => void;
   sendFullClear: () => void;
   clearError: () => void;
 }
@@ -129,7 +129,18 @@ export function useRoom(code: string | null): RoomState {
       applyState(message as RoomStateMessage<CodenamesView>);
     });
     socket.on('chat:message', (message: ChatMessageDTO) => {
-      setChat((current) => (current.some((entry) => entry.id === message.id) ? current : [...current, message]));
+      setChat((current) => {
+        const index = current.findIndex((entry) => entry.id === message.id);
+        if (index === -1) {
+          return [...current, message];
+        }
+        const next = [...current];
+        next[index] = message;
+        return next;
+      });
+    });
+    socket.on('chat:claims_removed', (event) => {
+      setChat((current) => current.filter((message) => !event.ids.includes(message.id)));
     });
     socket.on('chat:cleared', (event) => {
       setChat([event.systemMessage]);
@@ -226,7 +237,7 @@ export function useRoom(code: string | null): RoomState {
     });
   }, []);
 
-  const sendClaim = useCallback((matchId: string, cardIds: readonly string[]) => {
+  const sendClaim = useCallback((matchId: string, cardIds: readonly string[], messageId?: string) => {
     const socket = socketRef.current;
     if (!socket) {
       return;
@@ -235,6 +246,7 @@ export function useRoom(code: string | null): RoomState {
       commandId: newCommandId(),
       matchId,
       cardIds,
+      ...(messageId ? { messageId } : {}),
     }, (result: { ok: boolean; code?: string }) => {
       if (result && !result.ok && result.code) {
         setErrorCode(result.code);

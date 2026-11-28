@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { balanceRows } from '@tabletop/game-codenames';
 
 import { readClearedSeq, writeClearedSeq } from '../src/chat/clear';
-import { resolveClaimChipTone } from '../src/games/codenames/claim';
+import {
+  canSubmitClaim,
+  claimSubmitHint,
+  resolveClaimChipTone,
+} from '../src/games/codenames/claim';
 import { filterVisibleMessages, groupChatMessages } from '../src/chat/group';
 import { rankSlashMatch, sortSlashSuggestions } from '../src/chat/slash';
 import type { ChatMessage, ChatTextMessage } from '../src/chat/types';
@@ -55,6 +60,7 @@ describe('группировка чата', () => {
       teamAtSend: 'red',
       gameId: 'codenames',
       matchId: 'match-1',
+      turn: 1,
       items: [{ cardId: 'c1', word: 'КОСМОС' }],
     };
     const items = groupChatMessages([
@@ -71,6 +77,7 @@ describe('группировка чата', () => {
 describe('цвета чипсов /claim', () => {
   it('не раскрывает цвета отгадывающим и архивным клеймам', () => {
     expect(resolveClaimChipTone({ sameMatch: true, cardExists: true, isCaptain: false, cardRole: 'red' })).toBe('white');
+    expect(resolveClaimChipTone({ sameMatch: true, cardExists: true, isCaptain: false, cardRole: 'blue', revealed: true })).toBe('blue');
     expect(resolveClaimChipTone({ sameMatch: false, cardExists: true, isCaptain: true, cardRole: 'red' })).toBe('archived');
     expect(resolveClaimChipTone({ sameMatch: true, cardExists: false, isCaptain: true, cardRole: 'red' })).toBe('archived');
   });
@@ -79,6 +86,25 @@ describe('цвета чипсов /claim', () => {
     expect(resolveClaimChipTone({ sameMatch: true, cardExists: true, isCaptain: true, cardRole: 'blue' })).toBe('blue');
     expect(resolveClaimChipTone({ sameMatch: true, cardExists: true, isCaptain: true, cardRole: 'assassin' })).toBe('assassin');
     expect(resolveClaimChipTone({ sameMatch: true, cardExists: true, isCaptain: true, cardRole: null })).toBe('white');
+  });
+});
+
+describe('окно отправки /claim', () => {
+  it('разрешает новый клейм только в свой ход до шифра капитана', () => {
+    expect(canSubmitClaim({ phase: 'clue', activeTeam: 'red', viewerTeam: 'red', hasSentClaim: false, editing: false })).toBe(true);
+    expect(canSubmitClaim({ phase: 'guess', activeTeam: 'red', viewerTeam: 'red', hasSentClaim: false, editing: false })).toBe(false);
+    expect(canSubmitClaim({ phase: 'clue', activeTeam: 'blue', viewerTeam: 'red', hasSentClaim: false, editing: false })).toBe(false);
+    expect(canSubmitClaim({ phase: 'clue', activeTeam: 'red', viewerTeam: 'red', hasSentClaim: true, editing: false })).toBe(false);
+    expect(canSubmitClaim({ phase: 'guess', activeTeam: 'blue', viewerTeam: 'red', hasSentClaim: true, editing: true })).toBe(true);
+  });
+
+  it('объясняет, почему отправка недоступна', () => {
+    expect(claimSubmitHint({ phase: 'clue', activeTeam: 'red', viewerTeam: 'red', hasSentClaim: true, editing: false }))
+      .toContain('уже отправлен');
+    expect(claimSubmitHint({ phase: 'guess', activeTeam: 'red', viewerTeam: 'red', hasSentClaim: false, editing: false }))
+      .toContain('капитан');
+    expect(claimSubmitHint({ phase: 'clue', activeTeam: 'red', viewerTeam: 'red', hasSentClaim: false, editing: false }))
+      .toBeNull();
   });
 });
 
@@ -113,6 +139,16 @@ describe('видимость после /clear', () => {
     ].map((message, index) => ({ ...message, seq: index + 1 }));
     const visible = filterVisibleMessages(messages, 1, ['p2']);
     expect(visible.map((message) => message.kind === 'text' ? message.text : '')).toEqual(['новое']);
+  });
+});
+
+describe('раскладка точек клейма', () => {
+  it('делит 11 элементов на сбалансированные строки', () => {
+    expect(balanceRows([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])).toEqual([
+      [1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11],
+    ]);
+    expect(balanceRows([])).toEqual([]);
   });
 });
 

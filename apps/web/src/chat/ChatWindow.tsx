@@ -8,6 +8,7 @@ import type {
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../lib/userText';
 import { readClearedSeq, writeClearedSeq } from './clear';
 import { colorOf, filterVisibleMessages, groupChatMessages } from './group';
+import { normalizeSlashText } from './slash';
 import type {
   ChatClaimItem,
   ChatClaimMessage,
@@ -17,6 +18,8 @@ import type {
   ChatPickBridge,
   ChatSlashCommand,
   ClaimChipTone,
+  ClaimContentComponent,
+  ClaimEditRequest,
   SlashTokenSuggestion,
 } from './types';
 import './chat.css';
@@ -86,6 +89,14 @@ export interface ChatWindowProps {
   /** Клик по сообщению клейма: запуск волны на доске. */
   onClaimMessageClick?: (message: ChatClaimMessage) => void;
   claimWave?: ChatClaimWave | null;
+  /** Текущий ход матча для автосворачивания старых клеймов. */
+  claimTurn?: number;
+  /** Кастомный рендер содержимого клейма (точки/чипсы из игры). */
+  ClaimContent?: ClaimContentComponent;
+  /** Запрос на редактирование своего клейма из чата. */
+  editClaim?: ClaimEditRequest | null;
+  /** Наведение на карту из клейма (подсветка доски). */
+  onHoverClaimCard?: (cardId: string | null) => void;
   /** Ключ localStorage для локального /clear (независим от layout). */
   clearStorageKey?: string;
   /** Пришло chat:cleared — синхронизировать локальную отсечку. */
@@ -270,6 +281,10 @@ export function ChatWindow({
   getClaimChipTone,
   onClaimMessageClick,
   claimWave,
+  claimTurn = 0,
+  ClaimContent,
+  editClaim,
+  onHoverClaimCard,
   clearStorageKey,
   clearedBeforeSeq,
   onLocalClear,
@@ -284,6 +299,7 @@ export function ChatWindow({
   const [tokens, setTokens] = useState<SlashTokenSuggestion[]>([]);
   const [tokenIndex, setTokenIndex] = useState(0);
   const [claimMinimized, setClaimMinimized] = useState(false);
+  const [activeClaimMessageId, setActiveClaimMessageId] = useState<string | null>(null);
   const [layout, setLayout] = useState<ChatLayout>(() => loadLayout(storageKey, minWidth));
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   const layoutRef = useRef(layout);
@@ -390,12 +406,35 @@ export function ChatWindow({
     }
   }, [activeCommand, commands]);
 
+  useEffect(() => {
+    if (!editClaim) {
+      return;
+    }
+    const command = commands.find((candidate) => (
+      candidate.name === 'claim' && candidate.argMode === 'ordered-tokens'
+    ));
+    if (!command) {
+      return;
+    }
+    setActiveCommand(command);
+    setActiveClaimMessageId(editClaim.messageId);
+    setTokens(editClaim.items.map((item) => ({
+      id: item.cardId,
+      label: item.word,
+      searchText: normalizeSlashText(item.word),
+    })));
+    setDraft('');
+    setClaimMinimized(false);
+    inputRef.current?.focus();
+  }, [editClaim, commands]);
+
   const cancelCommand = useCallback(() => {
     setActiveCommand(null);
     setTokens([]);
     setDraft('');
     setEmojiOpen(false);
     setClaimMinimized(false);
+    setActiveClaimMessageId(null);
   }, []);
 
   const startCommand = useCallback((command: ChatSlashCommand) => {
@@ -409,17 +448,34 @@ export function ChatWindow({
     }
     setActiveCommand(command);
     setTokens([]);
+    setActiveClaimMessageId(null);
     setClaimMinimized(false);
     inputRef.current?.focus();
   }, []);
 
+  const submitContext = useMemo(() => ({
+    tokenIds: tokens.map((token) => token.id),
+    ...(activeClaimMessageId ? { messageId: activeClaimMessageId } : {}),
+  }), [activeClaimMessageId, tokens]);
+
+  const canSubmitTokens = !activeCommand || activeCommand.argMode !== 'ordered-tokens'
+    ? true
+    : (activeCommand.canSubmit?.(submitContext) ?? true);
+
+  const submitHint = activeCommand?.argMode === 'ordered-tokens' && !canSubmitTokens
+    ? (typeof activeCommand.submitHint === 'function'
+      ? activeCommand.submitHint(submitContext)
+      : activeCommand.submitHint ?? null)
+    : null;
+
   const executeTokenCommand = useCallback(() => {
-    if (!activeCommand || activeCommand.argMode !== 'ordered-tokens' || tokens.length === 0) {
+    if (!activeCommand || activeCommand.argMode !== 'ordered-tokens'
+      || tokens.length === 0 || !canSubmitTokens) {
       return;
     }
-    void activeCommand.onExecute({ tokenIds: tokens.map((token) => token.id) });
+    void activeCommand.onExecute(submitContext);
     cancelCommand();
-  }, [activeCommand, cancelCommand, tokens]);
+  }, [activeCommand, cancelCommand, canSubmitTokens, submitContext, tokens.length]);
 
   const addToken = useCallback((suggestion: SlashTokenSuggestion) => {
     if (!activeCommand) {
@@ -476,6 +532,7 @@ export function ChatWindow({
         setActiveCommand(null);
         setTokens([]);
         setDraft('');
+        setActiveClaimMessageId(null);
       },
     };
     onPickStateChange(bridge);
@@ -495,6 +552,8 @@ export function ChatWindow({
     media.addEventListener('change', handleChange);
     return () => media.removeEventListener('change', handleChange);
   }, []);
+
+  useEffect(() => () => onHoverClaimCard?.(null), [onHoverClaimCard]);
 
   useEffect(() => {
     const handleResize = () => setLayout((current) => constrainLayout(current, minWidth));
@@ -607,7 +666,7 @@ export function ChatWindow({
         addToken(tokenSuggestions[Math.min(tokenIndex, tokenSuggestions.length - 1)]!);
         return;
       }
-      if (!draft.trim()) {
+      if (!draft.trim() && canSubmitTokens) {
         executeTokenCommand();
       }
       return;
@@ -751,7 +810,7 @@ export function ChatWindow({
             <button
               type="button"
               className="tt-chat__claim-mini-send"
-              disabled={tokens.length === 0}
+              disabled={tokens.length === 0 || !canSubmitTokens}
               onClick={executeTokenCommand}
             >
               Отправить
@@ -849,25 +908,35 @@ export function ChatWindow({
                     </span>
                     <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
                   </div>
-                  <div className="tt-chat__claim-items">
-                    {message.items.map((claimItem, index) => {
-                      const tone = getClaimChipTone?.(message, claimItem, index) ?? 'white';
-                      const active = claimWave?.messageId === message.id && claimWave.activeStep >= index;
-                      return (
-                        <span
-                          className={[
-                            'tt-chat__claim-chip',
-                            `tt-chat__claim-chip--${tone}`,
-                            active ? 'is-waving' : '',
-                          ].filter(Boolean).join(' ')}
-                          key={`${claimItem.cardId}-${index}`}
-                        >
-                          <span className="tt-chat__claim-index">{index + 1}</span>
-                          <span className="tt-chat__claim-word">{claimItem.word}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
+                  {ClaimContent ? (
+                    <ClaimContent
+                      message={message}
+                      currentTurn={claimTurn}
+                      wave={claimWave ?? null}
+                      getTone={(claimItem, index) => getClaimChipTone?.(message, claimItem, index) ?? 'white'}
+                      onHoverCard={onHoverClaimCard}
+                    />
+                  ) : (
+                    <div className="tt-chat__claim-items">
+                      {message.items.map((claimItem, index) => {
+                        const tone = getClaimChipTone?.(message, claimItem, index) ?? 'white';
+                        const active = claimWave?.messageId === message.id && claimWave.activeStep >= index;
+                        return (
+                          <span
+                            className={[
+                              'tt-chat__claim-chip',
+                              `tt-chat__claim-chip--${tone}`,
+                              active ? 'is-waving' : '',
+                            ].filter(Boolean).join(' ')}
+                            key={`${claimItem.cardId}-${index}`}
+                          >
+                            <span className="tt-chat__claim-index">{index + 1}</span>
+                            <span className="tt-chat__claim-word">{claimItem.word}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </article>
               );
             }
@@ -931,6 +1000,9 @@ export function ChatWindow({
                   <span className="tt-chat__claim-token-remove" aria-hidden="true">×</span>
                 </button>
               ))}
+              {submitHint && (
+                <span className="tt-chat__claim-hint">{submitHint}</span>
+              )}
             </div>
           )}
           {activeCommand && activeCommand.argMode === 'ordered-tokens' && tokenSuggestions.length > 0 && (
@@ -1013,7 +1085,13 @@ export function ChatWindow({
           <button
             type="submit"
             className="tt-chat__send-btn"
-            disabled={!activeCommand && !draft.trim()}
+            disabled={
+              activeCommand
+                ? (activeCommand.argMode === 'ordered-tokens'
+                  ? tokens.length === 0 || !canSubmitTokens
+                  : false)
+                : !draft.trim()
+            }
             aria-label={activeCommand ? 'Добавить слово' : labels.send}
           >
             <SendPlaneIcon />

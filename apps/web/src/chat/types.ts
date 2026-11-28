@@ -36,6 +36,8 @@ export interface ChatClaimMessage extends BaseChatMessage {
   kind: 'claim';
   gameId: 'codenames';
   matchId: string;
+  /** Ход, на который загадан клейм; после него клейм сворачивается. */
+  turn: number;
   items: ChatClaimItem[];
 }
 
@@ -54,6 +56,12 @@ export interface SlashTokenSuggestion {
   searchText: string;
 }
 
+export interface ChatSlashExecuteContext {
+  tokenIds: string[];
+  /** Заполнен при редактировании уже отправленного клейма. */
+  messageId?: string;
+}
+
 export interface ChatSlashCommand {
   name: string;
   description: string;
@@ -62,7 +70,11 @@ export interface ChatSlashCommand {
   maxTokens?: number;
   isAvailable: () => boolean;
   getSuggestions?: (query: string, selectedIds: readonly string[]) => SlashTokenSuggestion[];
-  onExecute: (ctx: { tokenIds: string[] }) => void | Promise<void>;
+  onExecute: (ctx: ChatSlashExecuteContext) => void | Promise<void>;
+  /** Можно ли сейчас отправить собранные токены. */
+  canSubmit?: (ctx: ChatSlashExecuteContext) => boolean;
+  /** Подсказка, почему отправка недоступна. */
+  submitHint?: string | ((ctx: ChatSlashExecuteContext) => string | null);
 }
 
 /** Мост для кликов по игровому полю во время сборки /claim. */
@@ -81,4 +93,22 @@ export interface ChatClaimWave {
   cardIds: string[];
   /** Индекс последнего зажжённого чипса; -1 — волна не активна. */
   activeStep: number;
+}
+
+export interface ClaimContentProps {
+  message: ChatClaimMessage;
+  /** Текущий ход матча: старые клеймы автоматически сворачиваются. */
+  currentTurn: number;
+  wave: ChatClaimWave | null;
+  getTone: (item: ChatClaimItem, index: number) => ClaimChipTone;
+  onHoverCard?: ((cardId: string | null) => void) | undefined;
+}
+
+export type ClaimContentComponent = import('react').ComponentType<ClaimContentProps>;
+
+/** Запрос на редактирование своего отправленного клейма. */
+export interface ClaimEditRequest {
+  messageId: string;
+  items: ChatClaimItem[];
+  nonce: number;
 }

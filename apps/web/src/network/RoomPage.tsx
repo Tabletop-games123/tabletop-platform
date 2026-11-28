@@ -16,7 +16,9 @@ import type {
 import { readClearedSeq } from '../chat/clear';
 import { normalizeSlashText, sortSlashSuggestions } from '../chat/slash';
 import { ChatWindow } from '../chat/ChatWindow';
-import { resolveClaimChipTone } from '../games/codenames/claim';
+import type { ClaimEditRequest } from '../chat/types';
+import { ClaimDotsLazy } from '../games/codenames/ClaimDotsLazy';
+import { canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from '../games/codenames/claim';
 import type {
   ChatClaimMessage,
   ChatClaimWave,
@@ -124,6 +126,8 @@ export function RoomInner({ code }: { code: string }) {
   const [localClearedSeq, setLocalClearedSeq] = useState(() => readClearedSeq(clearKey));
   const [claimBridge, setClaimBridge] = useState<ChatPickBridge | null>(null);
   const [claimWave, setClaimWave] = useState<ChatClaimWave | null>(null);
+  const [claimHoverCardId, setClaimHoverCardId] = useState<string | null>(null);
+  const [editClaim, setEditClaim] = useState<ClaimEditRequest | null>(null);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
   const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(loadChatSoundMuted);
@@ -159,6 +163,13 @@ export function RoomInner({ code }: { code: string }) {
   const menuMember = members.find((member) => member.id === menuMemberId) ?? null;
   const viewerIsHost = you?.isHost ?? false;
   const viewerIsCaptain = you?.role === 'captain';
+  const hasSentClaim = useMemo(() => Boolean(
+    you && state?.matchId && room.chat.some((message) => (
+      message.kind === 'claim'
+      && message.matchId === state.matchId
+      && message.senderId === you.playerId
+    )),
+  ), [room.chat, state?.matchId, you]);
 
   const claimCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'claim',
@@ -166,6 +177,7 @@ export function RoomInner({ code }: { code: string }) {
     priority: 100,
     argMode: 'ordered-tokens',
     maxTokens: 10,
+    // Готовить клейм можно в любой ход активной партии; отправка проверяется ниже.
     isAvailable: () => Boolean(
       view
       && state?.matchId
@@ -187,13 +199,27 @@ export function RoomInner({ code }: { code: string }) {
           })),
       );
     },
-    onExecute: ({ tokenIds }) => {
+    canSubmit: ({ messageId }) => canSubmitClaim({
+      phase: view?.phase,
+      activeTeam: view?.activeTeam,
+      viewerTeam: viewer?.team,
+      hasSentClaim,
+      editing: Boolean(messageId),
+    }),
+    submitHint: ({ messageId }) => claimSubmitHint({
+      phase: view?.phase,
+      activeTeam: view?.activeTeam,
+      viewerTeam: viewer?.team,
+      hasSentClaim,
+      editing: Boolean(messageId),
+    }),
+    onExecute: ({ tokenIds, messageId }) => {
       if (state?.matchId && tokenIds.length > 0) {
-        room.sendClaim(state.matchId, tokenIds);
+        room.sendClaim(state.matchId, tokenIds, messageId);
+        setEditClaim(null);
       }
     },
-  }), [room.sendClaim, state?.matchId, view, viewer?.role]);
-
+  }), [hasSentClaim, room.sendClaim, state?.matchId, view, viewer?.role, viewer?.team]);
   const fullClearCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'fullclear',
     description: 'Очистить чат для всех',
@@ -221,6 +247,7 @@ export function RoomInner({ code }: { code: string }) {
       cardExists: Boolean(card),
       isCaptain: viewer?.role === 'captain',
       cardRole: card?.role ?? null,
+      revealed: card?.revealed ?? false,
     });
   }, [state?.matchId, view, viewer?.role]);
 
@@ -259,7 +286,35 @@ export function RoomInner({ code }: { code: string }) {
 
   useEffect(() => {
     claimBridgeRef.current?.clearDraft();
+    setEditClaim(null);
   }, [state?.matchId]);
+
+  useEffect(() => {
+    if (!editClaim) {
+      return;
+    }
+    const exists = room.chat.some((message) => message.id === editClaim.messageId);
+    if (!exists) {
+      setEditClaim(null);
+    }
+  }, [editClaim, room.chat]);
+
+  const handleClaimMessageClick = useCallback((message: ChatClaimMessage) => {
+    if (!state?.matchId || message.matchId !== state.matchId) {
+      return;
+    }
+    if (you && message.senderId === you.playerId
+      && viewer?.role === 'operative'
+      && view && (view.phase === 'clue' || view.phase === 'guess')) {
+      setEditClaim({
+        messageId: message.id,
+        items: message.items,
+        nonce: Date.now(),
+      });
+      return;
+    }
+    startClaimWave(message);
+  }, [startClaimWave, state?.matchId, view, viewer?.role, you]);
 
   useEffect(() => () => {
     for (const timer of claimWaveTimers.current) {
@@ -425,12 +480,16 @@ export function RoomInner({ code }: { code: string }) {
         event.preventDefault();
         setChatOpen(true);
       } else if (event.key === 'Escape' && chatOpen && !modalOpen) {
+        // В режиме клейма Esc отменяет черновик, а не закрывает чат.
+        if (claimBridge) {
+          return;
+        }
         setChatOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [chatOpen, state?.room.chatEnabled, settingsOpen, menuMemberId, rulesOpen, journalOpen, disputesOpen, spectatorsOpen]);
+  }, [chatOpen, claimBridge, state?.room.chatEnabled, settingsOpen, menuMemberId, rulesOpen, journalOpen, disputesOpen, spectatorsOpen]);
 
   if (room.removed) {
     return (
@@ -718,6 +777,7 @@ export function RoomInner({ code }: { code: string }) {
               onRestart={() => room.sendHostAction({ action: 'new_game' })}
               claimPick={claimBridge}
               claimWave={claimWave}
+              externalHoveredCardId={claimHoverCardId}
             />
           </Suspense>
         </div>
@@ -747,8 +807,12 @@ export function RoomInner({ code }: { code: string }) {
           slashCommands={slashCommands}
           onPickStateChange={setClaimBridge}
           getClaimChipTone={getClaimChipTone}
-          onClaimMessageClick={startClaimWave}
+          onClaimMessageClick={handleClaimMessageClick}
           claimWave={claimWave}
+          claimTurn={view?.turn ?? 0}
+          ClaimContent={ClaimDotsLazy}
+          editClaim={editClaim}
+          onHoverClaimCard={setClaimHoverCardId}
           clearStorageKey={clearKey}
           {...(room.clearedBeforeSeq !== null ? { clearedBeforeSeq: room.clearedBeforeSeq } : {})}
           onLocalClear={(seq) => {

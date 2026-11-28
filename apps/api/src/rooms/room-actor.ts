@@ -275,15 +275,11 @@ export class RoomActor {
 
   async updateMember(playerId: string, update: MemberUpdate): Promise<RoomStateMessage> {
     return this.enqueue(async () => {
-      const actor = this.requireMember(playerId);
-      const isHost = actor.playerId === this.meta.hostPlayerId;
+      this.requireMember(playerId);
       const selfTarget = update.targetPlayerId === playerId;
-      if (!isHost && !selfTarget) {
-        throw new AppError('ERR_HOST_ONLY', 'Менять данные другого игрока может только хост');
-      }
-      // Цвет игрок меняет только у себя — хост тоже не может менять чужой цвет.
-      if (update.action === 'set_color' && !selfTarget) {
-        throw new AppError('ERR_HOST_ONLY', 'Цвет можно менять только у себя');
+      // Ник и цвет меняет только сам игрок — хост тоже не может менять чужое.
+      if (!selfTarget) {
+        throw new AppError('ERR_HOST_ONLY', 'Менять ник и цвет можно только у себя');
       }
       const target = this.members.get(update.targetPlayerId);
       if (!target) {

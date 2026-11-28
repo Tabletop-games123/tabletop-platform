@@ -378,6 +378,11 @@ export function RoomInner({ code }: { code: string }) {
             {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
           </span>
           <span className="demo-topbar__code">· {code.toUpperCase()}</span>
+          <span
+            className={`net-conn${room.connected ? ' is-online' : ' is-offline'}`}
+            title={room.connected ? 'Соединение активно' : 'Переподключение…'}
+            aria-label={room.connected ? 'Онлайн' : 'Оффлайн'}
+          />
         </div>
 
         <div className="demo-topbar__right">
@@ -434,15 +439,17 @@ export function RoomInner({ code }: { code: string }) {
               </div>
             )}
           </div>
-          <button
-            className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Настройки комнаты"
-            title="Настройки комнаты"
-          >
-            <SettingsIcon />
-          </button>
+          {viewerIsHost && (
+            <button
+              className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Настройки комнаты"
+              title="Настройки комнаты"
+            >
+              <SettingsIcon />
+            </button>
+          )}
           <button
             className={`demo-topbar__icon-button${soundMuted ? '' : ' is-active'}`}
             type="button"

@@ -142,6 +142,30 @@
   letter-spacing: 0.08em;
 }
 
+.net-conn {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.net-conn.is-online {
+  background: #34d399;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.25);
+}
+
+.net-conn.is-offline {
+  background: #e5484d;
+  animation: net-conn-pulse 1s ease-in-out infinite;
+}
+
+@keyframes net-conn-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
 .lobby {
   flex: 1;
   display: flex;

@@ -74,7 +74,15 @@ export function useRoom(code: string | null): RoomState {
     }
 
     revisionRef.current = -1;
-    const socket = io({ withCredentials: true });
+    const socket = io({
+      withCredentials: true,
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 400,
+      reconnectionDelayMax: 4000,
+      timeout: 12_000,
+    });
     socketRef.current = socket;
 
     const applyState = (next: RoomStateMessage<CodenamesView>) => {
@@ -87,8 +95,6 @@ export function useRoom(code: string | null): RoomState {
     };
 
     const join = () => {
-      // Пересинк: чистим буфер чата, сервер пришлёт его заново при join.
-      setChat([]);
       socket.emit('room:join', { code }, (result: { ok: boolean; data?: RoomStateMessage; code?: string }) => {
         if (result?.ok && result.data) {
           applyState(result.data as RoomStateMessage<CodenamesView>);
@@ -132,11 +138,9 @@ export function useRoom(code: string | null): RoomState {
       }
     };
     document.addEventListener('visibilitychange', resync);
-    window.addEventListener('focus', resync);
 
     return () => {
       document.removeEventListener('visibilitychange', resync);
-      window.removeEventListener('focus', resync);
       socket.disconnect();
       socketRef.current = null;
     };

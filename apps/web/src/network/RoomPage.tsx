@@ -259,6 +259,26 @@ export function RoomInner({ code }: { code: string }) {
     return [...coreItems, ...lobbyItems].sort((a, b) => b.ts - a.ts);
   }, [view?.journal, state?.lobbyJournal]);
 
+  // Чат: Enter открывает (если закрыт), Esc закрывает.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = Boolean(target) && (
+        target!.tagName === 'INPUT' || target!.tagName === 'TEXTAREA' || target!.isContentEditable
+      );
+      const modalOpen = settingsOpen || menuMemberId !== null || rulesOpen || journalOpen || disputesOpen || spectatorsOpen;
+      const chatEnabled = state?.room.chatEnabled ?? false;
+      if (event.key === 'Enter' && !chatOpen && chatEnabled && !typing && !modalOpen) {
+        event.preventDefault();
+        setChatOpen(true);
+      } else if (event.key === 'Escape' && chatOpen && !modalOpen) {
+        setChatOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [chatOpen, state?.room.chatEnabled, settingsOpen, menuMemberId, rulesOpen, journalOpen, disputesOpen, spectatorsOpen]);
+
   const visibleMessages = room.chat.filter((message) => !mutedIds.includes(message.playerId));
   const chatMessages = visibleMessages.map((message) => ({
     id: message.createdAt,
@@ -517,7 +537,7 @@ export function RoomInner({ code }: { code: string }) {
             disabled={!settings.chatEnabled}
             aria-expanded={chatOpen && settings.chatEnabled}
             aria-controls="room-chat"
-            aria-label={chatOpen ? 'Скрыть чат' : 'Открыть чат'}
+            aria-label={chatOpen ? 'Скрыть чат (Esc)' : 'Открыть чат (Enter)'}
             onClick={() => setChatOpen((current) => !current)}
           >
             <ChatIcon />

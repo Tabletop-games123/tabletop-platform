@@ -190,15 +190,19 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
 
 function useLocalNow(enabled: boolean, serverTimeOffset = 0): number {
   const [now, setNow] = useState(() => Date.now() + serverTimeOffset);
+  const offsetRef = useRef(serverTimeOffset);
+  offsetRef.current = serverTimeOffset;
 
   useEffect(() => {
     if (!enabled) {
       return;
     }
 
-    const interval = window.setInterval(() => setNow(Date.now() + serverTimeOffset), 250);
+    // Интервал не пересоздаётся при смене offset — читаем актуальный сдвиг на каждом тике,
+    // чтобы таймер не дёргался при каждом room:state.
+    const interval = window.setInterval(() => setNow(Date.now() + offsetRef.current), 250);
     return () => window.clearInterval(interval);
-  }, [enabled, serverTimeOffset]);
+  }, [enabled]);
 
   return now;
 }
@@ -572,6 +576,7 @@ export function CodenamesArena({
   const captainWaveEndRef = useRef<number | null>(null);
   const captainWaveSeenRef = useRef<Set<string>>(new Set());
 
+  const lastTimerRemainingRef = useRef<number | null>(null);
   const localNow = useLocalNow(view.phase !== 'finished', serverTimeOffset);
   const currentTime = now ?? localNow;
   const isCaptain = viewer.role === 'captain';
@@ -605,7 +610,19 @@ export function CodenamesArena({
   const disputeSecLeft = view.disputeExpiresAt !== null
     ? Math.max(0, Math.ceil((view.disputeExpiresAt - currentTime) / 1000))
     : 0;
-  const remainingTimerMs = getRemainingTimerMs(view.timer, currentTime);
+  const rawRemaining = getRemainingTimerMs(view.timer, currentTime);
+  let remainingTimerMs = rawRemaining;
+  if (view.phase !== 'finished' && view.timer.enabled) {
+    const prev = lastTimerRemainingRef.current;
+    // Не даём цифрам прыгать вверх из-за сетевой погрешности (пауза/возобновление).
+    // Реальное изменение таймера (>1.5с, новый ход) принимаем как есть.
+    if (prev !== null && rawRemaining > prev && rawRemaining - prev < 1500) {
+      remainingTimerMs = prev;
+    }
+    lastTimerRemainingRef.current = remainingTimerMs;
+  } else {
+    lastTimerRemainingRef.current = null;
+  }
   const timeLabel = view.phase === 'finished'
     ? '—'
     : !view.timer.enabled

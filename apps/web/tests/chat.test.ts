@@ -1,0 +1,134 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { readClearedSeq, writeClearedSeq } from '../src/chat/clear';
+import { resolveClaimChipTone } from '../src/games/codenames/claim';
+import { filterVisibleMessages, groupChatMessages } from '../src/chat/group';
+import { rankSlashMatch, sortSlashSuggestions } from '../src/chat/slash';
+import type { ChatMessage, ChatTextMessage } from '../src/chat/types';
+
+let seq = 0;
+
+function text(overrides: Partial<ChatTextMessage> = {}): ChatTextMessage {
+  seq += 1;
+  return {
+    kind: 'text',
+    id: `m-${seq}`,
+    seq,
+    ts: 1_000 + seq,
+    senderId: 'p1',
+    senderName: 'Аня',
+    teamAtSend: 'red',
+    text: `сообщение ${seq}`,
+    ...overrides,
+  };
+}
+
+describe('группировка чата', () => {
+  it('склеивает подряд идущие сообщения одного автора и цвета', () => {
+    const items = groupChatMessages([
+      text(),
+      text(),
+      text({ senderId: 'p2', senderName: 'Дима', teamAtSend: 'blue' }),
+    ], 'p1');
+    expect(items).toHaveLength(2);
+    expect(items[0]?.type === 'text' ? items[0].group.messages : []).toHaveLength(2);
+    expect(items[1]?.type === 'text' ? items[1].group.colorKey : '').toBe('blue');
+  });
+
+  it('свои сообщения всегда окрашиваются как self независимо от команды', () => {
+    const items = groupChatMessages([
+      text({ teamAtSend: 'red' }),
+      text({ teamAtSend: 'blue' }),
+    ], 'p1');
+    expect(items).toHaveLength(1);
+    expect(items[0]?.type === 'text' ? items[0].group.colorKey : '').toBe('self');
+  });
+
+  it('разрывает облачко при смене команды и не склеивает claim/system', () => {
+    const claim: ChatMessage = {
+      kind: 'claim',
+      id: 'claim-1',
+      seq: 4,
+      ts: 2_000,
+      senderId: 'p1',
+      senderName: 'Аня',
+      teamAtSend: 'red',
+      gameId: 'codenames',
+      matchId: 'match-1',
+      items: [{ cardId: 'c1', word: 'КОСМОС' }],
+    };
+    const items = groupChatMessages([
+      text({ teamAtSend: 'red' }),
+      text({ teamAtSend: 'blue' }),
+      claim,
+    ], 'viewer');
+    expect(items.map((item) => item.type)).toEqual(['text', 'text', 'claim']);
+    expect(items[0]?.type === 'text' ? items[0].group.messages : []).toHaveLength(1);
+    expect(items[1]?.type === 'text' ? items[1].group.messages : []).toHaveLength(1);
+  });
+});
+
+describe('цвета чипсов /claim', () => {
+  it('не раскрывает цвета отгадывающим и архивным клеймам', () => {
+    expect(resolveClaimChipTone({ sameMatch: true, cardExists: true, isCaptain: false, cardRole: 'red' })).toBe('white');
+    expect(resolveClaimChipTone({ sameMatch: false, cardExists: true, isCaptain: true, cardRole: 'red' })).toBe('archived');
+    expect(resolveClaimChipTone({ sameMatch: true, cardExists: false, isCaptain: true, cardRole: 'red' })).toBe('archived');
+  });
+
+  it('капитану отдаёт реальную роль карты', () => {
+    expect(resolveClaimChipTone({ sameMatch: true, cardExists: true, isCaptain: true, cardRole: 'blue' })).toBe('blue');
+    expect(resolveClaimChipTone({ sameMatch: true, cardExists: true, isCaptain: true, cardRole: 'assassin' })).toBe('assassin');
+    expect(resolveClaimChipTone({ sameMatch: true, cardExists: true, isCaptain: true, cardRole: null })).toBe('white');
+  });
+});
+
+describe('автодополнение /claim', () => {
+  const suggestions = [
+    { id: '1', label: 'Мост', searchText: 'мост' },
+    { id: '2', label: 'Лунная дорога', searchText: 'лунная дорога' },
+    { id: '3', label: 'Дорога', searchText: 'дорога' },
+    { id: '4', label: 'Космос', searchText: 'космос' },
+  ];
+
+  it('ищет без учёта ё/е и ранжирует начало фразы выше подстроки', () => {
+    expect(rankSlashMatch('кос', 'Космос')).toBe(0);
+    expect(rankSlashMatch('дор', 'Лунная дорога')).toBe(1);
+    expect(rankSlashMatch('ога', 'Дорога')).toBe(2);
+    expect(rankSlashMatch('еж', 'Ёжик')).toBe(0);
+  });
+
+  it('сортирует и отбрасывает несовпадения', () => {
+    const result = sortSlashSuggestions('дор', suggestions);
+    expect(result.map((item) => item.id)).toEqual(['3', '2']);
+    expect(sortSlashSuggestions('нет-такого', suggestions)).toHaveLength(0);
+  });
+});
+
+describe('видимость после /clear', () => {
+  it('скрывает старые и замьюченные сообщения, новые оставляет', () => {
+    const messages = [
+      text({ senderId: 'p1', text: 'старое' }),
+      text({ senderId: 'p2', text: 'замьючено' }),
+      text({ senderId: 'p3', text: 'новое' }),
+    ].map((message, index) => ({ ...message, seq: index + 1 }));
+    const visible = filterVisibleMessages(messages, 1, ['p2']);
+    expect(visible.map((message) => message.kind === 'text' ? message.text : '')).toEqual(['новое']);
+  });
+});
+
+describe('локальный /clear', () => {
+  it('сохраняет и читает clearedSeq, игнорируя мусор', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => { store.set(key, value); },
+      },
+    });
+    writeClearedSeq('tt-chat:room:ABC123', 42);
+    expect(readClearedSeq('tt-chat:room:ABC123')).toBe(42);
+    store.set('tt-chat:room:ABC123:clearedSeq', 'not-a-number');
+    expect(readClearedSeq('tt-chat:room:ABC123')).toBe(0);
+    vi.unstubAllGlobals();
+  });
+});

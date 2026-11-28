@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
   CodenamesView,
@@ -13,7 +13,18 @@ import type {
   RoomMemberDTO,
 } from '@tabletop/shared';
 
+import { readClearedSeq } from '../chat/clear';
+import { normalizeSlashText, sortSlashSuggestions } from '../chat/slash';
 import { ChatWindow } from '../chat/ChatWindow';
+import { resolveClaimChipTone } from '../games/codenames/claim';
+import type {
+  ChatClaimMessage,
+  ChatClaimWave,
+  ChatPickBridge,
+  ChatSlashCommand,
+  ClaimChipTone,
+  SlashTokenSuggestion,
+} from '../chat/types';
 import { HostSettings } from '../games/codenames/HostSettings';
 import { MemberMenu } from '../games/codenames/MemberMenu';
 import { DisputesModal, JournalModal, RulesModal } from '../games/codenames/RoomModals';
@@ -85,10 +96,15 @@ function formatLobbyJournalEntry(entry: LobbyJournalEntryDTO): string {
       return p.enabled ? 'Хост заблокировал переходы по слотам.' : 'Хост разблокировал переходы по слотам.';
     case 'CHAT_TOGGLED':
       return p.enabled ? 'Хост включил текстовый чат.' : 'Хост отключил текстовый чат.';
+    case 'CHAT_CLEARED_BY_HOST':
+      return `Хост ${String(p.nickname)} очистил чат.`;
     default:
       return entry.code;
   }
 }
+
+const CLAIM_WAVE_STAGGER_MS = 140;
+const CLAIM_WAVE_HOLD_MS = 1_800;
 
 export function RoomInner({ code }: { code: string }) {
   const room = useRoom(code);
@@ -104,15 +120,25 @@ export function RoomInner({ code }: { code: string }) {
 
   const [chatOpen, setChatOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const clearKey = `tt-chat:room:${code}`;
+  const [localClearedSeq, setLocalClearedSeq] = useState(() => readClearedSeq(clearKey));
+  const [claimBridge, setClaimBridge] = useState<ChatPickBridge | null>(null);
+  const [claimWave, setClaimWave] = useState<ChatClaimWave | null>(null);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
   const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(loadChatSoundMuted);
+
+  useEffect(() => {
+    setLocalClearedSeq(readClearedSeq(clearKey));
+    setUnreadChatCount(0);
+  }, [clearKey]);
 
   const lastPlayedCueSeq = useRef<number>(0);
   const lastUrgentSec = useRef<number>(-1);
   const lastAutoOpenedDisputeId = useRef<number | null>(null);
   const seenChatCount = useRef(0);
   const spectatorsRef = useRef<HTMLDivElement>(null);
+  const claimWaveTimers = useRef<number[]>([]);
 
   const you = state?.you ?? null;
   const view: CodenamesView | null = state?.gameView ?? null;
@@ -131,6 +157,123 @@ export function RoomInner({ code }: { code: string }) {
   const menuMember = members.find((member) => member.id === menuMemberId) ?? null;
   const viewerIsHost = you?.isHost ?? false;
   const viewerIsCaptain = you?.role === 'captain';
+
+  const claimCommand = useMemo<ChatSlashCommand>(() => ({
+    name: 'claim',
+    description: 'Отметить слова по порядку',
+    priority: 100,
+    argMode: 'ordered-tokens',
+    maxTokens: 10,
+    isAvailable: () => Boolean(
+      view
+      && state?.matchId
+      && viewer?.role === 'operative'
+      && (view.phase === 'clue' || view.phase === 'guess'),
+    ),
+    getSuggestions: (query: string, selectedIds: readonly string[]): SlashTokenSuggestion[] => {
+      if (!view) {
+        return [];
+      }
+      return sortSlashSuggestions(
+        query,
+        view.cards
+          .filter((card) => !card.revealed && !selectedIds.includes(card.id))
+          .map((card) => ({
+            id: card.id,
+            label: card.text.raw,
+            searchText: normalizeSlashText(card.text.raw),
+          })),
+      );
+    },
+    onExecute: ({ tokenIds }) => {
+      if (state?.matchId && tokenIds.length > 0) {
+        room.sendClaim(state.matchId, tokenIds);
+      }
+    },
+  }), [room.sendClaim, state?.matchId, view, viewer?.role]);
+
+  const fullClearCommand = useMemo<ChatSlashCommand>(() => ({
+    name: 'fullclear',
+    description: 'Очистить чат для всех',
+    priority: 20,
+    argMode: 'none',
+    isAvailable: () => viewerIsHost,
+    onExecute: () => room.sendFullClear(),
+  }), [room.sendFullClear, viewerIsHost]);
+
+  const slashCommands = useMemo(
+    () => [claimCommand, fullClearCommand],
+    [claimCommand, fullClearCommand],
+  );
+
+  const getClaimChipTone = useCallback((
+    message: ChatClaimMessage,
+    item: { cardId: string },
+  ): ClaimChipTone => {
+    if (!view || !state?.matchId || message.matchId !== state.matchId) {
+      return 'archived';
+    }
+    const card = view.cards.find((candidate) => candidate.id === item.cardId);
+    return resolveClaimChipTone({
+      sameMatch: Boolean(state?.matchId) && message.matchId === state?.matchId,
+      cardExists: Boolean(card),
+      isCaptain: viewer?.role === 'captain',
+      cardRole: card?.role ?? null,
+    });
+  }, [state?.matchId, view, viewer?.role]);
+
+  const stopClaimWave = useCallback(() => {
+    for (const timer of claimWaveTimers.current) {
+      window.clearTimeout(timer);
+    }
+    claimWaveTimers.current = [];
+    setClaimWave(null);
+  }, []);
+
+  const startClaimWave = useCallback((message: ChatClaimMessage) => {
+    if (!state?.matchId || message.matchId !== state.matchId) {
+      return;
+    }
+    stopClaimWave();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setClaimWave({ messageId: message.id, cardIds: message.items.map((item) => item.cardId), activeStep: message.items.length - 1 });
+      claimWaveTimers.current.push(window.setTimeout(stopClaimWave, 2_000));
+      return;
+    }
+    message.items.forEach((_, index) => {
+      claimWaveTimers.current.push(window.setTimeout(() => {
+        setClaimWave({ messageId: message.id, cardIds: message.items.map((item) => item.cardId), activeStep: index });
+      }, index * CLAIM_WAVE_STAGGER_MS));
+    });
+    claimWaveTimers.current.push(window.setTimeout(
+      stopClaimWave,
+      message.items.length * CLAIM_WAVE_STAGGER_MS + CLAIM_WAVE_HOLD_MS,
+    ));
+  }, [state?.matchId, stopClaimWave]);
+
+  useEffect(() => {
+    stopClaimWave();
+  }, [state?.revision, stopClaimWave]);
+
+  useEffect(() => () => {
+    for (const timer of claimWaveTimers.current) {
+      window.clearTimeout(timer);
+    }
+    claimWaveTimers.current = [];
+  }, []);
+
+  useEffect(() => {
+    if (!claimBridge || !view) {
+      return;
+    }
+    const gone = claimBridge.selectedIds.filter((cardId) => {
+      const card = view.cards.find((candidate) => candidate.id === cardId);
+      return !card || card.revealed;
+    });
+    if (gone.length > 0) {
+      claimBridge.removeIds(gone);
+    }
+  }, [claimBridge, view]);
   const spectators = useMemo(
     () => members.filter((member) => member.role === 'spectator'),
     [members],
@@ -209,13 +352,23 @@ export function RoomInner({ code }: { code: string }) {
     if (chatOpen || !you) {
       return;
     }
+    const cutoff = Math.max(localClearedSeq, room.clearedBeforeSeq ?? 0);
     const incoming = fresh.filter((message) => (
-      message.playerId !== you.playerId && !mutedIds.includes(message.playerId)
+      message.seq > cutoff
+      && message.senderId !== you.playerId
+      && (!message.senderId || !mutedIds.includes(message.senderId))
     ));
     if (incoming.length > 0) {
       setUnreadChatCount((count) => count + incoming.length);
     }
-  }, [room.chat, chatOpen, you, mutedIds]);
+  }, [room.chat, room.clearedBeforeSeq, chatOpen, localClearedSeq, you, mutedIds]);
+
+  useEffect(() => {
+    if (room.clearedBeforeSeq !== null && room.clearedBeforeSeq > localClearedSeq) {
+      setLocalClearedSeq(room.clearedBeforeSeq);
+      setUnreadChatCount(0);
+    }
+  }, [localClearedSeq, room.clearedBeforeSeq]);
 
   useEffect(() => {
     if (!spectatorsOpen) {
@@ -272,15 +425,6 @@ export function RoomInner({ code }: { code: string }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [chatOpen, state?.room.chatEnabled, settingsOpen, menuMemberId, rulesOpen, journalOpen, disputesOpen, spectatorsOpen]);
-
-  const visibleMessages = room.chat.filter((message) => !mutedIds.includes(message.playerId));
-  const chatMessages = visibleMessages.map((message) => ({
-    id: message.createdAt,
-    authorId: message.playerId,
-    text: message.text,
-    ts: message.createdAt,
-    team: message.team,
-  }));
 
   if (room.removed) {
     return (
@@ -566,6 +710,8 @@ export function RoomInner({ code }: { code: string }) {
               }}
               onAction={room.sendGameAction}
               onRestart={() => room.sendHostAction({ action: 'new_game' })}
+              claimPick={claimBridge}
+              claimWave={claimWave}
             />
           </Suspense>
         </div>
@@ -573,7 +719,7 @@ export function RoomInner({ code }: { code: string }) {
 
       {settings.chatEnabled && chatOpen && (
         <ChatWindow
-          messages={chatMessages}
+          messages={room.chat}
           members={members}
           mutedIds={mutedIds}
           currentPlayerId={you.playerId}
@@ -588,7 +734,21 @@ export function RoomInner({ code }: { code: string }) {
           onSend={handleSendMessage}
           onMute={(memberId) => setMutedIds((current) => current.includes(memberId) ? current : [...current, memberId])}
           onUnmute={(memberId) => setMutedIds((current) => current.filter((id) => id !== memberId))}
-          onClose={() => setChatOpen(false)}
+          onClose={() => {
+            stopClaimWave();
+            setChatOpen(false);
+          }}
+          slashCommands={slashCommands}
+          onPickStateChange={setClaimBridge}
+          getClaimChipTone={getClaimChipTone}
+          onClaimMessageClick={startClaimWave}
+          claimWave={claimWave}
+          clearStorageKey={clearKey}
+          {...(room.clearedBeforeSeq !== null ? { clearedBeforeSeq: room.clearedBeforeSeq } : {})}
+          onLocalClear={(seq) => {
+            setLocalClearedSeq(seq);
+            setUnreadChatCount(0);
+          }}
         />
       )}
 

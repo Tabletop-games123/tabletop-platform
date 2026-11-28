@@ -51,7 +51,7 @@ import {
   shuffleTeams,
   transferHost,
 } from './lobby';
-import type { ChatMessage } from '../../chat/types';
+import type { ChatMessage, ChatSlashCommand } from '../../chat/types';
 import type { RoomJournalItem, RoomMember, RoomRole, RoomSettings } from './lobby';
 import {
   loadChatSoundMuted,
@@ -441,10 +441,23 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       return;
     }
 
-    setMessages((current) => [
-      ...current,
-      { id: Date.now() + current.length, authorId: currentPlayerId, text, ts: Date.now(), team: currentMember?.team ?? null },
-    ]);
+    setMessages((current) => {
+      const now = Date.now();
+      const seq = (current[current.length - 1]?.seq ?? 0) + 1;
+      return [
+        ...current,
+        {
+          kind: 'text',
+          id: `local-${now}-${seq}`,
+          seq,
+          ts: now,
+          senderId: currentPlayerId,
+          senderName: currentMember?.name ?? 'Вы',
+          teamAtSend: currentMember?.team ?? 'spectator',
+          text,
+        },
+      ];
+    });
     if (!chatOpen) {
       setUnreadChatCount((curr) => curr + 1);
     }
@@ -481,7 +494,9 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     )));
   };
 
-  const visibleMessages = messages.filter((message) => !mutedIds.includes(message.authorId));
+  const visibleMessages = messages.filter((message) => (
+    !message.senderId || !mutedIds.includes(message.senderId)
+  ));
 
   const combinedJournal = useMemo<RoomJournalItem[]>(() => {
     const coreItems: RoomJournalItem[] = view.journal.map((entry) => ({
@@ -494,6 +509,31 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
   const viewerIsHost = currentMember?.isHost ?? false;
   const viewerIsCaptain = currentMember?.role === 'captain';
+
+  const fullClearCommand = useMemo<ChatSlashCommand>(() => ({
+    name: 'fullclear',
+    description: 'Очистить чат для всех',
+    priority: 20,
+    argMode: 'none',
+    isAvailable: () => viewerIsHost,
+    onExecute: () => {
+      const now = Date.now();
+      const seq = (messages[messages.length - 1]?.seq ?? 0) + 2;
+      setMessages([{
+        kind: 'system',
+        id: `local-clear-${now}`,
+        seq,
+        ts: now,
+        senderId: null,
+        senderName: currentMember?.name ?? 'Хост',
+        teamAtSend: 'spectator',
+        code: 'CHAT_CLEARED_BY_HOST',
+      }]);
+      setUnreadChatCount(0);
+    },
+  }), [currentMember?.name, messages, viewerIsHost]);
+
+  const slashCommands = useMemo(() => [fullClearCommand], [fullClearCommand]);
   const spectators = useMemo(
     () => members.filter((member) => member.role === 'spectator'),
     [members],
@@ -684,6 +724,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           onMute={handleMute}
           onUnmute={handleUnmute}
           onClose={() => setChatOpen(false)}
+          slashCommands={slashCommands}
+          clearStorageKey="tt-chat:demo"
         />
       )}
 

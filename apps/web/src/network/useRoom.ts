@@ -42,6 +42,8 @@ interface CommandAckLike {
 export interface RoomState {
   state: RoomStateMessage<CodenamesView> | null;
   chat: ChatMessageDTO[];
+  /** Общая отсечка /fullclear: сообщения с seq <= значения скрыты у всех. */
+  clearedBeforeSeq: number | null;
   errorCode: string | null;
   removed: 'kicked' | 'banned' | null;
   connected: boolean;
@@ -52,12 +54,15 @@ export interface RoomState {
   sendSettings: (update: UpdateSettings) => void;
   sendHostAction: (action: HostAction) => void;
   sendChat: (text: string) => void;
+  sendClaim: (matchId: string, cardIds: readonly string[]) => void;
+  sendFullClear: () => void;
   clearError: () => void;
 }
 
 export function useRoom(code: string | null): RoomState {
   const [state, setState] = useState<RoomStateMessage<CodenamesView> | null>(null);
   const [chat, setChat] = useState<ChatMessageDTO[]>([]);
+  const [clearedBeforeSeq, setClearedBeforeSeq] = useState<number | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [removed, setRemoved] = useState<'kicked' | 'banned' | null>(null);
   const [connected, setConnected] = useState(false);
@@ -69,6 +74,13 @@ export function useRoom(code: string | null): RoomState {
   const codeRef = useRef<string | null>(code);
   codeRef.current = code;
   const revisionRef = useRef(-1);
+
+  useEffect(() => {
+    setChat([]);
+    setClearedBeforeSeq(null);
+    setErrorCode(null);
+    setRemoved(null);
+  }, [code]);
 
   useEffect(() => {
     if (!code) {
@@ -118,6 +130,10 @@ export function useRoom(code: string | null): RoomState {
     });
     socket.on('chat:message', (message: ChatMessageDTO) => {
       setChat((current) => (current.some((entry) => entry.id === message.id) ? current : [...current, message]));
+    });
+    socket.on('chat:cleared', (event) => {
+      setChat([event.systemMessage]);
+      setClearedBeforeSeq(event.clearedBeforeSeq);
     });
     socket.on('system:error', (error: { code: string; message?: string }) => {
       if (error.code === 'ERR_SESSION_TAKEN_OVER') {
@@ -210,11 +226,40 @@ export function useRoom(code: string | null): RoomState {
     });
   }, []);
 
+  const sendClaim = useCallback((matchId: string, cardIds: readonly string[]) => {
+    const socket = socketRef.current;
+    if (!socket) {
+      return;
+    }
+    socket.emit('chat:claim', {
+      commandId: newCommandId(),
+      matchId,
+      cardIds,
+    }, (result: { ok: boolean; code?: string }) => {
+      if (result && !result.ok && result.code) {
+        setErrorCode(result.code);
+      }
+    });
+  }, []);
+
+  const sendFullClear = useCallback(() => {
+    const socket = socketRef.current;
+    if (!socket) {
+      return;
+    }
+    socket.emit('chat:fullclear', { commandId: newCommandId() }, (result: { ok: boolean; code?: string }) => {
+      if (result && !result.ok && result.code) {
+        setErrorCode(result.code);
+      }
+    });
+  }, []);
+
   const clearError = useCallback(() => setErrorCode(null), []);
 
   return {
     state,
     chat,
+    clearedBeforeSeq,
     errorCode,
     removed,
     connected,
@@ -225,6 +270,8 @@ export function useRoom(code: string | null): RoomState {
     sendSettings,
     sendHostAction,
     sendChat,
+    sendClaim,
+    sendFullClear,
     clearError,
   };
 }

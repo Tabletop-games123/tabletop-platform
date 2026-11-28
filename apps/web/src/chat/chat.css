@@ -477,3 +477,317 @@
     animation: none;
   }
 }
+
+/* ── Slash-команды и /claim ─────────────────────────────────────────────── */
+
+.tt-chat__form {
+  flex-wrap: wrap;
+}
+
+.tt-chat__claim-draft {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 1px;
+}
+
+.tt-chat__claim-draft-badge {
+  padding: 2px 6px;
+  border: 1px solid var(--claim-badge-border);
+  border-radius: 6px;
+  background: var(--claim-badge-bg);
+  color: var(--claim-badge-fg);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.tt-chat__claim-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 7px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 10px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-chat__claim-token:hover {
+  border-color: var(--claim-badge-border);
+}
+
+.tt-chat__claim-token-index {
+  display: grid;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--claim-index-badge-bg);
+  color: var(--claim-index-badge-fg);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.tt-chat__claim-token-remove {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.tt-chat__slash-list {
+  position: absolute;
+  right: 8px;
+  bottom: calc(100% + 4px);
+  left: 8px;
+  z-index: 11;
+  display: flex;
+  max-height: 180px;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-surface, #191c1f);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+.tt-chat__slash-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.tt-chat__slash-item.is-active,
+.tt-chat__slash-item:hover {
+  background: var(--bg-elevated);
+}
+
+.tt-chat__slash-name {
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tt-chat__slash-desc {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-chat__message--claim {
+  display: block;
+  max-width: 100%;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.tt-chat__message--claim:hover {
+  border-color: var(--claim-badge-border);
+}
+
+.tt-chat__claim-badge {
+  padding: 1px 5px;
+  border: 1px solid var(--claim-badge-border);
+  border-radius: 5px;
+  background: var(--claim-badge-bg);
+  color: var(--claim-badge-fg);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.tt-chat__claim-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.tt-chat__claim-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  overflow: hidden;
+  border: 1px solid var(--claim-chip-white-border);
+  border-radius: 6px;
+  background: var(--claim-chip-white-bg);
+  color: var(--claim-chip-white-fg);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  transition: box-shadow 120ms ease, transform 120ms ease;
+  white-space: nowrap;
+}
+
+.tt-chat__claim-index {
+  display: grid;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--claim-chip-white-index-bg);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.tt-chat__claim-chip--white {
+  border-color: var(--claim-chip-white-border);
+  background: var(--claim-chip-white-bg);
+  color: var(--claim-chip-white-fg);
+}
+
+.tt-chat__claim-chip--red {
+  border-color: rgba(229, 72, 77, 0.6);
+  background: var(--claim-chip-red-bg);
+  color: var(--claim-chip-red-fg);
+}
+
+.tt-chat__claim-chip--blue {
+  border-color: rgba(61, 139, 253, 0.6);
+  background: var(--claim-chip-blue-bg);
+  color: var(--claim-chip-blue-fg);
+}
+
+.tt-chat__claim-chip--neutral {
+  border-color: rgba(214, 199, 178, 0.45);
+  background: var(--claim-chip-neutral-bg);
+  color: var(--claim-chip-neutral-fg);
+}
+
+.tt-chat__claim-chip--assassin {
+  border-color: rgba(237, 240, 247, 0.55);
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0 3px, transparent 3px 7px),
+    var(--claim-chip-assassin-bg);
+  color: var(--claim-chip-assassin-fg);
+}
+
+.tt-chat__claim-chip--archived {
+  border-color: var(--border-subtle);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+}
+
+.tt-chat__claim-chip--red .tt-chat__claim-index,
+.tt-chat__claim-chip--blue .tt-chat__claim-index,
+.tt-chat__claim-chip--neutral .tt-chat__claim-index,
+.tt-chat__claim-chip--assassin .tt-chat__claim-index {
+  background: rgba(0, 0, 0, 0.28);
+  color: inherit;
+}
+
+.tt-chat__claim-chip.is-waving {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 2px var(--claim-wave-ring), 0 0 12px var(--claim-wave-glow);
+}
+
+.tt-chat__system {
+  align-self: center;
+  margin: 2px 0;
+  padding: 2px 8px;
+  color: var(--text-muted);
+  font-size: 9.5px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-chat__claim-chip.is-waving {
+    transform: none;
+  }
+}
+
+.tt-chat__claim-pick-mobile {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 1px solid var(--claim-badge-border);
+  border-radius: 6px;
+  background: var(--claim-badge-bg);
+  color: var(--claim-badge-fg);
+  cursor: pointer;
+  font-size: 9.5px;
+}
+
+.tt-chat.is-mobile.is-claim-minimized {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  border-radius: 12px 12px 0 0;
+  background: rgba(14, 16, 21, 0.96);
+}
+
+.tt-chat.is-claim-minimized > :not(.tt-chat__claim-mini) {
+  display: none;
+}
+
+.tt-chat__claim-mini {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+}
+
+.tt-chat__claim-mini-badge {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-chat__claim-mini-send,
+.tt-chat__claim-mini-cancel {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 10.5px;
+}
+
+.tt-chat__claim-mini-send {
+  border-color: var(--claim-badge-border);
+  background: var(--claim-badge-bg);
+  color: var(--claim-badge-fg);
+}
+
+.tt-chat__claim-mini-send:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.tt-chat__claim-mini-cancel {
+  color: var(--text-secondary);
+}

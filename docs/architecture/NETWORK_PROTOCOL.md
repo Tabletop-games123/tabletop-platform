@@ -40,13 +40,16 @@ Stream-сигналы:
 - `game:action` — `{ matchId, action }`.
 - `stream:signal` — `{ type: 'ping' | 'emote' | 'pointer', payload }`; состав уточняется после классификации пингов.
 - `chat:send` — `{ text }`.
+- `chat:claim` — `{ commandId, matchId, cardIds[1..10] }`.
+- `chat:fullclear` — `{ commandId }` (только хост).
 
 ### Сервер → клиент
 
 - `room:state` — `{ serverNow, roomMeta, members, policy, gameView }`.
 - `game:events` — `{ serverNow, events[] }`.
 - `stream:broadcast` — `{ fromPlayerId, type, payload }`.
-- `chat:message` — `{ id, sender, roleBadge, text, ts }`.
+- `chat:message` — типизированный `text | claim | system` с `seq`, `senderId`, `senderName`, `teamAtSend`, `ts`.
+- `chat:cleared` — `{ clearedBeforeSeq, systemMessage }`.
 - `system:error` — `{ code, details? }`.
 
 Имена являются базовой совместимой частью Master Spec. Payload каждого события описывается Zod до реализации обработчика.
@@ -94,6 +97,13 @@ interface RoomStateMessage<TView> {
 - `details` ошибки не содержит секреты и внутренние stack trace.
 
 Повтор с тем же `commandId`, но другим payload отклоняется и фиксируется как подозрительный некорректный клиент.
+
+## Чат и slash-команды (реализовано)
+
+- Все сообщения имеют монотонный `seq`. `/clear` хранится только на устройстве (`clearedSeq`), `/fullclear` доступен хосту и заменяет историю системным сообщением, `/claim` публикует `cardIds` и снапшот слов.
+- `/claim` проверяется в `RoomActor`: роль `operative`, активная фаза, актуальный `matchId`, уникальные `cardIds`, существование карт и `!revealed`. Цвета и роли карт в сообщение не попадают — клиент берёт их из своей проекции.
+- `commandId` клейма и очистки идемпотентен; повтор с другим payload отклоняется.
+- Клиент не запускает волну наведением: только клик по сообщению; волна отменяется при смене хода/партии.
 
 ## Привязка команд, пинги и лимиты (реализовано)
 

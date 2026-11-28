@@ -2196,3 +2196,66 @@
     animation: none;
   }
 }
+
+/* ── Режим /claim и волна по клику ─────────────────────────────────────── */
+
+.cn-card__claim-index {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 5;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: #b4a0ff;
+  box-shadow: 0 0 0 2px rgba(17, 19, 24, 0.55);
+  color: #111318;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cn-card.is-claim-selected {
+  outline: 2px solid rgba(180, 160, 255, 0.8);
+  outline-offset: -2px;
+}
+
+.cn-card.is-claim-wave {
+  z-index: 4;
+  box-shadow:
+    0 0 0 3px rgba(180, 160, 255, 0.9),
+    0 0 26px rgba(180, 160, 255, 0.45),
+    0 3px 0 rgba(0, 0, 0, 0.16);
+}
+
+.cn-card.is-claim-dimmed {
+  opacity: 0.5;
+}
+
+.cn-claim-hint {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--cn-text-secondary);
+  font-size: 10px;
+}
+
+.cn-claim-hint > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cn-claim-hint .cn-secondary-button {
+  flex: 0 0 auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cn-card.is-claim-wave {
+    box-shadow: 0 0 0 3px rgba(180, 160, 255, 0.9);
+  }
+}

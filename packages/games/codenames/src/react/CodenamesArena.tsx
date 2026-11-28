@@ -89,6 +89,21 @@ export interface CodenamesLabels {
   errors: Record<string, string>;
 }
 
+/** Структурный мост режима /claim (без импорта веб-модуля). */
+export interface ClaimPickState {
+  activeCommand: string | null;
+  selectedIds: string[];
+  toggleId: (id: string) => void;
+  removeIds: (ids: readonly string[]) => void;
+  clearDraft: () => void;
+}
+
+export interface ClaimWaveState {
+  messageId: string;
+  cardIds: string[];
+  activeStep: number;
+}
+
 export interface CodenamesArenaProps {
   view: CodenamesView;
   viewer: CodenamesViewer;
@@ -104,6 +119,8 @@ export interface CodenamesArenaProps {
   serverTimeOffset?: number | undefined;
   rolesLocked?: boolean | undefined;
   onJoinSlot?: ((team: Team, role: 'captain' | 'operative') => void) | undefined;
+  claimPick?: ClaimPickState | null | undefined;
+  claimWave?: ClaimWaveState | null | undefined;
   labels?: Partial<CodenamesLabels> | undefined;
   className?: string | undefined;
 }
@@ -528,6 +545,8 @@ export function CodenamesArena({
   serverTimeOffset = 0,
   rolesLocked = false,
   onJoinSlot,
+  claimPick = null,
+  claimWave = null,
   labels: labelOverrides,
   className,
 }: CodenamesArenaProps) {
@@ -580,6 +599,7 @@ export function CodenamesArena({
   const localNow = useLocalNow(view.phase !== 'finished', serverTimeOffset);
   const currentTime = now ?? localNow;
   const isCaptain = viewer.role === 'captain';
+  const claimActive = claimPick?.activeCommand === 'claim';
   const isCaptainHighlightActive = captainWaveActive || counterHighlightActive;
   const isActivePlayer = viewer.team === view.activeTeam && viewer.role !== 'spectator';
   const canGiveClue = viewer.role === 'captain' && isActivePlayer && view.phase === 'clue';
@@ -959,6 +979,14 @@ export function CodenamesArena({
   };
 
   const handleCardClick = (cardId: string) => {
+    if (claimActive && claimPick) {
+      const card = view.cards.find((candidate) => candidate.id === cardId);
+      if (card && !card.revealed) {
+        claimPick.toggleId(cardId);
+      }
+      return;
+    }
+
     if (isSelectingBonus) {
       const card = view.cards.find((candidate) => candidate.id === cardId);
       if (!card || card.revealed || card.role !== viewer.team) {
@@ -1174,12 +1202,20 @@ export function CodenamesArena({
                 const isBonusIneligible = isSelectingBonus && !card.revealed && card.role !== viewer.team;
                 const hasPings = pings.length > 0 && !card.revealed && viewer.team !== null;
                 const cardLabel = visibleKind ? `${card.text.raw}, ${KIND_LABELS[visibleKind]}` : card.text.raw;
+                const claimIndex = claimPick?.selectedIds.indexOf(card.id) ?? -1;
+                const isClaimSelected = claimIndex >= 0;
+                const claimWaveIndex = claimWave?.cardIds.indexOf(card.id) ?? -1;
+                const isClaimWaveActive = Boolean(claimWave) && claimWave!.activeStep >= 0;
+                const isClaimWaveCard = claimWaveIndex >= 0 && claimWave!.activeStep >= claimWaveIndex;
+                const isClaimDimmed = isClaimWaveActive && claimWaveIndex < 0;
                 const isInteractive = !blockedByDispute && (
-                  isSelectingBonus
-                    ? isBonusEligible
-                    : !card.revealed && view.phase !== 'finished' && (
-                      canSelect || canActiveCluePing || (canOpponentPing && opponentCooldownSec === 0)
-                    )
+                  claimActive
+                    ? !card.revealed
+                    : isSelectingBonus
+                      ? isBonusEligible
+                      : !card.revealed && view.phase !== 'finished' && (
+                        canSelect || canActiveCluePing || (canOpponentPing && opponentCooldownSec === 0)
+                      )
                 );
                 const cardTitle = canOpponentPing && !card.revealed && opponentCooldownSec > 0
                   ? `Пинг соперника через ${opponentCooldownSec}с`
@@ -1206,6 +1242,9 @@ export function CodenamesArena({
                   isOwnHighlightedCard ? 'is-captain-highlight' : '',
                   isCaptainDimmed ? 'is-captain-dimmed' : '',
                   card.revealed && card.id === hoveredCardId ? 'is-history-hovered' : '',
+                  isClaimSelected ? 'is-claim-selected' : '',
+                  isClaimWaveCard ? 'is-claim-wave' : '',
+                  isClaimDimmed ? 'is-claim-dimmed' : '',
                   !isInteractive ? 'is-disabled' : '',
                 ].filter(Boolean).join(' ');
 
@@ -1264,6 +1303,9 @@ export function CodenamesArena({
                       </svg>
                     )}
                     <span className="cn-card__word">{card.text.formatted}</span>
+                    {isClaimSelected && (
+                      <span className="cn-card__claim-index" aria-hidden="true">{claimIndex + 1}</span>
+                    )}
                     {card.isBonus && card.revealed && (
                       <span className="cn-card__bonus-tag" title="Бонусное слово за нарушение">★</span>
                     )}
@@ -1293,6 +1335,12 @@ export function CodenamesArena({
         </div>
 
         <div className="cn-control-zone">
+          {claimActive && claimPick && (
+            <div className="cn-claim-hint">
+              <span>Режим /claim: кликайте по закрытым карточкам по порядку • Esc — отмена</span>
+              <button type="button" className="cn-secondary-button" onClick={claimPick.clearDraft}>Отмена</button>
+            </div>
+          )}
           {errorMessage && <div className="cn-error" role="alert">{errorMessage}</div>}
 
           {view.phase === 'finished' ? (

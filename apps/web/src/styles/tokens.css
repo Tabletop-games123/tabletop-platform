@@ -11,4 +11,25 @@
   --accent-brand: #b4a0ff;
   --team-red-text: #e3aaa3;
   --team-blue-text: #a6c6dc;
+
+  /* Slash-команды чата и клейм /claim */
+  --claim-badge-bg: rgba(180, 160, 255, 0.16);
+  --claim-badge-border: rgba(180, 160, 255, 0.42);
+  --claim-badge-fg: #d5c8ff;
+  --claim-chip-white-bg: #edeff3;
+  --claim-chip-white-border: rgba(255, 255, 255, 0.85);
+  --claim-chip-white-fg: #181b22;
+  --claim-chip-white-index-bg: rgba(24, 27, 34, 0.12);
+  --claim-chip-red-bg: rgba(229, 72, 77, 0.42);
+  --claim-chip-red-fg: #ffe0dd;
+  --claim-chip-blue-bg: rgba(61, 139, 253, 0.42);
+  --claim-chip-blue-fg: #dbe9ff;
+  --claim-chip-neutral-bg: rgba(214, 199, 178, 0.3);
+  --claim-chip-neutral-fg: #f0e8db;
+  --claim-chip-assassin-bg: #15161b;
+  --claim-chip-assassin-fg: #f4f5f8;
+  --claim-wave-ring: rgba(180, 160, 255, 0.85);
+  --claim-wave-glow: rgba(180, 160, 255, 0.35);
+  --claim-index-badge-bg: #b4a0ff;
+  --claim-index-badge-fg: #111318;
 }

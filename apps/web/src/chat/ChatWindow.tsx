@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   FormEvent,
   KeyboardEvent as ReactKeyboardEvent,
@@ -6,12 +6,23 @@ import type {
 } from 'react';
 
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../lib/userText';
-import type { ChatMember, ChatMessage } from './types';
+import { readClearedSeq, writeClearedSeq } from './clear';
+import { colorOf, filterVisibleMessages, groupChatMessages } from './group';
+import type {
+  ChatClaimItem,
+  ChatClaimMessage,
+  ChatClaimWave,
+  ChatMember,
+  ChatMessage,
+  ChatPickBridge,
+  ChatSlashCommand,
+  ClaimChipTone,
+  SlashTokenSuggestion,
+} from './types';
 import './chat.css';
 
 const CHAT_EMOJIS = ['👍', '👎', '🔥', '😂', '🤔', '👀', '❤️', '🎉', '💀', '🤯', '👏', '🙏'] as const;
 
-/** Тексты интерфейса. Игры могут переопределить любые подписи. */
 export interface ChatWindowLabels {
   title: string;
   empty: string;
@@ -26,6 +37,9 @@ export interface ChatWindowLabels {
   muteMember: (name: string) => string;
   unmuteMember: (name: string) => string;
   resize: (corner: string) => string;
+  claim: string;
+  claimPlaceholder: string;
+  clearedByHost: string;
 }
 
 const DEFAULT_LABELS: ChatWindowLabels = {
@@ -42,6 +56,9 @@ const DEFAULT_LABELS: ChatWindowLabels = {
   muteMember: (name) => `Заглушить ${name} до конца сессии`,
   unmuteMember: (name) => `Вернуть сообщения от ${name}`,
   resize: (corner) => `Изменить размер чата за ${corner} угол`,
+  claim: 'CLAIM',
+  claimPlaceholder: 'Поиск слова…',
+  clearedByHost: 'Хост очистил чат',
 };
 
 export interface ChatWindowProps {
@@ -50,22 +67,30 @@ export interface ChatWindowProps {
   currentPlayerId: string;
   onSend: (text: string) => void;
   onClose: () => void;
-  /** Заглушённые участники: их сообщения не показываются, а в шапке есть список для возврата. */
   mutedIds?: readonly string[];
   onMute?: (memberId: string) => void;
   onUnmute?: (memberId: string) => void;
-  /** Звук сообщений: если обработчик не передан, кнопка звука скрыта. */
   soundMuted?: boolean;
   onToggleSound?: () => void;
-  /** Список эмодзи быстрого выбора. */
   emojis?: readonly string[];
-  /** Минимальная ширина окна на десктопе. */
   minWidth?: number;
-  /** DOM-id окна, на который ссылается кнопка чата в шапке игры. */
   id?: string;
-  /** Ключ localStorage для запоминания позиции и размера. */
   storageKey?: string;
   labels?: Partial<ChatWindowLabels>;
+  /** Slash-команды, доступные в этой игре/комнате. */
+  slashCommands?: readonly ChatSlashCommand[];
+  /** Состояние режима сборки токенов для доски. */
+  onPickStateChange?: (bridge: ChatPickBridge | null) => void;
+  /** Цвет чипса клейма. Без резолвера все чипсы белые/нейтральные. */
+  getClaimChipTone?: (message: ChatClaimMessage, item: ChatClaimItem, index: number) => ClaimChipTone;
+  /** Клик по сообщению клейма: запуск волны на доске. */
+  onClaimMessageClick?: (message: ChatClaimMessage) => void;
+  claimWave?: ChatClaimWave | null;
+  /** Ключ localStorage для локального /clear (независим от layout). */
+  clearStorageKey?: string;
+  /** Пришло chat:cleared — синхронизировать локальную отсечку. */
+  clearedBeforeSeq?: number;
+  onLocalClear?: (seq: number, messages: readonly ChatMessage[]) => void;
 }
 
 interface ChatLayout {
@@ -224,47 +249,6 @@ function SendPlaneIcon() {
   );
 }
 
-type ChatColorKey = 'self' | 'red' | 'blue' | 'spectator';
-
-interface ChatGroup {
-  key: string;
-  authorId: string;
-  colorKey: ChatColorKey;
-  firstTs: number;
-  messages: ChatMessage[];
-}
-
-/**
- * Склеиваем подряд идущие сообщения одного автора в одно облачко.
- * Ключ группировки включает цвет на момент отправки — при смене команды
- * начинается новое облачко, даже если автор тот же.
- */
-export function groupChatMessages(messages: readonly ChatMessage[], currentPlayerId: string): ChatGroup[] {
-  const groups: ChatGroup[] = [];
-  for (const message of messages) {
-    const colorKey: ChatColorKey = message.authorId === currentPlayerId
-      ? 'self'
-      : message.team === 'red'
-        ? 'red'
-        : message.team === 'blue'
-          ? 'blue'
-          : 'spectator';
-    const last = groups[groups.length - 1];
-    if (last && last.authorId === message.authorId && last.colorKey === colorKey) {
-      last.messages.push(message);
-    } else {
-      groups.push({
-        key: `${message.authorId}:${colorKey}:${message.id}`,
-        authorId: message.authorId,
-        colorKey,
-        firstTs: message.ts,
-        messages: [message],
-      });
-    }
-  }
-  return groups;
-}
-
 export function ChatWindow({
   messages,
   members,
@@ -281,10 +265,25 @@ export function ChatWindow({
   id = 'room-chat',
   storageKey = 'tabletop-chat-layout-v1',
   labels: labelOverrides,
+  slashCommands = [],
+  onPickStateChange,
+  getClaimChipTone,
+  onClaimMessageClick,
+  claimWave,
+  clearStorageKey,
+  clearedBeforeSeq,
+  onLocalClear,
 }: ChatWindowProps) {
   const labels = { ...DEFAULT_LABELS, ...labelOverrides };
+  const clearKey = clearStorageKey ?? `${storageKey}:room`;
   const [draft, setDraft] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [clearedSeq, setClearedSeq] = useState(() => readClearedSeq(clearKey));
+  const [menuIndex, setMenuIndex] = useState(0);
+  const [activeCommand, setActiveCommand] = useState<ChatSlashCommand | null>(null);
+  const [tokens, setTokens] = useState<SlashTokenSuggestion[]>([]);
+  const [tokenIndex, setTokenIndex] = useState(0);
+  const [claimMinimized, setClaimMinimized] = useState(false);
   const [layout, setLayout] = useState<ChatLayout>(() => loadLayout(storageKey, minWidth));
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   const layoutRef = useRef(layout);
@@ -295,6 +294,193 @@ export function ChatWindow({
   layoutRef.current = layout;
 
   const memberName = (memberId: string) => members.find((member) => member.id === memberId)?.name ?? memberId;
+
+  const clearCommand = useMemo<ChatSlashCommand>(() => ({
+    name: 'clear',
+    description: 'Скрыть историю только у себя',
+    priority: 50,
+    argMode: 'none',
+    isAvailable: () => true,
+    onExecute: () => {
+      const maxSeq = messages.reduce((max, message) => Math.max(max, message.seq), 0);
+      setClearedSeq(maxSeq);
+      writeClearedSeq(clearKey, maxSeq);
+      onLocalClear?.(maxSeq, messages);
+    },
+  }), [clearKey, messages, onLocalClear]);
+
+  const commands = useMemo(() => {
+    const list = [...slashCommands];
+    if (!list.some((command) => command.name === 'clear')) {
+      list.push(clearCommand);
+    }
+    return list
+      .filter((command) => {
+        try {
+          return command.isAvailable();
+        } catch {
+          return false;
+        }
+      })
+      .sort((a, b) => b.priority - a.priority);
+  }, [clearCommand, slashCommands]);
+
+  const menuOpen = !activeCommand && draft.startsWith('/');
+  const menuQuery = menuOpen ? draft.slice(1).trim().toLowerCase() : '';
+  const menuItems = menuOpen
+    ? commands.filter((command) => (
+        !menuQuery
+        || command.name.toLowerCase().includes(menuQuery)
+        || command.description.toLowerCase().includes(menuQuery)
+      ))
+    : [];
+
+  const tokenSuggestions = useMemo(() => {
+    if (!activeCommand || activeCommand.argMode !== 'ordered-tokens' || !activeCommand.getSuggestions) {
+      return [];
+    }
+    try {
+      return activeCommand.getSuggestions(draft, tokens.map((token) => token.id));
+    } catch {
+      return [];
+    }
+  }, [activeCommand, draft, tokens]);
+
+  const visibleMessages = useMemo(
+    () => filterVisibleMessages(messages, clearedSeq, mutedIds),
+    [clearedSeq, messages, mutedIds],
+  );
+
+  const items = useMemo(
+    () => groupChatMessages(visibleMessages, currentPlayerId),
+    [currentPlayerId, visibleMessages],
+  );
+
+  useEffect(() => {
+    setClearedSeq(readClearedSeq(clearKey));
+  }, [clearKey]);
+
+  useEffect(() => {
+    if (clearedBeforeSeq !== undefined && clearedBeforeSeq > clearedSeq) {
+      setClearedSeq(clearedBeforeSeq);
+      writeClearedSeq(clearKey, clearedBeforeSeq);
+    }
+  }, [clearKey, clearedBeforeSeq, clearedSeq]);
+
+  useEffect(() => {
+    setMenuIndex(0);
+  }, [menuQuery]);
+
+  useEffect(() => {
+    setTokenIndex(0);
+  }, [draft, activeCommand]);
+
+  useEffect(() => {
+    if (!activeCommand) {
+      return;
+    }
+    const fresh = commands.find((command) => command.name === activeCommand.name);
+    if (!fresh) {
+      setActiveCommand(null);
+      setTokens([]);
+      return;
+    }
+    if (fresh !== activeCommand) {
+      setActiveCommand(fresh);
+    }
+  }, [activeCommand, commands]);
+
+  const cancelCommand = useCallback(() => {
+    setActiveCommand(null);
+    setTokens([]);
+    setDraft('');
+    setEmojiOpen(false);
+    setClaimMinimized(false);
+  }, []);
+
+  const startCommand = useCallback((command: ChatSlashCommand) => {
+    setDraft('');
+    setEmojiOpen(false);
+    if (command.argMode === 'none') {
+      setActiveCommand(null);
+      setTokens([]);
+      void command.onExecute({ tokenIds: [] });
+      return;
+    }
+    setActiveCommand(command);
+    setTokens([]);
+    setClaimMinimized(false);
+    inputRef.current?.focus();
+  }, []);
+
+  const executeTokenCommand = useCallback(() => {
+    if (!activeCommand || activeCommand.argMode !== 'ordered-tokens' || tokens.length === 0) {
+      return;
+    }
+    void activeCommand.onExecute({ tokenIds: tokens.map((token) => token.id) });
+    cancelCommand();
+  }, [activeCommand, cancelCommand, tokens]);
+
+  const addToken = useCallback((suggestion: SlashTokenSuggestion) => {
+    if (!activeCommand) {
+      return;
+    }
+    setTokens((current) => {
+      if (current.some((token) => token.id === suggestion.id)) {
+        return current;
+      }
+      if (activeCommand.maxTokens && current.length >= activeCommand.maxTokens) {
+        return current;
+      }
+      return [...current, suggestion];
+    });
+    setDraft('');
+  }, [activeCommand]);
+
+  const removeToken = useCallback((tokenId: string) => {
+    setTokens((current) => current.filter((token) => token.id !== tokenId));
+  }, []);
+
+  useEffect(() => {
+    if (!onPickStateChange) {
+      return undefined;
+    }
+    if (!activeCommand || activeCommand.argMode !== 'ordered-tokens') {
+      onPickStateChange(null);
+      return undefined;
+    }
+    const command = activeCommand;
+    const bridge: ChatPickBridge = {
+      activeCommand: command.name,
+      selectedIds: tokens.map((token) => token.id),
+      toggleId: (tokenId: string) => {
+        setTokens((current) => {
+          if (current.some((token) => token.id === tokenId)) {
+            return current.filter((token) => token.id !== tokenId);
+          }
+          const pool = command.getSuggestions?.('', current.map((token) => token.id)) ?? [];
+          const suggestion = pool.find((candidate) => candidate.id === tokenId);
+          if (!suggestion) {
+            return current;
+          }
+          if (command.maxTokens && current.length >= command.maxTokens) {
+            return current;
+          }
+          return [...current, suggestion];
+        });
+      },
+      removeIds: (ids: readonly string[]) => {
+        setTokens((current) => current.filter((token) => !ids.includes(token.id)));
+      },
+      clearDraft: () => {
+        setActiveCommand(null);
+        setTokens([]);
+        setDraft('');
+      },
+    };
+    onPickStateChange(bridge);
+    return () => onPickStateChange(null);
+  }, [activeCommand, onPickStateChange, tokens]);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -325,17 +511,40 @@ export function ChatWindow({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
+      if (event.key !== 'Escape') {
+        return;
       }
+      if (activeCommand || menuOpen) {
+        event.preventDefault();
+        cancelCommand();
+        return;
+      }
+      onClose();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [activeCommand, cancelCommand, menuOpen, onClose]);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (menuOpen) {
+      const selected = menuItems[menuIndex];
+      if (selected) {
+        startCommand(selected);
+      }
+      return;
+    }
+    if (activeCommand) {
+      if (draft.trim() && tokenSuggestions.length > 0) {
+        addToken(tokenSuggestions[Math.min(tokenIndex, tokenSuggestions.length - 1)]!);
+        return;
+      }
+      if (!draft.trim()) {
+        executeTokenCommand();
+      }
+      return;
+    }
     const text = sanitizeUserText(draft, CHAT_MESSAGE_MAX_LENGTH);
     if (text) {
       onSend(text);
@@ -344,12 +553,76 @@ export function ChatWindow({
     }
   };
 
+  const handleInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (menuOpen) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (menuItems.length === 0) {
+          return;
+        }
+        event.preventDefault();
+        setMenuIndex((current) => (
+          event.key === 'ArrowDown'
+            ? (current + 1) % menuItems.length
+            : (current - 1 + menuItems.length) % menuItems.length
+        ));
+        return;
+      }
+      if (event.key === 'Tab' || event.key === 'Enter') {
+        const selected = menuItems[menuIndex];
+        if (selected) {
+          event.preventDefault();
+          startCommand(selected);
+        }
+        return;
+      }
+    }
+
+    if (!activeCommand) {
+      return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (tokenSuggestions.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      setTokenIndex((current) => (
+        event.key === 'ArrowDown'
+          ? (current + 1) % tokenSuggestions.length
+          : (current - 1 + tokenSuggestions.length) % tokenSuggestions.length
+      ));
+      return;
+    }
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const suggestion = tokenSuggestions[Math.min(tokenIndex, tokenSuggestions.length - 1)];
+      if (suggestion) {
+        addToken(suggestion);
+      }
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (draft.trim() && tokenSuggestions.length > 0) {
+        addToken(tokenSuggestions[Math.min(tokenIndex, tokenSuggestions.length - 1)]!);
+        return;
+      }
+      if (!draft.trim()) {
+        executeTokenCommand();
+      }
+      return;
+    }
+    if (event.key === 'Backspace' && !draft && tokens.length > 0) {
+      event.preventDefault();
+      setTokens((current) => current.slice(0, -1));
+    }
+  };
+
   const handlePickEmoji = (emoji: string) => {
     setDraft((current) => {
       const next = `${current}${emoji}`;
       return Array.from(next).slice(0, CHAT_MESSAGE_MAX_LENGTH).join('');
     });
-    // Панель остаётся открытой: можно выбрать несколько эмодзи подряд.
     inputRef.current?.focus();
   };
 
@@ -452,10 +725,12 @@ export function ChatWindow({
 
   return (
     <>
-      {mobile && <div className="tt-chat-mobile-backdrop" onClick={onClose} />}
+      {mobile && !(claimMinimized && activeCommand) && (
+        <div className="tt-chat-mobile-backdrop" onClick={onClose} />
+      )}
       <section
         id={id}
-        className={`tt-chat${mobile ? ' is-mobile' : ''}`}
+        className={`tt-chat${mobile ? ' is-mobile' : ''}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}`}
         style={mobile ? undefined : {
           left: layout.x,
           top: layout.y,
@@ -466,6 +741,31 @@ export function ChatWindow({
         aria-modal={mobile || undefined}
         aria-label={labels.title}
       >
+        {claimMinimized && activeCommand && (
+          <div className="tt-chat__claim-mini">
+            <span className="tt-chat__claim-mini-badge">
+              CLAIM ({tokens.length}):
+              {' '}
+              {tokens.map((token, index) => `${index + 1}. ${token.label}`).join(' · ')}
+            </span>
+            <button
+              type="button"
+              className="tt-chat__claim-mini-send"
+              disabled={tokens.length === 0}
+              onClick={executeTokenCommand}
+            >
+              Отправить
+            </button>
+            <button
+              type="button"
+              className="tt-chat__claim-mini-cancel"
+              aria-label="Отменить клейм"
+              onClick={cancelCommand}
+            >
+              ×
+            </button>
+          </div>
+        )}
         <header
           className="tt-chat__header"
           onPointerDown={handleDragStart}
@@ -514,41 +814,160 @@ export function ChatWindow({
           </div>
         )}
         <div className="tt-chat__messages" ref={scrollRef}>
-          {messages.length === 0 ? (
+          {visibleMessages.length === 0 ? (
             <span className="tt-chat__empty">{labels.empty}</span>
-          ) : groupChatMessages(messages, currentPlayerId).map((group) => (
-            <article
-              className={`tt-chat__message tt-chat__message--${group.colorKey}`}
-              key={group.key}
-            >
-              <div className="tt-chat__meta">
-                <span className="tt-chat__author">
-                  <strong
-                    className={`is-${group.colorKey}`}
-                    title={group.colorKey === 'self' ? undefined : memberName(group.authorId)}
-                  >
-                    {group.colorKey === 'self' ? labels.self : memberName(group.authorId)}
-                  </strong>
-                  {showMuteControls && group.colorKey !== 'self' && (
-                    <button
-                      className="tt-chat__mute"
-                      type="button"
-                      aria-label={labels.muteMember(memberName(group.authorId))}
-                      onClick={() => onMute?.(group.authorId)}
+          ) : items.map((item) => {
+            if (item.type === 'system') {
+              return (
+                <div className="tt-chat__system" key={item.message.id}>
+                  {labels.clearedByHost}
+                </div>
+              );
+            }
+            if (item.type === 'claim') {
+              const message = item.message;
+              return (
+                <article
+                  className="tt-chat__message tt-chat__message--claim"
+                  key={message.id}
+                  role={onClaimMessageClick ? 'button' : undefined}
+                  tabIndex={onClaimMessageClick ? 0 : undefined}
+                  onClick={() => onClaimMessageClick?.(message)}
+                  onKeyDown={(event) => {
+                    if (onClaimMessageClick && (event.key === 'Enter' || event.key === ' ')) {
+                      event.preventDefault();
+                      onClaimMessageClick(message);
+                    }
+                  }}
+                >
+                  <div className="tt-chat__meta">
+                    <span className="tt-chat__claim-badge">{labels.claim}</span>
+                    <span className="tt-chat__author">
+                      <strong className={`is-${colorOf(message, currentPlayerId)}`}>
+                        {message.senderId === currentPlayerId ? labels.self : message.senderName}
+                      </strong>
+                    </span>
+                    <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
+                  </div>
+                  <div className="tt-chat__claim-items">
+                    {message.items.map((claimItem, index) => {
+                      const tone = getClaimChipTone?.(message, claimItem, index) ?? 'white';
+                      const active = claimWave?.messageId === message.id && claimWave.activeStep >= index;
+                      return (
+                        <span
+                          className={[
+                            'tt-chat__claim-chip',
+                            `tt-chat__claim-chip--${tone}`,
+                            active ? 'is-waving' : '',
+                          ].filter(Boolean).join(' ')}
+                          key={`${claimItem.cardId}-${index}`}
+                        >
+                          <span className="tt-chat__claim-index">{index + 1}</span>
+                          <span className="tt-chat__claim-word">{claimItem.word}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                </article>
+              );
+            }
+            const group = item.group;
+            return (
+              <article
+                className={`tt-chat__message tt-chat__message--${group.colorKey}`}
+                key={group.key}
+              >
+                <div className="tt-chat__meta">
+                  <span className="tt-chat__author">
+                    <strong
+                      className={`is-${group.colorKey}`}
+                      title={group.colorKey === 'self' ? undefined : group.senderName}
                     >
-                      <MuteIcon />
-                    </button>
-                  )}
-                </span>
-                <time>{new Date(group.firstTs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
-              </div>
-              {group.messages.map((message) => (
-                <p key={message.id}>{message.text}</p>
-              ))}
-            </article>
-          ))}
+                      {group.colorKey === 'self' ? labels.self : group.senderName}
+                    </strong>
+                    {showMuteControls && group.colorKey !== 'self' && group.senderId && (
+                      <button
+                        className="tt-chat__mute"
+                        type="button"
+                        aria-label={labels.muteMember(group.senderName)}
+                        onClick={() => onMute?.(group.senderId)}
+                      >
+                        <MuteIcon />
+                      </button>
+                    )}
+                  </span>
+                  <time>{new Date(group.firstTs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
+                </div>
+                {group.messages.map((message) => (
+                  <p key={message.id}>{message.text}</p>
+                ))}
+              </article>
+            );
+          })}
         </div>
         <form className="tt-chat__form" onSubmit={handleSubmit}>
+          {activeCommand && activeCommand.argMode === 'ordered-tokens' && (
+            <div className="tt-chat__claim-draft" aria-label="Черновик клейма">
+              <span className="tt-chat__claim-draft-badge">/{activeCommand.name}</span>
+              {mobile && (
+                <button
+                  type="button"
+                  className="tt-chat__claim-pick-mobile"
+                  onClick={() => setClaimMinimized(true)}
+                >
+                  Поле
+                </button>
+              )}
+              {tokens.map((token, index) => (
+                <button
+                  type="button"
+                  className="tt-chat__claim-token"
+                  key={token.id}
+                  title="Убрать из клейма"
+                  onClick={() => removeToken(token.id)}
+                >
+                  <span className="tt-chat__claim-token-index">{index + 1}</span>
+                  {token.label}
+                  <span className="tt-chat__claim-token-remove" aria-hidden="true">×</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {activeCommand && activeCommand.argMode === 'ordered-tokens' && tokenSuggestions.length > 0 && (
+            <div className="tt-chat__slash-list" role="listbox" aria-label="Подсказки слов">
+              {tokenSuggestions.slice(0, 8).map((suggestion, index) => (
+                <button
+                  type="button"
+                  key={suggestion.id}
+                  className={`tt-chat__slash-item${index === tokenIndex ? ' is-active' : ''}`}
+                  role="option"
+                  aria-selected={index === tokenIndex}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => addToken(suggestion)}
+                >
+                  <span className="tt-chat__slash-name">{suggestion.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {menuOpen && menuItems.length > 0 && (
+            <div className="tt-chat__slash-list" role="listbox" aria-label="Команды чата">
+              {menuItems.map((command, index) => (
+                <button
+                  type="button"
+                  key={command.name}
+                  className={`tt-chat__slash-item${index === menuIndex ? ' is-active' : ''}`}
+                  role="option"
+                  aria-selected={index === menuIndex}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => startCommand(command)}
+                >
+                  <span className="tt-chat__slash-name">/{command.name}</span>
+                  <span className="tt-chat__slash-desc">{command.description}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {emojiOpen && (
             <div className="tt-chat__emoji-popover" role="listbox" aria-label={labels.emoji}>
               {emojis.map((emoji) => (
@@ -568,7 +987,14 @@ export function ChatWindow({
             className={`tt-chat__emoji-btn${emojiOpen ? ' is-active' : ''}`}
             aria-label={labels.emoji}
             aria-expanded={emojiOpen}
-            onClick={() => setEmojiOpen((current) => !current)}
+            onClick={() => {
+              setEmojiOpen((current) => !current);
+              if (activeCommand) {
+                setActiveCommand(null);
+                setTokens([]);
+                setDraft('');
+              }
+            }}
           >
             <EmojiFaceIcon />
           </button>
@@ -576,18 +1002,19 @@ export function ChatWindow({
             ref={inputRef}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder={labels.placeholder}
-            maxLength={CHAT_MESSAGE_MAX_LENGTH}
+            onKeyDown={handleInputKeyDown}
+            placeholder={activeCommand ? labels.claimPlaceholder : labels.placeholder}
+            maxLength={activeCommand ? 40 : CHAT_MESSAGE_MAX_LENGTH}
             autoComplete="off"
-            aria-label={labels.placeholder}
-            enterKeyHint="send"
+            aria-label={activeCommand ? labels.claimPlaceholder : labels.placeholder}
+            enterKeyHint={activeCommand ? 'search' : 'send'}
             autoFocus
           />
           <button
             type="submit"
             className="tt-chat__send-btn"
-            disabled={!draft.trim()}
-            aria-label={labels.send}
+            disabled={!activeCommand && !draft.trim()}
+            aria-label={activeCommand ? 'Добавить слово' : labels.send}
           >
             <SendPlaneIcon />
           </button>

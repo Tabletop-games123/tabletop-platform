@@ -2259,3 +2259,200 @@
     box-shadow: 0 0 0 3px rgba(180, 160, 255, 0.9);
   }
 }
+
+/* ── Клейм в чате: чипсы и точки ───────────────────────────────────────── */
+
+.cn-claim {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.cn-claim__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.cn-claim__toggle {
+  display: grid;
+  width: 20px;
+  height: 18px;
+  flex: 0 0 auto;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--cn-text-muted);
+  cursor: pointer;
+}
+
+.cn-claim__toggle:hover {
+  color: var(--cn-text-primary);
+}
+
+.cn-claim__toggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.cn-claim__toggle.is-open {
+  transform: rotate(180deg);
+}
+
+.cn-claim__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cn-claim__chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 6px;
+  background: #edeff3;
+  color: #181b22;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+  white-space: nowrap;
+}
+
+.cn-claim__index {
+  display: grid;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(24, 27, 34, 0.12);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.cn-claim__chip--red {
+  border-color: rgba(229, 72, 77, 0.6);
+  background: rgba(229, 72, 77, 0.42);
+  color: #ffe0dd;
+}
+
+.cn-claim__chip--blue {
+  border-color: rgba(61, 139, 253, 0.6);
+  background: rgba(61, 139, 253, 0.42);
+  color: #dbe9ff;
+}
+
+.cn-claim__chip--neutral {
+  border-color: rgba(214, 199, 178, 0.45);
+  background: rgba(214, 199, 178, 0.3);
+  color: #f0e8db;
+}
+
+.cn-claim__chip--assassin {
+  border-color: rgba(237, 240, 247, 0.55);
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0 3px, transparent 3px 7px),
+    #15161b;
+  color: #f4f5f8;
+}
+
+.cn-claim__chip--archived {
+  border-color: var(--cn-border-subtle);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cn-text-muted);
+}
+
+.cn-claim__chip--red .cn-claim__index,
+.cn-claim__chip--blue .cn-claim__index,
+.cn-claim__chip--neutral .cn-claim__index,
+.cn-claim__chip--assassin .cn-claim__index {
+  background: rgba(0, 0, 0, 0.28);
+  color: inherit;
+}
+
+.cn-claim__dots {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 0;
+}
+
+.cn-claim__dot-row {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: clamp(2px, calc((100% - 90px) / 9), 5px);
+  min-height: 14px;
+}
+
+.cn-claim__dot-hit {
+  display: grid;
+  width: 9px;
+  height: 14px;
+  flex: 0 0 9px;
+  place-items: center;
+}
+
+.cn-claim__dot {
+  width: 7px;
+  height: 7px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: #edeff3;
+  transition: box-shadow 120ms ease, transform 120ms ease;
+}
+
+.cn-claim__dot--red {
+  background: #e5484d;
+}
+
+.cn-claim__dot--blue {
+  background: #3d8bfd;
+}
+
+.cn-claim__dot--neutral {
+  background: #d6c7b2;
+}
+
+.cn-claim__dot--assassin {
+  border-color: rgba(237, 240, 247, 0.7);
+  background: #15161b;
+}
+
+.cn-claim__dot--archived {
+  background: var(--cn-text-muted);
+}
+
+.cn-claim__dot-hit:hover .cn-claim__dot {
+  box-shadow: 0 0 0 2px var(--cn-border-strong);
+}
+
+.cn-claim__chip.is-waving,
+.cn-claim__dot.is-waving {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 2px rgba(180, 160, 255, 0.85), 0 0 12px rgba(180, 160, 255, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cn-claim__chip.is-waving,
+  .cn-claim__dot.is-waving {
+    transform: none;
+  }
+}
+
+.cn-card.is-claim-hovered {
+  box-shadow:
+    0 0 0 2px rgba(180, 160, 255, 0.85),
+    0 0 18px rgba(180, 160, 255, 0.4),
+    0 3px 0 rgba(0, 0, 0, 0.16);
+}

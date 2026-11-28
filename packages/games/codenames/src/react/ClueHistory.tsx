@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { getEditGraceRemainingMs } from '../core/engine';
+import { DotRows, balanceRows } from './DotRows';
 import type { CardRole, ClueDTO, CodenamesViewer, DisputeStatus, GamePhase, PickedWordDTO } from '../core/types';
 
 interface ClueHistoryProps {
@@ -23,7 +24,6 @@ interface ClueHistoryProps {
   onHoverCard: (cardId: string | null) => void;
 }
 
-const MAX_DOTS_PER_ROW = 10;
 const TOOLTIP_SCREEN_PADDING = 8;
 
 interface TooltipState {
@@ -39,25 +39,7 @@ interface TooltipPosition {
   top: number;
 }
 
-export function balancePicks<T>(picks: readonly T[]): T[][] {
-  if (picks.length === 0) {
-    return [];
-  }
-
-  const rowCount = Math.ceil(picks.length / MAX_DOTS_PER_ROW);
-  const base = Math.floor(picks.length / rowCount);
-  const remainder = picks.length % rowCount;
-  const rows: T[][] = [];
-  let offset = 0;
-
-  for (let index = 0; index < rowCount; index += 1) {
-    const size = base + (index < remainder ? 1 : 0);
-    rows.push(picks.slice(offset, offset + size));
-    offset += size;
-  }
-
-  return rows;
-}
+export { balanceRows as balancePicks };
 
 function clueTextSize(raw: string): 'md' | 'sm' | 'xs' {
   if (raw.length <= 12) {
@@ -276,7 +258,6 @@ export function ClueHistory({
             ...record.picks.map((pick) => ({ ...pick, isBonus: false })),
           ];
           const hasPicks = allDots.length > 0;
-          const rows = balancePicks(allDots);
           const isCurrentClue = activeClueId === record.id && phase === 'guess';
           const graceMs = isCurrentClue ? getEditGraceRemainingMs(record, currentTime) : 0;
           const graceSec = Math.ceil(graceMs / 1000);
@@ -403,22 +384,28 @@ export function ClueHistory({
                     </span>
                   ) : !expanded ? (
                     <span className="cn-clue-log__dots">
-                      {rows.map((row, rowIndex) => (
-                        <span className="cn-clue-log__dot-row" key={`${record.id}-row-${rowIndex}`}>
-                          {row.map((pick) => (
-                            <span
-                              className="cn-clue-log__dot-hit"
-                              key={`${pick.isBonus ? 'b-' : ''}${pick.cardId}`}
-                              aria-label={pick.word}
-                              aria-describedby={tooltip?.cardId === pick.cardId ? tooltipId : undefined}
-                              onMouseEnter={(event) => showTooltip(pick, event.currentTarget)}
-                              onMouseLeave={handleLeave}
-                            >
-                              <span className={`cn-clue-log__dot cn-clue-log__dot--${pick.role}${pick.isBonus ? ' is-bonus' : ''}`} />
-                            </span>
-                          ))}
-                        </span>
-                      ))}
+                      <DotRows
+                        items={allDots}
+                        renderRow={(row, rowIndex, offset) => (
+                          <span className="cn-clue-log__dot-row" key={`${record.id}-row-${rowIndex}`}>
+                            {row.map((pick, column) => {
+                              const index = offset + column;
+                              return (
+                                <span
+                                  className="cn-clue-log__dot-hit"
+                                  key={`${pick.isBonus ? 'b-' : ''}${pick.cardId}-${index}`}
+                                  aria-label={pick.word}
+                                  aria-describedby={tooltip?.cardId === pick.cardId ? tooltipId : undefined}
+                                  onMouseEnter={(event) => showTooltip(pick, event.currentTarget)}
+                                  onMouseLeave={handleLeave}
+                                >
+                                  <span className={`cn-clue-log__dot cn-clue-log__dot--${pick.role}${pick.isBonus ? ' is-bonus' : ''}`} />
+                                </span>
+                              );
+                            })}
+                          </span>
+                        )}
+                      />
                     </span>
                   ) : null}
 

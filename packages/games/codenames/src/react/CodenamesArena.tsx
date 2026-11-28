@@ -121,6 +121,8 @@ export interface CodenamesArenaProps {
   onJoinSlot?: ((team: Team, role: 'captain' | 'operative') => void) | undefined;
   claimPick?: ClaimPickState | null | undefined;
   claimWave?: ClaimWaveState | null | undefined;
+  /** Внешняя подсветка карты (например, наведение на клейм в чате). */
+  externalHoveredCardId?: string | null | undefined;
   labels?: Partial<CodenamesLabels> | undefined;
   className?: string | undefined;
 }
@@ -547,6 +549,7 @@ export function CodenamesArena({
   onJoinSlot,
   claimPick = null,
   claimWave = null,
+  externalHoveredCardId = null,
   labels: labelOverrides,
   className,
 }: CodenamesArenaProps) {
@@ -600,6 +603,7 @@ export function CodenamesArena({
   const currentTime = now ?? localNow;
   const isCaptain = viewer.role === 'captain';
   const claimActive = claimPick?.activeCommand === 'claim';
+  const effectiveHoveredCardId = externalHoveredCardId ?? hoveredCardId;
   const isCaptainHighlightActive = captainWaveActive || counterHighlightActive;
   const isActivePlayer = viewer.team === view.activeTeam && viewer.role !== 'spectator';
   const canGiveClue = viewer.role === 'captain' && isActivePlayer && view.phase === 'clue';
@@ -1228,7 +1232,7 @@ export function CodenamesArena({
                 const isCaptainDimmed = isCaptainHighlightActive
                   && isCaptain
                   && !isOwnHighlightedCard
-                  && card.id !== hoveredCardId;
+                  && card.id !== effectiveHoveredCardId;
                 const classes = [
                   'cn-card',
                   `cn-card--${visibleKind ?? 'closed'}`,
@@ -1241,7 +1245,8 @@ export function CodenamesArena({
                   isSelected ? 'is-selected' : '',
                   isOwnHighlightedCard ? 'is-captain-highlight' : '',
                   isCaptainDimmed ? 'is-captain-dimmed' : '',
-                  card.revealed && card.id === hoveredCardId ? 'is-history-hovered' : '',
+                  card.revealed && card.id === effectiveHoveredCardId ? 'is-history-hovered' : '',
+                  externalHoveredCardId === card.id ? 'is-claim-hovered' : '',
                   isClaimSelected ? 'is-claim-selected' : '',
                   isClaimWaveCard ? 'is-claim-wave' : '',
                   isClaimDimmed ? 'is-claim-dimmed' : '',

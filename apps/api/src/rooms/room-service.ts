@@ -1,0 +1,383 @@
+import { randomInt, randomUUID } from 'node:crypto';
+
+import type {
+  ChatMessageDTO,
+  ClientToServerEvents,
+  HostAction,
+  MemberUpdate,
+  PlayerRole,
+  RoomStateMessage,
+  RoomStateReason,
+  RoomSummaryDTO,
+  SeatChange,
+  ServerToClientEvents,
+  Team,
+  TimerConfigDTO,
+  UpdateSettings,
+} from '@tabletop/shared';
+import type { DefaultEventsMap, Server, Socket } from 'socket.io';
+
+import type { StoredSession } from '../auth/session';
+import { AppError } from '../errors';
+import type { GameRuntime } from '../games/types';
+import type { Persistence } from '../persistence';
+import { RoomActor, type RoomActorDeps } from './room-actor';
+
+export interface SocketData {
+  session: StoredSession;
+  roomCode?: string;
+}
+
+export type GameSocket = Socket<
+  ClientToServerEvents,
+  ServerToClientEvents,
+  DefaultEventsMap,
+  SocketData
+>;
+
+export type GameServer = Server<
+  ClientToServerEvents,
+  ServerToClientEvents,
+  DefaultEventsMap,
+  SocketData
+>;
+
+export interface RoomServiceOptions {
+  runtime: GameRuntime<unknown, unknown>;
+  persistence: Persistence;
+  io: GameServer;
+  now?: () => number;
+}
+
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const UNLOAD_MS = 15 * 60 * 1000;
+
+function newRoomCode(): string {
+  let code = '';
+  for (let index = 0; index < 6; index += 1) {
+    code += ROOM_CODE_ALPHABET[randomInt(0, ROOM_CODE_ALPHABET.length)];
+  }
+  return code;
+}
+
+export class RoomService {
+  private readonly actors = new Map<string, RoomActor>();
+  private readonly sockets = new Map<string, Set<GameSocket>>();
+  private readonly socketByPlayer = new Map<string, string>();
+  private readonly unloadTimers = new Map<string, NodeJS.Timeout>();
+
+  constructor(private readonly options: RoomServiceOptions) {}
+
+  async createRoom(
+    host: { playerId: string; nickname: string },
+    settings: {
+      mode: 'casual' | 'advanced';
+      timerConfig: TimerConfigDTO;
+      privacy: 'public' | 'unlisted' | 'private';
+    },
+  ): Promise<RoomActor> {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const code = newRoomCode();
+      if (this.actors.has(code) || (await this.options.persistence.snapshots.get(code))) {
+        continue;
+      }
+      const actor = RoomActor.create(
+        { code, host, ...settings },
+        this.actorDeps(),
+      );
+      this.actors.set(code, actor);
+      await actor.join(host.playerId, host.nickname);
+      await this.syncPublicRoom(actor);
+      return actor;
+    }
+    throw new AppError('ERR_ROOM_CODE_EXHAUSTED', 'Не удалось создать комнату, попробуйте ещё раз', 503);
+  }
+
+  async getRoom(code: string): Promise<RoomActor> {
+    const normalized = code.toUpperCase();
+    const existing = this.actors.get(normalized);
+    if (existing) {
+      return existing;
+    }
+    const snapshot = await this.options.persistence.snapshots.get(normalized);
+    if (!snapshot) {
+      throw new AppError('ERR_ROOM_NOT_FOUND', 'Комната не найдена', 404);
+    }
+    if (snapshot.version !== 1) {
+      throw new AppError('ERR_ROOM_VERSION', 'Версия комнаты не поддерживается', 409);
+    }
+    const actor = new RoomActor(snapshot, this.actorDeps());
+    this.actors.set(normalized, actor);
+    actor.schedule();
+    return actor;
+  }
+
+  async summary(code: string): Promise<RoomSummaryDTO> {
+    const actor = await this.getRoom(code);
+    const host = actor.memberList.find((member) => member.isHost);
+    return {
+      code: actor.code,
+      gameId: actor.roomMeta.gameId,
+      status: actor.roomMeta.status,
+      mode: actor.roomMeta.mode,
+      privacy: actor.roomMeta.privacy,
+      hasPassword: actor.roomMeta.hasPassword,
+      memberCount: actor.memberList.length,
+      activeCount: actor.activeCount,
+      hostNickname: host?.nickname ?? '—',
+    };
+  }
+
+  async listPublicRooms(): Promise<RoomSummaryDTO[]> {
+    const raw = await this.options.persistence.publicRooms.listPublicRooms();
+    const result: RoomSummaryDTO[] = [];
+    for (const [code, json] of Object.entries(raw)) {
+      const actor = await this.getRoom(code).catch(() => null);
+      if (!actor || actor.roomMeta.privacy !== 'public') {
+        await this.options.persistence.publicRooms.removePublicRoom(code);
+        continue;
+      }
+      result.push(await this.summary(code));
+    }
+    return result;
+  }
+
+  async join(
+    code: string,
+    playerId: string,
+    nickname: string,
+    socket: GameSocket,
+  ): Promise<{ state: RoomStateMessage; chat: ChatMessageDTO[] }> {
+    const actor = await this.getRoom(code);
+    if (socket.data.roomCode && socket.data.roomCode !== actor.code) {
+      this.unregisterSocket(playerId, socket);
+    }
+    socket.data.roomCode = actor.code;
+    this.registerSocket(playerId, socket);
+    this.cancelUnload(actor.code);
+    const state = await actor.join(playerId, nickname);
+    const chat = await this.options.persistence.chat.readChat(actor.code);
+    return { state, chat: chat as ChatMessageDTO[] };
+  }
+
+  async disconnect(socket: GameSocket): Promise<void> {
+    const code = socket.data.roomCode;
+    const playerId = socket.data.session.playerId;
+    if (!code) {
+      return;
+    }
+    // Асинхронный хвост уже вытесненной вкладки — игнорируем.
+    if (this.socketByPlayer.get(playerId) !== socket.id) {
+      return;
+    }
+    this.unregisterSocket(playerId, socket);
+    if (this.hasSockets(playerId)) {
+      return;
+    }
+    const actor = this.actors.get(code);
+    if (actor) {
+      await actor.disconnect(playerId);
+      this.scheduleUnload(code);
+    }
+  }
+
+  async seat(code: string, playerId: string, change: SeatChange): Promise<RoomStateMessage> {
+    const actor = await this.getRoom(code);
+    return actor.seat(playerId, change);
+  }
+
+  async updateMember(code: string, playerId: string, update: MemberUpdate): Promise<RoomStateMessage> {
+    const actor = await this.getRoom(code);
+    return actor.updateMember(playerId, update);
+  }
+
+  async updateSettings(code: string, playerId: string, update: UpdateSettings): Promise<RoomStateMessage> {
+    const actor = await this.getRoom(code);
+    const state = await actor.updateSettings(playerId, update);
+    await this.syncPublicRoom(actor);
+    return state;
+  }
+
+  async hostAction(code: string, playerId: string, action: HostAction): Promise<RoomStateMessage> {
+    const actor = await this.getRoom(code);
+    return actor.hostAction(playerId, action);
+  }
+
+  async start(code: string, playerId: string): Promise<{ matchId: string }> {
+    const actor = await this.getRoom(code);
+    return actor.start(playerId);
+  }
+
+  async act(
+    code: string,
+    playerId: string,
+    matchId: string,
+    commandId: string,
+    action: unknown,
+  ): Promise<{ revision: number; status: 'accepted' | 'duplicate' }> {
+    const actor = await this.getRoom(code);
+    return actor.act(playerId, matchId, commandId, action);
+  }
+
+  async sendChat(code: string, playerId: string, text: string): Promise<ChatMessageDTO> {
+    const actor = await this.getRoom(code);
+    if (!actor.roomMeta.chatEnabled) {
+      throw new AppError('ERR_CHAT_DISABLED', 'Чат отключён хостом');
+    }
+    const member = actor.memberList.find((entry) => entry.playerId === playerId);
+    if (!member) {
+      throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
+    }
+    const message: ChatMessageDTO = {
+      id: randomUUID(),
+      playerId,
+      authorName: member.nickname,
+      team: member.team,
+      text,
+      createdAt: Date.now(),
+    };
+    await this.options.persistence.chat.appendChat(actor.code, message);
+    this.options.io.to(`room:${actor.code}`).emit('chat:message', message);
+    return message;
+  }
+
+  sendState(code: string, reason: RoomStateReason): void {
+    const actor = this.actors.get(code);
+    if (!actor) {
+      return;
+    }
+    for (const member of actor.memberList) {
+      if (!member.connected) {
+        continue;
+      }
+      for (const socket of this.sockets.get(member.playerId) ?? []) {
+        if (socket.connected) {
+          socket.emit('room:state', actor.snapshotFor(member.playerId, reason));
+        }
+      }
+    }
+  }
+
+  async close(): Promise<void> {
+    for (const timer of this.unloadTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.unloadTimers.clear();
+    await Promise.all([...this.actors.values()].map((actor) => actor.close()));
+    this.actors.clear();
+    this.sockets.clear();
+    this.socketByPlayer.clear();
+  }
+
+  // ── Приватные ───────────────────────────────────────────────────────────
+
+  private actorDeps(): RoomActorDeps {
+    const persistence = this.options.persistence;
+    return {
+      runtime: this.options.runtime,
+      snapshots: persistence.snapshots,
+      matches: persistence.matches,
+      outbox: persistence.outbox,
+      actions: persistence.actions,
+      broadcast: (code, reason) => this.sendState(code, reason),
+      ...(this.options.now ? { now: this.options.now } : {}),
+    };
+  }
+
+  private registerSocket(playerId: string, socket: GameSocket): void {
+    const previousSocketId = this.socketByPlayer.get(playerId);
+    if (previousSocketId && previousSocketId !== socket.id) {
+      const previous = this.options.io.sockets.sockets.get(previousSocketId);
+      if (previous) {
+        previous.emit('system:error', {
+          code: 'ERR_SESSION_TAKEN_OVER',
+          message: 'Сессия перехвачена в другой вкладке',
+        });
+        previous.disconnect(true);
+      }
+    }
+    this.socketByPlayer.set(playerId, socket.id);
+    let set = this.sockets.get(playerId);
+    if (!set) {
+      set = new Set();
+      this.sockets.set(playerId, set);
+    }
+    set.add(socket);
+    if (socket.data.roomCode) {
+      void socket.join(`room:${socket.data.roomCode}`);
+    }
+  }
+
+  private unregisterSocket(playerId: string, socket: GameSocket): void {
+    if (this.socketByPlayer.get(playerId) === socket.id) {
+      this.socketByPlayer.delete(playerId);
+    }
+    const set = this.sockets.get(playerId);
+    if (set) {
+      set.delete(socket);
+      if (set.size === 0) {
+        this.sockets.delete(playerId);
+      }
+    }
+    if (socket.data.roomCode) {
+      void socket.leave(`room:${socket.data.roomCode}`);
+    }
+  }
+
+  private hasSockets(playerId: string): boolean {
+    return (this.sockets.get(playerId)?.size ?? 0) > 0;
+  }
+
+  private activeSocketCount(code: string): number {
+    let count = 0;
+    for (const set of this.sockets.values()) {
+      for (const socket of set) {
+        if (socket.data.roomCode === code) {
+          count += 1;
+        }
+      }
+    }
+    return count;
+  }
+
+  private scheduleUnload(code: string): void {
+    this.cancelUnload(code);
+    const timer = setTimeout(() => {
+      void (async () => {
+        const actor = this.actors.get(code);
+        if (!actor) {
+          return;
+        }
+        if (this.activeSocketCount(code) > 0) {
+          this.scheduleUnload(code);
+          return;
+        }
+        await actor.close();
+        this.actors.delete(code);
+        this.unloadTimers.delete(code);
+      })();
+    }, UNLOAD_MS);
+    this.unloadTimers.set(code, timer);
+    timer.unref?.();
+  }
+
+  private cancelUnload(code: string): void {
+    const timer = this.unloadTimers.get(code);
+    if (timer) {
+      clearTimeout(timer);
+      this.unloadTimers.delete(code);
+    }
+  }
+
+  private async syncPublicRoom(actor: RoomActor): Promise<void> {
+    if (actor.roomMeta.privacy === 'public') {
+      await this.options.persistence.publicRooms.setPublicRoom(actor.code, {
+        code: actor.code,
+        gameId: actor.roomMeta.gameId,
+        updatedAt: actor.roomMeta.updatedAt,
+      });
+    } else {
+      await this.options.persistence.publicRooms.removePublicRoom(actor.code);
+    }
+  }
+}

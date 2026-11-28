@@ -453,10 +453,10 @@ export function ChatWindow({
               className={`demo-chat-window__message demo-chat-window__message--${group.colorKey}`}
               key={group.key}
             >
-              <div>
-                <span className="demo-chat-window__author">
-                  <strong className={`is-${group.colorKey}`}>{memberName(group.authorId)}</strong>
-                  {group.authorId !== currentPlayerId && (
+              <div className="demo-chat-window__meta">
+                {group.colorKey !== 'self' && (
+                  <span className="demo-chat-window__author">
+                    <strong className={`is-${group.colorKey}`}>{memberName(group.authorId)}</strong>
                     <button
                       className="demo-chat-window__mute"
                       type="button"
@@ -465,8 +465,8 @@ export function ChatWindow({
                     >
                       <MuteIcon />
                     </button>
-                  )}
-                </span>
+                  </span>
+                )}
                 <time>{new Date(group.firstTs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
               </div>
               {group.messages.map((message) => (

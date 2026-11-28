@@ -1570,6 +1570,13 @@ function expirePendingDisputes(state: CodenamesState, now: number, graceMs: numb
   return withCue(nextState, 'dispute_rejected');
 }
 
+export function skipTurn(state: CodenamesState, context: StepContext): CodenamesState {
+  if (state.phase === 'finished') {
+    return state;
+  }
+  return transitionToNextCaptain(state, context.now);
+}
+
 export function expireTurn(state: CodenamesState, context: StepContext): CodenamesState {
   const graceMs = context.graceMs ?? TIMER_GRACE_MS;
   let nextState = syncActiveOperatives(

@@ -16,6 +16,7 @@ export {
   normalizeClueText,
   normalizeTimerConfig,
   reshuffleWords,
+  skipTurn,
   wordLengthWithoutStress,
 } from './core/engine';
 export { codenamesManifest } from './core/manifest';

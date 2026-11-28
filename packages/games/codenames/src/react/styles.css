@@ -193,6 +193,14 @@
   min-width: 0;
 }
 
+.cn-player-group__members {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* Резервируем высоту одной строки игрока, чтобы блок не схлопывался при пустоте. */
+  min-height: 30px;
+}
+
 .cn-player-group__title {
   display: flex;
   align-items: center;

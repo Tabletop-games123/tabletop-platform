@@ -523,9 +523,7 @@ export function RoomInner({ code }: { code: string }) {
               rolesLocked={settings.rolesLocked}
               onJoinSlot={(team, role) => {
                 room.sendSeat({ action: 'set_team', targetPlayerId: you.playerId, team });
-                if (role === 'captain') {
-                  room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role: 'captain' });
-                }
+                room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role });
               }}
               onAction={room.sendGameAction}
               onRestart={() => room.sendHostAction({ action: 'new_game' })}

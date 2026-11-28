@@ -150,8 +150,8 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   skippedTurn: 'Пропуск хода',
   captainGroup: 'Капитан',
   operativesGroup: 'Отгадывающие',
-  joinCaptain: 'войти',
-  joinOperative: 'подключиться',
+  joinCaptain: 'ЗАНЯТЬ',
+  joinOperative: 'ЗАНЯТЬ',
   bonusBeforeClue: 'Бонус до шифра',
   confirmBonus: 'Открыть бонусное слово',
   errors: {
@@ -446,7 +446,9 @@ function TeamPanel({
               </button>
             )}
           </h4>
-          {captain ? renderMember(captain) : <span className="cn-team-panel__empty">—</span>}
+          <div className="cn-player-group__members">
+            {captain ? renderMember(captain) : <span className="cn-team-panel__empty">—</span>}
+          </div>
         </div>
         <div className="cn-player-group">
           <h4 className="cn-player-group__title">
@@ -461,9 +463,11 @@ function TeamPanel({
               </button>
             )}
           </h4>
-          {operatives.length > 0 ? operatives.map(renderMember) : (
-            <span className="cn-team-panel__empty">{labels.emptyTeam}</span>
-          )}
+          <div className="cn-player-group__members">
+            {operatives.length > 0 ? operatives.map(renderMember) : (
+              <span className="cn-team-panel__empty">{labels.emptyTeam}</span>
+            )}
+          </div>
         </div>
       </div>
 

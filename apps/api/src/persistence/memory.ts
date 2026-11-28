@@ -42,6 +42,26 @@ class MemoryChatStore implements ChatStore {
     return [...(this.rooms.get(code) ?? [])];
   }
 
+  async updateChat(code: string, message: ChatMessageDTO): Promise<boolean> {
+    const list = this.rooms.get(code);
+    if (!list) {
+      return false;
+    }
+    const index = list.findIndex((entry) => entry.id === message.id);
+    if (index === -1) {
+      return false;
+    }
+    list[index] = message;
+    return true;
+  }
+
+  async removeClaims(code: string): Promise<string[]> {
+    const list = this.rooms.get(code) ?? [];
+    const removed = list.filter((entry) => entry.kind === 'claim').map((entry) => entry.id);
+    this.rooms.set(code, list.filter((entry) => entry.kind !== 'claim'));
+    return removed;
+  }
+
   async clearChat(code: string): Promise<void> {
     this.rooms.set(code, []);
   }

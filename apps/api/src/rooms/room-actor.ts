@@ -52,6 +52,7 @@ export interface RoomActorDeps {
   chat: ChatStore;
   onChatMessage?: (code: string, message: ChatMessageDTO) => void;
   onChatCleared?: (code: string, event: ChatClearedEvent) => void;
+  onClaimsRemoved?: (code: string, ids: string[]) => void;
   now?: () => number;
   /** Временный карантин hash(ip) после бана; 0 — не включать. */
   banIpCooldownMs?: number;
@@ -502,6 +503,7 @@ export class RoomActor {
         });
         await this.commit(snapshot, 'start');
         await this.clearActions();
+        await this.clearClaims();
         this.beginMatch(next.seed, this.meta.mode, this.meta.timerConfig, now);
         await this.settleEmptyTeams(now);
         return this.snapshotFor(playerId, 'start');
@@ -670,11 +672,12 @@ export class RoomActor {
     commandId: string,
     matchId: string,
     cardIds: readonly string[],
+    messageId?: string,
   ): Promise<ChatMessageDTO> {
     return this.enqueueExternal(async () => {
       const cacheKey = `claim:${playerId}:${commandId}`;
       const hash = createHash('sha256')
-        .update(JSON.stringify({ matchId, cardIds }))
+        .update(JSON.stringify({ matchId, cardIds, messageId: messageId ?? null }))
         .digest('hex');
       const cached = this.chatCommands.get(cacheKey);
       if (cached) {
@@ -704,10 +707,16 @@ export class RoomActor {
         role: member.role,
         team: member.team,
         isHost: member.playerId === this.meta.hostPlayerId,
-      }) as { phase?: string; cards?: Array<{ id: string; text: { raw: string }; revealed: boolean }> };
+      }) as {
+        phase?: string;
+        activeTeam?: string;
+        turn?: number;
+        cards?: Array<{ id: string; text: { raw: string }; revealed: boolean }>;
+      };
       if (view.phase !== 'clue' && view.phase !== 'guess') {
-        throw new AppError('ERR_CLAIM_NOT_ALLOWED_ROLE', 'Клейм доступен только в ходе партии');
+        throw new AppError('ERR_CLAIM_WINDOW_CLOSED', 'Клейм доступен только в ходе партии');
       }
+
       if (cardIds.length === 0 || cardIds.length > 10 || new Set(cardIds).size !== cardIds.length) {
         throw new AppError('ERR_CLAIM_INVALID_CARD', 'Некорректный набор карт клейма');
       }
@@ -723,6 +732,37 @@ export class RoomActor {
         return { cardId, word: card.text.raw };
       });
 
+      const history = await this.deps.chat.readChat(this.code);
+      const existing = history.find((message) => (
+        message.kind === 'claim'
+        && message.senderId === playerId
+        && message.matchId === matchId
+      ));
+
+      if (messageId) {
+        const target = history.find((message) => message.id === messageId);
+        if (!target || target.kind !== 'claim'
+          || target.senderId !== playerId || target.matchId !== matchId) {
+          throw new AppError('ERR_CLAIM_EDIT_FORBIDDEN', 'Этот клейм нельзя редактировать');
+        }
+        const updated: ChatMessageDTO = { ...target, items };
+        const saved = await this.deps.chat.updateChat(this.code, updated);
+        if (!saved) {
+          throw new AppError('ERR_INTERNAL', 'Не удалось обновить клейм', 500);
+        }
+        this.deps.onChatMessage?.(this.code, updated);
+        this.rememberChatCommand(cacheKey, hash, { message: updated });
+        return updated;
+      }
+
+      if (existing) {
+        throw new AppError('ERR_CLAIM_ALREADY_SENT', 'Вы уже отправили клейм в этой партии');
+      }
+      // Новый клейм можно отправить только пока капитан своей команды ещё не дал шифр.
+      if (view.phase !== 'clue' || view.activeTeam !== member.team) {
+        throw new AppError('ERR_CLAIM_WINDOW_CLOSED', 'Отправка клейма сейчас недоступна');
+      }
+
       const message: ChatMessageDTO = {
         kind: 'claim',
         id: randomUUID(),
@@ -733,6 +773,7 @@ export class RoomActor {
         teamAtSend: member.team,
         gameId: 'codenames',
         matchId,
+        turn: view.turn ?? 0,
         items,
       };
       await this.appendChat(message);
@@ -1368,6 +1409,18 @@ export class RoomActor {
       } catch {
         // outbox тоже недоступен — данные в Redis-снапшоте комнаты, но итог может быть потерян
       }
+    }
+  }
+
+  private async clearClaims(): Promise<void> {
+    this.chatCommands.clear();
+    try {
+      const ids = await this.deps.chat.removeClaims(this.code);
+      if (ids.length > 0) {
+        this.deps.onClaimsRemoved?.(this.code, ids);
+      }
+    } catch {
+      // не блокируем старт новой партии из-за очистки чата
     }
   }
 

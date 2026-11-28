@@ -19,6 +19,7 @@ function makeActor(options: ActorOptions = {}) {
   const broadcasts: string[] = [];
   const actionsLog: unknown[] = [];
   const chatMessages: ChatMessageDTO[] = [];
+  const removedClaims: string[][] = [];
   let chatSeq = 0;
   const deps: RoomActorDeps = {
     runtime: codenamesRuntime as never,
@@ -41,11 +42,31 @@ function makeActor(options: ActorOptions = {}) {
     broadcast: (_code, reason) => {
       broadcasts.push(reason);
     },
+    onClaimsRemoved: (_code, ids) => {
+      removedClaims.push(ids);
+    },
     chat: {
       appendChat: async (_code, message) => {
         chatMessages.push(message);
       },
       readChat: async () => [...chatMessages],
+      updateChat: async (_code, message) => {
+        const index = chatMessages.findIndex((entry) => entry.id === message.id);
+        if (index === -1) {
+          return false;
+        }
+        chatMessages[index] = message;
+        return true;
+      },
+      removeClaims: async () => {
+        const ids = chatMessages.filter((entry) => entry.kind === 'claim').map((entry) => entry.id);
+        for (let index = chatMessages.length - 1; index >= 0; index -= 1) {
+          if (chatMessages[index]?.kind === 'claim') {
+            chatMessages.splice(index, 1);
+          }
+        }
+        return ids;
+      },
       clearChat: async () => {
         chatMessages.length = 0;
       },
@@ -73,6 +94,7 @@ function makeActor(options: ActorOptions = {}) {
     broadcasts,
     actionsLog,
     chatMessages,
+    removedClaims,
     deps,
     advance: (ms: number) => {
       now += ms;
@@ -233,7 +255,15 @@ describe('чат и slash-команды', () => {
     expect(message).not.toHaveProperty('role');
     expect(message).not.toHaveProperty('color');
     expect(message.items[0]?.word).toBe(cards[0]?.text.raw);
+    expect(message.turn).toBeGreaterThanOrEqual(0);
     expect(chatMessages).toHaveLength(1);
+
+    await expect(actor.sendClaimChat(
+      operative,
+      'claim-2',
+      matchId,
+      cards.map((card) => card.id),
+    )).rejects.toMatchObject({ code: 'ERR_CLAIM_ALREADY_SENT' });
 
     const duplicate = await actor.sendClaimChat(
       operative,
@@ -243,6 +273,86 @@ describe('чат и slash-команды', () => {
     );
     expect(duplicate.id).toBe(message.id);
     expect(chatMessages).toHaveLength(1);
+  });
+
+  it('не даёт отправить клейм в чужой ход и позволяет редактировать свой', async () => {
+    const { actor, chatMessages } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    const opponentOperative = activeTeam === 'red' ? 'p4' : 'p2';
+    const cards = viewOf(actor, 'p1').cards.filter((card) => !card.revealed);
+    const first = await actor.sendClaimChat(operative, 'edit-1', matchId, [cards[0]!.id]);
+
+    await expect(actor.sendClaimChat(opponentOperative, 'edit-2', matchId, [cards[1]!.id]))
+      .rejects.toMatchObject({ code: 'ERR_CLAIM_WINDOW_CLOSED' });
+
+    const edited = await actor.sendClaimChat(
+      operative,
+      'edit-3',
+      matchId,
+      [cards[1]!.id, cards[2]!.id],
+      first.id,
+    );
+    expect(edited.kind).toBe('claim');
+    if (edited.kind === 'claim') {
+      expect(edited.id).toBe(first.id);
+      expect(edited.items.map((item) => item.cardId)).toEqual([cards[1]!.id, cards[2]!.id]);
+    }
+    expect(chatMessages).toHaveLength(1);
+  });
+
+  it('разрешает независимые клеймы разным игрокам одной команды', async () => {
+    const { actor, chatMessages } = makeActor();
+    await seatFullLobby(actor);
+    await actor.join('p5', 'Второй');
+    await actor.seat('p5', { action: 'set_team', targetPlayerId: 'p5', team: 'red' });
+    await actor.seat('p5', { action: 'set_role', targetPlayerId: 'p5', role: 'operative' });
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    await actor.seat('p5', { action: 'set_team', targetPlayerId: 'p5', team: activeTeam });
+    await actor.seat('p5', { action: 'set_role', targetPlayerId: 'p5', role: 'operative' });
+    const firstOperative = activeTeam === 'red' ? 'p2' : 'p4';
+    const cards = viewOf(actor, 'p1').cards.filter((card) => !card.revealed);
+
+    await actor.sendClaimChat(firstOperative, 'multi-1', matchId, [cards[0]!.id]);
+    await actor.sendClaimChat('p5', 'multi-2', matchId, [cards[1]!.id]);
+    expect(chatMessages.filter((message) => message.kind === 'claim')).toHaveLength(2);
+  });
+
+  it('закрывает отправку нового клейма после шифра капитана', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const captain = activeTeam === 'red' ? 'p1' : 'p3';
+    const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    const word = safeClueWord(actor, captain);
+    await actor.act(captain, matchId, 'clue-guess', { type: 'submit_clue', word, count: 1 });
+
+    await expect(actor.sendClaimChat(operative, 'late-claim', matchId, [viewOf(actor, 'p1').cards[0]!.id]))
+      .rejects.toMatchObject({ code: 'ERR_CLAIM_WINDOW_CLOSED' });
+  });
+
+  it('удаляет клеймы прошлой партии при старте новой, текст оставляет', async () => {
+    const { actor, chatMessages, removedClaims } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    const cardId = viewOf(actor, 'p1').cards[0]!.id;
+    const claim = await actor.sendClaimChat(operative, 'old-claim', matchId, [cardId]);
+    await actor.sendTextChat('p1', 'остаётся');
+
+    await actor.hostAction('p1', { action: 'new_game' });
+    expect(chatMessages.some((message) => message.kind === 'claim')).toBe(false);
+    expect(chatMessages.some((message) => message.kind === 'text')).toBe(true);
+    expect(removedClaims.flat()).toContain(claim.id);
   });
 
   it('отклоняет капитана, дубли карт и устаревший matchId', async () => {

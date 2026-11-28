@@ -71,6 +71,8 @@ export interface RedisStore {
   readonly snapshots: SnapshotStore;
   appendChat(code: string, message: ChatMessageDTO): Promise<void>;
   readChat(code: string): Promise<ChatMessageDTO[]>;
+  updateChat(code: string, message: ChatMessageDTO): Promise<boolean>;
+  removeClaims(code: string): Promise<string[]>;
   clearChat(code: string): Promise<void>;
   nextChatSeq(code: string, floor: number): Promise<number>;
   appendAction(code: string, action: unknown): Promise<void>;
@@ -120,6 +122,54 @@ export function createRedisStore(redis: Redis, roomTtlSeconds: number): RedisSto
         }
       }
       return normalizeChatHistory(parsed);
+    },
+
+    async updateChat(code, message) {
+      const items = await redis.lrange(chatKey(code), 0, -1);
+      let index = -1;
+      for (let cursor = 0; cursor < items.length; cursor += 1) {
+        try {
+          const parsed = JSON.parse(items[cursor] as string) as { id?: string };
+          if (parsed.id === message.id) {
+            index = cursor;
+            break;
+          }
+        } catch {
+          // пропускаем повреждённую запись
+        }
+      }
+      if (index === -1) {
+        return false;
+      }
+      await redis.lset(chatKey(code), index, JSON.stringify(message));
+      await redis.expire(chatKey(code), roomTtl);
+      return true;
+    },
+
+    async removeClaims(code) {
+      const items = await redis.lrange(chatKey(code), 0, -1);
+      const keep: string[] = [];
+      const removed: string[] = [];
+      for (const raw of items) {
+        try {
+          const parsed = JSON.parse(raw) as { id?: string; kind?: string };
+          if (parsed.kind === 'claim' && typeof parsed.id === 'string') {
+            removed.push(parsed.id);
+            continue;
+          }
+        } catch {
+          // повреждённую запись сохраняем как есть
+        }
+        keep.push(raw);
+      }
+      if (removed.length > 0) {
+        const transaction = redis.multi().del(chatKey(code));
+        if (keep.length > 0) {
+          transaction.rpush(chatKey(code), ...keep).expire(chatKey(code), roomTtl);
+        }
+        await transaction.exec();
+      }
+      return removed;
     },
 
     async clearChat(code) {

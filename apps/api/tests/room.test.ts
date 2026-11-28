@@ -32,6 +32,8 @@ function makeActor() {
     chat: {
       appendChat: async () => undefined,
       readChat: async () => [],
+      updateChat: async () => false,
+      removeClaims: async () => [],
       clearChat: async () => undefined,
       nextChatSeq: async (_code, floor) => floor + 1,
     },

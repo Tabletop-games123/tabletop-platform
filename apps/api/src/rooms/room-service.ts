@@ -257,13 +257,14 @@ export class RoomService {
     commandId: string,
     matchId: string,
     cardIds: readonly string[],
+    messageId?: string,
   ): Promise<ChatMessageDTO> {
     const decision = this.chatLimiter.consume(`${code}:${playerId}:claim`, 20, 60_000);
     if (!decision.allowed) {
       throw new AppError('ERR_RATE_LIMITED', 'Слишком часто отправляете клейм', 429);
     }
     const actor = await this.getRoom(code);
-    return actor.sendClaimChat(playerId, commandId, matchId, cardIds);
+    return actor.sendClaimChat(playerId, commandId, matchId, cardIds, messageId);
   }
 
   async fullClearChat(
@@ -324,6 +325,9 @@ export class RoomService {
       },
       onChatCleared: (roomCode, event) => {
         this.options.io.to(`room:${roomCode}`).emit('chat:cleared', event as never);
+      },
+      onClaimsRemoved: (roomCode, ids) => {
+        this.options.io.to(`room:${roomCode}`).emit('chat:claims_removed', { ids } as never);
       },
       onMemberRemoved: (playerId, reason) => this.handleMemberRemoved(playerId, reason),
       banIpCooldownMs: this.options.security.banIpCooldownSeconds * 1000,

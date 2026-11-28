@@ -346,13 +346,22 @@ export function setupRealtimeGateway({ io, service, sessions, config }: GatewayD
           if (!roomCode) {
             throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
           }
-          const message = await service.sendClaim(
-            roomCode,
-            playerId,
-            input.commandId,
-            input.matchId,
-            input.cardIds,
-          );
+          const message = input.messageId
+            ? await service.sendClaim(
+              roomCode,
+              playerId,
+              input.commandId,
+              input.matchId,
+              input.cardIds,
+              input.messageId,
+            )
+            : await service.sendClaim(
+              roomCode,
+              playerId,
+              input.commandId,
+              input.matchId,
+              input.cardIds,
+            );
           safeAck(ack, { ok: true, data: message });
         } catch (error) {
           safeAck(ack, fail(error));

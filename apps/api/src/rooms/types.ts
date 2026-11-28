@@ -62,6 +62,8 @@ export interface MatchRepository {
 export interface ChatStore {
   appendChat(code: string, message: ChatMessageDTO): Promise<void>;
   readChat(code: string): Promise<ChatMessageDTO[]>;
+  updateChat(code: string, message: ChatMessageDTO): Promise<boolean>;
+  removeClaims(code: string): Promise<string[]>;
   clearChat(code: string): Promise<void>;
   /** Монотонный seq: не меньше floor и всегда больше предыдущего значения. */
   nextChatSeq(code: string, floor: number): Promise<number>;

@@ -35,6 +35,8 @@ export const ClaimChatMessageSchema = BaseChatMessageSchema.extend({
   kind: z.literal('claim'),
   gameId: z.literal('codenames'),
   matchId: z.string().min(1),
+  /** Ход, на который загадан клейм: после его окончания клейм сворачивается. */
+  turn: z.number().int().nonnegative(),
   items: z.array(ChatClaimItemSchema).min(1).max(10),
 });
 
@@ -53,6 +55,8 @@ export const ChatSendClaimPayloadSchema = z.strictObject({
   commandId: z.string().min(1),
   matchId: z.string().min(1),
   cardIds: z.array(z.string().min(1)).min(1).max(10),
+  /** Если передан — редактируем существующий клейм вместо создания нового. */
+  messageId: z.string().min(1).optional(),
 });
 export type ChatSendClaimPayload = z.infer<typeof ChatSendClaimPayloadSchema>;
 
@@ -66,3 +70,8 @@ export const ChatClearedEventSchema = z.strictObject({
   systemMessage: SystemChatMessageSchema,
 });
 export type ChatClearedEvent = z.infer<typeof ChatClearedEventSchema>;
+
+export const ChatClaimsRemovedEventSchema = z.strictObject({
+  ids: z.array(z.string().min(1)).max(500),
+});
+export type ChatClaimsRemovedEvent = z.infer<typeof ChatClaimsRemovedEventSchema>;

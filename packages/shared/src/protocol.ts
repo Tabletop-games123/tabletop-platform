@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type {
+  ChatClaimsRemovedEvent,
   ChatClearedEvent,
   ChatFullClearPayload,
   ChatMessageDTO,
@@ -139,5 +140,6 @@ export interface ServerToClientEvents {
   'game:events': (message: GameEventsMessage) => void;
   'chat:message': (message: ChatMessageDTO) => void;
   'chat:cleared': (event: ChatClearedEvent) => void;
+  'chat:claims_removed': (event: ChatClaimsRemovedEvent) => void;
   'system:error': (error: ErrorPayload) => void;
 }

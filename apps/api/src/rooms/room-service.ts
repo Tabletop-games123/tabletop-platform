@@ -203,11 +203,6 @@ export class RoomService {
     return actor.hostAction(playerId, action);
   }
 
-  async start(code: string, playerId: string): Promise<{ matchId: string }> {
-    const actor = await this.getRoom(code);
-    return actor.start(playerId);
-  }
-
   async act(
     code: string,
     playerId: string,

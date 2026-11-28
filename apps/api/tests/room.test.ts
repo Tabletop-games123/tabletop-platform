@@ -64,7 +64,8 @@ describe('RoomActor', () => {
   it('создаёт комнату, рассаживает игроков и стартует матч', async () => {
     const { actor } = makeActor();
     await seatFullLobby(actor);
-    const { matchId } = await actor.start('p1');
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId;
     expect(matchId).toBeTruthy();
     expect(actor.status).toBe('active');
     expect(viewOf(actor, 'p1').phase).toBe('clue');
@@ -73,7 +74,7 @@ describe('RoomActor', () => {
   it('принимает шифр капитана и открытие карты, скрывая роли от полевых', async () => {
     const { actor } = makeActor();
     await seatFullLobby(actor);
-    await actor.start('p1');
+    await actor.hostAction('p1', { action: 'new_game' });
 
     const activeTeam = viewOf(actor, 'p1').activeTeam;
     const captain = activeTeam === 'red' ? 'p1' : 'p3';
@@ -104,7 +105,7 @@ describe('RoomActor', () => {
   it('идемпотентность commandId: повтор не мутирует, другой payload отклоняется', async () => {
     const { actor } = makeActor();
     await seatFullLobby(actor);
-    await actor.start('p1');
+    await actor.hostAction('p1', { action: 'new_game' });
 
     const activeTeam = viewOf(actor, 'p1').activeTeam;
     const captain = activeTeam === 'red' ? 'p1' : 'p3';
@@ -129,7 +130,8 @@ describe('RoomActor', () => {
   it('фиксирует итог матча идемпотентно при завершении', async () => {
     const { actor, matches } = makeActor();
     await seatFullLobby(actor);
-    const { matchId } = await actor.start('p1');
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
 
     // Быстро завершаем матч прямым вызовом finish-пути через reveal всех карт не делаем —
     // проверяем, что повторный persist не дублирует запись.

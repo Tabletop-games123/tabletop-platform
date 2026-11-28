@@ -444,9 +444,14 @@ export class RoomActor {
 
       if (action.action === 'new_game') {
         if (this.meta.status === 'lobby') {
-          throw new AppError('ERR_MATCH_NOT_ACTIVE', 'Партия ещё не начата');
+          const check = validateStart(this.memberList, this.deps.runtime);
+          if (!check.ok) {
+            throw new AppError('ERR_ROSTER_INVALID', check.reason ?? 'Состав не готов');
+          }
         }
-        const members = this.shuffleTeams(this.memberList);
+        const members = this.meta.status === 'lobby'
+          ? this.memberList
+          : this.shuffleTeams(this.memberList);
         const next = this.startNewGameState(now, this.meta.mode, this.meta.timerConfig);
         const snapshot = this.buildSnapshot({
           meta: { ...this.meta, status: 'active', updatedAt: now },
@@ -460,6 +465,7 @@ export class RoomActor {
           lobbyJournal: this.lobbyJournal,
         });
         await this.commit(snapshot, 'start');
+        await this.clearActions();
         this.beginMatch(next.seed, this.meta.mode, this.meta.timerConfig, now);
         return this.snapshotFor(playerId, 'start');
       }
@@ -480,36 +486,6 @@ export class RoomActor {
       }
 
       throw new AppError('ERR_INVALID_ACTION', 'Неизвестное действие хоста');
-    });
-  }
-
-  async start(playerId: string): Promise<{ matchId: string }> {
-    return this.enqueue(async () => {
-      this.requireHost(playerId);
-      if (this.meta.status !== 'lobby') {
-        throw new AppError('ERR_MATCH_ACTIVE', 'Матч уже идёт');
-      }
-      const check = validateStart(this.memberList, this.deps.runtime);
-      if (!check.ok) {
-        throw new AppError('ERR_ROSTER_INVALID', check.reason ?? 'Состав не готов');
-      }
-
-      const now = clock(this.deps);
-      const next = this.startNewGameState(now, this.meta.mode, this.meta.timerConfig);
-      const snapshot = this.buildSnapshot({
-        meta: { ...this.meta, status: 'active', updatedAt: now },
-        matchId: next.matchId,
-        seed: next.seed,
-        gameState: next.state,
-        revision: this.revision + 1,
-        persistedMatchFinished: false,
-        commandCache: {},
-        lobbyJournal: this.lobbyJournal,
-      });
-      await this.commit(snapshot, 'start');
-      await this.clearActions();
-      this.beginMatch(next.seed, this.meta.mode, this.meta.timerConfig, now);
-      return { matchId: next.matchId! };
     });
   }
 

@@ -421,12 +421,12 @@ export function ChatWindow({
               type="button"
               className={chatSoundMuted ? 'is-muted' : undefined}
               onClick={onToggleChatSound}
-              aria-label={chatSoundMuted ? 'Включить звук сообщений чата' : 'Выключить звук сообщений чата'}
-              title={chatSoundMuted ? 'Звук чата выключен' : 'Звук чата включён'}
+              aria-label={chatSoundMuted ? 'Включить звук сообщений' : 'Отключить звук сообщений'}
+              title={chatSoundMuted ? 'Включить звук сообщений' : 'Отключить звук сообщений'}
             >
               {chatSoundMuted ? <BellOffIcon /> : <BellOnIcon />}
             </button>
-            <button type="button" onClick={onClose} aria-label="Скрыть чат">×</button>
+            <button type="button" onClick={onClose} aria-label="Закрыть чат" title="Закрыть чат (Esc)">×</button>
           </div>
         </header>
         {mutedIds.length > 0 && (

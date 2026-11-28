@@ -361,8 +361,8 @@
   position: relative;
   z-index: 3;
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   place-items: center;
   border: 0;
@@ -504,7 +504,7 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
@@ -524,7 +524,7 @@
 }
 
 .demo-chat-window__message time {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 8.5px;
 }
 
@@ -1076,7 +1076,7 @@
 .demo-chat-window__header-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 0;
 }
 
 .demo-chat-window__header-actions button.is-muted {

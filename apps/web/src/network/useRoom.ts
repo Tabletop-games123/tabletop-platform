@@ -1,0 +1,230 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { io, type Socket } from 'socket.io-client';
+
+import type { CodenamesView } from '@tabletop/game-codenames/core';
+import type {
+  ChatMessageDTO,
+  GameAction,
+  HostAction,
+  MemberUpdate,
+  RoomStateMessage,
+  SeatChange,
+  UpdateSettings,
+} from '@tabletop/shared';
+
+const PROTOCOL_VERSION = 1;
+
+/** UUID v4, работающий и вне secure-context (http по LAN/ZeroTier, без localhost). */
+function newCommandId(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === 'function') {
+    return c.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === 'function') {
+    c.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+interface CommandAckLike {
+  status?: 'accepted' | 'duplicate' | 'rejected';
+  errorCode?: string;
+}
+
+export interface RoomState {
+  state: RoomStateMessage<CodenamesView> | null;
+  chat: ChatMessageDTO[];
+  errorCode: string | null;
+  removed: 'kicked' | 'banned' | null;
+  connected: boolean;
+  serverTimeOffset: number;
+  sendGameAction: (action: GameAction) => void;
+  sendSeat: (change: SeatChange) => void;
+  sendMemberUpdate: (update: MemberUpdate) => void;
+  sendSettings: (update: UpdateSettings) => void;
+  sendHostAction: (action: HostAction) => void;
+  sendChat: (text: string) => void;
+  clearError: () => void;
+}
+
+export function useRoom(code: string | null): RoomState {
+  const [state, setState] = useState<RoomStateMessage<CodenamesView> | null>(null);
+  const [chat, setChat] = useState<ChatMessageDTO[]>([]);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<'kicked' | 'banned' | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [serverTimeOffset, setServerTimeOffset] = useState(0);
+
+  const socketRef = useRef<Socket | null>(null);
+  const stateRef = useRef<RoomStateMessage<CodenamesView> | null>(null);
+  stateRef.current = state;
+  const codeRef = useRef<string | null>(code);
+  codeRef.current = code;
+  const revisionRef = useRef(-1);
+
+  useEffect(() => {
+    if (!code) {
+      return;
+    }
+
+    revisionRef.current = -1;
+    const socket = io({
+      withCredentials: true,
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 400,
+      reconnectionDelayMax: 4000,
+      timeout: 12_000,
+    });
+    socketRef.current = socket;
+
+    const applyState = (next: RoomStateMessage<CodenamesView>) => {
+      if (next.revision < revisionRef.current) {
+        return;
+      }
+      revisionRef.current = next.revision;
+      setState(next);
+      setServerTimeOffset(next.serverNow - Date.now());
+    };
+
+    const join = () => {
+      socket.emit('room:join', { code }, (result: { ok: boolean; data?: RoomStateMessage; code?: string }) => {
+        if (result?.ok && result.data) {
+          applyState(result.data as RoomStateMessage<CodenamesView>);
+          setErrorCode(null);
+        } else if (result?.code === 'ERR_BANNED') {
+          setRemoved('banned');
+        } else {
+          setErrorCode(result?.code ?? 'ERR_ROOM_NOT_FOUND');
+        }
+      });
+    };
+
+    socket.on('connect', () => {
+      setConnected(true);
+      join();
+    });
+    socket.on('room:state', (message: RoomStateMessage) => {
+      applyState(message as RoomStateMessage<CodenamesView>);
+    });
+    socket.on('chat:message', (message: ChatMessageDTO) => {
+      setChat((current) => (current.some((entry) => entry.id === message.id) ? current : [...current, message]));
+    });
+    socket.on('system:error', (error: { code: string; message?: string }) => {
+      if (error.code === 'ERR_SESSION_TAKEN_OVER') {
+        return;
+      }
+      if (error.code === 'ERR_BANNED' || error.code === 'ERR_KICKED') {
+        setRemoved(error.code === 'ERR_BANNED' ? 'banned' : 'kicked');
+        socket.disconnect();
+        return;
+      }
+      setErrorCode(error.code);
+    });
+    socket.on('connect_error', (error) => {
+      setConnected(false);
+      setErrorCode(error.message || 'ERR_CONNECT');
+    });
+    socket.on('disconnect', () => {
+      setConnected(false);
+    });
+
+    const resync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return;
+      }
+      if (socket.connected) {
+        join();
+      }
+    };
+    document.addEventListener('visibilitychange', resync);
+
+    return () => {
+      document.removeEventListener('visibilitychange', resync);
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [code]);
+
+  const send = useCallback((event: string, payload: unknown, withMatchId: boolean) => {
+    const socket = socketRef.current;
+    const roomCode = codeRef.current;
+    if (!socket || !roomCode) {
+      return;
+    }
+    const matchId = stateRef.current?.matchId;
+    const envelope = {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: newCommandId(),
+      roomCode,
+      ...(withMatchId && matchId ? { matchId } : {}),
+      payload,
+    };
+    socket.emit(event, envelope, (ack: CommandAckLike | undefined) => {
+      if (ack?.status === 'rejected' && ack.errorCode) {
+        setErrorCode(ack.errorCode);
+      } else if (ack?.status === 'accepted' || ack?.status === 'duplicate') {
+        setErrorCode(null);
+      }
+    });
+  }, []);
+
+  const sendGameAction = useCallback((action: GameAction) => {
+    send('game:action', action, true);
+  }, [send]);
+
+  const sendSeat = useCallback((change: SeatChange) => {
+    send('room:seat_change', change, false);
+  }, [send]);
+
+  const sendMemberUpdate = useCallback((update: MemberUpdate) => {
+    send('room:member_update', update, false);
+  }, [send]);
+
+  const sendSettings = useCallback((update: UpdateSettings) => {
+    send('room:update_settings', update, false);
+  }, [send]);
+
+  const sendHostAction = useCallback((action: HostAction) => {
+    send('room:host_action', action, false);
+  }, [send]);
+
+  const sendChat = useCallback((text: string) => {
+    const socket = socketRef.current;
+    if (!socket) {
+      return;
+    }
+    socket.emit('chat:send', { text }, (result: { ok: boolean; code?: string }) => {
+      if (result && !result.ok && result.code) {
+        setErrorCode(result.code);
+      }
+    });
+  }, []);
+
+  const clearError = useCallback(() => setErrorCode(null), []);
+
+  return {
+    state,
+    chat,
+    errorCode,
+    removed,
+    connected,
+    serverTimeOffset,
+    sendGameAction,
+    sendSeat,
+    sendMemberUpdate,
+    sendSettings,
+    sendHostAction,
+    sendChat,
+    clearError,
+  };
+}

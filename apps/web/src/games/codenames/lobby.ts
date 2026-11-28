@@ -21,13 +21,6 @@ export interface RoomSettings {
   chatEnabled: boolean;
 }
 
-export interface ChatMessage {
-  id: number;
-  authorId: string;
-  text: string;
-  ts: number;
-}
-
 export interface RoomJournalItem {
   id: string;
   ts: number;

@@ -41,6 +41,7 @@
 - [Сетевой протокол](architecture/NETWORK_PROTOCOL.md).
 - [Модель данных и хранение](architecture/DATA_MODEL.md).
 - [Безопасность, приватность и анти-абуз](architecture/SECURITY.md).
+- [Стек бэкенда](architecture/BACKEND_STACK.md).
 - [Каталог ADR](decisions/README.md).
 
 ### UX и контент

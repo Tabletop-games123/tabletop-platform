@@ -24,20 +24,20 @@ import type {
 
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
 import { AdminPanel } from './AdminPanel';
-import { ChatWindow } from './ChatWindow';
+import { ChatWindow } from '../../chat/ChatWindow';
 import { HostSettings } from './HostSettings';
 import { MemberMenu } from './MemberMenu';
 import { DisputesModal, JournalModal, RulesModal } from './RoomModals';
 import {
   ChatIcon,
   DemoIcon,
+  EnterSpectatorsIcon,
   EyeIcon,
   JournalIcon,
   RulesIcon,
   SettingsIcon,
-  SoundOffIcon,
-  SoundOnIcon,
 } from './icons';
+import { SoundPopover } from './SoundPopover';
 import {
   addRandomMember,
   assignRole,
@@ -51,7 +51,8 @@ import {
   shuffleTeams,
   transferHost,
 } from './lobby';
-import type { ChatMessage, RoomJournalItem, RoomMember, RoomRole, RoomSettings } from './lobby';
+import type { ChatMessage } from '../../chat/types';
+import type { RoomJournalItem, RoomMember, RoomRole, RoomSettings } from './lobby';
 import {
   loadChatSoundMuted,
   loadMasterVolume,
@@ -87,6 +88,10 @@ const INITIAL_SETTINGS: RoomSettings = {
   chatEnabled: true,
 };
 
+function nextRandomSeed(): number {
+  return Math.floor(Math.random() * 2_147_483_646) + 1;
+}
+
 function createDemoGame(seed: number, words: readonly HyphenatedText[], mode: GameMode, timerConfig: TimerConfig) {
   return createGame({
     words: [...words],
@@ -100,11 +105,11 @@ function createDemoGame(seed: number, words: readonly HyphenatedText[], mode: Ga
 
 export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [currentPlayerId, setCurrentPlayerId] = useState('maxim');
-  const [matchSeed, setMatchSeed] = useState(20261127);
+  const [matchSeed, setMatchSeed] = useState(nextRandomSeed);
   const [useLongestWords, setUseLongestWords] = useState(false);
   const [settings, setSettings] = useState<RoomSettings>(INITIAL_SETTINGS);
   const [state, setState] = useState(() =>
-    createDemoGame(20261127, DEFAULT_WORDS, INITIAL_SETTINGS.mode, INITIAL_SETTINGS.timerConfig),
+    createDemoGame(matchSeed, DEFAULT_WORDS, INITIAL_SETTINGS.mode, INITIAL_SETTINGS.timerConfig),
   );
   const [errorCode, setErrorCode] = useState<CodenamesErrorCode | null>(null);
   const [members, setMembers] = useState<RoomMember[]>(INITIAL_MEMBERS);
@@ -127,7 +132,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
   const [soundVolume, setSoundVolume] = useState<number>(loadMasterVolume);
-  const [soundPopoverOpen, setSoundPopoverOpen] = useState(false);
+  const lastNonZeroVolumeRef = useRef<number>(loadMasterVolume() > 0 ? loadMasterVolume() : 0.8);
   const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(loadChatSoundMuted);
 
   const currentMember = members.find((member) => member.id === currentPlayerId);
@@ -147,7 +152,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const prevEndTurnVotesRef = useRef<string[]>([]);
   const prevMessageCountRef = useRef<number>(0);
   const spectatorsRef = useRef<HTMLDivElement>(null);
-  const soundPopoverRef = useRef<HTMLDivElement>(null);
 
   const activeOperativeIds = useMemo(
     () => members
@@ -326,28 +330,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     };
   }, [spectatorsOpen]);
 
-  useEffect(() => {
-    if (!soundPopoverOpen) {
-      return;
-    }
-    const handlePointerDown = (event: PointerEvent) => {
-      if (soundPopoverRef.current && !soundPopoverRef.current.contains(event.target as Node)) {
-        setSoundPopoverOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setSoundPopoverOpen(false);
-      }
-    };
-    window.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('pointerdown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [soundPopoverOpen]);
-
   const handleAction = (action: CodenamesAction) => {
     try {
       const nextState = applyAction(state, viewer, action, {
@@ -375,7 +357,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const activeWords = () => (useLongestWords ? LONGEST_WORDS : DEFAULT_WORDS);
 
   const handleNewGame = (overrideMode?: GameMode, overrideTimers?: TimerConfig) => {
-    const nextSeed = matchSeed + 1;
+    const nextSeed = nextRandomSeed();
     const mode = overrideMode ?? settings.mode;
     const timerConfig = overrideTimers ?? settings.timerConfig;
     setMatchSeed(nextSeed);
@@ -387,7 +369,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   };
 
   const handleReshuffleWords = () => {
-    const nextSeed = matchSeed + 1;
+    const nextSeed = nextRandomSeed();
     setMatchSeed(nextSeed);
     setState((current) => reshuffleWords(current, {
       words: [...activeWords()],
@@ -401,7 +383,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const handleToggleLongest = () => {
     const next = !useLongestWords;
     setUseLongestWords(next);
-    const nextSeed = matchSeed + 1;
+    const nextSeed = nextRandomSeed();
     setMatchSeed(nextSeed);
     setState((current) => reshuffleWords(current, {
       words: [...(next ? LONGEST_WORDS : DEFAULT_WORDS)],
@@ -537,7 +519,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
     setMessages((current) => [
       ...current,
-      { id: Date.now() + current.length, authorId: currentPlayerId, text, ts: Date.now() },
+      { id: Date.now() + current.length, authorId: currentPlayerId, text, ts: Date.now(), team: currentMember?.team ?? null },
     ]);
     if (!chatOpen) {
       setUnreadChatCount((curr) => curr + 1);
@@ -554,21 +536,30 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   };
 
   const handleToggleSound = () => {
-    setSoundMuted((curr) => {
-      const next = !curr;
-      saveSoundMuted(next);
-      return next;
-    });
+    if (soundMuted || soundVolume <= 0) {
+      const restored = lastNonZeroVolumeRef.current > 0 ? lastNonZeroVolumeRef.current : 0.8;
+      setSoundMuted(false);
+      saveSoundMuted(false);
+      setSoundVolume(restored);
+      saveMasterVolume(restored);
+      return;
+    }
+    lastNonZeroVolumeRef.current = soundVolume;
+    setSoundMuted(true);
+    saveSoundMuted(true);
   };
 
   const handleVolumeChange = (nextPct: number) => {
     const nextVol = Math.max(0, Math.min(1, nextPct / 100));
     setSoundVolume(nextVol);
     saveMasterVolume(nextVol);
-    if (nextVol > 0 && soundMuted) {
-      setSoundMuted(false);
-      saveSoundMuted(false);
-    } else if (nextVol === 0 && !soundMuted) {
+    if (nextVol > 0) {
+      lastNonZeroVolumeRef.current = nextVol;
+      if (soundMuted) {
+        setSoundMuted(false);
+        saveSoundMuted(false);
+      }
+    } else if (!soundMuted) {
       setSoundMuted(true);
       saveSoundMuted(true);
     }
@@ -669,8 +660,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               className={`demo-topbar__admin${spectatorsOpen ? ' is-active' : ''}`}
               type="button"
               aria-expanded={spectatorsOpen}
-              aria-label={`Зрители в лобби: ${spectators.length}`}
-              title="Зрители в лобби"
+              aria-label={`Зрители: ${spectators.length}`}
+              title="Зрители"
               onClick={() => setSpectatorsOpen((curr) => !curr)}
             >
               <EyeIcon />
@@ -679,8 +670,22 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             {spectatorsOpen && (
               <div className="demo-spectators-popover" role="dialog" aria-label="Список зрителей">
                 <header className="demo-spectators-popover__header">
-                  <strong>Зрители в лобби</strong>
-                  <span>{spectators.length}</span>
+                  <div className="demo-popover-title-wrap">
+                    <strong>Зрители</strong>
+                    <span className="demo-popover-meta">{spectators.length}</span>
+                  </div>
+                  <button
+                    className="demo-popover-icon-btn"
+                    type="button"
+                    disabled={viewer.role === 'spectator'}
+                    aria-label="Перейти в зрители"
+                    title={viewer.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}
+                    onClick={() => {
+                      handleRole(currentPlayerId, 'spectator');
+                    }}
+                  >
+                    <EnterSpectatorsIcon />
+                  </button>
                 </header>
                 {spectators.length === 0 ? (
                   <p className="demo-spectators-popover__empty">Зрителей сейчас нет</p>
@@ -716,45 +721,12 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           >
             <SettingsIcon />
           </button>
-          <div className="demo-sound-wrap" ref={soundPopoverRef}>
-            <button
-              className={`demo-topbar__icon-button${soundMuted || soundVolume === 0 ? '' : ' is-active'}${soundPopoverOpen ? ' is-open' : ''}`}
-              type="button"
-              aria-expanded={soundPopoverOpen}
-              aria-label="Громкость и звук"
-              title={soundMuted || soundVolume === 0 ? 'Звук выключен' : `Громкость: ${Math.round(soundVolume * 100)}%`}
-              onClick={() => setSoundPopoverOpen((curr) => !curr)}
-            >
-              {soundMuted || soundVolume === 0 ? <SoundOffIcon /> : <SoundOnIcon />}
-            </button>
-            {soundPopoverOpen && (
-              <div className="demo-sound-popover" role="dialog" aria-label="Настройка громкости">
-                <header className="demo-sound-popover__header">
-                  <strong>Громкость</strong>
-                  <span>{soundMuted || soundVolume === 0 ? 'Выкл' : `${Math.round(soundVolume * 100)}%`}</span>
-                </header>
-                <div className="demo-sound-popover__row">
-                  <input
-                    className="demo-sound-popover__slider"
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={soundMuted ? 0 : Math.round(soundVolume * 100)}
-                    onChange={(event) => handleVolumeChange(Number(event.target.value))}
-                    aria-label="Общая громкость"
-                  />
-                </div>
-                <button
-                  className="demo-sound-popover__mute"
-                  type="button"
-                  onClick={handleToggleSound}
-                >
-                  {soundMuted || soundVolume === 0 ? 'Включить звук' : 'Выключить звук (Mute)'}
-                </button>
-              </div>
-            )}
-          </div>
+          <SoundPopover
+            muted={soundMuted}
+            volume={soundVolume}
+            onToggleMute={handleToggleSound}
+            onVolumeChange={handleVolumeChange}
+          />
           <button
             className={`demo-topbar__icon-button${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
             type="button"
@@ -794,6 +766,14 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               onPlayerColorChange={handlePlayerColorChange}
               onOpenDisputes={() => setDisputesOpen(true)}
               errorCode={errorCode}
+              rolesLocked={settings.rolesLocked}
+              onJoinSlot={(team, role) => {
+                setMembers((curr) => assignRole(
+                  assignTeam(curr, currentPlayerId, team).members,
+                  currentPlayerId,
+                  role,
+                ).members);
+              }}
               onAction={handleAction}
               onRestart={() => handleNewGame()}
             />
@@ -807,8 +787,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           members={members}
           mutedIds={mutedIds}
           currentPlayerId={currentPlayerId}
-          chatSoundMuted={chatSoundMuted}
-          onToggleChatSound={handleToggleChatSound}
+          soundMuted={chatSoundMuted}
+          onToggleSound={handleToggleChatSound}
           onSend={handleSendMessage}
           onMute={handleMute}
           onUnmute={handleUnmute}

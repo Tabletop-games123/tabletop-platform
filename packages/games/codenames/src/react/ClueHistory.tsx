@@ -18,6 +18,7 @@ interface ClueHistoryProps {
   totalTurnLogLength?: number;
   viewer?: CodenamesViewer;
   currentTime?: number;
+  editingClue?: { clueId: string; by: 'captain' | 'host' } | null;
   onStartEditClue?: (record: ClueDTO, mode: 'captain' | 'host') => void;
   onStartDispute?: (record: ClueDTO) => void;
   onHoverCard: (cardId: string | null) => void;
@@ -101,7 +102,7 @@ function EditIcon() {
 export function ClueHistory({
   records,
   unattachedBonusPicks = [],
-  bonusLabel = 'Бонус до шифра',
+  bonusLabel = 'Бонусное слово',
   waitingLabel,
   skippedLabel,
   disputeLabel = 'Оспорить',
@@ -112,6 +113,7 @@ export function ClueHistory({
   totalTurnLogLength = records.length,
   viewer,
   currentTime = 0,
+  editingClue = null,
   onStartEditClue,
   onStartDispute,
   onHoverCard,
@@ -333,15 +335,21 @@ export function ClueHistory({
                   >
                     <span className="cn-clue-log__word-wrap">
                       <strong
-                        className={`cn-clue-log__word cn-clue-log__word--${clueTextSize(record.clue.raw)}`}
+                        className={`cn-clue-log__word cn-clue-log__word--${clueTextSize(record.clue.raw)}${editingClue?.clueId === record.id ? ' is-being-edited' : ''}`}
                         aria-label={record.clue.raw}
                       >
                         {record.clue.formatted}
                       </strong>
-                      {(record.captainEdited || record.editedByHost) && (
-                        <span className="cn-clue-log__edited">
-                          {record.editedByHost ? '(ред. хоста)' : '(ред.)'}
+                      {editingClue?.clueId === record.id ? (
+                        <span className="cn-clue-log__editing">
+                          {editingClue.by === 'host' ? 'Хост правит…' : 'Капитан правит…'}
                         </span>
+                      ) : (
+                        (record.captainEdited || record.editedByHost) && (
+                          <span className="cn-clue-log__edited">
+                            {record.editedByHost ? '(ред. хоста)' : '(ред.)'}
+                          </span>
+                        )
                       )}
                     </span>
                   </button>

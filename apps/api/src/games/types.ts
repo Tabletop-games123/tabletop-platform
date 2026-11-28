@@ -1,0 +1,51 @@
+import type { GameMode, PlayerRole, Team, TimerConfigDTO } from '@tabletop/shared';
+
+/** Аутентифицированный актор, сформированный Room Core из сессии. */
+export interface GameActor {
+  playerId: string;
+  nickname: string;
+  role: PlayerRole;
+  team: Team | null;
+  isHost: boolean;
+}
+
+export interface GameStepContext {
+  now: number;
+  activeOperativeIds?: readonly string[];
+}
+
+export interface GameCreateOptions {
+  seed: number;
+  now: number;
+  mode: GameMode;
+  timerConfig: TimerConfigDTO;
+}
+
+export interface MatchFact {
+  type: string;
+  actorId: string | null;
+  data: Record<string, string | number | boolean>;
+}
+
+export interface MatchResult {
+  winner: string | null;
+  reason: string | null;
+}
+
+export interface GameRuntime<TState = unknown, TView = unknown> {
+  readonly id: string;
+  readonly engineVersion: number;
+  readonly minPlayers: number;
+  readonly maxPlayers: number;
+  create(options: GameCreateOptions): TState;
+  reshuffle(state: TState, context: { seed: number; now: number }): TState;
+  skipTurn(state: TState, now: number): TState;
+  apply(state: TState, actor: GameActor, action: unknown, context: GameStepContext): TState;
+  expire(state: TState, context: GameStepContext): TState;
+  project(state: TState, actor: GameActor): TView;
+  nextWakeAt(state: TState, now: number): number | null;
+  activeTeamOf(state: TState): string | null;
+  isFinished(state: TState): boolean;
+  result(state: TState): MatchResult | null;
+  facts(state: TState): MatchFact[];
+}

@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ChangeEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 interface ColorPickerPopoverProps {
   anchorEl: HTMLElement;
   color: string;
   playerName: string;
-  onChange: (hex: string) => void;
+  onPreview: (hex: string) => void;
+  onCommit: (hex: string) => void;
   onClose: () => void;
 }
 
@@ -121,12 +122,13 @@ export function ColorPickerPopover({
   anchorEl,
   color,
   playerName,
-  onChange,
+  onPreview,
+  onCommit,
   onClose,
 }: ColorPickerPopoverProps) {
-  const initialHex = normalizeHexColor(color) ?? '#8db99b';
-  const [hsv, setHsv] = useState<HsvColor>(() => hexToHsv(initialHex));
-  const [hexInput, setHexInput] = useState(initialHex.toUpperCase());
+  const committedHex = (normalizeHexColor(color) ?? '#8db99b').toLowerCase();
+  const [hsv, setHsv] = useState<HsvColor>(() => hexToHsv(committedHex));
+  const [hexInput, setHexInput] = useState(committedHex.toUpperCase());
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const svRef = useRef<HTMLDivElement>(null);
@@ -134,13 +136,11 @@ export function ColorPickerPopover({
   const draggingSv = useRef(false);
   const draggingHue = useRef(false);
 
+  // Коммит цвета извне (например, после синка с сервером) обновляет черновик.
   useEffect(() => {
-    const norm = normalizeHexColor(color);
-    if (norm) {
-      setHsv(hexToHsv(norm));
-      setHexInput(norm.toUpperCase());
-    }
-  }, [color]);
+    setHsv(hexToHsv(committedHex));
+    setHexInput(committedHex.toUpperCase());
+  }, [committedHex]);
 
   useLayoutEffect(() => {
     const el = popoverRef.current;
@@ -190,11 +190,19 @@ export function ColorPickerPopover({
     };
   }, [anchorEl, onClose]);
 
-  const commitHsv = (nextHsv: HsvColor) => {
+  const draftHex = hsvToHex(hsv);
+  const isApplied = draftHex.toLowerCase() === committedHex;
+
+  const applyDraft = (nextHsv: HsvColor) => {
     const nextHex = hsvToHex(nextHsv);
     setHsv(nextHsv);
     setHexInput(nextHex.toUpperCase());
-    onChange(nextHex);
+    onPreview(nextHex);
+  };
+
+  const commit = () => {
+    onCommit(draftHex);
+    onPreview(draftHex);
   };
 
   const updateSvFromPointer = (clientX: number, clientY: number) => {
@@ -202,7 +210,7 @@ export function ColorPickerPopover({
     if (!box || box.width === 0 || box.height === 0) return;
     const s = clamp01((clientX - box.left) / box.width);
     const v = clamp01(1 - (clientY - box.top) / box.height);
-    commitHsv({ h: hsv.h, s, v });
+    applyDraft({ h: hsv.h, s, v });
   };
 
   const updateHueFromPointer = (clientX: number) => {
@@ -210,7 +218,7 @@ export function ColorPickerPopover({
     if (!box || box.width === 0) return;
     const ratio = clamp01((clientX - box.left) / box.width);
     const h = Math.round(ratio * 359);
-    commitHsv({ h, s: hsv.s, v: hsv.v });
+    applyDraft({ h, s: hsv.s, v: hsv.v });
   };
 
   const handleSvPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -263,11 +271,19 @@ export function ColorPickerPopover({
     const normalized = normalizeHexColor(raw);
     if (normalized) {
       setHsv(hexToHsv(normalized));
-      onChange(normalized);
+      onPreview(normalized);
     }
   };
 
-  const activeHex = hsvToHex(hsv);
+  const handleHexKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commit();
+      onClose();
+    }
+  };
+
+  const activeHex = draftHex;
   const portalTarget = anchorEl.closest('.cn-arena') ?? document.body;
 
   return createPortal(
@@ -332,7 +348,8 @@ export function ColorPickerPopover({
             onClick={() => {
               setHsv(hexToHsv(preset));
               setHexInput(preset.toUpperCase());
-              onChange(preset);
+              onCommit(preset);
+              onPreview(preset);
             }}
           />
         ))}
@@ -343,12 +360,25 @@ export function ColorPickerPopover({
         <input
           value={hexInput}
           onChange={handleHexChange}
+          onKeyDown={handleHexKeyDown}
           maxLength={7}
           spellCheck={false}
           autoComplete="off"
-          aria-label="HEX-код цвета"
+          aria-label="HEX-код цвета (Enter — применить)"
           placeholder="#8DB99B"
         />
+        <button
+          type="button"
+          className="cn-color-popover__apply"
+          title="Применить цвет (Enter)"
+          aria-label="Применить цвет"
+          onClick={() => {
+            commit();
+            onClose();
+          }}
+        >
+          ✓
+        </button>
       </div>
     </div>,
     portalTarget,

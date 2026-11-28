@@ -383,7 +383,10 @@ describe('чат и slash-команды', () => {
     const word = safeClueWord(actor, captain);
     await actor.act(captain, matchId, 'clue-for-claim', { type: 'submit_clue', word, count: 1 });
 
-    const cardId = viewOf(actor, operative).cards[0]!.id;
+    const safeCard = viewOf(actor, 'p1').cards.find((card) => (
+      !card.revealed && card.role !== 'assassin'
+    ));
+    const cardId = safeCard!.id;
     await actor.act(operative, matchId, 'reveal-for-claim', { type: 'reveal_card', cardId });
     await expect(actor.sendClaimChat(operative, 'claim-revealed', matchId, [cardId]))
       .rejects.toMatchObject({ code: 'ERR_CLAIM_CARD_ALREADY_REVEALED' });

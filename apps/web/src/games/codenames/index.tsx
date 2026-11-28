@@ -322,6 +322,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       seed: nextSeed,
       now: Date.now(),
     }));
+    setMessages((current) => current.filter((message) => message.kind !== 'claim'));
+    setEditClaim(null);
     setErrorCode(null);
     setSettingsOpen(false);
   };

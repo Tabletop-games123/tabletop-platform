@@ -15,6 +15,7 @@ interface ActorOptions {
 function makeActor(options: ActorOptions = {}) {
   let now = 1_000_000;
   const broadcasts: string[] = [];
+  const actionsLog: unknown[] = [];
   const deps: RoomActorDeps = {
     runtime: codenamesRuntime as never,
     snapshots: new MemorySnapshotStore(),
@@ -25,9 +26,13 @@ function makeActor(options: ActorOptions = {}) {
       outboxDelete: async () => undefined,
     },
     actions: {
-      appendAction: async () => undefined,
-      readActions: async () => [],
-      clearActions: async () => undefined,
+      appendAction: async (_code, action) => {
+        actionsLog.push(action);
+      },
+      readActions: async () => [...actionsLog],
+      clearActions: async () => {
+        actionsLog.length = 0;
+      },
     },
     broadcast: (_code, reason) => {
       broadcasts.push(reason);
@@ -49,6 +54,8 @@ function makeActor(options: ActorOptions = {}) {
   return {
     actor,
     broadcasts,
+    actionsLog,
+    deps,
     advance: (ms: number) => {
       now += ms;
     },
@@ -150,6 +157,28 @@ describe('пинги', () => {
     advance(1_000); // больше 300 мс, но меньше 5 секунд кулдауна движка
     const second = await actor.act(opponent, matchId, 'opp-b', { type: 'ping_card', cardId });
     expect(second).toMatchObject({ status: 'accepted', revision: first.revision });
+  });
+});
+
+describe('данные для replay', () => {
+  it('сохраняет стартовую конфигурацию и действия, переживает гидратацию', async () => {
+    const { actor, actionsLog, deps } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const captain = activeTeam === 'red' ? 'p1' : 'p3';
+    const word = safeClueWord(actor, captain);
+    await actor.act(captain, matchId, 'replay-a', { type: 'submit_clue', word, count: 1 });
+
+    const snapshot = actor.toSnapshot();
+    expect(snapshot.initialSnapshot).toMatchObject({ mode: 'casual' });
+    expect(snapshot.startedAt).toBeGreaterThan(0);
+    expect(actionsLog.length).toBeGreaterThan(0);
+
+    const restored = new RoomActor(snapshot, deps);
+    expect(restored.toSnapshot().initialSnapshot).toEqual(snapshot.initialSnapshot);
+    expect(restored.toSnapshot().startedAt).toBe(snapshot.startedAt);
   });
 });
 

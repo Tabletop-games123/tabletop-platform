@@ -1070,6 +1070,8 @@ export class RoomActor {
       matchId: this.matchId,
       seed: this.seed,
       gameState: this.gameState,
+      startedAt: this.startedAt,
+      initialSnapshot: this.initialSnapshot,
       revision: this.revision,
       persistedMatchFinished: this.persistedMatchFinished,
       commandCache: Object.fromEntries(this.commandCache),
@@ -1087,6 +1089,8 @@ export class RoomActor {
     this.matchId = snapshot.matchId;
     this.seed = snapshot.seed;
     this.gameState = snapshot.gameState;
+    this.startedAt = snapshot.startedAt ?? 0;
+    this.initialSnapshot = snapshot.initialSnapshot ?? null;
     this.revision = snapshot.revision;
     this.persistedMatchFinished = snapshot.persistedMatchFinished ?? false;
     this.commandCache = new Map(Object.entries(snapshot.commandCache ?? {}));
@@ -1127,6 +1131,17 @@ export class RoomActor {
     }
     this.persistedMatchFinished = true;
     const result = this.deps.runtime.result(this.gameState);
+    // После рестарта массив в памяти пуст: replay-лог восстанавливаем из Redis.
+    const actions = this.actions.length > 0
+      ? this.actions
+      : await this.deps.actions.readActions(this.code).catch(() => []);
+    // Старые снапшоты не содержали стартовую конфигурацию — собираем минимальную,
+    // достаточную для воспроизведения движком.
+    const initialSnapshot = this.initialSnapshot ?? {
+      seed: this.seed,
+      mode: this.meta.mode,
+      timerConfig: this.meta.timerConfig,
+    };
     const input: MatchFinishInput = {
       matchId: this.matchId,
       roomCode: this.code,
@@ -1143,9 +1158,9 @@ export class RoomActor {
         team: member.team,
       })),
       facts: this.deps.runtime.facts(this.gameState),
-      initialSnapshot: this.initialSnapshot,
-      actions: this.actions,
-      startedAt: this.startedAt,
+      initialSnapshot,
+      actions,
+      startedAt: this.startedAt || this.meta.createdAt,
       finishedAt: now,
     };
     try {
@@ -1161,10 +1176,11 @@ export class RoomActor {
   }
 
   private async appendAction(action: unknown): Promise<void> {
+    this.actions.push(action);
     try {
       await this.deps.actions.appendAction(this.code, action);
     } catch {
-      // best-effort replay log
+      // best-effort replay log: в памяти действие остаётся
     }
   }
 

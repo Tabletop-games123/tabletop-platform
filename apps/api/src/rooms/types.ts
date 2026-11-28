@@ -9,6 +9,9 @@ export interface RoomSnapshot {
   matchId: string | null;
   seed: number;
   gameState: unknown;
+  /** Момент старта матча и его стартовая конфигурация для replay. */
+  startedAt?: number;
+  initialSnapshot?: unknown;
   revision: number;
   persistedMatchFinished: boolean;
   commandCache: Record<string, { hash: string; revision: number }>;

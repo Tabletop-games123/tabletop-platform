@@ -28,8 +28,22 @@ export function startOutboxWorker(
         continue;
       }
       try {
-        const input = JSON.parse(json);
-        await persistence.matches.persistMatchFinish(input);
+        const input = JSON.parse(json) as {
+          actions?: unknown[];
+          initialSnapshot?: unknown;
+          seed?: number;
+          mode?: string;
+          roomCode?: string;
+          [key: string]: unknown;
+        };
+        // Восстанавливаем replay-лог, если запись в outbox попала без него.
+        if (Array.isArray(input.actions) && input.actions.length === 0 && input.roomCode) {
+          input.actions = await persistence.actions.readActions(input.roomCode);
+        }
+        if (!input.initialSnapshot && input.seed !== undefined) {
+          input.initialSnapshot = { seed: input.seed, mode: input.mode };
+        }
+        await persistence.matches.persistMatchFinish(input as never);
         await persistence.outbox.outboxDelete(matchId);
         retries.delete(matchId);
       } catch (error) {

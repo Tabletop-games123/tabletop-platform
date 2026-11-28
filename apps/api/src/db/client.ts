@@ -106,7 +106,10 @@ export class PostgresMatchRepository implements MatchRepository {
         matchId: input.matchId,
         engineVersion: input.engineVersion,
         matchSeed: input.seed,
-        initialSnapshot: input.initialSnapshot,
+        initialSnapshot: input.initialSnapshot ?? {
+          seed: input.seed,
+          mode: input.mode,
+        },
         actions: input.actions,
         expiresAt: new Date(input.finishedAt + REPLAY_TTL_MS),
       }).onConflictDoNothing();

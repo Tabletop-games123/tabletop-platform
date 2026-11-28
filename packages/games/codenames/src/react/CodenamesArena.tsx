@@ -1340,12 +1340,6 @@ export function CodenamesArena({
         </div>
 
         <div className="cn-control-zone">
-          {claimActive && claimPick && (
-            <div className="cn-claim-hint">
-              <span>Режим /claim: кликайте по закрытым карточкам по порядку • Esc — отмена</span>
-              <button type="button" className="cn-secondary-button" onClick={claimPick.clearDraft}>Отмена</button>
-            </div>
-          )}
           {errorMessage && <div className="cn-error" role="alert">{errorMessage}</div>}
 
           {view.phase === 'finished' ? (
@@ -1457,19 +1451,34 @@ export function CodenamesArena({
             </div>
           ) : (
             <div className="cn-status-message">
-              <span>
-                {viewer.role === 'spectator'
-                  ? labels.observer
-                  : isWaitingClueOvertime
-                    ? labels.waitingCaptainOvertime
-                    : !isActivePlayer
-                      ? labels.waitingTeam
-                      : view.phase === 'clue'
-                        ? labels.waitingCaptain
-                        : view.clue
-                          ? `Шифр: ${view.clue.clue.raw.toUpperCase()} (${view.clue.count})`
-                          : labels.selectCard}
-              </span>
+              {claimActive && claimPick ? (
+                <>
+                  <span className="cn-claim-status-text">
+                    Режим /claim: кликайте по закрытым карточкам
+                  </span>
+                  <button
+                    type="button"
+                    className="cn-secondary-button"
+                    onClick={claimPick.clearDraft}
+                  >
+                    Отмена
+                  </button>
+                </>
+              ) : (
+                <span>
+                  {viewer.role === 'spectator'
+                    ? labels.observer
+                    : isWaitingClueOvertime
+                      ? labels.waitingCaptainOvertime
+                      : !isActivePlayer
+                        ? labels.waitingTeam
+                        : view.phase === 'clue'
+                          ? labels.waitingCaptain
+                          : view.clue
+                            ? `Шифр: ${view.clue.clue.raw.toUpperCase()} (${view.clue.count})`
+                            : labels.selectCard}
+                </span>
+              )}
             </div>
           )}
         </div>

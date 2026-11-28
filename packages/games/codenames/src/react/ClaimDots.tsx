@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-
 import { DotRows } from './DotRows';
 
 export type ClaimDotTone = 'white' | 'red' | 'blue' | 'neutral' | 'assassin' | 'archived';
@@ -20,8 +18,11 @@ export interface ClaimDotsProps {
   message: ClaimDotsMessage;
   /** Текущий ход матча: если клейм загадан на прошлый ход — он сворачивается. */
   currentTurn: number;
+  /** Свернут ли клейм (управляется шапкой сообщения). */
+  expanded: boolean;
   wave: { messageId: string; cardIds: string[]; activeStep: number } | null;
   getTone: (item: ClaimDotsItem, index: number) => ClaimDotTone;
+  getRevealed: (item: ClaimDotsItem, index: number) => boolean;
   onHoverCard?: ((cardId: string | null) => void) | undefined;
 }
 
@@ -32,26 +33,19 @@ export interface ClaimDotsProps {
 export function ClaimDots({
   message,
   currentTurn,
+  expanded,
   wave,
   getTone,
+  getRevealed,
   onHoverCard,
 }: ClaimDotsProps) {
-  const isCurrentTurn = currentTurn === message.turn;
-  const [expanded, setExpanded] = useState(isCurrentTurn);
-
-  useEffect(() => {
-    if (!isCurrentTurn) {
-      setExpanded(false);
-    }
-  }, [isCurrentTurn]);
-
   const activeStep = wave?.messageId === message.id ? wave.activeStep : -1;
   const active = (index: number) => activeStep >= index;
   const hover = (cardId: string | null) => onHoverCard?.(cardId);
+  void currentTurn;
 
   return (
     <div className="cn-claim">
-      <div className="cn-claim__content">
       {expanded ? (
         <div className="cn-claim__chips">
           {message.items.map((item, index) => (
@@ -59,6 +53,7 @@ export function ClaimDots({
               className={[
                 'cn-claim__chip',
                 `cn-claim__chip--${getTone(item, index)}`,
+                getRevealed(item, index) ? 'is-revealed' : '',
                 active(index) ? 'is-waving' : '',
               ].filter(Boolean).join(' ')}
               key={item.cardId}
@@ -90,6 +85,7 @@ export function ClaimDots({
                         className={[
                           'cn-claim__dot',
                           `cn-claim__dot--${getTone(item, index)}`,
+                          getRevealed(item, index) ? 'is-revealed' : '',
                           active(index) ? 'is-waving' : '',
                         ].filter(Boolean).join(' ')}
                       />
@@ -101,22 +97,6 @@ export function ClaimDots({
           />
         </div>
       )}
-      </div>
-      <button
-        type="button"
-        className={`cn-claim__toggle${expanded ? ' is-open' : ''}`}
-        aria-expanded={expanded}
-        aria-label={expanded ? 'Свернуть клейм в точки' : 'Развернуть клейм'}
-        onClick={(event) => {
-          event.stopPropagation();
-          onHoverCard?.(null);
-          setExpanded((current) => !current);
-        }}
-      >
-        <svg className="cn-icon" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M4 6 L8 10 L12 6" />
-        </svg>
-      </button>
     </div>
   );
 }

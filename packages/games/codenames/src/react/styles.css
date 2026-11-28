@@ -2235,23 +2235,12 @@
   opacity: 0.5;
 }
 
-.cn-claim-hint {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 8px;
-  color: var(--cn-text-secondary);
-  font-size: 10px;
-}
-
-.cn-claim-hint > span {
+.cn-claim-status-text {
   overflow: hidden;
+  color: var(--cn-text-secondary);
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.cn-claim-hint .cn-secondary-button {
-  flex: 0 0 auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2304,7 +2293,7 @@
 .cn-claim__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
 }
 
 .cn-claim__chip {
@@ -2391,7 +2380,7 @@
   display: flex;
   flex-wrap: nowrap;
   justify-content: center;
-  gap: clamp(2px, calc((100% - 90px) / 9), 5px);
+  gap: 6px;
   min-height: 14px;
 }
 
@@ -2439,15 +2428,17 @@
 
 .cn-claim__chip.is-waving,
 .cn-claim__dot.is-waving {
-  transform: scale(1.15);
-  box-shadow: 0 0 0 2px rgba(180, 160, 255, 0.85), 0 0 12px rgba(180, 160, 255, 0.35);
+  box-shadow: 0 0 0 2px rgba(180, 160, 255, 0.85);
+  filter: brightness(1.16);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cn-claim__chip.is-waving,
-  .cn-claim__dot.is-waving {
-    transform: none;
-  }
+.cn-claim__chip.is-revealed {
+  opacity: 0.72;
+  text-decoration: line-through;
+}
+
+.cn-claim__dot.is-revealed {
+  filter: brightness(0.7);
 }
 
 .cn-card.is-claim-hovered {

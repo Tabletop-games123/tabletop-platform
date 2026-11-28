@@ -86,6 +86,10 @@ export function useRoom(code: string | null): RoomState {
       }
       setErrorCode(error.code);
     });
+    socket.on('connect_error', (error) => {
+      setConnected(false);
+      setErrorCode(error.message || 'ERR_CONNECT');
+    });
     socket.on('disconnect', () => {
       setConnected(false);
     });

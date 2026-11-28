@@ -43,6 +43,7 @@ import {
   saveSoundMuted,
 } from '../games/codenames/sound';
 import { useRoom } from './useRoom';
+import { useSession } from './useSession';
 
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
@@ -88,7 +89,7 @@ function formatLobbyJournalEntry(entry: LobbyJournalEntryDTO): string {
   }
 }
 
-export function RoomPage({ code }: { code: string }) {
+export function RoomInner({ code }: { code: string }) {
   const room = useRoom(code);
   const { state } = room;
 
@@ -543,4 +544,53 @@ export function RoomPage({ code }: { code: string }) {
       )}
     </div>
   );
+}
+
+export function RoomPage({ code }: { code: string }) {
+  const session = useSession();
+  const [nickname, setNickname] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  if (!session.ready) {
+    return (
+      <div className="home">
+        <p className="home__subtitle">Загрузка…</p>
+      </div>
+    );
+  }
+
+  if (!session.session) {
+    return (
+      <div className="home">
+        <header className="home__header">
+          <strong className="home__brand">CODENAMES</strong>
+          <span className="home__subtitle">Введите ник, чтобы войти в комнату</span>
+        </header>
+        <form
+          className="home__card"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setBusy(true);
+            void session.create(nickname).finally(() => setBusy(false));
+          }}
+        >
+          <label className="home__label">Ваш никнейм</label>
+          <input
+            className="home__input"
+            value={nickname}
+            maxLength={20}
+            placeholder="Например, Аня"
+            autoFocus
+            onChange={(event) => setNickname(event.target.value)}
+          />
+          <button className="home__button home__button--primary" type="submit" disabled={busy}>
+            {busy ? 'Входим…' : 'Войти в комнату'}
+          </button>
+        </form>
+        {session.error && <p className="home__error">{session.error}</p>}
+      </div>
+    );
+  }
+
+  return <RoomInner code={code} />;
 }

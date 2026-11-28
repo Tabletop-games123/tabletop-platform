@@ -13,6 +13,7 @@ import type {
 import type { ErrorCode } from './error-codes';
 import type {
   ChatMessageDTO,
+  LobbyJournalEntryDTO,
   RoomMemberDTO,
   RoomMetaDTO,
   RoomPolicyDTO,
@@ -82,6 +83,7 @@ export interface RoomStateMessage<TView = unknown> {
   members: RoomMemberDTO[];
   you: RoomMemberDTO;
   matchId: string | null;
+  lobbyJournal: LobbyJournalEntryDTO[];
   gameView: TView | null;
 }
 
@@ -101,12 +103,9 @@ export interface ErrorPayload {
   message?: string;
 }
 
-export interface Ack<T = undefined> {
-  ok: true;
-  data?: T;
-}
-
-export type Result<T = undefined> = Ack<T> | ({ ok: false } & ErrorPayload);
+export type Result<T = undefined> =
+  | ({ ok: true } & ([T] extends [undefined] ? Record<string, never> : { data: T }))
+  | ({ ok: false } & ErrorPayload);
 
 export interface JoinRoomPayload {
   code: string;

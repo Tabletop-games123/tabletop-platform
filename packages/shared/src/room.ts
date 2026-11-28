@@ -158,6 +158,26 @@ export interface ChatMessageDTO {
   createdAt: number;
 }
 
+/** Типизированные события лобби. Сервер не шлёт готовые строки — только коды и данные. */
+export type LobbyJournalCode =
+  | 'MEMBER_JOINED'
+  | 'MEMBER_LEFT'
+  | 'MEMBER_RENAMED'
+  | 'MEMBER_KICKED'
+  | 'MEMBER_BANNED'
+  | 'MEMBER_UNBANNED'
+  | 'HOST_TRANSFERRED'
+  | 'HOST_AUTO_TRANSFERRED'
+  | 'ROLES_LOCK_TOGGLED'
+  | 'CHAT_TOGGLED';
+
+export interface LobbyJournalEntryDTO {
+  id: number;
+  ts: number;
+  code: LobbyJournalCode;
+  params: Record<string, string | number | boolean>;
+}
+
 export const CreateSessionSchema = z.strictObject({
   nickname: NicknameSchema,
 });
@@ -168,12 +188,10 @@ export const CreateRoomSchema = z.strictObject({
   mode: GameModeSchema.default('casual'),
   timerConfig: TimerConfigSchema.partial().optional(),
   privacy: RoomPrivacySchema.default('unlisted'),
-  password: z.string().max(128).optional(),
 });
 export type CreateRoomInput = z.infer<typeof CreateRoomSchema>;
 
 export const JoinRoomSchema = z.strictObject({
   code: RoomCodeSchema,
-  password: z.string().max(128).optional(),
 });
 export type JoinRoomInput = z.infer<typeof JoinRoomSchema>;

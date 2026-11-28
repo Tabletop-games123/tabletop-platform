@@ -68,7 +68,6 @@ export const UpdateSettingsSchema = z
     rolesLocked: z.boolean().optional(),
     chatEnabled: z.boolean().optional(),
     privacy: RoomPrivacySchema.optional(),
-    password: z.string().max(128).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, 'Пустой набор настроек');
 export type UpdateSettings = z.infer<typeof UpdateSettingsSchema>;

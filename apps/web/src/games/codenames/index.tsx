@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   applyAction,
@@ -25,6 +25,16 @@ import type {
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
 import { AdminPanel } from './AdminPanel';
 import { ChatWindow } from '../../chat/ChatWindow';
+import { normalizeSlashText, sortSlashSuggestions } from '../../chat/slash';
+import type {
+  ChatClaimMessage,
+  ChatClaimWave,
+  ChatPickBridge,
+  ChatSlashCommand,
+  ClaimChipTone,
+  SlashTokenSuggestion,
+} from '../../chat/types';
+import { resolveClaimChipTone } from './claim';
 import { HostSettings } from './HostSettings';
 import { MemberMenu } from './MemberMenu';
 import { DisputesModal, JournalModal, RulesModal } from './RoomModals';
@@ -51,7 +61,7 @@ import {
   shuffleTeams,
   transferHost,
 } from './lobby';
-import type { ChatMessage, ChatSlashCommand } from '../../chat/types';
+import type { ChatMessage } from '../../chat/types';
 import type { RoomJournalItem, RoomMember, RoomRole, RoomSettings } from './lobby';
 import {
   loadChatSoundMuted,
@@ -117,6 +127,11 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [disputeSecLeft, setDisputeSecLeft] = useState(0);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [claimBridge, setClaimBridge] = useState<ChatPickBridge | null>(null);
+  const [claimWave, setClaimWave] = useState<ChatClaimWave | null>(null);
+  const claimWaveTimers = useRef<number[]>([]);
+  const claimBridgeRef = useRef<ChatPickBridge | null>(null);
+  claimBridgeRef.current = claimBridge;
   const [mutedIds, setMutedIds] = useState<string[]>([]);
   const [chatOpen, setChatOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
@@ -133,6 +148,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
   const menuMember = members.find((member) => member.id === menuMemberId) ?? null;
   const view = projectState(state, viewer);
+  const demoMatchId = String(matchSeed);
   const lastPlayedCueSeq = useRef<number>(0);
   const lastUrgentSec = useRef<number>(-1);
   const lastAutoOpenedDisputeId = useRef<number | null>(null);
@@ -510,6 +526,134 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const viewerIsHost = currentMember?.isHost ?? false;
   const viewerIsCaptain = currentMember?.role === 'captain';
 
+  const claimCommand = useMemo<ChatSlashCommand>(() => ({
+    name: 'claim',
+    description: 'Отметить слова по порядку',
+    priority: 100,
+    argMode: 'ordered-tokens',
+    maxTokens: 10,
+    isAvailable: () => Boolean(
+      viewer.role === 'operative'
+      && (view.phase === 'clue' || view.phase === 'guess'),
+    ),
+    getSuggestions: (query: string, selectedIds: readonly string[]): SlashTokenSuggestion[] => (
+      sortSlashSuggestions(
+        query,
+        view.cards
+          .filter((card) => !card.revealed && !selectedIds.includes(card.id))
+          .map((card) => ({
+            id: card.id,
+            label: card.text.raw,
+            searchText: normalizeSlashText(card.text.raw),
+          })),
+      )
+    ),
+    onExecute: ({ tokenIds }) => {
+      if (tokenIds.length === 0) {
+        return;
+      }
+      const items = tokenIds
+        .map((cardId) => {
+          const card = view.cards.find((candidate) => candidate.id === cardId);
+          return card ? { cardId, word: card.text.raw } : null;
+        })
+        .filter((item): item is { cardId: string; word: string } => item !== null);
+      if (items.length === 0) {
+        return;
+      }
+      const now = Date.now();
+      setMessages((current) => {
+        const seq = (current[current.length - 1]?.seq ?? 0) + 1;
+        return [...current, {
+          kind: 'claim',
+          id: `local-claim-${now}-${seq}`,
+          seq,
+          ts: now,
+          senderId: currentPlayerId,
+          senderName: currentMember?.name ?? 'Вы',
+          teamAtSend: currentMember?.team ?? 'spectator',
+          gameId: 'codenames',
+          matchId: demoMatchId,
+          items,
+        }];
+      });
+      if (!chatOpen) {
+        setUnreadChatCount((count) => count + 1);
+      }
+    },
+  }), [chatOpen, currentMember?.name, currentMember?.team, currentPlayerId, demoMatchId, view]);
+
+  const getClaimChipTone = useCallback((
+    message: ChatClaimMessage,
+    item: { cardId: string },
+  ): ClaimChipTone => {
+    const card = view.cards.find((candidate) => candidate.id === item.cardId);
+    return resolveClaimChipTone({
+      sameMatch: message.matchId === demoMatchId,
+      cardExists: Boolean(card),
+      isCaptain: viewer.role === 'captain',
+      cardRole: card?.role ?? null,
+    });
+  }, [demoMatchId, view, viewer.role]);
+
+  const stopClaimWave = useCallback(() => {
+    for (const timer of claimWaveTimers.current) {
+      window.clearTimeout(timer);
+    }
+    claimWaveTimers.current = [];
+    setClaimWave(null);
+  }, []);
+
+  const startClaimWave = useCallback((message: ChatClaimMessage) => {
+    if (message.matchId !== demoMatchId) {
+      return;
+    }
+    stopClaimWave();
+    const cardIds = message.items.map((item) => item.cardId);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setClaimWave({ messageId: message.id, cardIds, activeStep: cardIds.length - 1 });
+      claimWaveTimers.current.push(window.setTimeout(stopClaimWave, 2_000));
+      return;
+    }
+    cardIds.forEach((_, index) => {
+      claimWaveTimers.current.push(window.setTimeout(() => {
+        setClaimWave({ messageId: message.id, cardIds, activeStep: index });
+      }, index * 140));
+    });
+    claimWaveTimers.current.push(window.setTimeout(
+      stopClaimWave,
+      cardIds.length * 140 + 1_800,
+    ));
+  }, [demoMatchId, stopClaimWave]);
+
+  useEffect(() => {
+    stopClaimWave();
+  }, [matchSeed, state.turn, stopClaimWave]);
+
+  useEffect(() => {
+    claimBridgeRef.current?.clearDraft();
+  }, [matchSeed]);
+
+  useEffect(() => () => {
+    for (const timer of claimWaveTimers.current) {
+      window.clearTimeout(timer);
+    }
+    claimWaveTimers.current = [];
+  }, []);
+
+  useEffect(() => {
+    if (!claimBridge) {
+      return;
+    }
+    const gone = claimBridge.selectedIds.filter((cardId) => {
+      const card = view.cards.find((candidate) => candidate.id === cardId);
+      return !card || card.revealed;
+    });
+    if (gone.length > 0) {
+      claimBridge.removeIds(gone);
+    }
+  }, [claimBridge, view]);
+
   const fullClearCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'fullclear',
     description: 'Очистить чат для всех',
@@ -533,7 +677,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     },
   }), [currentMember?.name, messages, viewerIsHost]);
 
-  const slashCommands = useMemo(() => [fullClearCommand], [fullClearCommand]);
+  const slashCommands = useMemo(() => [claimCommand, fullClearCommand], [claimCommand, fullClearCommand]);
   const spectators = useMemo(
     () => members.filter((member) => member.role === 'spectator'),
     [members],
@@ -707,6 +851,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               }}
               onAction={handleAction}
               onRestart={() => handleNewGame()}
+              claimPick={claimBridge}
+              claimWave={claimWave}
             />
           </Suspense>
         </div>
@@ -725,7 +871,12 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           onUnmute={handleUnmute}
           onClose={() => setChatOpen(false)}
           slashCommands={slashCommands}
+          onPickStateChange={setClaimBridge}
+          getClaimChipTone={getClaimChipTone}
+          onClaimMessageClick={startClaimWave}
+          claimWave={claimWave}
           clearStorageKey="tt-chat:demo"
+          onLocalClear={() => setUnreadChatCount(0)}
         />
       )}
 

@@ -139,6 +139,8 @@ export function RoomInner({ code }: { code: string }) {
   const seenChatCount = useRef(0);
   const spectatorsRef = useRef<HTMLDivElement>(null);
   const claimWaveTimers = useRef<number[]>([]);
+  const claimBridgeRef = useRef<ChatPickBridge | null>(null);
+  claimBridgeRef.current = claimBridge;
 
   const you = state?.you ?? null;
   const view: CodenamesView | null = state?.gameView ?? null;
@@ -254,6 +256,10 @@ export function RoomInner({ code }: { code: string }) {
   useEffect(() => {
     stopClaimWave();
   }, [state?.revision, stopClaimWave]);
+
+  useEffect(() => {
+    claimBridgeRef.current?.clearDraft();
+  }, [state?.matchId]);
 
   useEffect(() => () => {
     for (const timer of claimWaveTimers.current) {

@@ -57,6 +57,8 @@ export async function createBaseApp(config: AppConfig): Promise<FastifyInstance>
         connectSrc: ["'self'", 'ws:', 'wss:'],
         objectSrc: ["'none'"],
         frameAncestors: ["'self'"],
+        // Не форсируем HTTPS: приложение работает и по прямому HTTP (LAN/ZeroTier).
+        upgradeInsecureRequests: null,
       },
     },
   });

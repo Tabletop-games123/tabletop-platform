@@ -14,6 +14,26 @@ import type {
 
 const PROTOCOL_VERSION = 1;
 
+/** UUID v4, работающий и вне secure-context (http по LAN/ZeroTier, без localhost). */
+function newCommandId(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === 'function') {
+    return c.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === 'function') {
+    c.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 interface CommandAckLike {
   status?: 'accepted' | 'duplicate' | 'rejected';
   errorCode?: string;
@@ -131,7 +151,7 @@ export function useRoom(code: string | null): RoomState {
     const matchId = stateRef.current?.matchId;
     const envelope = {
       protocolVersion: PROTOCOL_VERSION,
-      commandId: crypto.randomUUID(),
+      commandId: newCommandId(),
       roomCode,
       ...(withMatchId && matchId ? { matchId } : {}),
       payload,

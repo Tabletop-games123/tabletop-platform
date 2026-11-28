@@ -228,7 +228,7 @@ export function formatCoreJournalEntry(entry: CodenamesJournalEntry): string {
     case 'NO_RANDOM_TOGGLED':
       return `${teamLabelRu(String(p.team))} капитан переключил «Не тыкать наугад»: ${p.enabled ? 'ВКЛ' : 'ВЫКЛ'}.`;
     case 'HOST_CLUE_EDITED':
-      return `Хост исправил шифр (${teamLabelRu(String(p.team))}): «${p.oldWord} ${p.oldCount}» → «${p.newWord} ${p.newCount}»${p.withinGrace ? ' (в 5с окне)' : ''}.`;
+      return `Хост исправил шифр (${teamLabelRu(String(p.team))}): «${p.oldWord} ${p.oldCount}» → «${p.newWord} ${p.newCount}»${p.withinGrace ? ' (в 10с окне)' : ''}.`;
     case 'DISPUTE_FILED':
       return `${p.filedByLabel} оспаривает шифр (${teamLabelRu(String(p.clueTeam))}): «${p.clueWord} ${p.clueCount}».`;
     case 'DISPUTE_UPHELD':

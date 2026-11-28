@@ -190,10 +190,10 @@ test('timers: 120s first captain -> overflow into guessers blocking reveals -> +
   assert.equal(getRemainingTimerMs(state.timer, 245_500), 59_500);
 });
 
-test('captain can edit clue ONCE within 5s before any reveal without resetting timer; Host can edit only latest clues of each team', () => {
+test('captain can edit clue ONCE within 10s before any reveal without resetting timer; Host can edit only latest clues of each team', () => {
   let state = createGame({ words: DEFAULT_WORDS, seed: 22, now: 0, startingTeam: 'red' });
   state = applyAction(state, redCap, { type: 'submit_clue', word: 'ачипятка', count: 2 }, { now: 10_000 });
-  assert.equal(getEditGraceRemainingMs(state.clue, 10_000), 5_000);
+  assert.equal(getEditGraceRemainingMs(state.clue, 10_000), 10_000);
   assert.equal(getRemainingTimerMs(state.timer, 12_000), 58_000);
 
   assert.throws(
@@ -224,7 +224,7 @@ test('captain can edit clue ONCE within 5s before any reveal without resetting t
   state = expireTurn(state, { now: 42_500 });
   state = applyAction(state, blueCap, { type: 'submit_clue', word: 'синий', count: 1 }, { now: 43_000 });
   assert.throws(
-    () => applyAction(state, blueCap, { type: 'captain_edit_clue', clueId: 'clue-2', word: 'поздно', count: 1 }, { now: 48_500 }),
+    () => applyAction(state, blueCap, { type: 'captain_edit_clue', clueId: 'clue-2', word: 'поздно', count: 1 }, { now: 53_500 }),
     (err) => err instanceof CodenamesRuleError && err.code === 'ERR_EDIT_WINDOW_EXPIRED',
   );
 
@@ -408,7 +408,7 @@ test('consensus end_turn requires all active operatives for 1.5s and resets vote
   assert.equal(state.phase, 'clue');
 });
 
-test('active team operatives can ping without cooldown or dots during clue phase; opponents keep 5s cooldown', () => {
+test('active team operatives can ping without cooldown or dots during clue phase; opponents keep 2s cooldown', () => {
   let state = createGame({ words: DEFAULT_WORDS, seed: 12, now: 0, startingTeam: 'red' });
   const target = state.cards[0];
   const target2 = state.cards[1];
@@ -432,13 +432,13 @@ test('active team operatives can ping without cooldown or dots during clue phase
   assert.equal(state.recentPingEvents[2].team, 'blue');
 
   const blueView = projectState(state, blueOp);
-  assert.equal(blueView.viewerOpponentPingReadyAt, 6000);
+  assert.equal(blueView.viewerOpponentPingReadyAt, 3000);
 
   assert.throws(
-    () => applyAction(state, blueOp, { type: 'ping_card', cardId: target.id }, { now: 4000 }),
+    () => applyAction(state, blueOp, { type: 'ping_card', cardId: target.id }, { now: 2000 }),
     (err) => err instanceof CodenamesRuleError && err.code === 'ERR_PING_COOLDOWN',
   );
 
-  state = applyAction(state, blueOp, { type: 'ping_card', cardId: target.id }, { now: 6000 });
-  assert.equal(state.recentPingEvents[0].createdAt, 6000);
+  state = applyAction(state, blueOp, { type: 'ping_card', cardId: target.id }, { now: 3000 });
+  assert.equal(state.recentPingEvents.at(-1).createdAt, 3000);
 });

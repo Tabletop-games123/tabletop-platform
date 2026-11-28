@@ -9,10 +9,10 @@ export const CARD_LAYOUT = {
 
 export const MAX_CLUE_LENGTH = 28;
 export const MAX_BOARD_WORD_LENGTH = 40;
-export const CLUE_EDIT_GRACE_MS = 5_000;
+export const CLUE_EDIT_GRACE_MS = 10_000;
 export const DISPUTE_TIMEOUT_MS = 30_000;
 export const PICK_FILL_MS = 1_500;
-export const OPPONENT_PING_COOLDOWN_MS = 5_000;
+export const OPPONENT_PING_COOLDOWN_MS = 2_000;
 export const RECENT_PING_TTL_MS = 3_000;
 export const TIMER_GRACE_MS = 400;
 

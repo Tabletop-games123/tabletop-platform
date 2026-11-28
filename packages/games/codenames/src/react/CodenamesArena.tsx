@@ -138,7 +138,7 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   allWordsEnding: 'Все агенты найдены',
   bonusCardEnding: 'Все агенты открыты (бонусное слово)',
   wordsLeft: 'слов осталось',
-  emptyTeam: 'Свободные места',
+  emptyTeam: 'Свободно',
   historyTitle: 'Подсказки',
   noClues: 'Пока без подсказок',
   waitingPicks: 'Ожидание выбора…',
@@ -177,7 +177,7 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
     ERR_TIMER_DISABLED: 'Таймер отключён (режим «Без таймера»)',
     ERR_CARD_NOT_FOUND: 'Карта больше не доступна',
     ERR_CARD_REVEALED: 'Эта карта уже открыта',
-    ERR_PING_COOLDOWN: 'Перезарядка пинга соперника — 5 секунд',
+    ERR_PING_COOLDOWN: 'Перезарядка пинга соперника — 2 секунды',
   },
 };
 
@@ -275,6 +275,14 @@ function parseClueInput(rawValue: string, mode: GameMode, remainingTeamWords: nu
 function getCardTextSize(raw: string): 'md' | 'sm' {
   const longestToken = Math.max(0, ...raw.split(/[\s-]+/).map((token) => token.length));
   return raw.length >= 11 && raw.length <= 13 && longestToken === raw.length ? 'sm' : 'md';
+}
+
+function StarIcon() {
+  return (
+    <svg className="cn-icon cn-icon--star" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 2.1 L9.75 5.65 L13.65 6.22 L10.82 8.97 L11.49 12.85 L8 11.02 L4.51 12.85 L5.18 8.97 L2.35 6.22 L6.25 5.65 Z" />
+    </svg>
+  );
 }
 
 function CheckIcon() {
@@ -412,7 +420,7 @@ function TeamPanel({
       <div className="cn-team-panel__players">
         <div className="cn-player-group">
           <h4 className="cn-player-group__title"><CaptainIcon />{labels.captainGroup}</h4>
-          {captain ? renderMember(captain) : <span className="cn-team-panel__empty">—</span>}
+          {captain ? renderMember(captain) : <span className="cn-team-panel__empty">{labels.emptyTeam}</span>}
         </div>
         <div className="cn-player-group">
           <h4 className="cn-player-group__title"><OperativeIcon />{labels.operativesGroup}</h4>
@@ -1187,9 +1195,11 @@ export function CodenamesArena({
                     )}
                     <span className="cn-card__word">{card.text.formatted}</span>
                     {card.isBonus && card.revealed && (
-                      <span className="cn-card__bonus-tag" title="Бонусное слово за нарушение">★</span>
+                      <span className="cn-card__bonus-tag" title="Бонусное слово за нарушение" aria-label="Бонусное слово за нарушение">
+                        <StarIcon />
+                      </span>
                     )}
-                    {card.revealed && (
+                    {card.revealed && !card.isBonus && (
                       <span className="cn-card__done" aria-hidden="true"><CheckIcon /></span>
                     )}
                     {pings.length > 0 && !card.revealed && (

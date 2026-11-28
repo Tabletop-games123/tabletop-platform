@@ -299,8 +299,17 @@
 }
 
 .cn-team-panel__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 26px;
+  padding: 2px 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 7px;
   color: var(--cn-text-muted);
   font-size: 11px;
+  opacity: 0.72;
 }
 
 .cn-team-panel__count {
@@ -953,16 +962,17 @@
 
 .cn-timer-pause {
   display: grid;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   place-items: center;
   border: 1px solid var(--cn-border-subtle);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--cn-bg-elevated);
   color: var(--cn-text-secondary);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 14px;
+  line-height: 1;
 }
 
 .cn-timer-pause:hover,
@@ -1270,9 +1280,13 @@
   height: 20px;
   place-items: center;
   border-radius: 50%;
-  background: var(--cn-warning-bg);
-  color: var(--cn-warning-text);
-  font-size: 11px;
+  background: rgba(20, 22, 24, 0.42);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.cn-icon--star {
+  fill: currentColor;
+  stroke: none;
 }
 
 .cn-card.is-captain-highlight,

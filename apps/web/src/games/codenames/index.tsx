@@ -54,11 +54,17 @@ import {
 import type { ChatMessage, RoomJournalItem, RoomMember, RoomRole, RoomSettings } from './lobby';
 import {
   loadChatSoundMuted,
+  loadMasterVolume,
   loadSoundMuted,
+  playCardPickSound,
+  playChatReceiveSound,
   playChatSendSound,
   playCueSound,
+  playEndTurnVoteSound,
   playUrgentTick,
+  preloadSounds,
   saveChatSoundMuted,
+  saveMasterVolume,
   saveSoundMuted,
 } from './sound';
 
@@ -120,6 +126,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [chatOpen, setChatOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
+  const [soundVolume, setSoundVolume] = useState<number>(loadMasterVolume);
+  const [soundPopoverOpen, setSoundPopoverOpen] = useState(false);
   const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(loadChatSoundMuted);
 
   const currentMember = members.find((member) => member.id === currentPlayerId);
@@ -135,7 +143,11 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const lastPlayedCueSeq = useRef<number>(0);
   const lastUrgentSec = useRef<number>(-1);
   const lastAutoOpenedDisputeId = useRef<number | null>(null);
+  const seenPingIdsRef = useRef<Set<string>>(new Set());
+  const prevEndTurnVotesRef = useRef<string[]>([]);
+  const prevMessageCountRef = useRef<number>(0);
   const spectatorsRef = useRef<HTMLDivElement>(null);
+  const soundPopoverRef = useRef<HTMLDivElement>(null);
 
   const activeOperativeIds = useMemo(
     () => members
@@ -165,6 +177,10 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     return () => window.clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    preloadSounds();
+  }, []);
+
   // Play cue sounds (including captain/host clue edit sounds & host dispute alert)
   useEffect(() => {
     if (!view.lastCue || view.lastCue.seq === lastPlayedCueSeq.current) {
@@ -173,6 +189,57 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     lastPlayedCueSeq.current = view.lastCue.seq;
     playCueSound(view.lastCue.kind, soundMuted);
   }, [view.lastCue, soundMuted]);
+
+  // Play soft tap when a teammate (not opponent) pings a card (50% quieter during clue phase)
+  useEffect(() => {
+    let hasTeammatePing = false;
+    for (const event of view.recentPingEvents) {
+      if (!seenPingIdsRef.current.has(event.id)) {
+        seenPingIdsRef.current.add(event.id);
+        if (!event.isOpponent && event.playerId !== currentPlayerId) {
+          hasTeammatePing = true;
+        }
+      }
+    }
+    if (hasTeammatePing) {
+      playCardPickSound(soundMuted, view.phase === 'clue' ? 0.5 : 1);
+    }
+  }, [view.recentPingEvents, view.phase, currentPlayerId, soundMuted]);
+
+  // Play distinct vote sound when a teammate toggles end-turn vote
+  useEffect(() => {
+    const prev = prevEndTurnVotesRef.current;
+    const curr = view.endTurnVotes;
+    prevEndTurnVotesRef.current = curr;
+
+    if (view.phase !== 'guess') {
+      return;
+    }
+    const addedByOther = curr.some((id) => !prev.includes(id) && id !== currentPlayerId);
+    const removedByOther = prev.some((id) => !curr.includes(id) && id !== currentPlayerId && curr.length > 0);
+    if (addedByOther || removedByOther) {
+      playEndTurnVoteSound(soundMuted);
+    }
+  }, [view.endTurnVotes, view.phase, currentPlayerId, soundMuted]);
+
+  // Play soft incoming chat sound when chat window is closed
+  useEffect(() => {
+    const prevCount = prevMessageCountRef.current;
+    prevMessageCountRef.current = messages.length;
+    if (messages.length <= prevCount) {
+      return;
+    }
+    const newest = messages[messages.length - 1];
+    if (
+      newest
+      && newest.authorId !== currentPlayerId
+      && !mutedIds.includes(newest.authorId)
+      && settings.chatEnabled
+      && !chatOpen
+    ) {
+      playChatReceiveSound(soundMuted || chatSoundMuted);
+    }
+  }, [messages, currentPlayerId, mutedIds, settings.chatEnabled, chatOpen, soundMuted, chatSoundMuted]);
 
   // Subtle tick during final 10 seconds when timer is active and running
   useEffect(() => {
@@ -259,6 +326,28 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     };
   }, [spectatorsOpen]);
 
+  useEffect(() => {
+    if (!soundPopoverOpen) {
+      return;
+    }
+    const handlePointerDown = (event: PointerEvent) => {
+      if (soundPopoverRef.current && !soundPopoverRef.current.contains(event.target as Node)) {
+        setSoundPopoverOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSoundPopoverOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [soundPopoverOpen]);
+
   const handleAction = (action: CodenamesAction) => {
     try {
       const nextState = applyAction(state, viewer, action, {
@@ -267,6 +356,11 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       });
       setState(nextState);
       setErrorCode(null);
+      if (action.type === 'ping_card' && viewer.team === state.activeTeam) {
+        playCardPickSound(soundMuted, state.phase === 'clue' ? 0.5 : 1);
+      } else if (action.type === 'end_turn') {
+        playEndTurnVoteSound(soundMuted);
+      }
       return true;
     } catch (error) {
       if (error instanceof CodenamesRuleError) {
@@ -289,6 +383,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     setState(createDemoGame(nextSeed, activeWords(), mode, timerConfig));
     setErrorCode(null);
     setDisputesOpen(false);
+    playCueSound('game_reshuffled', soundMuted);
   };
 
   const handleReshuffleWords = () => {
@@ -466,6 +561,19 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     });
   };
 
+  const handleVolumeChange = (nextPct: number) => {
+    const nextVol = Math.max(0, Math.min(1, nextPct / 100));
+    setSoundVolume(nextVol);
+    saveMasterVolume(nextVol);
+    if (nextVol > 0 && soundMuted) {
+      setSoundMuted(false);
+      saveSoundMuted(false);
+    } else if (nextVol === 0 && !soundMuted) {
+      setSoundMuted(true);
+      saveSoundMuted(true);
+    }
+  };
+
   const handleToggleChatSound = () => {
     setChatSoundMuted((curr) => {
       const next = !curr;
@@ -608,15 +716,45 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           >
             <SettingsIcon />
           </button>
-          <button
-            className={`demo-topbar__icon-button${soundMuted ? '' : ' is-active'}`}
-            type="button"
-            aria-label={soundMuted ? 'Включить звук' : 'Выключить звук'}
-            title={soundMuted ? 'Звук выключен (нажми чтобы включить)' : 'Звук включён (Mute)'}
-            onClick={handleToggleSound}
-          >
-            {soundMuted ? <SoundOffIcon /> : <SoundOnIcon />}
-          </button>
+          <div className="demo-sound-wrap" ref={soundPopoverRef}>
+            <button
+              className={`demo-topbar__icon-button${soundMuted || soundVolume === 0 ? '' : ' is-active'}${soundPopoverOpen ? ' is-open' : ''}`}
+              type="button"
+              aria-expanded={soundPopoverOpen}
+              aria-label="Громкость и звук"
+              title={soundMuted || soundVolume === 0 ? 'Звук выключен' : `Громкость: ${Math.round(soundVolume * 100)}%`}
+              onClick={() => setSoundPopoverOpen((curr) => !curr)}
+            >
+              {soundMuted || soundVolume === 0 ? <SoundOffIcon /> : <SoundOnIcon />}
+            </button>
+            {soundPopoverOpen && (
+              <div className="demo-sound-popover" role="dialog" aria-label="Настройка громкости">
+                <header className="demo-sound-popover__header">
+                  <strong>Громкость</strong>
+                  <span>{soundMuted || soundVolume === 0 ? 'Выкл' : `${Math.round(soundVolume * 100)}%`}</span>
+                </header>
+                <div className="demo-sound-popover__row">
+                  <input
+                    className="demo-sound-popover__slider"
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={soundMuted ? 0 : Math.round(soundVolume * 100)}
+                    onChange={(event) => handleVolumeChange(Number(event.target.value))}
+                    aria-label="Общая громкость"
+                  />
+                </div>
+                <button
+                  className="demo-sound-popover__mute"
+                  type="button"
+                  onClick={handleToggleSound}
+                >
+                  {soundMuted || soundVolume === 0 ? 'Включить звук' : 'Выключить звук (Mute)'}
+                </button>
+              </div>
+            )}
+          </div>
           <button
             className={`demo-topbar__icon-button${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
             type="button"

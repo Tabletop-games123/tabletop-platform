@@ -16,6 +16,7 @@ import { sessionCookieOptions } from '../auth/session';
 import { AppError } from '../errors';
 import type { Persistence } from '../persistence';
 import type { RoomService } from '../rooms/room-service';
+import { hashIp } from '../security/network';
 
 interface RouteDeps {
   config: AppConfig;
@@ -48,7 +49,7 @@ async function requireSession(
 }
 
 export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void {
-  app.get('/api/health', async () => ({
+  app.get('/api/health', { config: { rateLimit: false } }, async () => ({
     ok: true,
     protocolVersion: PROTOCOL_VERSION,
     persistence: deps.persistence.mode,
@@ -65,9 +66,17 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     };
   });
 
-  app.post('/api/session', async (request, reply) => {
+  app.post('/api/session', {
+    config: {
+      rateLimit: {
+        max: deps.config.security.limits.sessionCreatePerMinute,
+        timeWindow: '1 minute',
+      },
+    },
+  }, async (request, reply) => {
     const input = CreateSessionSchema.parse(request.body);
-    const { token, session } = await deps.persistence.sessions.create(input.nickname);
+    const ipHash = hashIp(request.ip, deps.config.security.ipHashSecret);
+    const { token, session } = await deps.persistence.sessions.create(input.nickname, ipHash);
     reply.setCookie(deps.config.sessionCookie, token, sessionCookieOptions(deps.config));
     return {
       session: { playerId: session.playerId, nickname: session.nickname },
@@ -83,7 +92,14 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     return { ok: true };
   });
 
-  app.post('/api/rooms', async (request, reply) => {
+  app.post('/api/rooms', {
+    config: {
+      rateLimit: {
+        max: deps.config.security.limits.roomCreatePerHour,
+        timeWindow: '1 hour',
+      },
+    },
+  }, async (request, reply) => {
     const current = await requireSession(request, reply, deps);
     if (!current) {
       return;
@@ -116,11 +132,25 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     };
   });
 
-  app.get('/api/rooms', async () => ({
+  app.get('/api/rooms', {
+    config: {
+      rateLimit: {
+        max: deps.config.security.limits.roomLookupPerMinute,
+        timeWindow: '1 minute',
+      },
+    },
+  }, async () => ({
     rooms: await deps.service.listPublicRooms(),
   }));
 
-  app.get<{ Params: { code: string } }>('/api/rooms/:code', async (request, reply) => {
+  app.get<{ Params: { code: string } }>('/api/rooms/:code', {
+    config: {
+      rateLimit: {
+        max: deps.config.security.limits.roomLookupPerMinute,
+        timeWindow: '1 minute',
+      },
+    },
+  }, async (request, reply) => {
     const code = RoomCodeSchema.parse(request.params.code);
     try {
       return { room: await deps.service.summary(code) };

@@ -4,34 +4,12 @@ import { createBaseApp, installHttp } from './app';
 import { loadConfig } from './config';
 import { codenamesRuntime } from './games/codenames';
 import type { GameRuntime } from './games/types';
-import { createPersistence, type Persistence } from './persistence';
+import { createPersistence } from './persistence';
+import { startOutboxWorker } from './persistence/outbox-worker';
+import { setupRealtimeGateway } from './realtime/gateway';
 import { RoomService } from './rooms/room-service';
-import { setupSocket } from './socket';
 
 const runtime = codenamesRuntime as unknown as GameRuntime<unknown, unknown>;
-
-function startOutboxWorker(persistence: Persistence): () => void {
-  const timer = setInterval(() => {
-    void (async () => {
-      try {
-        const pending = await persistence.outbox.outboxAll();
-        for (const [matchId, json] of Object.entries(pending)) {
-          try {
-            const input = JSON.parse(json);
-            await persistence.matches.persistMatchFinish(input);
-            await persistence.outbox.outboxDelete(matchId);
-          } catch {
-            // повторим на следующем тике
-          }
-        }
-      } catch {
-        // outbox временно недоступен
-      }
-    })();
-  }, 30_000);
-  timer.unref?.();
-  return () => clearInterval(timer);
-}
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -42,17 +20,20 @@ async function main(): Promise<void> {
     path: '/socket.io',
     serveClient: false,
     cors: {
-      origin: config.nodeEnv === 'development' ? true : config.webOrigin,
+      origin: config.security.allowedOrigins,
       credentials: true,
     },
-    maxHttpBufferSize: 64 * 1024,
+    maxHttpBufferSize: config.bodyLimitBytes,
+    connectTimeout: 10_000,
+    pingTimeout: 20_000,
+    pingInterval: 25_000,
   });
 
-  const service = new RoomService({ runtime, persistence, io });
+  const service = new RoomService({ runtime, persistence, io, security: config.security });
 
   await installHttp(app, { config, service, persistence });
-  setupSocket(io, service, persistence.sessions, config);
-  const stopOutbox = startOutboxWorker(persistence);
+  setupRealtimeGateway({ io, service, sessions: persistence.sessions, config });
+  const stopOutbox = startOutboxWorker(persistence, app.log);
 
   let shuttingDown = false;
   const shutdown = async (signal: string) => {

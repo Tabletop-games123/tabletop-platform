@@ -12,6 +12,10 @@ export interface RoomSnapshot {
   revision: number;
   persistedMatchFinished: boolean;
   commandCache: Record<string, { hash: string; revision: number }>;
+  /** Временный карантин IP после бана: hash(ip) → timestamp окончания. */
+  ipBans?: Record<string, number>;
+  /** hash(ip) участников: нужен только серверу для анти-обхода бана. */
+  memberIpHashes?: Record<string, string>;
 }
 
 export interface SnapshotStore {
@@ -82,7 +86,8 @@ export class MemorySnapshotStore implements SnapshotStore {
   }
 
   async save(snapshot: RoomSnapshot, revision: number): Promise<boolean> {
-    if (revision < snapshot.revision) {
+    const current = this.rooms.get(snapshot.meta.code);
+    if (current && current.revision >= revision) {
       return false;
     }
     this.rooms.set(snapshot.meta.code, snapshot);

@@ -72,10 +72,10 @@ export interface RedisStore {
   close(): Promise<void>;
 }
 
-const ROOM_TTL = 12 * 60 * 60;
 const CHAT_LIMIT = 100;
 
 export function createRedisStore(redis: Redis, roomTtlSeconds: number): RedisStore {
+  const roomTtl = roomTtlSeconds > 0 ? roomTtlSeconds : 12 * 60 * 60;
   const snapshots = new RedisSnapshotStore(redis, roomTtlSeconds);
 
   const chatKey = (code: string) => `room:${code}:chat`;
@@ -87,9 +87,11 @@ export function createRedisStore(redis: Redis, roomTtlSeconds: number): RedisSto
     snapshots,
 
     async appendChat(code, message) {
-      await redis.rpush(chatKey(code), JSON.stringify(message));
-      await redis.ltrim(chatKey(code), -CHAT_LIMIT, -1);
-      await redis.expire(chatKey(code), ROOM_TTL);
+      await redis.multi()
+        .rpush(chatKey(code), JSON.stringify(message))
+        .ltrim(chatKey(code), -CHAT_LIMIT, -1)
+        .expire(chatKey(code), roomTtl)
+        .exec();
     },
 
     async readChat(code) {
@@ -104,8 +106,10 @@ export function createRedisStore(redis: Redis, roomTtlSeconds: number): RedisSto
     },
 
     async appendAction(code, action) {
-      await redis.rpush(actionsKey(code), JSON.stringify(action));
-      await redis.expire(actionsKey(code), ROOM_TTL);
+      await redis.multi()
+        .rpush(actionsKey(code), JSON.stringify(action))
+        .expire(actionsKey(code), roomTtl)
+        .exec();
     },
 
     async readActions(code) {
@@ -137,7 +141,10 @@ export function createRedisStore(redis: Redis, roomTtlSeconds: number): RedisSto
     },
 
     async setPublicRoom(code, summary) {
-      await redis.hset(publicKey, code, JSON.stringify(summary));
+      await redis.multi()
+        .hset(publicKey, code, JSON.stringify(summary))
+        .expire(publicKey, roomTtl)
+        .exec();
     },
 
     async removePublicRoom(code) {
@@ -164,5 +171,8 @@ export function createRedis(url: string): Redis {
     lazyConnect: true,
     maxRetriesPerRequest: 2,
     enableOfflineQueue: false,
+    commandTimeout: 3_000,
+    connectTimeout: 5_000,
+    retryStrategy: (attempt) => Math.min(attempt * 200, 3_000),
   });
 }

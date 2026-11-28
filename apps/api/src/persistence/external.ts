@@ -1,0 +1,39 @@
+import { RedisSessionStore } from '../auth/session';
+import { createDb, createPool, ensureSchema, PostgresMatchRepository } from '../db/client';
+import { createRedis, createRedisStore } from '../redis/client';
+import type { Persistence } from './memory';
+
+export async function externalPersistence(
+  config: {
+    redisUrl: string;
+    databaseUrl: string;
+    sessionTtlSeconds: number;
+    roomTtlSeconds: number;
+  },
+): Promise<Persistence> {
+  const redis = createRedis(config.redisUrl);
+  await redis.connect();
+  await redis.ping();
+
+  const pool = createPool(config.databaseUrl);
+  await ensureSchema(pool);
+
+  const store = createRedisStore(redis, config.roomTtlSeconds);
+
+  return {
+    mode: 'redis+postgres',
+    snapshots: store.snapshots,
+    matches: new PostgresMatchRepository(createDb(pool)),
+    chat: store,
+    actions: store,
+    outbox: store,
+    publicRooms: store,
+    sessions: new RedisSessionStore(redis, config.sessionTtlSeconds),
+    async close() {
+      await Promise.all([
+        store.close().catch(() => undefined),
+        pool.end().catch(() => undefined),
+      ]);
+    },
+  };
+}

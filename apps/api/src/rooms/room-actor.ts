@@ -47,6 +47,10 @@ export interface RoomActorDeps {
   broadcast(code: string, reason: RoomStateReason): void;
   onMemberRemoved?: (playerId: string, reason: 'kicked' | 'banned') => void;
   now?: () => number;
+  /** Временный карантин hash(ip) после бана; 0 — не включать. */
+  banIpCooldownMs?: number;
+  /** Предел операций в очереди актора до ERR_RATE_LIMITED. */
+  commandQueueLimit?: number;
 }
 
 export interface RoomCreateOptions {
@@ -69,6 +73,8 @@ export class RoomActor {
   private meta!: RoomMetaDTO;
   private members = new Map<string, RoomMemberDTO>();
   private bannedIds = new Set<string>();
+  private ipBans = new Map<string, number>();
+  private memberIpHashes = new Map<string, string>();
   private lobbyJournal: LobbyJournalEntryDTO[] = [];
   private matchId!: string | null;
   private seed = 0;
@@ -77,6 +83,7 @@ export class RoomActor {
   private persistedMatchFinished = false;
   private commandCache = new Map<string, { hash: string; revision: number }>();
   private queue: Promise<void> = Promise.resolve();
+  private pendingOperations = 0;
   private deadlineTimer: NodeJS.Timeout | null = null;
   private deadlineToken = 0;
   private disconnectGraceTimers = new Map<string, NodeJS.Timeout>();
@@ -161,17 +168,28 @@ export class RoomActor {
 
   // ── Мутации ─────────────────────────────────────────────────────────────
 
-  async join(playerId: string, nickname: string): Promise<RoomStateMessage> {
-    return this.enqueue(async () => {
+  async join(playerId: string, nickname: string, ipHash?: string): Promise<RoomStateMessage> {
+    return this.enqueueExternal(async () => {
+      const now = clock(this.deps);
+      this.pruneIpBans(now);
       if (this.bannedIds.has(playerId)) {
         throw new AppError('ERR_BANNED', 'Вы забанены в этой комнате');
+      }
+      if (ipHash) {
+        const bannedUntil = this.ipBans.get(ipHash);
+        if (bannedUntil !== undefined) {
+          if (bannedUntil > now) {
+            throw new AppError('ERR_BANNED', 'Вы забанены в этой комнате');
+          }
+          this.ipBans.delete(ipHash);
+        }
+        this.memberIpHashes.set(playerId, ipHash);
       }
 
       this.cancelDisconnectGrace(playerId);
       this.disconnectingPlayerIds.delete(playerId);
 
       const existing = this.members.get(playerId);
-      const now = clock(this.deps);
       let members: RoomMemberDTO[];
       if (existing) {
         members = this.memberList.map((member) => (
@@ -240,7 +258,7 @@ export class RoomActor {
   }
 
   async seat(playerId: string, change: SeatChange): Promise<RoomStateMessage> {
-    return this.enqueue(async () => {
+    return this.enqueueExternal(async () => {
       const actor = this.requireMember(playerId);
       const isHost = actor.playerId === this.meta.hostPlayerId;
       const selfTarget = change.action !== 'free_captain' && change.targetPlayerId === playerId;
@@ -275,7 +293,7 @@ export class RoomActor {
   }
 
   async updateMember(playerId: string, update: MemberUpdate): Promise<RoomStateMessage> {
-    return this.enqueue(async () => {
+    return this.enqueueExternal(async () => {
       this.requireMember(playerId);
       const selfTarget = update.targetPlayerId === playerId;
       // Ник и цвет меняет только сам игрок — хост тоже не может менять чужое.
@@ -322,7 +340,7 @@ export class RoomActor {
   }
 
   async updateSettings(playerId: string, update: UpdateSettings): Promise<RoomStateMessage> {
-    return this.enqueue(async () => {
+    return this.enqueueExternal(async () => {
       this.requireHost(playerId);
       const now = clock(this.deps);
 
@@ -387,7 +405,7 @@ export class RoomActor {
   }
 
   async hostAction(playerId: string, action: HostAction): Promise<RoomStateMessage> {
-    return this.enqueue(async () => {
+    return this.enqueueExternal(async () => {
       this.requireHost(playerId);
       const now = clock(this.deps);
       const self = this.members.get(playerId);
@@ -410,7 +428,11 @@ export class RoomActor {
           if (!bannedIds.includes(action.targetPlayerId)) {
             bannedIds.push(action.targetPlayerId);
           }
+          this.recordIpBan(action.targetPlayerId, now);
+        } else {
+          this.memberIpHashes.delete(action.targetPlayerId);
         }
+        this.lastPingAt.delete(action.targetPlayerId);
         const code = action.action === 'kick' ? 'MEMBER_KICKED' : 'MEMBER_BANNED';
         const lobbyJournal = this.appendJournal(this.lobbyJournal, code, { nickname: target.nickname }, now);
         const snapshot = this.buildSnapshot({
@@ -431,6 +453,8 @@ export class RoomActor {
         }
         const bannedIds = this.bannedIds;
         bannedIds.delete(action.targetPlayerId);
+        this.releaseIpBan(action.targetPlayerId);
+        this.memberIpHashes.delete(action.targetPlayerId);
         const lobbyJournal = this.appendJournal(this.lobbyJournal, 'MEMBER_UNBANNED', { playerId: action.targetPlayerId }, now);
         const snapshot = this.buildSnapshot({
           meta: { ...this.meta, updatedAt: now },
@@ -496,7 +520,7 @@ export class RoomActor {
     commandId: string,
     action: unknown,
   ): Promise<{ revision: number; status: 'accepted' | 'duplicate' }> {
-    return this.enqueue(async () => {
+    return this.enqueueExternal(async () => {
       if (this.meta.status !== 'active' || !this.gameState) {
         throw new AppError('ERR_MATCH_NOT_ACTIVE', 'Матч ещё не начат');
       }
@@ -556,12 +580,21 @@ export class RoomActor {
         }
         this.lastPingAt.set(playerId, now);
       }
+      const isPingAction = actionType === 'toggle_ping' || actionType === 'ping_card';
       let nextGameState: unknown;
       try {
         nextGameState = this.deps.runtime.apply(this.gameState, actor, action, this.gameContext(now));
       } catch (error) {
-        if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') {
-          throw new AppError(error.code, error instanceof Error ? error.message : undefined);
+        const code = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+          ? error.code
+          : null;
+        // Пинг на перезарядке — не ошибка для клиента: молча подтверждаем
+        // без мутации состояния, как и троттлинг частых пингов выше.
+        if (isPingAction && code === 'ERR_PING_COOLDOWN') {
+          return { revision: this.revision, status: 'accepted' };
+        }
+        if (code) {
+          throw new AppError(code, error instanceof Error ? error.message : undefined);
         }
         throw error;
       }
@@ -1040,6 +1073,8 @@ export class RoomActor {
       revision: this.revision,
       persistedMatchFinished: this.persistedMatchFinished,
       commandCache: Object.fromEntries(this.commandCache),
+      ipBans: Object.fromEntries(this.ipBans),
+      memberIpHashes: Object.fromEntries(this.memberIpHashes),
       ...overrides,
     };
   }
@@ -1055,6 +1090,8 @@ export class RoomActor {
     this.revision = snapshot.revision;
     this.persistedMatchFinished = snapshot.persistedMatchFinished ?? false;
     this.commandCache = new Map(Object.entries(snapshot.commandCache ?? {}));
+    this.ipBans = new Map(Object.entries(snapshot.ipBans ?? {}));
+    this.memberIpHashes = new Map(Object.entries(snapshot.memberIpHashes ?? {}));
   }
 
   private async commit(snapshot: RoomSnapshot, reason: RoomStateReason): Promise<void> {
@@ -1139,9 +1176,68 @@ export class RoomActor {
     }
   }
 
+  /** Внутренняя очередь: таймеры, grace-дисконнект и передача хоста. */
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.queue.then(operation, operation);
+    return this.enqueueUnchecked(operation);
+  }
+
+  /**
+   * Внешняя команда: защищена пределом очереди, чтобы флуд не растил память.
+   * Сверх лимита клиент сразу получает ERR_RATE_LIMITED.
+   */
+  private enqueueExternal<T>(operation: () => Promise<T>): Promise<T> {
+    const limit = this.deps.commandQueueLimit ?? 64;
+    if (this.pendingOperations >= limit) {
+      return Promise.reject(new AppError(
+        'ERR_RATE_LIMITED',
+        'Слишком много команд за короткое время',
+        429,
+      ));
+    }
+    return this.enqueueUnchecked(operation);
+  }
+
+  private enqueueUnchecked<T>(operation: () => Promise<T>): Promise<T> {
+    this.pendingOperations += 1;
+    const run = async (): Promise<T> => {
+      try {
+        return await operation();
+      } finally {
+        this.pendingOperations -= 1;
+      }
+    };
+    const result = this.queue.then(run, run);
     this.queue = result.then(() => undefined, () => undefined);
     return result;
+  }
+
+  private recordIpBan(playerId: string, now: number): void {
+    const cooldown = this.deps.banIpCooldownMs ?? 0;
+    const ipHash = this.memberIpHashes.get(playerId);
+    if (!ipHash || cooldown <= 0) {
+      return;
+    }
+    this.ipBans.set(ipHash, now + cooldown);
+  }
+
+  private releaseIpBan(playerId: string): void {
+    const ipHash = this.memberIpHashes.get(playerId);
+    if (!ipHash) {
+      return;
+    }
+    const stillBanned = [...this.bannedIds].some(
+      (id) => id !== playerId && this.memberIpHashes.get(id) === ipHash,
+    );
+    if (!stillBanned) {
+      this.ipBans.delete(ipHash);
+    }
+  }
+
+  private pruneIpBans(now: number): void {
+    for (const [ipHash, until] of this.ipBans) {
+      if (until <= now) {
+        this.ipBans.delete(ipHash);
+      }
+    }
   }
 }

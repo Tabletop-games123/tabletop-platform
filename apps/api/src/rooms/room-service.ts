@@ -17,15 +17,19 @@ import type {
 } from '@tabletop/shared';
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
 
+import type { SecurityConfig } from '../config';
 import type { StoredSession } from '../auth/session';
 import { AppError } from '../errors';
 import type { GameRuntime } from '../games/types';
 import type { Persistence } from '../persistence';
+import { SlidingWindowLimiter } from '../security/rate-limit';
 import { RoomActor, type RoomActorDeps } from './room-actor';
 
 export interface SocketData {
   session: StoredSession;
   roomCode?: string;
+  /** hash(ip) текущего соединения; не покидает сервер. */
+  ipHash?: string;
 }
 
 export type GameSocket = Socket<
@@ -46,6 +50,7 @@ export interface RoomServiceOptions {
   runtime: GameRuntime<unknown, unknown>;
   persistence: Persistence;
   io: GameServer;
+  security: SecurityConfig;
   now?: () => number;
 }
 
@@ -65,8 +70,11 @@ export class RoomService {
   private readonly sockets = new Map<string, Set<GameSocket>>();
   private readonly socketByPlayer = new Map<string, string>();
   private readonly unloadTimers = new Map<string, NodeJS.Timeout>();
+  private readonly chatLimiter: SlidingWindowLimiter;
 
-  constructor(private readonly options: RoomServiceOptions) {}
+  constructor(private readonly options: RoomServiceOptions) {
+    this.chatLimiter = new SlidingWindowLimiter(options.now);
+  }
 
   async createRoom(
     host: { playerId: string; nickname: string },
@@ -76,6 +84,9 @@ export class RoomService {
       privacy: 'public' | 'unlisted' | 'private';
     },
   ): Promise<RoomActor> {
+    if (this.actors.size >= this.options.security.limits.maxRooms) {
+      throw new AppError('ERR_RATE_LIMITED', 'Слишком много активных комнат, попробуйте позже', 429);
+    }
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const code = newRoomCode();
       if (this.actors.has(code) || (await this.options.persistence.snapshots.get(code))) {
@@ -106,6 +117,9 @@ export class RoomService {
     if (snapshot.version !== 1) {
       throw new AppError('ERR_ROOM_VERSION', 'Версия комнаты не поддерживается', 409);
     }
+    if (this.actors.size >= this.options.security.limits.maxRooms) {
+      throw new AppError('ERR_RATE_LIMITED', 'Сервер перегружен, попробуйте позже', 503);
+    }
     const actor = new RoomActor(snapshot, this.actorDeps());
     this.actors.set(normalized, actor);
     actor.schedule();
@@ -130,8 +144,12 @@ export class RoomService {
 
   async listPublicRooms(): Promise<RoomSummaryDTO[]> {
     const raw = await this.options.persistence.publicRooms.listPublicRooms();
+    const limit = this.options.security.limits.publicRoomList;
     const result: RoomSummaryDTO[] = [];
-    for (const [code, json] of Object.entries(raw)) {
+    for (const [code] of Object.entries(raw)) {
+      if (result.length >= limit) {
+        break;
+      }
       const actor = await this.getRoom(code).catch(() => null);
       if (!actor || actor.roomMeta.privacy !== 'public') {
         await this.options.persistence.publicRooms.removePublicRoom(code);
@@ -147,15 +165,21 @@ export class RoomService {
     playerId: string,
     nickname: string,
     socket: GameSocket,
+    ipHash?: string,
   ): Promise<{ state: RoomStateMessage; chat: ChatMessageDTO[] }> {
     const actor = await this.getRoom(code);
     if (socket.data.roomCode && socket.data.roomCode !== actor.code) {
-      this.unregisterSocket(playerId, socket);
+      // Переход в другую комнату: корректно отключаемся от прежней, иначе
+      // участник остаётся «connected» и продолжает держать её в памяти.
+      await this.disconnect(socket);
+      delete socket.data.roomCode;
     }
+    // Сначала проверяем членство/бан в акторе: забаненный или лишний сокет
+    // не должен попасть в Socket.IO-комнату и получать её broadcast.
+    const state = await actor.join(playerId, nickname, ipHash);
     socket.data.roomCode = actor.code;
     this.registerSocket(playerId, socket);
     this.cancelUnload(actor.code);
-    const state = await actor.join(playerId, nickname);
     const chat = await this.options.persistence.chat.readChat(actor.code);
     return { state, chat: chat as ChatMessageDTO[] };
   }
@@ -219,6 +243,14 @@ export class RoomService {
     if (!actor.roomMeta.chatEnabled) {
       throw new AppError('ERR_CHAT_DISABLED', 'Чат отключён хостом');
     }
+    const decision = this.chatLimiter.consume(
+      `${actor.code}:${playerId}`,
+      this.options.security.limits.chatPerMinute,
+      60_000,
+    );
+    if (!decision.allowed) {
+      throw new AppError('ERR_RATE_LIMITED', 'Слишком часто пишете в чат', 429);
+    }
     const member = actor.memberList.find((entry) => entry.playerId === playerId);
     if (!member) {
       throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
@@ -276,6 +308,8 @@ export class RoomService {
       actions: persistence.actions,
       broadcast: (code, reason) => this.sendState(code, reason),
       onMemberRemoved: (playerId, reason) => this.handleMemberRemoved(playerId, reason),
+      banIpCooldownMs: this.options.security.banIpCooldownSeconds * 1000,
+      commandQueueLimit: this.options.security.limits.commandQueue,
       ...(this.options.now ? { now: this.options.now } : {}),
     };
   }

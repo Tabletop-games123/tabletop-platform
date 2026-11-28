@@ -9,9 +9,13 @@ export type Database = ReturnType<typeof drizzle<typeof schema>>;
 export function createPool(url: string): Pool {
   return new Pool({
     connectionString: url,
+    application_name: 'tabletop-api',
     max: 5,
     idleTimeoutMillis: 20_000,
     connectionTimeoutMillis: 5_000,
+    // Страховка от зависших запросов и транзакций: лучше ошибка, чем вечно
+    // занятое соединение пула.
+    options: '-c statement_timeout=5000 -c idle_in_transaction_session_timeout=10000',
   });
 }
 
@@ -60,6 +64,8 @@ CREATE TABLE IF NOT EXISTS match_replays (
   actions JSONB NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL
 );
+CREATE INDEX IF NOT EXISTS match_facts_match_id_idx ON match_facts (match_id);
+CREATE INDEX IF NOT EXISTS match_summaries_finished_at_idx ON match_summaries (finished_at);
 `;
 
 export async function ensureSchema(pool: Pool): Promise<void> {

@@ -12,6 +12,7 @@ import type { AppConfig } from './config';
 import { registerHttpRoutes } from './http/routes';
 import type { Persistence } from './persistence';
 import type { RoomService } from './rooms/room-service';
+import { isOriginAllowed, isUnsafeMethod } from './security/origin';
 
 export interface AppDeps {
   config: AppConfig;
@@ -21,12 +22,25 @@ export interface AppDeps {
 
 export async function createBaseApp(config: AppConfig): Promise<FastifyInstance> {
   const app = Fastify({
-    trustProxy: true,
-    bodyLimit: 64 * 1024,
+    // По умолчанию не доверяем X-Forwarded-For: приложение работает напрямую,
+    // а подмена заголовка ломала бы IP-лимиты и анти-обход бана.
+    trustProxy: config.security.trustProxy,
+    bodyLimit: config.bodyLimitBytes,
     logger: config.nodeEnv === 'test'
       ? false
       : {
           level: config.nodeEnv === 'production' ? 'info' : 'debug',
+          serializers: {
+            // Не пишем сырой IP клиента в логи: для лимитов/банов используется
+            // только HMAC-хеш, а reverse-proxy решает задачу эксплуатации.
+            req: (request) => ({
+              method: request.method,
+              url: request.url,
+              hostname: request.hostname,
+              requestId: request.id,
+            }),
+            res: (reply) => ({ statusCode: reply.statusCode }),
+          },
           redact: {
             paths: [
               'req.headers.cookie',
@@ -35,6 +49,9 @@ export async function createBaseApp(config: AppConfig): Promise<FastifyInstance>
               '*.token',
               '*.matchSeed',
               '*.cards',
+              '*.ipHash',
+              'req.headers.authorization',
+              "res.headers['set-cookie']",
             ],
             censor: '[redacted]',
           },
@@ -42,9 +59,21 @@ export async function createBaseApp(config: AppConfig): Promise<FastifyInstance>
   });
 
   await app.register(cookie);
+
+  // Origin проверяется и для CORS, и отдельным хуком ниже. В development
+  // дополнительно разрешены локальные адреса из config.
   await app.register(cors, {
-    origin: config.nodeEnv === 'development' ? true : config.webOrigin,
+    origin: (origin, callback) => {
+      if (!origin || isOriginAllowed(origin, undefined, config.security.allowedOrigins)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
     credentials: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['content-type', 'x-request-id'],
+    maxAge: 600,
   });
   await app.register(helmet, {
     contentSecurityPolicy: {
@@ -63,8 +92,40 @@ export async function createBaseApp(config: AppConfig): Promise<FastifyInstance>
     },
   });
   await app.register(rateLimit, {
-    max: 300,
+    global: true,
+    max: config.security.limits.httpPerMinute,
     timeWindow: '1 minute',
+    keyGenerator: (request) => request.ip,
+    allowList: (request) => request.url.startsWith('/api/health'),
+    errorResponseBuilder: () => ({
+      statusCode: 429,
+      error: {
+        code: 'ERR_RATE_LIMITED',
+        message: 'Слишком много запросов, попробуйте позже',
+      },
+    }),
+  });
+
+  // CSRF-защита cookie-based API: state-changing запрос должен приходить
+  // с того же origin (или из явного allowlist).
+  app.addHook('onRequest', async (request, reply) => {
+    if (!isUnsafeMethod(request.method)) {
+      return;
+    }
+    if (isOriginAllowed(request.headers.origin, request.headers.host, config.security.allowedOrigins)) {
+      return;
+    }
+    await reply.code(403).send({
+      error: { code: 'ERR_FORBIDDEN', message: 'Запрос с недопустимого origin отклонён' },
+    });
+  });
+
+  // Ответы API не должны попадать в общий кэш (в них сессия и состояние комнаты).
+  app.addHook('onSend', async (request, reply, payload) => {
+    if (request.url.startsWith('/api/')) {
+      void reply.header('cache-control', 'no-store');
+    }
+    return payload;
   });
 
   return app;

@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+
+import type { CodenamesView } from '@tabletop/game-codenames/core';
+import { DEFAULT_TIMER_CONFIG } from '@tabletop/shared';
+
+import { codenamesRuntime } from '../src/games/codenames';
+import { RoomActor, type RoomActorDeps } from '../src/rooms/room-actor';
+import { MemoryMatchRepository, MemorySnapshotStore } from '../src/rooms/types';
+
+interface ActorOptions {
+  banIpCooldownMs?: number;
+  commandQueueLimit?: number;
+}
+
+function makeActor(options: ActorOptions = {}) {
+  let now = 1_000_000;
+  const broadcasts: string[] = [];
+  const deps: RoomActorDeps = {
+    runtime: codenamesRuntime as never,
+    snapshots: new MemorySnapshotStore(),
+    matches: new MemoryMatchRepository(),
+    outbox: {
+      outboxSet: async () => undefined,
+      outboxAll: async () => ({}),
+      outboxDelete: async () => undefined,
+    },
+    actions: {
+      appendAction: async () => undefined,
+      readActions: async () => [],
+      clearActions: async () => undefined,
+    },
+    broadcast: (_code, reason) => {
+      broadcasts.push(reason);
+    },
+    now: () => now,
+    banIpCooldownMs: options.banIpCooldownMs ?? 60_000,
+    commandQueueLimit: options.commandQueueLimit ?? 64,
+  };
+  const actor = RoomActor.create(
+    {
+      code: 'ABC123',
+      host: { playerId: 'p1', nickname: 'Хост' },
+      mode: 'casual',
+      timerConfig: DEFAULT_TIMER_CONFIG,
+      privacy: 'unlisted',
+    },
+    deps,
+  );
+  return {
+    actor,
+    broadcasts,
+    advance: (ms: number) => {
+      now += ms;
+    },
+    now: () => now,
+  };
+}
+
+async function seatFullLobby(actor: RoomActor, hostIp = 'ip-host') {
+  await actor.join('p1', 'Хост', hostIp);
+  await actor.join('p2', 'Аня', 'ip-red');
+  await actor.join('p3', 'Дима', 'ip-blue');
+  await actor.join('p4', 'София', 'ip-blue2');
+  await actor.seat('p1', { action: 'set_role', targetPlayerId: 'p1', role: 'captain' });
+  await actor.seat('p2', { action: 'set_role', targetPlayerId: 'p2', role: 'operative' });
+  await actor.seat('p3', { action: 'set_team', targetPlayerId: 'p3', team: 'blue' });
+  await actor.seat('p3', { action: 'set_role', targetPlayerId: 'p3', role: 'captain' });
+  await actor.seat('p4', { action: 'set_team', targetPlayerId: 'p4', team: 'blue' });
+}
+
+function viewOf(actor: RoomActor, playerId: string): CodenamesView {
+  return actor.snapshotFor(playerId, 'resync').gameView as CodenamesView;
+}
+
+function safeClueWord(actor: RoomActor, playerId: string): string {
+  const board = new Set(
+    viewOf(actor, playerId).cards.map((card) => card.text.raw.toLowerCase().replaceAll('ё', 'е')),
+  );
+  const candidates = ['тест', 'проверка', 'загадка', 'ключик', 'словечко', 'шифровка', 'разгадка'];
+  return candidates.find((word) => !board.has(word.toLowerCase().replaceAll('ё', 'е'))) ?? 'абвгдеж';
+}
+
+describe('анти-обход бана', () => {
+  it('блокирует инкогнито с тем же IP на время карантина', async () => {
+    const { actor, advance } = makeActor({ banIpCooldownMs: 60_000 });
+    await seatFullLobby(actor);
+
+    await actor.hostAction('p1', { action: 'ban', targetPlayerId: 'p2' });
+
+    await expect(actor.join('p2', 'Аня', 'ip-red')).rejects.toMatchObject({ code: 'ERR_BANNED' });
+    // Новая сессия (инкогнито) получает новый playerId, но тот же IP.
+    await expect(actor.join('p5', 'Инкогнито', 'ip-red')).rejects.toMatchObject({ code: 'ERR_BANNED' });
+
+    advance(60_001);
+    await expect(actor.join('p5', 'Инкогнито', 'ip-red')).resolves.toBeTruthy();
+  });
+
+  it('кик не создаёт IP-карантин, а разбан снимает его', async () => {
+    const { actor } = makeActor({ banIpCooldownMs: 60_000 });
+    await seatFullLobby(actor);
+
+    await actor.hostAction('p1', { action: 'kick', targetPlayerId: 'p2' });
+    await expect(actor.join('p2', 'Аня', 'ip-red')).resolves.toBeTruthy();
+
+    await actor.hostAction('p1', { action: 'ban', targetPlayerId: 'p2' });
+    await expect(actor.join('p6', 'Инкогнито', 'ip-red')).rejects.toMatchObject({ code: 'ERR_BANNED' });
+
+    await actor.hostAction('p1', { action: 'unban', targetPlayerId: 'p2' });
+    await expect(actor.join('p2', 'Аня', 'ip-red')).resolves.toBeTruthy();
+  });
+
+  it('без хеша IP обычный вход не ломается', async () => {
+    const { actor } = makeActor();
+    await actor.join('p1', 'Хост');
+    await expect(actor.join('p2', 'Гость')).resolves.toBeTruthy();
+  });
+});
+
+describe('пинги', () => {
+  it('частый пинг молча подтверждается без новой ревизии', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    const cardId = viewOf(actor, 'p1').cards[0]!.id;
+
+    const first = await actor.act(operative, matchId, 'ping-a', { type: 'ping_card', cardId });
+    expect(first.status).toBe('accepted');
+    const revision = first.revision;
+
+    // Второй вызов в том же тике — срабатывает 300-мс троттлинг.
+    const second = await actor.act(operative, matchId, 'ping-b', { type: 'ping_card', cardId });
+    expect(second).toMatchObject({ status: 'accepted', revision });
+  });
+
+  it('кулдаун соперника не возвращает ошибку клиенту', async () => {
+    const { actor, advance } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const opponent = activeTeam === 'red' ? 'p4' : 'p2';
+    const cardId = viewOf(actor, 'p1').cards[0]!.id;
+
+    const first = await actor.act(opponent, matchId, 'opp-a', { type: 'ping_card', cardId });
+    expect(first.status).toBe('accepted');
+
+    advance(1_000); // больше 300 мс, но меньше 5 секунд кулдауна движка
+    const second = await actor.act(opponent, matchId, 'opp-b', { type: 'ping_card', cardId });
+    expect(second).toMatchObject({ status: 'accepted', revision: first.revision });
+  });
+});
+
+describe('защита очереди команд', () => {
+  it('отклоняет команды сверх предела очереди', async () => {
+    const { actor } = makeActor({ commandQueueLimit: 1 });
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const captain = activeTeam === 'red' ? 'p1' : 'p3';
+    const word = safeClueWord(actor, captain);
+
+    const first = actor.act(captain, matchId, 'queue-a', { type: 'submit_clue', word, count: 1 });
+    const second = actor.act(captain, matchId, 'queue-b', { type: 'submit_clue', word, count: 1 });
+    const results = await Promise.allSettled([first, second]);
+    const rejected = results.find((result) => result.status === 'rejected');
+    expect(rejected).toBeTruthy();
+    if (rejected?.status === 'rejected') {
+      expect((rejected.reason as { code?: string }).code).toBe('ERR_RATE_LIMITED');
+    }
+  });
+});

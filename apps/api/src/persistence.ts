@@ -96,16 +96,19 @@ function memoryPersistence(config: { sessionTtlSeconds: number }): Persistence {
   };
 }
 
-function externalPersistence(
+async function externalPersistence(
   config: {
     redisUrl: string;
     databaseUrl: string;
     sessionTtlSeconds: number;
     roomTtlSeconds: number;
   },
-): Persistence {
+): Promise<Persistence> {
   const redis = createRedis(config.redisUrl);
+  await redis.connect();
+  await redis.ping();
   const pool = createPool(config.databaseUrl);
+  await ensureSchema(pool);
   const store = createRedisStore(redis, config.roomTtlSeconds);
 
   return {
@@ -140,18 +143,7 @@ export async function createPersistence(config: CreatePersistenceConfig): Promis
   }
 
   try {
-    const external = externalPersistence(config);
-    // Проверяем доступность Redis и PostgreSQL до старта.
-    const redis = createRedis(config.redisUrl);
-    await redis.connect();
-    await redis.ping();
-    await redis.quit().catch(() => undefined);
-
-    const pool = createPool(config.databaseUrl);
-    await ensureSchema(pool);
-    await pool.end().catch(() => undefined);
-
-    return external;
+    return await externalPersistence(config);
   } catch (error) {
     if (config.persistence === 'external') {
       throw error;

@@ -10,9 +10,11 @@
   },
   "dependencies": {
     "@tabletop/game-codenames": "workspace:*",
+    "@tabletop/shared": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.7",
+    "socket.io-client": "^4.8.0"
   },
   "devDependencies": {
     "@types/react": "19.3.0",

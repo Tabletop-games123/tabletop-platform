@@ -63,6 +63,7 @@ export type RoomErrorCode =
   | 'ERR_ROOM_CODE_EXHAUSTED'
   | 'ERR_ROOM_VERSION'
   | 'ERR_VALIDATION'
-  | 'AUTH_REQUIRED';
+  | 'AUTH_REQUIRED'
+  | 'ERR_FORBIDDEN';
 
 export type ErrorCode = CodenamesErrorCode | RoomErrorCode;

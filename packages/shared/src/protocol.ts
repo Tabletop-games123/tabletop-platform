@@ -18,6 +18,7 @@ import type {
   RoomMetaDTO,
   RoomPolicyDTO,
 } from './room';
+import { RoomCodeSchema } from './room';
 
 export const PROTOCOL_VERSION = 1;
 export const ROOM_SCHEMA_VERSION = 1;
@@ -35,7 +36,7 @@ export function CommandEnvelopeSchema<T extends z.ZodTypeAny>(payload: T) {
   return z.strictObject({
     protocolVersion: z.literal(PROTOCOL_VERSION),
     commandId: z.uuid(),
-    roomCode: z.string().min(4).max(16),
+    roomCode: RoomCodeSchema,
     matchId: z.uuid().optional(),
     payload,
   });

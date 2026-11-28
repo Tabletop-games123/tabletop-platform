@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  CHAT_MAX_LENGTH,
   GameModeSchema,
   PlayerColorSchema,
   PlayerRoleSchema,
@@ -85,12 +86,12 @@ export type HostAction = z.infer<typeof HostActionSchema>;
 
 /** Чат: транспортный лимит 300, сервер очищает и обрезает до 100. */
 export const ChatSendSchema = z.strictObject({
-  text: z.string().min(1).max(300),
+  text: z.string().min(1).max(CHAT_MAX_LENGTH),
 });
 export type ChatSend = z.infer<typeof ChatSendSchema>;
 
 export const TimePingSchema = z.strictObject({
-  clientSentAt: z.number(),
+  clientSentAt: z.number().finite().nonnegative(),
 });
 export type TimePing = z.infer<typeof TimePingSchema>;
 

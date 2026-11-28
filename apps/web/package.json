@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:front": "vite --mode frontend --open /room/DEMO",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json"
   },

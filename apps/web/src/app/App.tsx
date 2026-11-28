@@ -13,13 +13,18 @@ function RoomRoute() {
   return <RoomPage code={code} />;
 }
 
+const isFrontendOnly = import.meta.env.MODE === 'frontend';
+
 export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route
+          path="/"
+          element={isFrontendOnly ? <Navigate to="/room/DEMO" replace /> : <Home />}
+        />
         <Route path="/room/:code" element={<RoomRoute />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to={isFrontendOnly ? '/room/DEMO' : '/'} replace />} />
       </Routes>
     </BrowserRouter>
   );

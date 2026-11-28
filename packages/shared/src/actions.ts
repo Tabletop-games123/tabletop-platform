@@ -1,0 +1,102 @@
+import { z } from 'zod';
+
+import {
+  GameModeSchema,
+  PlayerColorSchema,
+  PlayerRoleSchema,
+  RoomPrivacySchema,
+  TeamSchema,
+  TimerConfigSchema,
+} from './room';
+
+const clueWord = z.string().min(1).max(40);
+const clueCount = z.number().int().min(0).max(11);
+const clueId = z.string().min(1).max(32);
+const cardId = z.string().min(1).max(16);
+const targetPlayerId = z.string().min(1).max(64);
+
+/**
+ * 13 авторитетных игровых действий Codenames.
+ * `filedByLabel` не принимается от клиента: сервер формирует его из
+ * аутентифицированного участника (имя + команда).
+ */
+export const GameActionSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('submit_clue'), word: clueWord, count: clueCount }),
+  z.strictObject({ type: z.literal('captain_edit_clue'), clueId, word: clueWord, count: clueCount }),
+  z.strictObject({ type: z.literal('host_edit_clue'), clueId, word: clueWord, count: clueCount }),
+  z.strictObject({ type: z.literal('toggle_ping'), cardId }),
+  z.strictObject({ type: z.literal('ping_card'), cardId }),
+  z.strictObject({ type: z.literal('reveal_card'), cardId }),
+  z.strictObject({ type: z.literal('end_turn') }),
+  z.strictObject({ type: z.literal('toggle_no_random_guess') }),
+  z.strictObject({ type: z.literal('toggle_timer_pause') }),
+  z.strictObject({
+    type: z.literal('file_dispute'),
+    clueId,
+    reason: z.string().max(200).default(''),
+  }),
+  z.strictObject({
+    type: z.literal('resolve_dispute'),
+    disputeId: z.number().int().positive(),
+    uphold: z.boolean(),
+  }),
+  z.strictObject({ type: z.literal('select_bonus_card'), cardId }),
+  z.strictObject({ type: z.literal('confirm_bonus_reveal') }),
+]);
+export type GameAction = z.infer<typeof GameActionSchema>;
+
+/** Рассадка: роль, команда, освобождение слота капитана. */
+export const SeatChangeSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('set_role'), targetPlayerId, role: PlayerRoleSchema }),
+  z.strictObject({ action: z.literal('set_team'), targetPlayerId, team: TeamSchema }),
+  z.strictObject({ action: z.literal('free_captain'), team: TeamSchema }),
+]);
+export type SeatChange = z.infer<typeof SeatChangeSchema>;
+
+/** Персональные данные участника: никнейм и цвет. */
+export const MemberUpdateSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('rename'), targetPlayerId, name: z.string().min(1).max(40) }),
+  z.strictObject({ action: z.literal('set_color'), targetPlayerId, color: PlayerColorSchema }),
+]);
+export type MemberUpdate = z.infer<typeof MemberUpdateSchema>;
+
+/** Настройки комнаты (только хост). Смена mode/timerConfig начинает новую партию. */
+export const UpdateSettingsSchema = z
+  .strictObject({
+    mode: GameModeSchema.optional(),
+    timerConfig: TimerConfigSchema.partial().optional(),
+    rolesLocked: z.boolean().optional(),
+    chatEnabled: z.boolean().optional(),
+    privacy: RoomPrivacySchema.optional(),
+    password: z.string().max(128).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, 'Пустой набор настроек');
+export type UpdateSettings = z.infer<typeof UpdateSettingsSchema>;
+
+/** Действия хоста (только хост). */
+export const HostActionSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('new_game') }),
+  z.strictObject({ action: z.literal('reshuffle_words') }),
+  z.strictObject({ action: z.literal('kick'), targetPlayerId }),
+  z.strictObject({ action: z.literal('ban'), targetPlayerId }),
+  z.strictObject({ action: z.literal('unban'), targetPlayerId }),
+  z.strictObject({ action: z.literal('transfer_host'), targetPlayerId }),
+]);
+export type HostAction = z.infer<typeof HostActionSchema>;
+
+/** Чат: транспортный лимит 300, сервер очищает и обрезает до 100. */
+export const ChatSendSchema = z.strictObject({
+  text: z.string().min(1).max(300),
+});
+export type ChatSend = z.infer<typeof ChatSendSchema>;
+
+export const TimePingSchema = z.strictObject({
+  clientSentAt: z.number(),
+});
+export type TimePing = z.infer<typeof TimePingSchema>;
+
+export interface TimePong {
+  clientSentAt: number;
+  serverReceivedAt: number;
+  serverSentAt: number;
+}

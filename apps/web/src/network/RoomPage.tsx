@@ -44,6 +44,7 @@ import {
 } from '../games/codenames/sound';
 import { useRoom } from './useRoom';
 import { useSession } from './useSession';
+import { Lobby } from './Lobby';
 
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
@@ -239,7 +240,7 @@ export function RoomInner({ code }: { code: string }) {
     ts: message.createdAt,
   }));
 
-  if (!state || !view || !viewer || !you) {
+  if (!state || !you || !viewer) {
     return (
       <div className="demo-room">
         <div className="game-loading">
@@ -317,6 +318,31 @@ export function RoomInner({ code }: { code: string }) {
     }
     playChatSendSound(soundMuted || chatSoundMuted);
   };
+
+  if (!view) {
+    return (
+      <Lobby
+        code={code}
+        members={members}
+        youId={you.playerId}
+        viewerIsHost={viewerIsHost}
+        viewerIsCaptain={viewerIsCaptain}
+        settings={settings}
+        onSeatRole={handleRole}
+        onSeatTeam={handleTeam}
+        onFreeCaptain={handleFreeCaptain}
+        onRename={handleRename}
+        onKick={handleKick}
+        onBan={handleBan}
+        onStart={() => room.sendHostAction({ action: 'new_game' })}
+        onSettings={(patch) => room.sendSettings(patch)}
+        onChangeMode={handleChangeMode}
+        onApplyTimerConfig={handleApplyTimerConfig}
+        onReshuffleWords={() => room.sendHostAction({ action: 'reshuffle_words' })}
+        onTransferHost={handleTransferHost}
+      />
+    );
+  }
 
   return (
     <div className="demo-room">

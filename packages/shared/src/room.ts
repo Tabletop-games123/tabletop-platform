@@ -1,0 +1,197 @@
+import { z } from 'zod';
+
+export const TeamSchema = z.enum(['red', 'blue']);
+export type Team = z.infer<typeof TeamSchema>;
+
+export const PlayerRoleSchema = z.enum(['captain', 'operative', 'spectator']);
+export type PlayerRole = z.infer<typeof PlayerRoleSchema>;
+
+export const GameModeSchema = z.enum(['casual', 'advanced']);
+export type GameMode = z.infer<typeof GameModeSchema>;
+
+export const RoomPrivacySchema = z.enum(['public', 'unlisted', 'private']);
+export type RoomPrivacy = z.infer<typeof RoomPrivacySchema>;
+
+export const GameIdSchema = z.string().min(1).max(40);
+export type GameId = z.infer<typeof GameIdSchema>;
+
+export const TimerConfigSchema = z.strictObject({
+  enabled: z.boolean(),
+  firstCaptainSeconds: z.number().int().min(10).max(600),
+  captainSeconds: z.number().int().min(10).max(600),
+  guessSeconds: z.number().int().min(10).max(600),
+  correctBonusSeconds: z.number().int().min(0).max(120),
+});
+export type TimerConfigDTO = z.infer<typeof TimerConfigSchema>;
+
+export const DEFAULT_TIMER_CONFIG: TimerConfigDTO = {
+  enabled: true,
+  firstCaptainSeconds: 120,
+  captainSeconds: 60,
+  guessSeconds: 60,
+  correctBonusSeconds: 15,
+};
+
+export const RoomSettingsSchema = z.strictObject({
+  mode: GameModeSchema,
+  timerConfig: TimerConfigSchema,
+  rolesLocked: z.boolean(),
+  chatEnabled: z.boolean(),
+});
+export type RoomSettingsDTO = z.infer<typeof RoomSettingsSchema>;
+
+export const DEFAULT_ROOM_SETTINGS: RoomSettingsDTO = {
+  mode: 'casual',
+  timerConfig: DEFAULT_TIMER_CONFIG,
+  rolesLocked: false,
+  chatEnabled: true,
+};
+
+/** Доступ к комнате: публичная в индексе, по ссылке или по ссылке+паролю. */
+export interface RoomPolicyDTO {
+  mode: 'casual' | 'ranked';
+  allowGuests: boolean;
+  allowMidGameJoin: boolean;
+  allowPause: boolean;
+  allowHostOverride: boolean;
+  isolateSpectatorChat: boolean;
+}
+
+export const DEFAULT_ROOM_POLICY: RoomPolicyDTO = {
+  mode: 'casual',
+  allowGuests: true,
+  allowMidGameJoin: true,
+  allowPause: true,
+  allowHostOverride: true,
+  isolateSpectatorChat: false,
+};
+
+export const NICKNAME_MAX_LENGTH = 20;
+export const ROOM_CODE_LENGTH = 6;
+export const CHAT_MAX_LENGTH = 100;
+
+const CONTROL_AND_BIDI = /[\u0000-\u001F\u007F-\u009F\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
+const COMBINING_RUN = /(\p{M}{2})\p{M}+/gu;
+
+/** Единая нормализация пользовательского ввода (ники, чат, причины). */
+export function normalizeUserText(value: string, maxLength: number): string {
+  return Array.from(
+    value
+      .normalize('NFKC')
+      .replace(CONTROL_AND_BIDI, ' ')
+      .replace(COMBINING_RUN, '$1')
+      .replace(/\s+/gu, ' ')
+      .trim(),
+  )
+    .slice(0, maxLength)
+    .join('')
+    .trimEnd();
+}
+
+export const NicknameSchema = z
+  .string()
+  .transform((value) => normalizeUserText(value, NICKNAME_MAX_LENGTH))
+  .pipe(z.string().min(1).max(NICKNAME_MAX_LENGTH));
+
+export const RoomCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9]{6}$/, 'Код комнаты — 6 латинских букв или цифр');
+
+export const PlayerColorSchema = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Цвет должен быть в формате #rrggbb');
+
+export const RoomStatusSchema = z.enum(['lobby', 'active', 'finished']);
+export type RoomStatus = z.infer<typeof RoomStatusSchema>;
+
+export interface RoomMemberDTO {
+  playerId: string;
+  nickname: string;
+  role: PlayerRole;
+  team: Team | null;
+  connected: boolean;
+  isHost: boolean;
+  color: string;
+  joinedAt: number;
+}
+
+export interface RoomMetaDTO {
+  code: string;
+  gameId: GameId;
+  hostPlayerId: string;
+  status: RoomStatus;
+  mode: GameMode;
+  timerConfig: TimerConfigDTO;
+  rolesLocked: boolean;
+  chatEnabled: boolean;
+  privacy: RoomPrivacy;
+  hasPassword: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface SessionDTO {
+  playerId: string;
+  nickname: string;
+}
+
+export interface RoomSummaryDTO {
+  code: string;
+  gameId: GameId;
+  status: RoomStatus;
+  mode: GameMode;
+  privacy: RoomPrivacy;
+  hasPassword: boolean;
+  memberCount: number;
+  activeCount: number;
+  hostNickname: string;
+}
+
+export interface ChatMessageDTO {
+  id: string;
+  playerId: string;
+  authorName: string;
+  team: Team | null;
+  text: string;
+  createdAt: number;
+}
+
+/** Типизированные события лобби. Сервер не шлёт готовые строки — только коды и данные. */
+export type LobbyJournalCode =
+  | 'MEMBER_JOINED'
+  | 'MEMBER_LEFT'
+  | 'MEMBER_RENAMED'
+  | 'MEMBER_KICKED'
+  | 'MEMBER_BANNED'
+  | 'MEMBER_UNBANNED'
+  | 'HOST_TRANSFERRED'
+  | 'HOST_AUTO_TRANSFERRED'
+  | 'ROLES_LOCK_TOGGLED'
+  | 'CHAT_TOGGLED';
+
+export interface LobbyJournalEntryDTO {
+  id: number;
+  ts: number;
+  code: LobbyJournalCode;
+  params: Record<string, string | number | boolean>;
+}
+
+export const CreateSessionSchema = z.strictObject({
+  nickname: NicknameSchema,
+});
+export type CreateSessionInput = z.infer<typeof CreateSessionSchema>;
+
+export const CreateRoomSchema = z.strictObject({
+  gameId: GameIdSchema.default('codenames'),
+  mode: GameModeSchema.default('casual'),
+  timerConfig: TimerConfigSchema.partial().optional(),
+  privacy: RoomPrivacySchema.default('unlisted'),
+});
+export type CreateRoomInput = z.infer<typeof CreateRoomSchema>;
+
+export const JoinRoomSchema = z.strictObject({
+  code: RoomCodeSchema,
+});
+export type JoinRoomInput = z.infer<typeof JoinRoomSchema>;

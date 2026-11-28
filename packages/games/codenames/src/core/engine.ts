@@ -1,4 +1,4 @@
-import { hyphenateText, sanitizeWord } from '../mocks/hyphenate.mock';
+import { hyphenateText, sanitizeWord } from './hyphenate';
 import {
   CARD_LAYOUT,
   CLUE_EDIT_GRACE_MS,
@@ -1568,6 +1568,13 @@ function expirePendingDisputes(state: CodenamesState, now: number, graceMs: numb
   }
 
   return withCue(nextState, 'dispute_rejected');
+}
+
+export function skipTurn(state: CodenamesState, context: StepContext): CodenamesState {
+  if (state.phase === 'finished') {
+    return state;
+  }
+  return transitionToNextCaptain(state, context.now);
 }
 
 export function expireTurn(state: CodenamesState, context: StepContext): CodenamesState {

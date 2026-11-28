@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @tabletop/web dev",
+    "dev:api": "pnpm --filter @tabletop/api dev",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",

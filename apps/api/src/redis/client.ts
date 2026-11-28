@@ -1,0 +1,168 @@
+import { Redis } from 'ioredis';
+
+import type { RoomSnapshot, SnapshotStore } from '../rooms/types';
+
+const SAVE_SNAPSHOT_SCRIPT = `
+local current = tonumber(redis.call('HGET', KEYS[1], 'revision'))
+if (not current) or (current < tonumber(ARGV[1])) then
+  redis.call('HSET', KEYS[1], 'revision', ARGV[1], 'payload', ARGV[2])
+  redis.call('EXPIRE', KEYS[1], ARGV[3])
+  return 1
+end
+return 0
+`;
+
+export class RedisSnapshotStore implements SnapshotStore {
+  constructor(
+    private readonly redis: Redis,
+    private readonly ttlSeconds: number,
+  ) {}
+
+  private key(code: string): string {
+    return `room:${code}:snapshot`;
+  }
+
+  async get(code: string): Promise<RoomSnapshot | null> {
+    const raw = await this.redis.hget(this.key(code), 'payload');
+    if (!raw) {
+      return null;
+    }
+    try {
+      return JSON.parse(raw) as RoomSnapshot;
+    } catch {
+      return null;
+    }
+  }
+
+  async save(snapshot: RoomSnapshot, revision: number): Promise<boolean> {
+    const result = await this.redis.eval(
+      SAVE_SNAPSHOT_SCRIPT,
+      1,
+      this.key(snapshot.meta.code),
+      String(revision),
+      JSON.stringify(snapshot),
+      String(this.ttlSeconds),
+    );
+    return result === 1;
+  }
+
+  async delete(code: string): Promise<void> {
+    await this.redis.del(this.key(code));
+  }
+
+  async close(): Promise<void> {
+    return undefined;
+  }
+}
+
+export interface RedisStore {
+  readonly snapshots: SnapshotStore;
+  appendChat(code: string, message: unknown): Promise<void>;
+  readChat(code: string): Promise<unknown[]>;
+  appendAction(code: string, action: unknown): Promise<void>;
+  readActions(code: string): Promise<unknown[]>;
+  clearActions(code: string): Promise<void>;
+  outboxSet(matchId: string, payload: unknown): Promise<void>;
+  outboxAll(): Promise<Record<string, string>>;
+  outboxDelete(matchId: string): Promise<void>;
+  setPublicRoom(code: string, summary: unknown): Promise<void>;
+  removePublicRoom(code: string): Promise<void>;
+  listPublicRooms(): Promise<Record<string, string>>;
+  ping(): Promise<void>;
+  close(): Promise<void>;
+}
+
+const ROOM_TTL = 12 * 60 * 60;
+const CHAT_LIMIT = 100;
+
+export function createRedisStore(redis: Redis, roomTtlSeconds: number): RedisStore {
+  const snapshots = new RedisSnapshotStore(redis, roomTtlSeconds);
+
+  const chatKey = (code: string) => `room:${code}:chat`;
+  const actionsKey = (code: string) => `room:${code}:actions`;
+  const publicKey = 'rooms:public';
+  const outboxKey = 'matches:pending_persist';
+
+  return {
+    snapshots,
+
+    async appendChat(code, message) {
+      await redis.rpush(chatKey(code), JSON.stringify(message));
+      await redis.ltrim(chatKey(code), -CHAT_LIMIT, -1);
+      await redis.expire(chatKey(code), ROOM_TTL);
+    },
+
+    async readChat(code) {
+      const items = await redis.lrange(chatKey(code), 0, -1);
+      return items.map((raw) => {
+        try {
+          return JSON.parse(raw) as unknown;
+        } catch {
+          return raw;
+        }
+      });
+    },
+
+    async appendAction(code, action) {
+      await redis.rpush(actionsKey(code), JSON.stringify(action));
+      await redis.expire(actionsKey(code), ROOM_TTL);
+    },
+
+    async readActions(code) {
+      const items = await redis.lrange(actionsKey(code), 0, -1);
+      return items.map((raw) => {
+        try {
+          return JSON.parse(raw) as unknown;
+        } catch {
+          return raw;
+        }
+      });
+    },
+
+    async clearActions(code) {
+      await redis.del(actionsKey(code));
+    },
+
+    async outboxSet(matchId, payload) {
+      await redis.hset(outboxKey, matchId, JSON.stringify(payload));
+    },
+
+    async outboxAll() {
+      const raw = await redis.hgetall(outboxKey);
+      return raw ?? {};
+    },
+
+    async outboxDelete(matchId) {
+      await redis.hdel(outboxKey, matchId);
+    },
+
+    async setPublicRoom(code, summary) {
+      await redis.hset(publicKey, code, JSON.stringify(summary));
+    },
+
+    async removePublicRoom(code) {
+      await redis.hdel(publicKey, code);
+    },
+
+    async listPublicRooms() {
+      const raw = await redis.hgetall(publicKey);
+      return raw ?? {};
+    },
+
+    async ping() {
+      await redis.ping();
+    },
+
+    async close() {
+      await redis.quit().catch(() => undefined);
+    },
+  };
+}
+
+export function createRedis(url: string): Redis {
+  return new Redis(url, {
+    lazyConnect: true,
+    maxRetriesPerRequest: 2,
+    enableOfflineQueue: false,
+  });
+}

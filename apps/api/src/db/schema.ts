@@ -1,0 +1,58 @@
+import {
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+export const contentPacks = pgTable('content_packs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  gameId: text('game_id').notNull(),
+  authorId: uuid('author_id'),
+  title: text('title').notNull(),
+  language: text('language').notNull().default('ru'),
+  status: text('status').notNull().default('verified'),
+  tags: text('tags').array(),
+  likesCount: integer('likes_count').notNull().default(0),
+  payload: jsonb('payload').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const matchSummaries = pgTable('match_summaries', {
+  id: uuid('id').primaryKey(),
+  roomCode: text('room_code').notNull(),
+  gameId: text('game_id').notNull(),
+  mode: text('mode').notNull(),
+  packId: uuid('pack_id'),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+  finishedAt: timestamp('finished_at', { withTimezone: true }).notNull(),
+  winnerMeta: jsonb('winner_meta').notNull(),
+  participants: jsonb('participants').notNull(),
+});
+
+export const matchFacts = pgTable(
+  'match_facts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    matchId: uuid('match_id').notNull().references(() => matchSummaries.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    factType: text('fact_type').notNull(),
+    actorId: text('actor_id'),
+    data: jsonb('data').notNull(),
+  },
+  (table) => [
+    uniqueIndex('match_facts_match_id_seq_idx').on(table.matchId, table.seq),
+  ],
+);
+
+export const matchReplays = pgTable('match_replays', {
+  matchId: uuid('match_id').primaryKey().references(() => matchSummaries.id, { onDelete: 'cascade' }),
+  engineVersion: integer('engine_version').notNull(),
+  matchSeed: integer('match_seed').notNull(),
+  initialSnapshot: jsonb('initial_snapshot').notNull(),
+  actions: jsonb('actions').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});

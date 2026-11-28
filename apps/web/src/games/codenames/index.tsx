@@ -24,7 +24,7 @@ import type {
 
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
 import { AdminPanel } from './AdminPanel';
-import { ChatWindow } from './ChatWindow';
+import { ChatWindow } from '../../chat/ChatWindow';
 import { HostSettings } from './HostSettings';
 import { MemberMenu } from './MemberMenu';
 import { DisputesModal, JournalModal, RulesModal } from './RoomModals';
@@ -51,7 +51,8 @@ import {
   shuffleTeams,
   transferHost,
 } from './lobby';
-import type { ChatMessage, RoomJournalItem, RoomMember, RoomRole, RoomSettings } from './lobby';
+import type { ChatMessage } from '../../chat/types';
+import type { RoomJournalItem, RoomMember, RoomRole, RoomSettings } from './lobby';
 import {
   loadChatSoundMuted,
   loadSoundMuted,
@@ -442,7 +443,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
     setMessages((current) => [
       ...current,
-      { id: Date.now() + current.length, authorId: currentPlayerId, text, ts: Date.now() },
+      { id: Date.now() + current.length, authorId: currentPlayerId, text, ts: Date.now(), team: currentMember?.team ?? null },
     ]);
     if (!chatOpen) {
       setUnreadChatCount((curr) => curr + 1);
@@ -656,6 +657,14 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               onPlayerColorChange={handlePlayerColorChange}
               onOpenDisputes={() => setDisputesOpen(true)}
               errorCode={errorCode}
+              rolesLocked={settings.rolesLocked}
+              onJoinSlot={(team, role) => {
+                setMembers((curr) => assignRole(
+                  assignTeam(curr, currentPlayerId, team).members,
+                  currentPlayerId,
+                  role,
+                ).members);
+              }}
               onAction={handleAction}
               onRestart={() => handleNewGame()}
             />
@@ -669,8 +678,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           members={members}
           mutedIds={mutedIds}
           currentPlayerId={currentPlayerId}
-          chatSoundMuted={chatSoundMuted}
-          onToggleChatSound={handleToggleChatSound}
+          soundMuted={chatSoundMuted}
+          onToggleSound={handleToggleChatSound}
           onSend={handleSendMessage}
           onMute={handleMute}
           onUnmute={handleUnmute}

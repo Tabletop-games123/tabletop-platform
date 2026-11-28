@@ -1,0 +1,160 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import type { RoomSummaryDTO } from '@tabletop/shared';
+
+import { createRoom, createSession, getSession, listRooms } from './api';
+
+export function Home() {
+  const navigate = useNavigate();
+  const [nickname, setNickname] = useState('');
+  const [sessionReady, setSessionReady] = useState(false);
+  const [rooms, setRooms] = useState<RoomSummaryDTO[]>([]);
+  const [joinCode, setJoinCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void getSession().then((session) => {
+      setSessionReady(Boolean(session));
+      if (session) {
+        void listRooms().then(setRooms).catch(() => undefined);
+      }
+    });
+  }, []);
+
+  const ensureSession = useCallback(async (): Promise<boolean> => {
+    const existing = await getSession();
+    if (existing) {
+      return true;
+    }
+    const clean = nickname.trim().slice(0, 20);
+    if (!clean) {
+      setError('Введите никнейм');
+      return false;
+    }
+    try {
+      await createSession(clean);
+      setSessionReady(true);
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось войти');
+      return false;
+    }
+  }, [nickname]);
+
+  const handleCreate = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (await ensureSession()) {
+        const room = await createRoom({});
+        navigate(`/room/${room.code}`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось создать комнату');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleJoin = async () => {
+    const code = joinCode.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) {
+      setError('Код комнаты — 6 латинских букв или цифр');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      if (await ensureSession()) {
+        navigate(`/room/${code}`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="home">
+      <header className="home__header">
+        <strong className="home__brand">CODENAMES</strong>
+        <span className="home__subtitle">Сетевые кодовые слова</span>
+      </header>
+
+      {!sessionReady && (
+        <form
+          className="home__card"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleCreate();
+          }}
+        >
+          <label className="home__label">Ваш никнейм</label>
+          <input
+            className="home__input"
+            value={nickname}
+            maxLength={20}
+            placeholder="Например, Аня"
+            onChange={(event) => setNickname(event.target.value)}
+            autoFocus
+          />
+          <button className="home__button home__button--primary" type="submit" disabled={busy}>
+            {busy ? 'Создаём…' : 'Создать комнату'}
+          </button>
+        </form>
+      )}
+
+      {sessionReady && (
+        <div className="home__card">
+          <button className="home__button home__button--primary" type="button" onClick={() => void handleCreate()} disabled={busy}>
+            Создать комнату
+          </button>
+          <div className="home__join">
+            <input
+              className="home__input"
+              value={joinCode}
+              maxLength={6}
+              placeholder="Код комнаты"
+              onChange={(event) => setJoinCode(event.target.value)}
+            />
+            <button className="home__button" type="button" onClick={() => void handleJoin()} disabled={busy}>
+              Войти
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && <p className="home__error">{error}</p>}
+
+      {rooms.length > 0 && (
+        <section className="home__rooms">
+          <h2 className="home__caption">Публичные комнаты</h2>
+          <ul className="home__room-list">
+            {rooms.map((room) => (
+              <li key={room.code}>
+                <button
+                  className="home__room"
+                  type="button"
+                  onClick={() => {
+                    void ensureSession().then((ok) => {
+                      if (ok) {
+                        navigate(`/room/${room.code}`);
+                      }
+                    });
+                  }}
+                >
+                  <span className="home__room-code">{room.code}</span>
+                  <span className="home__room-meta">
+                    {room.mode === 'advanced' ? 'Advanced' : 'Casual'} · {room.activeCount}/{room.memberCount} игроков
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

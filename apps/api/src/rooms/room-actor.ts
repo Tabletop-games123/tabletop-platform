@@ -1,0 +1,1147 @@
+import { createHash, randomInt, randomUUID } from 'node:crypto';
+
+import type {
+  HostAction,
+  LobbyJournalEntryDTO,
+  MemberUpdate,
+  PlayerRole,
+  RoomMetaDTO,
+  RoomMemberDTO,
+  RoomStateMessage,
+  RoomStateReason,
+  SeatChange,
+  Team,
+  TimerConfigDTO,
+  UpdateSettings,
+} from '@tabletop/shared';
+import { DEFAULT_ROOM_SETTINGS, PlayerColorSchema } from '@tabletop/shared';
+
+import { AppError } from '../errors';
+import type { GameActor, GameRuntime, GameStepContext } from '../games/types';
+import type {
+  ActionsStore,
+  MatchFinishInput,
+  MatchRepository,
+  OutboxStore,
+  RoomSnapshot,
+  SnapshotStore,
+} from './types';
+import { activeMembers, resolveSeat, validateStart } from './validation';
+
+const DISCONNECT_GRACE_MS = 2_800;
+const HOST_TRANSFER_MS = 60_000;
+const COMMAND_CACHE_LIMIT = 200;
+const PING_MIN_INTERVAL_MS = 300;
+
+const MEMBER_COLORS = [
+  '#f4a261', '#e76f51', '#e9c46a', '#2a9d8f',
+  '#457b9d', '#a78bfa', '#f472b6', '#34d399',
+];
+
+export interface RoomActorDeps {
+  runtime: GameRuntime<unknown, unknown>;
+  snapshots: SnapshotStore;
+  matches: MatchRepository;
+  outbox: OutboxStore;
+  actions: ActionsStore;
+  broadcast(code: string, reason: RoomStateReason): void;
+  onMemberRemoved?: (playerId: string, reason: 'kicked' | 'banned') => void;
+  now?: () => number;
+}
+
+export interface RoomCreateOptions {
+  code: string;
+  host: { playerId: string; nickname: string };
+  mode: 'casual' | 'advanced';
+  timerConfig: TimerConfigDTO;
+  privacy: 'public' | 'unlisted' | 'private';
+}
+
+function clock(deps: RoomActorDeps): number {
+  return deps.now ? deps.now() : Date.now();
+}
+
+function hashPayload(action: unknown): string {
+  return createHash('sha256').update(JSON.stringify(action)).digest('hex');
+}
+
+export class RoomActor {
+  private meta!: RoomMetaDTO;
+  private members = new Map<string, RoomMemberDTO>();
+  private bannedIds = new Set<string>();
+  private lobbyJournal: LobbyJournalEntryDTO[] = [];
+  private matchId!: string | null;
+  private seed = 0;
+  private gameState: unknown;
+  private revision!: number;
+  private persistedMatchFinished = false;
+  private commandCache = new Map<string, { hash: string; revision: number }>();
+  private queue: Promise<void> = Promise.resolve();
+  private deadlineTimer: NodeJS.Timeout | null = null;
+  private deadlineToken = 0;
+  private disconnectGraceTimers = new Map<string, NodeJS.Timeout>();
+  private disconnectingPlayerIds = new Set<string>();
+  private hostTransferTimer: NodeJS.Timeout | null = null;
+  private lastPingAt = new Map<string, number>();
+  private startedAt = 0;
+  private initialSnapshot: unknown = null;
+  private actions: unknown[] = [];
+  private closed = false;
+
+  constructor(
+    snapshot: RoomSnapshot,
+    private readonly deps: RoomActorDeps,
+  ) {
+    this.hydrate(snapshot);
+  }
+
+  static create(options: RoomCreateOptions, deps: RoomActorDeps): RoomActor {
+    const now = clock(deps);
+    const snapshot: RoomSnapshot = {
+      version: 1,
+      meta: {
+        code: options.code,
+        gameId: deps.runtime.id,
+        hostPlayerId: options.host.playerId,
+        status: 'lobby',
+        mode: options.mode,
+        timerConfig: options.timerConfig,
+        rolesLocked: DEFAULT_ROOM_SETTINGS.rolesLocked,
+        chatEnabled: DEFAULT_ROOM_SETTINGS.chatEnabled,
+        privacy: options.privacy,
+        hasPassword: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+      members: [{
+        playerId: options.host.playerId,
+        nickname: options.host.nickname,
+        role: 'captain',
+        team: 'red',
+        connected: false,
+        isHost: true,
+        color: MEMBER_COLORS[0]!,
+        joinedAt: now,
+      }],
+      bannedIds: [],
+      lobbyJournal: [],
+      matchId: null,
+      seed: 0,
+      gameState: null,
+      revision: 1,
+      persistedMatchFinished: false,
+      commandCache: {},
+    };
+    return new RoomActor(snapshot, deps);
+  }
+
+  get code(): string {
+    return this.meta.code;
+  }
+
+  get status(): RoomMetaDTO['status'] {
+    return this.meta.status;
+  }
+
+  get roomMeta(): RoomMetaDTO {
+    return this.meta;
+  }
+
+  get memberList(): RoomMemberDTO[] {
+    return [...this.members.values()].sort((a, b) => a.joinedAt - b.joinedAt);
+  }
+
+  get activeCount(): number {
+    return activeMembers(this.memberList).length;
+  }
+
+  get connectedSocketCount(): number {
+    return this.memberList.filter((member) => member.connected).length;
+  }
+
+  // ── Мутации ─────────────────────────────────────────────────────────────
+
+  async join(playerId: string, nickname: string): Promise<RoomStateMessage> {
+    return this.enqueue(async () => {
+      if (this.bannedIds.has(playerId)) {
+        throw new AppError('ERR_BANNED', 'Вы забанены в этой комнате');
+      }
+
+      this.cancelDisconnectGrace(playerId);
+      this.disconnectingPlayerIds.delete(playerId);
+
+      const existing = this.members.get(playerId);
+      const now = clock(this.deps);
+      let members: RoomMemberDTO[];
+      if (existing) {
+        members = this.memberList.map((member) => (
+          member.playerId === playerId
+            ? { ...member, nickname, connected: true }
+            : member
+        ));
+      } else {
+        if (this.members.size >= 16) {
+          throw new AppError('ERR_ROOM_FULL', 'В комнате уже слишком много участников');
+        }
+        const color = MEMBER_COLORS[this.members.size % MEMBER_COLORS.length]!;
+        members = [...this.memberList, {
+          playerId,
+          nickname,
+          role: 'spectator',
+          team: null,
+          connected: true,
+          isHost: false,
+          color,
+          joinedAt: now,
+        }];
+      }
+
+      let lobbyJournal = this.lobbyJournal;
+      if (!existing) {
+        lobbyJournal = this.appendJournal(lobbyJournal, 'MEMBER_JOINED', { nickname }, now);
+      }
+
+      const snapshot = this.buildSnapshot({
+        meta: { ...this.meta, updatedAt: now },
+        members,
+        lobbyJournal,
+        revision: this.revision + 1,
+      });
+      await this.commit(snapshot, 'join');
+
+      if (playerId === this.meta.hostPlayerId) {
+        this.scheduleHostTransfer();
+      }
+
+      return this.snapshotFor(playerId, 'join');
+    });
+  }
+
+  async disconnect(playerId: string): Promise<void> {
+    await this.enqueue(async () => {
+      const member = this.members.get(playerId);
+      if (!member || !member.connected) {
+        return;
+      }
+      const now = clock(this.deps);
+      const members = this.memberList.map((entry) => (
+        entry.playerId === playerId ? { ...entry, connected: false } : entry
+      ));
+      this.disconnectingPlayerIds.add(playerId);
+      const snapshot = this.buildSnapshot({
+        meta: { ...this.meta, updatedAt: now },
+        members,
+        revision: this.revision + 1,
+      });
+      await this.commit(snapshot, 'presence');
+      this.scheduleDisconnectGrace(playerId);
+      this.scheduleHostTransfer();
+    });
+  }
+
+  async seat(playerId: string, change: SeatChange): Promise<RoomStateMessage> {
+    return this.enqueue(async () => {
+      const actor = this.requireMember(playerId);
+      const isHost = actor.playerId === this.meta.hostPlayerId;
+      const selfTarget = change.action !== 'free_captain' && change.targetPlayerId === playerId;
+
+      if (change.action === 'free_captain') {
+        if (!isHost && this.meta.rolesLocked) {
+          throw new AppError('ERR_ROLES_LOCKED', 'Слоты закрыты, роли меняет только хост');
+        }
+        if (!isHost) {
+          throw new AppError('ERR_HOST_ONLY', 'Освобождать слот капитана может только хост');
+        }
+        return this.freeCaptain(change.team);
+      }
+
+      const target = this.members.get(change.targetPlayerId);
+      if (!target) {
+        throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
+      }
+
+      if (!isHost && !selfTarget) {
+        throw new AppError('ERR_HOST_ONLY', 'Менять роль другого игрока может только хост');
+      }
+      if (!isHost && this.meta.rolesLocked) {
+        throw new AppError('ERR_ROLES_LOCKED', 'Слоты закрыты, роли меняет только хост');
+      }
+
+      if (change.action === 'set_role') {
+        return this.setRole(change.targetPlayerId, change.role);
+      }
+      return this.setTeam(change.targetPlayerId, change.team);
+    });
+  }
+
+  async updateMember(playerId: string, update: MemberUpdate): Promise<RoomStateMessage> {
+    return this.enqueue(async () => {
+      this.requireMember(playerId);
+      const selfTarget = update.targetPlayerId === playerId;
+      // Ник и цвет меняет только сам игрок — хост тоже не может менять чужое.
+      if (!selfTarget) {
+        throw new AppError('ERR_HOST_ONLY', 'Менять ник и цвет можно только у себя');
+      }
+      const target = this.members.get(update.targetPlayerId);
+      if (!target) {
+        throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
+      }
+
+      const now = clock(this.deps);
+      let members = this.memberList;
+      let lobbyJournal = this.lobbyJournal;
+
+      if (update.action === 'rename') {
+        const clean = update.name.trim().slice(0, 20);
+        if (!clean) {
+          throw new AppError('ERR_INVALID_PAYLOAD', 'Никнейм не может быть пустым');
+        }
+        const oldName = target.nickname;
+        members = members.map((entry) => (
+          entry.playerId === update.targetPlayerId ? { ...entry, nickname: clean } : entry
+        ));
+        if (oldName !== clean) {
+          lobbyJournal = this.appendJournal(lobbyJournal, 'MEMBER_RENAMED', { oldName, newName: clean }, now);
+        }
+      } else {
+        const color = PlayerColorSchema.parse(update.color);
+        members = members.map((entry) => (
+          entry.playerId === update.targetPlayerId ? { ...entry, color } : entry
+        ));
+      }
+
+      const snapshot = this.buildSnapshot({
+        meta: { ...this.meta, updatedAt: now },
+        members,
+        lobbyJournal,
+        revision: this.revision + 1,
+      });
+      await this.commit(snapshot, 'settings');
+      return this.snapshotFor(playerId, 'settings');
+    });
+  }
+
+  async updateSettings(playerId: string, update: UpdateSettings): Promise<RoomStateMessage> {
+    return this.enqueue(async () => {
+      this.requireHost(playerId);
+      const now = clock(this.deps);
+
+      const modeChanged = update.mode !== undefined && update.mode !== this.meta.mode;
+      const timerChanged = update.timerConfig !== undefined;
+
+      let meta = { ...this.meta };
+      let lobbyJournal = this.lobbyJournal;
+
+      if (update.rolesLocked !== undefined && update.rolesLocked !== meta.rolesLocked) {
+        lobbyJournal = this.appendJournal(lobbyJournal, 'ROLES_LOCK_TOGGLED', { enabled: update.rolesLocked }, now);
+      }
+      if (update.chatEnabled !== undefined && update.chatEnabled !== meta.chatEnabled) {
+        lobbyJournal = this.appendJournal(lobbyJournal, 'CHAT_TOGGLED', { enabled: update.chatEnabled }, now);
+      }
+
+      meta = {
+        ...meta,
+        mode: update.mode ?? meta.mode,
+        timerConfig: update.timerConfig
+          ? {
+              enabled: update.timerConfig.enabled ?? meta.timerConfig.enabled,
+              firstCaptainSeconds: update.timerConfig.firstCaptainSeconds ?? meta.timerConfig.firstCaptainSeconds,
+              captainSeconds: update.timerConfig.captainSeconds ?? meta.timerConfig.captainSeconds,
+              guessSeconds: update.timerConfig.guessSeconds ?? meta.timerConfig.guessSeconds,
+              correctBonusSeconds: update.timerConfig.correctBonusSeconds ?? meta.timerConfig.correctBonusSeconds,
+            }
+          : meta.timerConfig,
+        rolesLocked: update.rolesLocked ?? meta.rolesLocked,
+        chatEnabled: update.chatEnabled ?? meta.chatEnabled,
+        privacy: update.privacy ?? meta.privacy,
+        updatedAt: now,
+      };
+
+      // Смена mode/timerConfig начинает новую партию с сохранением составов.
+      const shouldRestart = modeChanged || timerChanged;
+
+      let snapshot: RoomSnapshot;
+      if (shouldRestart && this.meta.status !== 'lobby') {
+        const next = this.startNewGameState(now, meta.mode, meta.timerConfig);
+        snapshot = this.buildSnapshot({
+          meta: { ...meta, status: 'active' },
+          matchId: next.matchId,
+          seed: next.seed,
+          gameState: next.state,
+          revision: this.revision + 1,
+          persistedMatchFinished: false,
+          commandCache: {},
+          lobbyJournal,
+        });
+      } else {
+        snapshot = this.buildSnapshot({
+          meta,
+          lobbyJournal,
+          revision: this.revision + 1,
+        });
+      }
+
+      await this.commit(snapshot, 'settings');
+      return this.snapshotFor(playerId, 'settings');
+    });
+  }
+
+  async hostAction(playerId: string, action: HostAction): Promise<RoomStateMessage> {
+    return this.enqueue(async () => {
+      this.requireHost(playerId);
+      const now = clock(this.deps);
+      const self = this.members.get(playerId);
+
+      if (action.action === 'transfer_host') {
+        return this.transferHostTo(action.targetPlayerId, 'HOST_TRANSFERRED');
+      }
+
+      if (action.action === 'kick' || action.action === 'ban') {
+        if (action.targetPlayerId === playerId) {
+          throw new AppError('ERR_INVALID_ACTION', 'Хост не может исключить сам себя');
+        }
+        const target = this.members.get(action.targetPlayerId);
+        if (!target) {
+          throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
+        }
+        const members = this.memberList.filter((entry) => entry.playerId !== action.targetPlayerId);
+        let bannedIds = [...this.bannedIds];
+        if (action.action === 'ban') {
+          if (!bannedIds.includes(action.targetPlayerId)) {
+            bannedIds.push(action.targetPlayerId);
+          }
+        }
+        const code = action.action === 'kick' ? 'MEMBER_KICKED' : 'MEMBER_BANNED';
+        const lobbyJournal = this.appendJournal(this.lobbyJournal, code, { nickname: target.nickname }, now);
+        const snapshot = this.buildSnapshot({
+          meta: { ...this.meta, updatedAt: now },
+          members,
+          bannedIds,
+          lobbyJournal,
+          revision: this.revision + 1,
+        });
+        await this.commit(snapshot, 'presence');
+        this.deps.onMemberRemoved?.(action.targetPlayerId, action.action === 'ban' ? 'banned' : 'kicked');
+        return this.snapshotFor(playerId, 'presence');
+      }
+
+      if (action.action === 'unban') {
+        if (!this.bannedIds.has(action.targetPlayerId)) {
+          return this.snapshotFor(playerId, 'resync');
+        }
+        const bannedIds = this.bannedIds;
+        bannedIds.delete(action.targetPlayerId);
+        const lobbyJournal = this.appendJournal(this.lobbyJournal, 'MEMBER_UNBANNED', { playerId: action.targetPlayerId }, now);
+        const snapshot = this.buildSnapshot({
+          meta: { ...this.meta, updatedAt: now },
+          bannedIds: [...bannedIds],
+          lobbyJournal,
+          revision: this.revision + 1,
+        });
+        await this.commit(snapshot, 'presence');
+        return this.snapshotFor(playerId, 'presence');
+      }
+
+      if (action.action === 'new_game') {
+        if (this.meta.status === 'lobby') {
+          const check = validateStart(this.memberList, this.deps.runtime);
+          if (!check.ok) {
+            throw new AppError('ERR_ROSTER_INVALID', check.reason ?? 'Состав не готов');
+          }
+        }
+        const members = this.meta.status === 'lobby'
+          ? this.memberList
+          : this.shuffleTeams(this.memberList);
+        const next = this.startNewGameState(now, this.meta.mode, this.meta.timerConfig);
+        const snapshot = this.buildSnapshot({
+          meta: { ...this.meta, status: 'active', updatedAt: now },
+          members,
+          matchId: next.matchId,
+          seed: next.seed,
+          gameState: next.state,
+          revision: this.revision + 1,
+          persistedMatchFinished: false,
+          commandCache: {},
+          lobbyJournal: this.lobbyJournal,
+        });
+        await this.commit(snapshot, 'start');
+        await this.clearActions();
+        this.beginMatch(next.seed, this.meta.mode, this.meta.timerConfig, now);
+        await this.settleEmptyTeams(now);
+        return this.snapshotFor(playerId, 'start');
+      }
+
+      if (action.action === 'reshuffle_words') {
+        if (this.meta.status !== 'active' || !this.gameState) {
+          throw new AppError('ERR_MATCH_NOT_ACTIVE', 'Партия ещё не начата');
+        }
+        const next = this.reshuffleWordsState(this.gameState, now);
+        const snapshot = this.buildSnapshot({
+          meta: { ...this.meta, updatedAt: now },
+          seed: next.seed,
+          gameState: next.state,
+          revision: this.revision + 1,
+        });
+        await this.commit(snapshot, 'settings');
+        return this.snapshotFor(playerId, 'settings');
+      }
+
+      throw new AppError('ERR_INVALID_ACTION', 'Неизвестное действие хоста');
+    });
+  }
+
+  async act(
+    playerId: string,
+    matchId: string,
+    commandId: string,
+    action: unknown,
+  ): Promise<{ revision: number; status: 'accepted' | 'duplicate' }> {
+    return this.enqueue(async () => {
+      if (this.meta.status !== 'active' || !this.gameState) {
+        throw new AppError('ERR_MATCH_NOT_ACTIVE', 'Матч ещё не начат');
+      }
+      if (!this.matchId || matchId !== this.matchId) {
+        throw new AppError('ERR_MATCH_MISMATCH', 'Это действие относится к другому матчу');
+      }
+      const member = this.requireMember(playerId);
+      if (!member.connected) {
+        throw new AppError('ERR_NOT_CONNECTED', 'Переподключитесь к комнате');
+      }
+
+      const cacheKey = `${playerId}:${commandId}`;
+      const payloadHash = hashPayload(action);
+      const cached = this.commandCache.get(cacheKey);
+      if (cached) {
+        if (cached.hash === payloadHash) {
+          return { revision: cached.revision, status: 'duplicate' };
+        }
+        throw new AppError('ERR_INVALID_ACTION', 'commandId повторён с другим payload');
+      }
+
+      const actionType = action && typeof action === 'object' && 'type' in action
+        ? String(action.type)
+        : '';
+      let effectiveRole = member.role;
+      if (member.team) {
+        const teamHasOperative = this.memberList.some((entry) => (
+          entry.team === member.team && entry.role === 'operative' && entry.connected
+        ));
+        const teamHasCaptain = this.memberList.some((entry) => (
+          entry.team === member.team && entry.role === 'captain' && entry.connected
+        ));
+        if (member.role === 'captain' && !teamHasOperative
+          && ['toggle_ping', 'ping_card', 'reveal_card', 'end_turn'].includes(actionType)) {
+          effectiveRole = 'operative';
+        }
+        if (member.role === 'operative' && !teamHasCaptain
+          && ['submit_clue', 'captain_edit_clue', 'toggle_no_random_guess', 'select_bonus_card', 'confirm_bonus_reveal'].includes(actionType)) {
+          effectiveRole = 'captain';
+        }
+      }
+
+      const actor: GameActor = {
+        playerId: member.playerId,
+        nickname: member.nickname,
+        role: effectiveRole,
+        team: member.team,
+        isHost: member.playerId === this.meta.hostPlayerId,
+      };
+
+      const now = clock(this.deps);
+      if (actionType === 'toggle_ping' || actionType === 'ping_card') {
+        const last = this.lastPingAt.get(playerId) ?? 0;
+        if (now - last < PING_MIN_INTERVAL_MS) {
+          // Антиспам: частые пинги молча игнорируем, без ошибки на клиенте.
+          return { revision: this.revision, status: 'accepted' };
+        }
+        this.lastPingAt.set(playerId, now);
+      }
+      let nextGameState: unknown;
+      try {
+        nextGameState = this.deps.runtime.apply(this.gameState, actor, action, this.gameContext(now));
+      } catch (error) {
+        if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') {
+          throw new AppError(error.code, error instanceof Error ? error.message : undefined);
+        }
+        throw error;
+      }
+
+      const nextCache = new Map(this.commandCache);
+      nextCache.set(cacheKey, { hash: payloadHash, revision: this.revision + 1 });
+      this.trimCommandCache(nextCache);
+
+      const finished = this.deps.runtime.isFinished(nextGameState);
+      const nextMeta = {
+        ...this.meta,
+        status: finished ? 'finished' as const : 'active' as const,
+        updatedAt: now,
+      };
+
+      const snapshot = this.buildSnapshot({
+        meta: nextMeta,
+        gameState: nextGameState,
+        revision: this.revision + 1,
+        commandCache: Object.fromEntries(nextCache),
+      });
+      await this.commit(snapshot, finished ? 'finish' : 'command');
+
+      await this.appendAction({ action, actorId: playerId });
+
+      if (finished) {
+        await this.persistMatchFinish(now);
+      } else {
+        await this.settleEmptyTeams(now);
+      }
+
+      return { revision: this.revision, status: 'accepted' };
+    });
+  }
+
+  // ── Чтение ──────────────────────────────────────────────────────────────
+
+  snapshotFor(playerId: string, reason: RoomStateReason = 'resync'): RoomStateMessage {
+    const member = this.members.get(playerId);
+    if (!member) {
+      throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
+    }
+    const actor: GameActor = {
+      playerId: member.playerId,
+      nickname: member.nickname,
+      role: member.role,
+      team: member.team,
+      isHost: member.playerId === this.meta.hostPlayerId,
+    };
+    const view = this.gameState
+      ? this.deps.runtime.project(this.gameState, actor)
+      : null;
+    return {
+      protocolVersion: 1,
+      serverNow: clock(this.deps),
+      revision: this.revision,
+      reason,
+      room: this.meta,
+      policy: {
+        mode: 'casual',
+        allowGuests: true,
+        allowMidGameJoin: true,
+        allowPause: true,
+        allowHostOverride: true,
+        isolateSpectatorChat: false,
+      },
+      members: this.memberList,
+      you: member,
+      matchId: this.matchId,
+      lobbyJournal: this.lobbyJournal,
+      gameView: view,
+    };
+  }
+
+  toSnapshot(): RoomSnapshot {
+    return this.buildSnapshot({});
+  }
+
+  // ── Таймеры ─────────────────────────────────────────────────────────────
+
+  schedule(): void {
+    if (this.deadlineTimer) {
+      clearTimeout(this.deadlineTimer);
+      this.deadlineTimer = null;
+    }
+    if (this.closed || this.meta.status !== 'active' || !this.gameState) {
+      return;
+    }
+    const now = clock(this.deps);
+    const wakeAt = this.deps.runtime.nextWakeAt(this.gameState, now);
+    if (wakeAt === null) {
+      return;
+    }
+    const delay = Math.max(0, wakeAt - now);
+    this.deadlineToken += 1;
+    const token = this.deadlineToken;
+    this.deadlineTimer = setTimeout(() => {
+      void this.enqueue(async () => {
+        if (this.deadlineToken !== token) {
+          return;
+        }
+        await this.handleWake();
+      });
+    }, delay);
+    this.deadlineTimer.unref?.();
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    if (this.deadlineTimer) {
+      clearTimeout(this.deadlineTimer);
+      this.deadlineTimer = null;
+    }
+    if (this.hostTransferTimer) {
+      clearTimeout(this.hostTransferTimer);
+      this.hostTransferTimer = null;
+    }
+    for (const timer of this.disconnectGraceTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.disconnectGraceTimers.clear();
+    await this.persistQuietly();
+  }
+
+  // ── Приватные ───────────────────────────────────────────────────────────
+
+  private async handleWake(): Promise<void> {
+    if (this.closed || this.meta.status !== 'active' || !this.gameState) {
+      return;
+    }
+    const now = clock(this.deps);
+    const next = this.deps.runtime.expire(this.gameState, this.gameContext(now));
+    if (next === this.gameState) {
+      this.schedule();
+      return;
+    }
+    const finished = this.deps.runtime.isFinished(next);
+    const snapshot = this.buildSnapshot({
+      meta: {
+        ...this.meta,
+        status: finished ? 'finished' : 'active',
+        updatedAt: now,
+      },
+      gameState: next,
+      revision: this.revision + 1,
+    });
+    await this.commit(snapshot, finished ? 'finish' : 'timeout');
+    if (finished) {
+      await this.persistMatchFinish(now);
+      return;
+    }
+    await this.settleEmptyTeams(now);
+  }
+
+  private async settleEmptyTeams(now: number): Promise<void> {
+    if (this.meta.status !== 'active' || !this.gameState) {
+      return;
+    }
+    for (let guard = 0; guard < 8; guard += 1) {
+      const team = this.deps.runtime.activeTeamOf(this.gameState);
+      if (!team) {
+        return;
+      }
+      const hasPlayers = this.memberList.some((member) => (
+        member.team === team && member.role !== 'spectator' && member.connected
+      ));
+      if (hasPlayers) {
+        return;
+      }
+      const next = this.deps.runtime.skipTurn(this.gameState, now);
+      if (next === this.gameState) {
+        return;
+      }
+      const finished = this.deps.runtime.isFinished(next);
+      const snapshot = this.buildSnapshot({
+        meta: {
+          ...this.meta,
+          status: finished ? 'finished' : 'active',
+          updatedAt: now,
+        },
+        gameState: next,
+        revision: this.revision + 1,
+      });
+      await this.commit(snapshot, finished ? 'finish' : 'timeout');
+      if (finished) {
+        await this.persistMatchFinish(now);
+        return;
+      }
+    }
+  }
+
+  private async resyncGame(now: number): Promise<void> {
+    if (this.meta.status !== 'active' || !this.gameState) {
+      return;
+    }
+    const next = this.deps.runtime.expire(this.gameState, this.gameContext(now));
+    if (next !== this.gameState) {
+      const finished = this.deps.runtime.isFinished(next);
+      const snapshot = this.buildSnapshot({
+        meta: {
+          ...this.meta,
+          status: finished ? 'finished' : 'active',
+          updatedAt: now,
+        },
+        gameState: next,
+        revision: this.revision + 1,
+      });
+      await this.commit(snapshot, finished ? 'finish' : 'presence');
+      if (finished) {
+        await this.persistMatchFinish(now);
+        return;
+      }
+    }
+    await this.settleEmptyTeams(now);
+  }
+
+  private scheduleDisconnectGrace(playerId: string): void {
+    this.cancelDisconnectGrace(playerId);
+    const timer = setTimeout(() => {
+      void this.enqueue(async () => {
+        this.disconnectGraceTimers.delete(playerId);
+        if (!this.disconnectingPlayerIds.has(playerId)) {
+          return;
+        }
+        this.disconnectingPlayerIds.delete(playerId);
+        if (this.meta.status === 'active' && this.gameState) {
+          const now = clock(this.deps);
+          const next = this.deps.runtime.expire(this.gameState, this.gameContext(now));
+          if (next !== this.gameState) {
+            const finished = this.deps.runtime.isFinished(next);
+            const snapshot = this.buildSnapshot({
+              meta: {
+                ...this.meta,
+                status: finished ? 'finished' : 'active',
+                updatedAt: now,
+              },
+              gameState: next,
+              revision: this.revision + 1,
+            });
+            await this.commit(snapshot, finished ? 'finish' : 'presence');
+            if (finished) {
+              await this.persistMatchFinish(now);
+            } else {
+              await this.settleEmptyTeams(now);
+            }
+          }
+        }
+      });
+    }, DISCONNECT_GRACE_MS);
+    this.disconnectGraceTimers.set(playerId, timer);
+    timer.unref?.();
+  }
+
+  private cancelDisconnectGrace(playerId: string): void {
+    const timer = this.disconnectGraceTimers.get(playerId);
+    if (timer) {
+      clearTimeout(timer);
+      this.disconnectGraceTimers.delete(playerId);
+    }
+  }
+
+  private scheduleHostTransfer(): void {
+    if (this.hostTransferTimer) {
+      clearTimeout(this.hostTransferTimer);
+      this.hostTransferTimer = null;
+    }
+    const host = this.members.get(this.meta.hostPlayerId);
+    if (!host || host.connected) {
+      return;
+    }
+    this.hostTransferTimer = setTimeout(() => {
+      void this.enqueue(async () => {
+        const currentHost = this.members.get(this.meta.hostPlayerId);
+        if (!currentHost || currentHost.connected) {
+          this.scheduleHostTransfer();
+          return;
+        }
+        const next = this.memberList.find(
+          (member) => member.connected && member.playerId !== this.meta.hostPlayerId,
+        );
+        if (!next) {
+          this.scheduleHostTransfer();
+          return;
+        }
+        await this.transferHostTo(next.playerId, 'HOST_AUTO_TRANSFERRED');
+      });
+    }, HOST_TRANSFER_MS);
+    this.hostTransferTimer.unref?.();
+  }
+
+  private async transferHostTo(targetId: string, code: 'HOST_TRANSFERRED' | 'HOST_AUTO_TRANSFERRED'): Promise<RoomStateMessage> {
+    const target = this.members.get(targetId);
+    if (!target) {
+      throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
+    }
+    const now = clock(this.deps);
+    const members = this.memberList.map((member) => ({ ...member, isHost: member.playerId === targetId }));
+    const lobbyJournal = this.appendJournal(this.lobbyJournal, code, { nickname: target.nickname }, now);
+    const snapshot = this.buildSnapshot({
+      meta: { ...this.meta, hostPlayerId: targetId, updatedAt: now },
+      members,
+      lobbyJournal,
+      revision: this.revision + 1,
+    });
+    await this.commit(snapshot, 'settings');
+    return this.snapshotFor(targetId, 'settings');
+  }
+
+  private async setRole(targetId: string, role: PlayerRole): Promise<RoomStateMessage> {
+    const current = this.members.get(targetId);
+    const team = role === 'spectator' ? null : (current?.team ?? 'red');
+    const seat = resolveSeat(this.memberList, targetId, role, team);
+    const members = this.memberList.map((member) => (
+      member.playerId === targetId ? { ...member, role: seat.role, team: seat.team } : member
+    ));
+    const snapshot = this.buildSnapshot({ members, revision: this.revision + 1 });
+    await this.commit(snapshot, 'seat');
+    await this.resyncGame(clock(this.deps));
+    return this.snapshotFor(targetId, 'seat');
+  }
+
+  private async setTeam(targetId: string, team: Team): Promise<RoomStateMessage> {
+    const target = this.members.get(targetId);
+    if (!target) {
+      throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
+    }
+    const otherCaptain = this.memberList.find(
+      (entry) => entry.playerId !== targetId && entry.team === team && entry.role === 'captain',
+    );
+    const members = this.memberList.map((member) => {
+      if (member.playerId !== targetId) {
+        return member;
+      }
+      return {
+        ...member,
+        team,
+        role: member.role === 'spectator'
+          ? 'operative'
+          : member.role === 'captain' && otherCaptain
+            ? 'operative'
+            : member.role,
+      };
+    });
+    const snapshot = this.buildSnapshot({ members, revision: this.revision + 1 });
+    await this.commit(snapshot, 'seat');
+    await this.resyncGame(clock(this.deps));
+    return this.snapshotFor(targetId, 'seat');
+  }
+
+  private async freeCaptain(team: Team): Promise<RoomStateMessage> {
+    const captain = this.memberList.find((entry) => entry.team === team && entry.role === 'captain');
+    if (!captain) {
+      throw new AppError('ERR_CAPTAIN_SLOT_TAKEN', 'Слот капитана уже свободен');
+    }
+    const members = this.memberList.map((member) => (
+      member.playerId === captain.playerId ? { ...member, role: 'operative' as const } : member
+    ));
+    const snapshot = this.buildSnapshot({ members, revision: this.revision + 1 });
+    await this.commit(snapshot, 'seat');
+    await this.resyncGame(clock(this.deps));
+    return this.snapshotFor(captain.playerId, 'seat');
+  }
+
+  private shuffleTeams(members: RoomMemberDTO[]): RoomMemberDTO[] {
+    const active = members.filter((member) => member.role !== 'spectator');
+    const spectators = members.filter((member) => member.role === 'spectator');
+    const shuffled = [...active];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+      const swap = randomInt(0, index + 1);
+      const current = shuffled[index];
+      const other = shuffled[swap];
+      if (current && other) {
+        shuffled[index] = other;
+        shuffled[swap] = current;
+      }
+    }
+    const redCount = Math.ceil(shuffled.length / 2);
+    return [
+      ...shuffled.map((member, index): RoomMemberDTO => ({
+        ...member,
+        team: index < redCount ? 'red' : 'blue',
+        role: index === 0 || index === redCount ? 'captain' : 'operative',
+      })),
+      ...spectators,
+    ];
+  }
+
+  private startNewGameState(now: number, mode: RoomMetaDTO['mode'], timerConfig: TimerConfigDTO) {
+    const seed = randomInt(1, 2_147_483_647);
+    const matchId = randomUUID();
+    const state = this.deps.runtime.create({ seed, now, mode, timerConfig });
+    return { seed, matchId, state };
+  }
+
+  private reshuffleWordsState(state: unknown, now: number) {
+    const seed = randomInt(1, 2_147_483_647);
+    const nextState = this.deps.runtime.reshuffle(state, { seed, now });
+    return { seed, state: nextState };
+  }
+
+  private beginMatch(seed: number, mode: RoomMetaDTO['mode'], timerConfig: TimerConfigDTO, now: number): void {
+    this.startedAt = now;
+    this.initialSnapshot = { seed, mode, timerConfig };
+    this.actions = [];
+  }
+
+  private gameContext(now: number): GameStepContext {
+    return {
+      now,
+      activeOperativeIds: this.activeOperativeIds(),
+    };
+  }
+
+  private activeOperativeIds(): string[] {
+    if (!this.gameState) {
+      return [];
+    }
+    const team = this.deps.runtime.activeTeamOf(this.gameState);
+    if (!team) {
+      return [];
+    }
+    return this.memberList
+      .filter((member) => (
+        member.team === team
+        && member.role === 'operative'
+        && (member.connected || this.disconnectingPlayerIds.has(member.playerId))
+      ))
+      .map((member) => member.playerId);
+  }
+
+  private requireMember(playerId: string): RoomMemberDTO {
+    const member = this.members.get(playerId);
+    if (!member) {
+      throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
+    }
+    return member;
+  }
+
+  private requireHost(playerId: string): void {
+    const member = this.requireMember(playerId);
+    if (member.playerId !== this.meta.hostPlayerId) {
+      throw new AppError('ERR_HOST_ONLY', 'Это действие доступно только хосту');
+    }
+  }
+
+  private appendJournal(
+    journal: LobbyJournalEntryDTO[],
+    code: LobbyJournalEntryDTO['code'],
+    params: LobbyJournalEntryDTO['params'],
+    ts: number,
+  ): LobbyJournalEntryDTO[] {
+    const nextId = (journal[0]?.id ?? 0) + 1;
+    return [{ id: nextId, ts, code, params }, ...journal].slice(0, 100);
+  }
+
+  private trimCommandCache(cache: Map<string, { hash: string; revision: number }>): void {
+    while (cache.size > COMMAND_CACHE_LIMIT) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) {
+        break;
+      }
+      cache.delete(oldest);
+    }
+  }
+
+  private buildSnapshot(overrides: Partial<RoomSnapshot>): RoomSnapshot {
+    return {
+      version: 1,
+      meta: this.meta,
+      members: this.memberList,
+      bannedIds: [...this.bannedIds],
+      lobbyJournal: this.lobbyJournal,
+      matchId: this.matchId,
+      seed: this.seed,
+      gameState: this.gameState,
+      revision: this.revision,
+      persistedMatchFinished: this.persistedMatchFinished,
+      commandCache: Object.fromEntries(this.commandCache),
+      ...overrides,
+    };
+  }
+
+  private hydrate(snapshot: RoomSnapshot): void {
+    this.meta = snapshot.meta;
+    this.members = new Map(snapshot.members.map((member) => [member.playerId, member]));
+    this.bannedIds = new Set(snapshot.bannedIds);
+    this.lobbyJournal = snapshot.lobbyJournal ?? [];
+    this.matchId = snapshot.matchId;
+    this.seed = snapshot.seed;
+    this.gameState = snapshot.gameState;
+    this.revision = snapshot.revision;
+    this.persistedMatchFinished = snapshot.persistedMatchFinished ?? false;
+    this.commandCache = new Map(Object.entries(snapshot.commandCache ?? {}));
+  }
+
+  private async commit(snapshot: RoomSnapshot, reason: RoomStateReason): Promise<void> {
+    let saved: boolean;
+    try {
+      saved = await this.deps.snapshots.save(snapshot, snapshot.revision);
+    } catch (error) {
+      throw new AppError('ERR_INTERNAL', 'Не удалось сохранить состояние комнаты', 500);
+    }
+    if (!saved) {
+      const fresh = await this.deps.snapshots.get(this.code);
+      if (fresh) {
+        this.hydrate(fresh);
+      }
+      throw new AppError('ERR_INTERNAL', 'Конфликт версии комнаты', 500);
+    }
+    this.hydrate(snapshot);
+    this.deps.broadcast(this.code, reason);
+    this.schedule();
+  }
+
+  private async persistQuietly(): Promise<void> {
+    try {
+      await this.deps.snapshots.save(this.toSnapshot(), this.revision);
+    } catch {
+      // best-effort
+    }
+  }
+
+  private async persistMatchFinish(now: number): Promise<void> {
+    if (!this.matchId || this.persistedMatchFinished) {
+      return;
+    }
+    this.persistedMatchFinished = true;
+    const result = this.deps.runtime.result(this.gameState);
+    const input: MatchFinishInput = {
+      matchId: this.matchId,
+      roomCode: this.code,
+      gameId: this.meta.gameId,
+      mode: this.meta.mode,
+      seed: this.seed,
+      engineVersion: this.deps.runtime.engineVersion,
+      winner: result?.winner ?? null,
+      reason: result?.reason ?? null,
+      participants: this.memberList.map((member) => ({
+        playerId: member.playerId,
+        nickname: member.nickname,
+        role: member.role,
+        team: member.team,
+      })),
+      facts: this.deps.runtime.facts(this.gameState),
+      initialSnapshot: this.initialSnapshot,
+      actions: this.actions,
+      startedAt: this.startedAt,
+      finishedAt: now,
+    };
+    try {
+      await this.deps.matches.persistMatchFinish(input);
+      await this.deps.actions.clearActions(this.code);
+    } catch (error) {
+      try {
+        await this.deps.outbox.outboxSet(this.matchId, input);
+      } catch {
+        // outbox тоже недоступен — данные в Redis-снапшоте комнаты, но итог может быть потерян
+      }
+    }
+  }
+
+  private async appendAction(action: unknown): Promise<void> {
+    try {
+      await this.deps.actions.appendAction(this.code, action);
+    } catch {
+      // best-effort replay log
+    }
+  }
+
+  private async clearActions(): Promise<void> {
+    try {
+      await this.deps.actions.clearActions(this.code);
+    } catch {
+      // best-effort
+    }
+  }
+
+  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(operation, operation);
+    this.queue = result.then(() => undefined, () => undefined);
+    return result;
+  }
+}

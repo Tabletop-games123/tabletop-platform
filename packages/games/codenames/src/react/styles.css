@@ -193,9 +193,18 @@
   min-width: 0;
 }
 
+.cn-player-group__members {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* Резервируем высоту одной строки игрока, чтобы блок не схлопывался при пустоте. */
+  min-height: 30px;
+}
+
 .cn-player-group__title {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 5px;
   margin: 0;
   color: rgba(237, 240, 242, 0.44);
@@ -203,6 +212,36 @@
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
+}
+
+.cn-player-group__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cn-player-group__join {
+  padding: 0 0 1px;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  cursor: pointer;
+  opacity: 0.65;
+  transition: opacity 120ms ease;
+}
+
+.cn-player-group__join:hover {
+  opacity: 1;
+}
+
+.cn-player-group__join:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
 }
 
 .cn-player {
@@ -240,6 +279,16 @@
 .cn-player__status-btn:hover {
   background: rgba(255, 255, 255, 0.08);
   transform: scale(1.12);
+}
+
+.cn-player__status-btn--static {
+  cursor: default;
+  pointer-events: none;
+}
+
+.cn-player__status-btn--static:hover {
+  background: transparent;
+  transform: none;
 }
 
 .cn-player__status {
@@ -476,15 +525,14 @@
 }
 
 .cn-clue-log__body {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
+  position: relative;
+  display: block;
   padding: 2px 6px 6px 7px;
 }
 
 .cn-clue-log__toggle-body {
   display: flex;
-  flex: 1;
+  width: 100%;
   flex-direction: column;
   min-width: 0;
   padding: 0;
@@ -705,9 +753,14 @@
   color: var(--cn-blue-text);
 }
 
+/* Стрелка вынесена из потока: точки истории центруются по всей ширине блока,
+   а не по остатку слева от стрелки. */
 .cn-clue-log__chevron {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  z-index: 2;
   display: grid;
-  flex: 0 0 auto;
   width: 24px;
   height: 20px;
   padding: 0;
@@ -734,17 +787,23 @@
   line-height: 1.3;
 }
 
+/* Симметричные отступы резервируют место под стрелку справа, поэтому точки
+   остаются по центру всего блока и не могут налезть на стрелку. */
 .cn-clue-log__dots {
   display: flex;
+  width: 100%;
+  max-width: calc(100% - 52px);
   flex-direction: column;
   gap: 2px;
+  margin-inline: auto;
 }
 
 .cn-clue-log__dot-row {
   display: flex;
   flex-wrap: nowrap;
   justify-content: center;
-  gap: 5px;
+  /* До 10 точек в строке: зазор сжимается только если не хватает места. */
+  gap: clamp(2px, calc((100% - 90px) / 9), 5px);
   min-height: 14px;
 }
 
@@ -809,6 +868,11 @@
   flex-wrap: wrap;
   gap: 6px;
   padding-top: 2px;
+}
+
+/* Раскрытые слова не должны уходить под вынесенную из потока стрелку. */
+.cn-clue-log__body .cn-clue-log__hits {
+  padding-right: 26px;
 }
 
 .cn-clue-log__hit {
@@ -1879,6 +1943,51 @@
   font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
   text-transform: uppercase;
+}
+
+.cn-color-popover__apply {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+}
+
+.cn-color-popover__apply input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.cn-color-popover__apply-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--cn-border-strong);
+  border-radius: 6px;
+  background: var(--cn-bg-elevated);
+  color: transparent;
+  font-size: 13px;
+  line-height: 1;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.cn-color-popover__apply input:checked + .cn-color-popover__apply-box {
+  background: var(--cn-accent, #f4a261);
+  border-color: transparent;
+  color: #16161e;
+}
+
+.cn-color-popover__apply input:focus-visible + .cn-color-popover__apply-box {
+  outline: 2px solid var(--cn-accent, #f4a261);
+  outline-offset: 2px;
 }
 
 @media (max-width: 1100px) {

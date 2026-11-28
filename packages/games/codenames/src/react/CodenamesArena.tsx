@@ -82,6 +82,8 @@ export interface CodenamesLabels {
   skippedTurn: string;
   captainGroup: string;
   operativesGroup: string;
+  joinCaptain: string;
+  joinOperative: string;
   bonusBeforeClue: string;
   confirmBonus: string;
   errors: Record<string, string>;
@@ -99,6 +101,9 @@ export interface CodenamesArenaProps {
   onOpenDisputes?: (() => void) | undefined;
   errorCode?: string | null | undefined;
   now?: number | undefined;
+  serverTimeOffset?: number | undefined;
+  rolesLocked?: boolean | undefined;
+  onJoinSlot?: ((team: Team, role: 'captain' | 'operative') => void) | undefined;
   labels?: Partial<CodenamesLabels> | undefined;
   className?: string | undefined;
 }
@@ -145,6 +150,8 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   skippedTurn: 'Пропуск хода',
   captainGroup: 'Капитан',
   operativesGroup: 'Отгадывающие',
+  joinCaptain: 'ЗАНЯТЬ',
+  joinOperative: 'ЗАНЯТЬ',
   bonusBeforeClue: 'Бонус до шифра',
   confirmBonus: 'Открыть бонусное слово',
   errors: {
@@ -181,15 +188,19 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   },
 };
 
-function useLocalNow(enabled: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
+function useLocalNow(enabled: boolean, serverTimeOffset = 0): number {
+  const [now, setNow] = useState(() => Date.now() + serverTimeOffset);
+  const offsetRef = useRef(serverTimeOffset);
+  offsetRef.current = serverTimeOffset;
 
   useEffect(() => {
     if (!enabled) {
       return;
     }
 
-    const interval = window.setInterval(() => setNow(Date.now()), 250);
+    // Интервал не пересоздаётся при смене offset — читаем актуальный сдвиг на каждом тике,
+    // чтобы таймер не дёргался при каждом room:state.
+    const interval = window.setInterval(() => setNow(Date.now() + offsetRef.current), 250);
     return () => window.clearInterval(interval);
   }, [enabled]);
 
@@ -325,6 +336,8 @@ interface TeamPanelProps {
   onHoverCard: (cardId: string | null) => void;
   onCounterHighlight: (team: Team, active: boolean) => void;
   labels: CodenamesLabels;
+  rolesLocked: boolean;
+  onJoinSlot: ((team: Team, role: 'captain' | 'operative') => void) | undefined;
 }
 
 function TeamPanel({
@@ -340,6 +353,8 @@ function TeamPanel({
   onHoverCard,
   onCounterHighlight,
   labels,
+  rolesLocked,
+  onJoinSlot,
 }: TeamPanelProps) {
   const members = players.filter((player) => player.team === team);
   const captain = members.find((member) => member.role === 'captain');
@@ -348,41 +363,53 @@ function TeamPanel({
   const teamLog = [...view.turnLog].filter((record) => record.team === team).reverse();
   const teamUnattachedBonus = view.unattachedBonusPicks.filter((pick) => pick.role === team);
 
-  const renderMember = (member: CodenamesTablePlayer) => (
-    <div
-      className={`cn-player${viewer.playerId === member.id ? ' is-viewer' : ''}`}
-      key={member.id}
-    >
-      <button
-        type="button"
-        className="cn-player__status-btn"
-        aria-label={`Цвет метки игрока ${member.name}`}
-        title="Выбрать цвет метки"
-        onClick={(event) => {
-          event.stopPropagation();
-          onOpenColorPicker(member.id, event.currentTarget);
-        }}
+  const renderMember = (member: CodenamesTablePlayer) => {
+    const isSelf = viewer.playerId === member.id;
+    const dot = (
+      <span
+        className={`cn-player__status${member.connected ? ' is-online' : ''}`}
+        style={member.color ? { backgroundColor: member.color } : undefined}
+      />
+    );
+    return (
+      <div
+        className={`cn-player${isSelf ? ' is-viewer' : ''}`}
+        key={member.id}
       >
-        <span
-          className={`cn-player__status${member.connected ? ' is-online' : ''}`}
-          style={member.color ? { backgroundColor: member.color } : undefined}
-        />
-      </button>
-      <button
-        className="cn-player__select"
-        type="button"
-        disabled={!onPlayerClick}
-        onClick={() => onPlayerClick?.(member.id)}
-      >
-        <span className="cn-player__name">{member.name}</span>
-        {member.isHost && (
-          <span className="cn-player__host-icon" title="Хост комнаты" aria-label="Хост комнаты">
-            <HostIcon />
+        {isSelf ? (
+          <button
+            type="button"
+            className="cn-player__status-btn"
+            aria-label={`Цвет метки игрока ${member.name}`}
+            title="Выбрать цвет метки"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenColorPicker(member.id, event.currentTarget);
+            }}
+          >
+            {dot}
+          </button>
+        ) : (
+          <span className="cn-player__status-btn cn-player__status-btn--static" aria-hidden="true">
+            {dot}
           </span>
         )}
-      </button>
-    </div>
-  );
+        <button
+          className="cn-player__select"
+          type="button"
+          disabled={!onPlayerClick}
+          onClick={() => onPlayerClick?.(member.id)}
+        >
+          <span className="cn-player__name">{member.name}</span>
+          {member.isHost && (
+            <span className="cn-player__host-icon" title="Хост комнаты" aria-label="Хост комнаты">
+              <HostIcon />
+            </span>
+          )}
+        </button>
+      </div>
+    );
+  };
 
   const isWinner = view.phase === 'finished' && view.winner === team;
   const isLoser = view.phase === 'finished' && view.winner !== null && view.winner !== team;
@@ -411,14 +438,40 @@ function TeamPanel({
 
       <div className="cn-team-panel__players">
         <div className="cn-player-group">
-          <h4 className="cn-player-group__title"><CaptainIcon />{labels.captainGroup}</h4>
-          {captain ? renderMember(captain) : <span className="cn-team-panel__empty">—</span>}
+          <h4 className="cn-player-group__title">
+            <span className="cn-player-group__label"><CaptainIcon />{labels.captainGroup}</span>
+            {!rolesLocked && !captain && onJoinSlot && (
+              <button
+                className="cn-player-group__join"
+                type="button"
+                onClick={() => onJoinSlot(team, 'captain')}
+              >
+                {labels.joinCaptain}
+              </button>
+            )}
+          </h4>
+          <div className="cn-player-group__members">
+            {captain ? renderMember(captain) : <span className="cn-team-panel__empty">—</span>}
+          </div>
         </div>
         <div className="cn-player-group">
-          <h4 className="cn-player-group__title"><OperativeIcon />{labels.operativesGroup}</h4>
-          {operatives.length > 0 ? operatives.map(renderMember) : (
-            <span className="cn-team-panel__empty">{labels.emptyTeam}</span>
-          )}
+          <h4 className="cn-player-group__title">
+            <span className="cn-player-group__label"><OperativeIcon />{labels.operativesGroup}</span>
+            {!rolesLocked && !operatives.some((member) => member.id === viewer.playerId) && onJoinSlot && (
+              <button
+                className="cn-player-group__join"
+                type="button"
+                onClick={() => onJoinSlot(team, 'operative')}
+              >
+                {labels.joinOperative}
+              </button>
+            )}
+          </h4>
+          <div className="cn-player-group__members">
+            {operatives.length > 0 ? operatives.map(renderMember) : (
+              <span className="cn-team-panel__empty">{labels.emptyTeam}</span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -472,6 +525,9 @@ export function CodenamesArena({
   onOpenDisputes,
   errorCode,
   now,
+  serverTimeOffset = 0,
+  rolesLocked = false,
+  onJoinSlot,
   labels: labelOverrides,
   className,
 }: CodenamesArenaProps) {
@@ -501,6 +557,7 @@ export function CodenamesArena({
   const [disputeTarget, setDisputeTarget] = useState<ClueDTO | null>(null);
   const [disputeReason, setDisputeReason] = useState('');
   const [colorPickerTarget, setColorPickerTarget] = useState<{ playerId: string; anchor: HTMLElement } | null>(null);
+  const [draftColor, setDraftColor] = useState<{ playerId: string; color: string } | null>(null);
 
   const [pickBars, setPickBars] = useState<Record<string, { cardId: string; team: Team; fill: number }>>({});
   const displayFillsRef = useRef<Record<string, { cardId: string; team: Team; fill: number }>>({});
@@ -519,7 +576,8 @@ export function CodenamesArena({
   const captainWaveEndRef = useRef<number | null>(null);
   const captainWaveSeenRef = useRef<Set<string>>(new Set());
 
-  const localNow = useLocalNow(view.phase !== 'finished');
+  const lastTimerRemainingRef = useRef<number | null>(null);
+  const localNow = useLocalNow(view.phase !== 'finished', serverTimeOffset);
   const currentTime = now ?? localNow;
   const isCaptain = viewer.role === 'captain';
   const isCaptainHighlightActive = captainWaveActive || counterHighlightActive;
@@ -552,7 +610,19 @@ export function CodenamesArena({
   const disputeSecLeft = view.disputeExpiresAt !== null
     ? Math.max(0, Math.ceil((view.disputeExpiresAt - currentTime) / 1000))
     : 0;
-  const remainingTimerMs = getRemainingTimerMs(view.timer, currentTime);
+  const rawRemaining = getRemainingTimerMs(view.timer, currentTime);
+  let remainingTimerMs = rawRemaining;
+  if (view.phase !== 'finished' && view.timer.enabled) {
+    const prev = lastTimerRemainingRef.current;
+    // Не даём цифрам прыгать вверх из-за сетевой погрешности (пауза/возобновление).
+    // Реальное изменение таймера (>1.5с, новый ход) принимаем как есть.
+    if (prev !== null && rawRemaining > prev && rawRemaining - prev < 1500) {
+      remainingTimerMs = prev;
+    }
+    lastTimerRemainingRef.current = remainingTimerMs;
+  } else {
+    lastTimerRemainingRef.current = null;
+  }
   const timeLabel = view.phase === 'finished'
     ? '—'
     : !view.timer.enabled
@@ -574,10 +644,16 @@ export function CodenamesArena({
   const errorMessage = errorCode ? labels.errors[errorCode] ?? errorCode : null;
   const teamLabel = (team: Team) => (team === 'red' ? labels.redTeam : labels.blueTeam);
   const playerName = (playerId: string) => players.find((p) => p.id === playerId)?.name ?? playerId;
-  const playerColor = (playerId: string) => players.find((p) => p.id === playerId)?.color;
+  const displayPlayers = draftColor
+    ? players.map((p) => (p.id === draftColor.playerId ? { ...p, color: draftColor.color } : p))
+    : players;
+  const playerColor = (playerId: string) => displayPlayers.find((p) => p.id === playerId)?.color;
   const handleOpenColorPicker = useCallback((playerId: string, anchor: HTMLElement) => {
+    if (playerId !== viewer.playerId) {
+      return;
+    }
     setColorPickerTarget((curr) => (curr?.playerId === playerId ? null : { playerId, anchor }));
-  }, []);
+  }, [viewer.playerId]);
 
   const clueErrorText = (code: ClueInputError, maxWords: number) => {
     switch (code) {
@@ -993,7 +1069,7 @@ export function CodenamesArena({
         view={view}
         viewer={viewer}
         currentTime={currentTime}
-        players={players}
+        players={displayPlayers}
         onPlayerClick={onPlayerClick}
         onOpenColorPicker={handleOpenColorPicker}
         onStartEditClue={openEditDialog}
@@ -1001,6 +1077,8 @@ export function CodenamesArena({
         onHoverCard={setHoveredCardId}
         onCounterHighlight={handleCounterHighlight}
         labels={labels}
+        rolesLocked={rolesLocked}
+        onJoinSlot={onJoinSlot}
       />
 
       <div className="cn-center">
@@ -1349,7 +1427,7 @@ export function CodenamesArena({
         view={view}
         viewer={viewer}
         currentTime={currentTime}
-        players={players}
+        players={displayPlayers}
         onPlayerClick={onPlayerClick}
         onOpenColorPicker={handleOpenColorPicker}
         onStartEditClue={openEditDialog}
@@ -1357,6 +1435,8 @@ export function CodenamesArena({
         onHoverCard={setHoveredCardId}
         onCounterHighlight={handleCounterHighlight}
         labels={labels}
+        rolesLocked={rolesLocked}
+        onJoinSlot={onJoinSlot}
       />
 
       {colorPickerTarget && (() => {
@@ -1367,8 +1447,15 @@ export function CodenamesArena({
             anchorEl={colorPickerTarget.anchor}
             color={targetPlayer.color ?? (targetPlayer.connected ? '#8db99b' : '#6f767c')}
             playerName={targetPlayer.name}
-            onChange={(hex) => onPlayerColorChange?.(targetPlayer.id, hex)}
-            onClose={() => setColorPickerTarget(null)}
+            onPreview={(hex) => setDraftColor({ playerId: targetPlayer.id, color: hex })}
+            onCommit={(hex) => {
+              onPlayerColorChange?.(targetPlayer.id, hex);
+              setDraftColor(null);
+            }}
+            onClose={() => {
+              setColorPickerTarget(null);
+              setDraftColor(null);
+            }}
           />
         );
       })()}

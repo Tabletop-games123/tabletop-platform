@@ -1,0 +1,158 @@
+import { useState } from 'react';
+
+import type { GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
+
+import { HostSettings } from '../games/codenames/HostSettings';
+import { MemberMenu } from '../games/codenames/MemberMenu';
+import { RulesModal } from '../games/codenames/RoomModals';
+import { RulesIcon, SettingsIcon } from '../games/codenames/icons';
+import type { RoomMember, RoomRole, RoomSettings } from '../games/codenames/lobby';
+
+function roleLabel(member: RoomMember): string {
+  return member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель';
+}
+
+function teamLabel(member: RoomMember): string {
+  return member.team === 'red' ? 'Красные' : member.team === 'blue' ? 'Синие' : 'Без команды';
+}
+
+export interface LobbyProps {
+  code: string;
+  members: RoomMember[];
+  youId: string;
+  viewerIsHost: boolean;
+  viewerIsCaptain: boolean;
+  settings: RoomSettings;
+  onSeatRole: (memberId: string, role: RoomRole) => void;
+  onSeatTeam: (memberId: string, team: Team) => void;
+  onFreeCaptain: (team: Team) => void;
+  onRename: (memberId: string, name: string) => void;
+  onKick: (memberId: string) => void;
+  onBan: (memberId: string) => void;
+  onStart: () => void;
+  onSettings: (patch: Partial<RoomSettings>) => void;
+  onChangeMode: (mode: GameMode) => void;
+  onApplyTimerConfig: (config: TimerConfig) => void;
+  onReshuffleWords: () => void;
+  onTransferHost: (memberId: string) => void;
+}
+
+export function Lobby(props: LobbyProps) {
+  const {
+    code, members, youId, viewerIsHost, viewerIsCaptain, settings,
+    onSeatRole, onSeatTeam, onFreeCaptain, onRename, onKick, onBan,
+    onStart, onSettings, onChangeMode, onApplyTimerConfig, onReshuffleWords, onTransferHost,
+  } = props;
+
+  const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+
+  const menuMember = members.find((member) => member.id === menuMemberId) ?? null;
+  const activeCount = members.filter((member) => member.role !== 'spectator').length;
+
+  return (
+    <div className="demo-room">
+      <header className="demo-topbar">
+        <div className="demo-topbar__left">
+          <strong className="demo-topbar__brand">CODENAMES</strong>
+          <button
+            className={`demo-topbar__admin${rulesOpen ? ' is-active' : ''}`}
+            type="button"
+            onClick={() => setRulesOpen(true)}
+            aria-label="Правила игры"
+          >
+            <RulesIcon />
+            <span>Правила</span>
+          </button>
+        </div>
+        <div className="demo-topbar__center">
+          <span className="demo-topbar__code">КОМНАТА · {code.toUpperCase()}</span>
+        </div>
+        <div className="demo-topbar__right">
+          {viewerIsHost && (
+            <button
+              className="demo-topbar__icon-button"
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Настройки комнаты"
+              title="Настройки комнаты"
+            >
+              <SettingsIcon />
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="lobby">
+        <h2 className="lobby__title">Лобби</h2>
+        <p className="lobby__hint">
+          Поделитесь ссылкой, чтобы пригласить друзей. Сейчас {members.length} участник(ов), {activeCount} в игре.
+        </p>
+        <ul className="lobby__members">
+          {members.map((member) => (
+            <li key={member.id}>
+              <button
+                className="lobby__member"
+                type="button"
+                onClick={() => setMenuMemberId(member.id)}
+              >
+                <span className={`demo-spectator-dot${member.connected ? ' is-online' : ''}`} />
+                <span className="lobby__name">
+                  {member.name}{member.id === youId ? ' (вы)' : ''}{member.isHost ? ' · Хост' : ''}
+                </span>
+                <span className="lobby__role">{roleLabel(member)} · {teamLabel(member)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {viewerIsHost && (
+          <button className="lobby__start" type="button" onClick={onStart}>
+            Начать партию
+          </button>
+        )}
+      </div>
+
+      {menuMember && (
+        <MemberMenu
+          member={menuMember}
+          members={members}
+          isSelf={menuMember.id === youId}
+          viewerIsHost={viewerIsHost}
+          rolesLocked={settings.rolesLocked}
+          onClose={() => setMenuMemberId(null)}
+          onRole={(role) => { onSeatRole(menuMember.id, role); setMenuMemberId(null); }}
+          onFreeCaptain={onFreeCaptain}
+          onTeam={(team) => { onSeatTeam(menuMember.id, team); setMenuMemberId(null); }}
+          onRename={(name) => { onRename(menuMember.id, name); setMenuMemberId(null); }}
+          onWatch={() => undefined}
+          onKick={() => { onKick(menuMember.id); setMenuMemberId(null); }}
+          onBan={() => { onBan(menuMember.id); setMenuMemberId(null); }}
+        />
+      )}
+
+      {settingsOpen && (
+        <HostSettings
+          settings={settings}
+          noRandomGuess={false}
+          viewerIsHost={viewerIsHost}
+          viewerIsCaptain={viewerIsCaptain}
+          members={members}
+          bannedMembers={[]}
+          currentPlayerId={youId}
+          onChangeSettings={onSettings}
+          onChangeMode={onChangeMode}
+          onToggleNoRandomGuess={() => undefined}
+          onApplyTimerConfig={onApplyTimerConfig}
+          onReshuffleWords={() => { onReshuffleWords(); setSettingsOpen(false); }}
+          onNewGame={() => { onStart(); setSettingsOpen(false); }}
+          onTransferHost={onTransferHost}
+          onUnban={() => undefined}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
+      {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
+    </div>
+  );
+}

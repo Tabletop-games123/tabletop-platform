@@ -104,6 +104,7 @@ export function RoomInner({ code }: { code: string }) {
 
   const [chatOpen, setChatOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [lastUnreadTeam, setLastUnreadTeam] = useState<Team | null>(null);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
   const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(loadChatSoundMuted);
@@ -111,6 +112,7 @@ export function RoomInner({ code }: { code: string }) {
   const lastPlayedCueSeq = useRef<number>(0);
   const lastUrgentSec = useRef<number>(-1);
   const lastAutoOpenedDisputeId = useRef<number | null>(null);
+  const seenChatCount = useRef(0);
   const spectatorsRef = useRef<HTMLDivElement>(null);
 
   const you = state?.you ?? null;
@@ -193,8 +195,33 @@ export function RoomInner({ code }: { code: string }) {
     }
     if (chatOpen) {
       setUnreadChatCount(0);
+      setLastUnreadTeam(null);
     }
   }, [state?.room.chatEnabled, chatOpen]);
+
+  // Непрочитанные: считаем только новые сообщения при закрытом чате, красим по команде отправителя.
+  useEffect(() => {
+    const total = room.chat.length;
+    if (total <= seenChatCount.current) {
+      seenChatCount.current = total;
+      return;
+    }
+    const fresh = room.chat.slice(seenChatCount.current);
+    seenChatCount.current = total;
+    if (chatOpen || !you) {
+      return;
+    }
+    const incoming = fresh.filter((message) => (
+      message.playerId !== you.playerId && !mutedIds.includes(message.playerId)
+    ));
+    if (incoming.length > 0) {
+      setUnreadChatCount((count) => count + incoming.length);
+      const last = incoming[incoming.length - 1];
+      if (last) {
+        setLastUnreadTeam(last.team);
+      }
+    }
+  }, [room.chat, chatOpen, you, mutedIds]);
 
   useEffect(() => {
     if (!spectatorsOpen) {
@@ -233,7 +260,6 @@ export function RoomInner({ code }: { code: string }) {
   }, [view?.journal, state?.lobbyJournal]);
 
   const visibleMessages = room.chat.filter((message) => !mutedIds.includes(message.playerId));
-  const lastChatTeam = visibleMessages[visibleMessages.length - 1]?.team ?? null;
   const chatMessages = visibleMessages.map((message) => ({
     id: message.createdAt,
     authorId: message.playerId,
@@ -314,9 +340,6 @@ export function RoomInner({ code }: { code: string }) {
 
   const handleSendMessage = (rawText: string) => {
     room.sendChat(rawText);
-    if (!chatOpen) {
-      setUnreadChatCount((count) => count + 1);
-    }
     playChatSendSound(soundMuted || chatSoundMuted);
   };
 
@@ -470,11 +493,12 @@ export function RoomInner({ code }: { code: string }) {
             disabled={!settings.chatEnabled}
             aria-expanded={chatOpen && settings.chatEnabled}
             aria-controls="room-chat"
+            aria-label={chatOpen ? 'Скрыть чат' : 'Открыть чат'}
             onClick={() => setChatOpen((current) => !current)}
           >
             <ChatIcon />
             {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
-              <span className={`demo-topbar__badge${lastChatTeam === 'red' ? ' is-red' : lastChatTeam === 'blue' ? ' is-blue' : ''}`}>
+              <span className={`demo-topbar__badge${lastUnreadTeam === 'red' ? ' is-red' : lastUnreadTeam === 'blue' ? ' is-blue' : ''}`}>
                 {unreadChatCount > 9 ? '9+' : unreadChatCount}
               </span>
             )}

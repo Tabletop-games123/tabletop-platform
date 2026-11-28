@@ -436,7 +436,7 @@ function TeamPanel({
         <div className="cn-player-group">
           <h4 className="cn-player-group__title">
             <span className="cn-player-group__label"><CaptainIcon />{labels.captainGroup}</span>
-            {!rolesLocked && viewer.role === 'spectator' && !captain && onJoinSlot && (
+            {!rolesLocked && !captain && onJoinSlot && (
               <button
                 className="cn-player-group__join"
                 type="button"
@@ -451,7 +451,7 @@ function TeamPanel({
         <div className="cn-player-group">
           <h4 className="cn-player-group__title">
             <span className="cn-player-group__label"><OperativeIcon />{labels.operativesGroup}</span>
-            {!rolesLocked && viewer.role === 'spectator' && onJoinSlot && (
+            {!rolesLocked && !operatives.some((member) => member.id === viewer.playerId) && onJoinSlot && (
               <button
                 className="cn-player-group__join"
                 type="button"

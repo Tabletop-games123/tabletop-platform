@@ -549,7 +549,8 @@ export class RoomActor {
       if (actionType === 'toggle_ping' || actionType === 'ping_card') {
         const last = this.lastPingAt.get(playerId) ?? 0;
         if (now - last < PING_MIN_INTERVAL_MS) {
-          throw new AppError('ERR_PING_COOLDOWN', 'Слишком частый пинг');
+          // Антиспам: частые пинги молча игнорируем, без ошибки на клиенте.
+          return { revision: this.revision, status: 'accepted' };
         }
         this.lastPingAt.set(playerId, now);
       }

@@ -523,7 +523,10 @@ export function ChatWindow({
             >
               <div className="tt-chat__meta">
                 <span className="tt-chat__author">
-                  <strong className={`is-${group.colorKey}`}>
+                  <strong
+                    className={`is-${group.colorKey}`}
+                    title={group.colorKey === 'self' ? undefined : memberName(group.authorId)}
+                  >
                     {group.colorKey === 'self' ? labels.self : memberName(group.authorId)}
                   </strong>
                   {showMuteControls && group.colorKey !== 'self' && (

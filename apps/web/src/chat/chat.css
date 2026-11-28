@@ -226,11 +226,16 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .tt-chat__message strong {
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-primary);
   font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tt-chat__message strong.is-red {
@@ -247,13 +252,16 @@
 
 .tt-chat__author {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 3px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .tt-chat__mute {
   display: grid;
+  flex: 0 0 auto;
   width: 18px;
   height: 18px;
   padding: 0;
@@ -281,6 +289,7 @@
 }
 
 .tt-chat__message time {
+  flex: 0 0 auto;
   color: var(--text-secondary);
   font-size: 8.5px;
 }

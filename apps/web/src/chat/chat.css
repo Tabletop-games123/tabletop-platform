@@ -357,7 +357,7 @@
 
 .tt-chat__emoji-popover {
   position: absolute;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + 4px);
   left: 8px;
   z-index: 10;
   display: grid;

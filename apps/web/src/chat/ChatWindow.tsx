@@ -289,6 +289,7 @@ export function ChatWindow({
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   const layoutRef = useRef(layout);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const resizeRef = useRef<ResizeState | null>(null);
   layoutRef.current = layout;
@@ -348,7 +349,8 @@ export function ChatWindow({
       const next = `${current}${emoji}`;
       return Array.from(next).slice(0, CHAT_MESSAGE_MAX_LENGTH).join('');
     });
-    setEmojiOpen(false);
+    // Панель остаётся открытой: можно выбрать несколько эмодзи подряд.
+    inputRef.current?.focus();
   };
 
   const handleDragStart = (event: ReactPointerEvent<HTMLElement>) => {
@@ -568,6 +570,7 @@ export function ChatWindow({
             <EmojiFaceIcon />
           </button>
           <input
+            ref={inputRef}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder={labels.placeholder}

@@ -39,6 +39,7 @@ export interface GameRuntime<TState = unknown, TView = unknown> {
   readonly maxPlayers: number;
   create(options: GameCreateOptions): TState;
   reshuffle(state: TState, context: { seed: number; now: number }): TState;
+  skipTurn(state: TState, now: number): TState;
   apply(state: TState, actor: GameActor, action: unknown, context: GameStepContext): TState;
   expire(state: TState, context: GameStepContext): TState;
   project(state: TState, actor: GameActor): TView;

@@ -25,7 +25,7 @@ export function validateStart(
   if (active.length < runtime.minPlayers) {
     return {
       ok: false,
-      reason: `Нужно минимум ${runtime.minPlayers} подключённых игрока`,
+      reason: 'Займите хотя бы одно игровое место',
       activeCount: active.length,
     };
   }
@@ -35,25 +35,6 @@ export function validateStart(
       reason: `Максимум ${runtime.maxPlayers} активных игроков`,
       activeCount: active.length,
     };
-  }
-
-  for (const team of ['red', 'blue'] as const) {
-    const captains = active.filter((member) => member.team === team && member.role === 'captain');
-    const operatives = active.filter((member) => member.team === team && member.role === 'operative');
-    if (captains.length !== 1) {
-      return {
-        ok: false,
-        reason: `В команде «${team === 'red' ? 'Красные' : 'Синие'}» должен быть ровно один капитан`,
-        activeCount: active.length,
-      };
-    }
-    if (operatives.length < 1) {
-      return {
-        ok: false,
-        reason: `В команде «${team === 'red' ? 'Красные' : 'Синие'}» нужен хотя бы один полевой игрок`,
-        activeCount: active.length,
-      };
-    }
   }
 
   return { ok: true, activeCount: active.length };

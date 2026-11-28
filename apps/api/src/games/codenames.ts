@@ -9,6 +9,7 @@ import {
   isTimerPaused,
   projectState,
   reshuffleWords,
+  skipTurn as skipTurnCore,
 } from '@tabletop/game-codenames/core';
 import {
   PICK_FILL_MS,
@@ -56,7 +57,7 @@ function toEngineTimerConfig(config: GameCreateOptions['timerConfig']): TimerCon
 export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesView> {
   readonly id = 'codenames';
   readonly engineVersion = 1;
-  readonly minPlayers = 4;
+  readonly minPlayers = 1;
   readonly maxPlayers = 8;
 
   create(options: GameCreateOptions): CodenamesState {
@@ -76,6 +77,10 @@ export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesVi
       seed: context.seed,
       now: context.now,
     });
+  }
+
+  skipTurn(state: CodenamesState, now: number): CodenamesState {
+    return skipTurnCore(state, { now });
   }
 
   apply(state: CodenamesState, actor: GameActor, action: unknown, context: GameStepContext): CodenamesState {

@@ -113,8 +113,8 @@ export class RoomActor {
       members: [{
         playerId: options.host.playerId,
         nickname: options.host.nickname,
-        role: 'spectator',
-        team: null,
+        role: 'captain',
+        team: 'red',
         connected: false,
         isHost: true,
         color: MEMBER_COLORS[0]!,
@@ -467,6 +467,7 @@ export class RoomActor {
         await this.commit(snapshot, 'start');
         await this.clearActions();
         this.beginMatch(next.seed, this.meta.mode, this.meta.timerConfig, now);
+        await this.settleEmptyTeams(now);
         return this.snapshotFor(playerId, 'start');
       }
 
@@ -517,10 +518,31 @@ export class RoomActor {
         throw new AppError('ERR_INVALID_ACTION', 'commandId повторён с другим payload');
       }
 
+      const actionType = action && typeof action === 'object' && 'type' in action
+        ? String(action.type)
+        : '';
+      let effectiveRole = member.role;
+      if (member.team) {
+        const teamHasOperative = this.memberList.some((entry) => (
+          entry.team === member.team && entry.role === 'operative' && entry.connected
+        ));
+        const teamHasCaptain = this.memberList.some((entry) => (
+          entry.team === member.team && entry.role === 'captain' && entry.connected
+        ));
+        if (member.role === 'captain' && !teamHasOperative
+          && ['toggle_ping', 'ping_card', 'reveal_card', 'end_turn'].includes(actionType)) {
+          effectiveRole = 'operative';
+        }
+        if (member.role === 'operative' && !teamHasCaptain
+          && ['submit_clue', 'captain_edit_clue', 'toggle_no_random_guess', 'select_bonus_card', 'confirm_bonus_reveal'].includes(actionType)) {
+          effectiveRole = 'captain';
+        }
+      }
+
       const actor: GameActor = {
         playerId: member.playerId,
         nickname: member.nickname,
-        role: member.role,
+        role: effectiveRole,
         team: member.team,
         isHost: member.playerId === this.meta.hostPlayerId,
       };
@@ -559,6 +581,8 @@ export class RoomActor {
 
       if (finished) {
         await this.persistMatchFinish(now);
+      } else {
+        await this.settleEmptyTeams(now);
       }
 
       return { revision: this.revision, status: 'accepted' };
@@ -679,6 +703,45 @@ export class RoomActor {
     await this.commit(snapshot, finished ? 'finish' : 'timeout');
     if (finished) {
       await this.persistMatchFinish(now);
+      return;
+    }
+    await this.settleEmptyTeams(now);
+  }
+
+  private async settleEmptyTeams(now: number): Promise<void> {
+    if (this.meta.status !== 'active' || !this.gameState) {
+      return;
+    }
+    for (let guard = 0; guard < 8; guard += 1) {
+      const team = this.deps.runtime.activeTeamOf(this.gameState);
+      if (!team) {
+        return;
+      }
+      const hasPlayers = this.memberList.some((member) => (
+        member.team === team && member.role !== 'spectator' && member.connected
+      ));
+      if (hasPlayers) {
+        return;
+      }
+      const next = this.deps.runtime.skipTurn(this.gameState, now);
+      if (next === this.gameState) {
+        return;
+      }
+      const finished = this.deps.runtime.isFinished(next);
+      const snapshot = this.buildSnapshot({
+        meta: {
+          ...this.meta,
+          status: finished ? 'finished' : 'active',
+          updatedAt: now,
+        },
+        gameState: next,
+        revision: this.revision + 1,
+      });
+      await this.commit(snapshot, finished ? 'finish' : 'timeout');
+      if (finished) {
+        await this.persistMatchFinish(now);
+        return;
+      }
     }
   }
 
@@ -708,6 +771,8 @@ export class RoomActor {
             await this.commit(snapshot, finished ? 'finish' : 'presence');
             if (finished) {
               await this.persistMatchFinish(now);
+            } else {
+              await this.settleEmptyTeams(now);
             }
           }
         }

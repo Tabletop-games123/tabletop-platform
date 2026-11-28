@@ -991,9 +991,16 @@ function togglePing(
     addedMark = true;
   }
 
+  let endTurnVotes = synced.endTurnVotes;
+  if (addedMark && endTurnVotes[actor.playerId]) {
+    endTurnVotes = { ...endTurnVotes };
+    delete endTurnVotes[actor.playerId];
+  }
+
   let nextState: CodenamesState = {
     ...synced,
     pings,
+    endTurnVotes,
   };
 
   if (addedMark && actor.team) {
@@ -1193,14 +1200,20 @@ function endTurn(state: CodenamesState, actor: CodenamesViewer, context: StepCon
 
   const synced = syncActiveOperatives(state, context);
   const endTurnVotes = { ...synced.endTurnVotes };
+  let pings = synced.pings;
   if (endTurnVotes[actor.playerId]) {
     delete endTurnVotes[actor.playerId];
   } else if (actor.team) {
     endTurnVotes[actor.playerId] = { team: actor.team, selectedAt: context.now };
+    if (pings[actor.playerId]) {
+      pings = { ...pings };
+      delete pings[actor.playerId];
+    }
   }
 
   return {
     ...synced,
+    pings,
     endTurnVotes,
   };
 }

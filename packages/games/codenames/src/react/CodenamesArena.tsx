@@ -1315,8 +1315,23 @@ export function CodenamesArena({
                     >
                       <span>{labels.endTurn}</span>
                       {votedCount > 0 && (
-                        <span className="cn-end-turn-btn__count">
-                          {votedCount}/{teamSize}
+                        <span className="cn-end-turn-btn__votes" aria-label={`Проголосовали: ${votedCount} из ${teamSize}`}>
+                          <span className="cn-end-turn-btn__dots">
+                            {view.endTurnVotes.map((playerId) => {
+                              const pColor = playerColor(playerId);
+                              return (
+                                <span
+                                  className="cn-ping cn-end-turn-btn__dot"
+                                  key={playerId}
+                                  title={playerName(playerId)}
+                                  style={pColor ? { backgroundColor: pColor } : undefined}
+                                />
+                              );
+                            })}
+                          </span>
+                          <span className="cn-end-turn-btn__count">
+                            {votedCount}/{teamSize}
+                          </span>
                         </span>
                       )}
                     </button>

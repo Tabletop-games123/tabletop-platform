@@ -376,6 +376,18 @@ test('consensus end_turn requires all active operatives for 1.5s and resets vote
   assert.deepEqual(viewOne.endTurnVotes, ['ro']);
   assert.equal(viewOne.endTurnTimer?.teamSize, 2);
 
+  // Picking a card removes the player's end_turn vote, and voting end_turn removes their card mark
+  const targetCard = state.cards.find((c) => c.role === 'red');
+  state = applyAction(state, redOp, { type: 'ping_card', cardId: targetCard.id }, ctx(7100));
+  const viewAfterPing = projectState(state, redOp);
+  assert.deepEqual(viewAfterPing.endTurnVotes, []);
+  assert.equal(viewAfterPing.pings.ro, targetCard.id);
+
+  state = applyAction(state, redOp, { type: 'end_turn' }, ctx(7200));
+  const viewAfterReVote = projectState(state, redOp);
+  assert.deepEqual(viewAfterReVote.endTurnVotes, ['ro']);
+  assert.equal(viewAfterReVote.pings.ro, undefined);
+
   // Revealing a card resets skip votes
   const redCard = state.cards.find((c) => c.role === 'red');
   state = applyAction(state, redOp, { type: 'reveal_card', cardId: redCard.id }, ctx(7500));

@@ -1455,6 +1455,25 @@
   background: rgba(64, 128, 174, 0.24);
 }
 
+.cn-end-turn-btn__votes {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cn-end-turn-btn__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cn-end-turn-btn__dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+
 .cn-end-turn-btn__count {
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;

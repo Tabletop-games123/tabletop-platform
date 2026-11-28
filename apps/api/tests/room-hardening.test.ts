@@ -119,6 +119,33 @@ function viewOf(actor: RoomActor, playerId: string): CodenamesView {
   return actor.snapshotFor(playerId, 'resync').gameView as CodenamesView;
 }
 
+function nonAssassinCardId(actor: RoomActor): string {
+  const card = viewOf(actor, 'p1').cards.find((candidate) => (
+    !candidate.revealed && candidate.role !== 'assassin'
+  ));
+  return card!.id;
+}
+
+async function playTurn(
+  actor: RoomActor,
+  matchId: string,
+  captainId: string,
+  operativeId: string,
+): Promise<void> {
+  const word = safeClueWord(actor, captainId);
+  await actor.act(captainId, matchId, `clue-${Date.now()}-${Math.random()}`, {
+    type: 'submit_clue', word, count: 1,
+  });
+  // Открываем нейтральную карту: промах сразу завершает ход команды.
+  const neutral = viewOf(actor, 'p1').cards.find((candidate) => (
+    !candidate.revealed && candidate.role === 'neutral'
+  ));
+  await actor.act(operativeId, matchId, `reveal-${Date.now()}-${Math.random()}`, {
+    type: 'reveal_card',
+    cardId: neutral!.id,
+  });
+}
+
 function safeClueWord(actor: RoomActor, playerId: string): string {
   const board = new Set(
     viewOf(actor, playerId).cards.map((card) => card.text.raw.toLowerCase().replaceAll('ё', 'е')),
@@ -321,6 +348,64 @@ describe('чат и slash-команды', () => {
     await actor.sendClaimChat(firstOperative, 'multi-1', matchId, [cards[0]!.id]);
     await actor.sendClaimChat('p5', 'multi-2', matchId, [cards[1]!.id]);
     expect(chatMessages.filter((message) => message.kind === 'claim')).toHaveLength(2);
+  });
+
+  it('разрешает новый клейм на следующем ходу своей команды', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const captain = activeTeam === 'red' ? 'p1' : 'p3';
+    const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    const otherCaptain = activeTeam === 'red' ? 'p3' : 'p1';
+    const otherOperative = activeTeam === 'red' ? 'p4' : 'p2';
+
+    await actor.sendClaimChat(operative, 'turn-1', matchId, [nonAssassinCardId(actor)]);
+    await playTurn(actor, matchId, captain, operative);
+    await playTurn(actor, matchId, otherCaptain, otherOperative);
+
+    await expect(actor.sendClaimChat(operative, 'turn-2', matchId, [nonAssassinCardId(actor)]))
+      .resolves.toMatchObject({ kind: 'claim' });
+  });
+
+  it('запрещает редактирование после шифра капитана', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const captain = activeTeam === 'red' ? 'p1' : 'p3';
+    const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    const first = await actor.sendClaimChat(operative, 'edit-w', matchId, [nonAssassinCardId(actor)]);
+    // Капитан своей команды дал шифр: фаза стала guess, редактирование закрыто.
+    const word = safeClueWord(actor, captain);
+    await actor.act(captain, matchId, 'clue-edit-after', { type: 'submit_clue', word, count: 1 });
+
+    await expect(actor.sendClaimChat(
+      operative,
+      'edit-after',
+      matchId,
+      [nonAssassinCardId(actor)],
+      first.id,
+    )).rejects.toMatchObject({ code: 'ERR_CLAIM_WINDOW_CLOSED' });
+  });
+
+  it('reshuffle удаляет клеймы, сохраняет текст и обновляет matchId', async () => {
+    const { actor, chatMessages, removedClaims } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    const claim = await actor.sendClaimChat(operative, 'resh-claim', matchId, [nonAssassinCardId(actor)]);
+    await actor.sendTextChat('p1', 'остаётся');
+
+    await actor.hostAction('p1', { action: 'reshuffle_words' });
+    expect(actor.snapshotFor('p1').matchId).not.toBe(matchId);
+    expect(chatMessages.some((message) => message.kind === 'claim')).toBe(false);
+    expect(chatMessages.some((message) => message.kind === 'text')).toBe(true);
+    expect(removedClaims.flat()).toContain(claim.id);
   });
 
   it('закрывает отправку нового клейма после шифра капитана', async () => {

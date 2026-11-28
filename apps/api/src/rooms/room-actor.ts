@@ -516,11 +516,17 @@ export class RoomActor {
         const next = this.reshuffleWordsState(this.gameState, now);
         const snapshot = this.buildSnapshot({
           meta: { ...this.meta, updatedAt: now },
+          matchId: randomUUID(),
           seed: next.seed,
           gameState: next.state,
           revision: this.revision + 1,
+          persistedMatchFinished: false,
+          commandCache: {},
         });
         await this.commit(snapshot, 'settings');
+        await this.clearActions();
+        await this.clearClaims();
+        this.beginMatch(next.seed, this.meta.mode, this.meta.timerConfig, now);
         return this.snapshotFor(playerId, 'settings');
       }
 
@@ -732,18 +738,27 @@ export class RoomActor {
         return { cardId, word: card.text.raw };
       });
 
+      const currentTurn = view.turn ?? 0;
       const history = await this.deps.chat.readChat(this.code);
+      // Уникальность — на ход команды: один игрок, один новый клейм за turn.
       const existing = history.find((message) => (
         message.kind === 'claim'
         && message.senderId === playerId
         && message.matchId === matchId
+        && message.turn === currentTurn
       ));
 
       if (messageId) {
         const target = history.find((message) => message.id === messageId);
         if (!target || target.kind !== 'claim'
-          || target.senderId !== playerId || target.matchId !== matchId) {
+          || target.senderId !== playerId
+          || target.matchId !== matchId
+          || target.turn !== currentTurn) {
           throw new AppError('ERR_CLAIM_EDIT_FORBIDDEN', 'Этот клейм нельзя редактировать');
+        }
+        // Редактировать можно строго до шифра капитана в своём ходе.
+        if (view.phase !== 'clue' || view.activeTeam !== member.team) {
+          throw new AppError('ERR_CLAIM_WINDOW_CLOSED', 'Редактирование клейма сейчас недоступно');
         }
         const updated: ChatMessageDTO = { ...target, items };
         const saved = await this.deps.chat.updateChat(this.code, updated);
@@ -756,7 +771,7 @@ export class RoomActor {
       }
 
       if (existing) {
-        throw new AppError('ERR_CLAIM_ALREADY_SENT', 'Вы уже отправили клейм в этой партии');
+        throw new AppError('ERR_CLAIM_ALREADY_SENT', 'Вы уже отправили клейм в этом ходу');
       }
       // Новый клейм можно отправить только пока капитан своей команды ещё не дал шифр.
       if (view.phase !== 'clue' || view.activeTeam !== member.team) {
@@ -773,7 +788,7 @@ export class RoomActor {
         teamAtSend: member.team,
         gameId: 'codenames',
         matchId,
-        turn: view.turn ?? 0,
+        turn: currentTurn,
         items,
       };
       await this.appendChat(message);

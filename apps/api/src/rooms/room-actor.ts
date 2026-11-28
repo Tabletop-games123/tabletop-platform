@@ -257,10 +257,6 @@ export class RoomActor {
         throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
       }
 
-      if (this.meta.status !== 'lobby') {
-        throw new AppError('ERR_MATCH_ACTIVE', 'Роли можно менять только до старта матча');
-      }
-
       if (!isHost && !selfTarget) {
         throw new AppError('ERR_HOST_ONLY', 'Менять роль другого игрока может только хост');
       }
@@ -745,6 +741,31 @@ export class RoomActor {
     }
   }
 
+  private async resyncGame(now: number): Promise<void> {
+    if (this.meta.status !== 'active' || !this.gameState) {
+      return;
+    }
+    const next = this.deps.runtime.expire(this.gameState, this.gameContext(now));
+    if (next !== this.gameState) {
+      const finished = this.deps.runtime.isFinished(next);
+      const snapshot = this.buildSnapshot({
+        meta: {
+          ...this.meta,
+          status: finished ? 'finished' : 'active',
+          updatedAt: now,
+        },
+        gameState: next,
+        revision: this.revision + 1,
+      });
+      await this.commit(snapshot, finished ? 'finish' : 'presence');
+      if (finished) {
+        await this.persistMatchFinish(now);
+        return;
+      }
+    }
+    await this.settleEmptyTeams(now);
+  }
+
   private scheduleDisconnectGrace(playerId: string): void {
     this.cancelDisconnectGrace(playerId);
     const timer = setTimeout(() => {
@@ -846,6 +867,7 @@ export class RoomActor {
     ));
     const snapshot = this.buildSnapshot({ members, revision: this.revision + 1 });
     await this.commit(snapshot, 'seat');
+    await this.resyncGame(clock(this.deps));
     return this.snapshotFor(targetId, 'seat');
   }
 
@@ -873,6 +895,7 @@ export class RoomActor {
     });
     const snapshot = this.buildSnapshot({ members, revision: this.revision + 1 });
     await this.commit(snapshot, 'seat');
+    await this.resyncGame(clock(this.deps));
     return this.snapshotFor(targetId, 'seat');
   }
 
@@ -886,6 +909,7 @@ export class RoomActor {
     ));
     const snapshot = this.buildSnapshot({ members, revision: this.revision + 1 });
     await this.commit(snapshot, 'seat');
+    await this.resyncGame(clock(this.deps));
     return this.snapshotFor(captain.playerId, 'seat');
   }
 

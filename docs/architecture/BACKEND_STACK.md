@@ -54,6 +54,16 @@ TTL комнаты — 12 часов, сессии — 30 дней со скол
 - Финиш матча фиксируется идемпотентно одной транзакцией; при недоступности PostgreSQL
   payload уходит в durable-outbox `matches:pending_persist` и достраивается воркером.
 
+## Границы безопасности и эксплуатации
+
+- `security/network.ts` — определение клиентского IP с учётом `TRUST_PROXY` и HMAC-хеширование; сырой IP не хранится.
+- `security/origin.ts` — same-host/allowlist проверка `Origin` для CSRF и WebSocket-handshake.
+- `security/rate-limit.ts` — скользящие окна для HTTP, соединений, событий, чата, действий и `time:ping`.
+- `realtime/gateway.ts` — единая точка WS-событий: сессия, Origin, лимит сокетов на IP, привязка команд к комнате сокета.
+- `persistence/` — `memory`, `external`, `outbox-worker`; Redis хранит TTL из конфигурации, PostgreSQL пул ограничен `statement_timeout`.
+- Анти-обход бана: `playerId` банится бессрочно до разбана, хеш IP — временно (`BAN_IP_COOLDOWN_SECONDS`, по умолчанию 15 минут). Хеши не покидают сервер.
+- Комната не попадает в Socket.IO-broadcast до успешной проверки членства/бана; команды сверх лимита очереди актора отклоняются, а не копятся в памяти.
+
 ## Контракты
 
 `packages/shared` — Zod 4 схемы и DTO: `CommandEnvelope`, `CommandAck`, `RoomStateMessage`,

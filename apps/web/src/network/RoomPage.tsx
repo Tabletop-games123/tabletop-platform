@@ -285,6 +285,7 @@ export function RoomInner({ code }: { code: string }) {
     authorId: message.playerId,
     text: message.text,
     ts: message.createdAt,
+    team: message.team,
   }));
 
   if (room.removed) {

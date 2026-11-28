@@ -26,6 +26,8 @@ export interface ChatMessage {
   authorId: string;
   text: string;
   ts: number;
+  /** Команда отправителя на момент отправки (для цвета облачка; null — зритель). */
+  team?: Team | null;
 }
 
 export interface RoomJournalItem {

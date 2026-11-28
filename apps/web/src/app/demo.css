@@ -419,7 +419,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-height: 0;
   padding: 8px 10px;
   overflow-y: auto;
@@ -433,12 +433,29 @@
 }
 
 .demo-chat-window__message {
-  padding: 5px 6px;
-  border-radius: 7px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  transition: filter 120ms ease;
 }
 
 .demo-chat-window__message:hover {
-  background: rgba(255, 255, 255, 0.035);
+  filter: brightness(1.12);
+}
+
+.demo-chat-window__message--red {
+  background: rgba(229, 72, 77, 0.2);
+}
+
+.demo-chat-window__message--blue {
+  background: rgba(61, 139, 253, 0.2);
+}
+
+.demo-chat-window__message--spectator {
+  background: rgba(220, 222, 232, 0.1);
+}
+
+.demo-chat-window__message--self {
+  background: rgba(180, 160, 255, 0.26);
 }
 
 .demo-chat-window__message > div {

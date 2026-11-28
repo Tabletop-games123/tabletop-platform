@@ -442,7 +442,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
     setMessages((current) => [
       ...current,
-      { id: Date.now() + current.length, authorId: currentPlayerId, text, ts: Date.now() },
+      { id: Date.now() + current.length, authorId: currentPlayerId, text, ts: Date.now(), team: currentMember?.team ?? null },
     ]);
     if (!chatOpen) {
       setUnreadChatCount((curr) => curr + 1);

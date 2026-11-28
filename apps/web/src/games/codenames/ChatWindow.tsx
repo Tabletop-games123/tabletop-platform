@@ -174,6 +174,48 @@ function SendPlaneIcon() {
   );
 }
 
+type ChatColorKey = 'self' | 'red' | 'blue' | 'spectator';
+
+interface ChatGroup {
+  key: string;
+  authorId: string;
+  colorKey: ChatColorKey;
+  firstTs: number;
+  messages: ChatMessage[];
+}
+
+/**
+ * Склеиваем подряд идущие сообщения одного автора в одно облачко.
+ * Ключ группировки включает цвет на момент отправки — при смене команды
+ * начинается новое облачко, даже если автор тот же.
+ */
+function groupChatMessages(messages: ChatMessage[], currentPlayerId: string): ChatGroup[] {
+  const groups: ChatGroup[] = [];
+  for (const message of messages) {
+    const colorKey: ChatColorKey = message.authorId === currentPlayerId
+      ? 'self'
+      : message.team === 'red'
+        ? 'red'
+        : message.team === 'blue'
+          ? 'blue'
+          : 'spectator';
+    const groupKey = `${message.authorId}:${colorKey}`;
+    const last = groups[groups.length - 1];
+    if (last && last.authorId === message.authorId && last.colorKey === colorKey) {
+      last.messages.push(message);
+    } else {
+      groups.push({
+        key: `${groupKey}:${message.id}`,
+        authorId: message.authorId,
+        colorKey,
+        firstTs: message.ts,
+        messages: [message],
+      });
+    }
+  }
+  return groups;
+}
+
 export function ChatWindow({
   messages,
   members,
@@ -406,41 +448,32 @@ export function ChatWindow({
         <div className="demo-chat-window__messages" ref={scrollRef}>
           {messages.length === 0 ? (
             <span className="demo-chat-window__empty">Сообщений пока нет</span>
-          ) : messages.map((message, index) => {
-            const author = members.find((member) => member.id === message.authorId);
-            const showAuthor = index === 0 || messages[index - 1]?.authorId !== message.authorId;
-            const authorClass = message.authorId === currentPlayerId
-              ? 'is-self'
-              : author?.team === 'red'
-                ? 'is-red'
-                : author?.team === 'blue'
-                  ? 'is-blue'
-                  : 'is-spectator';
-
-            return (
-              <article className="demo-chat-window__message" key={message.id}>
-                {showAuthor && (
-                  <div>
-                    <span className="demo-chat-window__author">
-                      <strong className={authorClass}>{memberName(message.authorId)}</strong>
-                      {message.authorId !== currentPlayerId && (
-                        <button
-                          className="demo-chat-window__mute"
-                          type="button"
-                          aria-label={`Заглушить ${memberName(message.authorId)} до конца сессии`}
-                          onClick={() => onMute(message.authorId)}
-                        >
-                          <MuteIcon />
-                        </button>
-                      )}
-                    </span>
-                    <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
-                  </div>
-                )}
-                <p>{message.text}</p>
-              </article>
-            );
-          })}
+          ) : groupChatMessages(messages, currentPlayerId).map((group) => (
+            <article
+              className={`demo-chat-window__message demo-chat-window__message--${group.colorKey}`}
+              key={group.key}
+            >
+              <div>
+                <span className="demo-chat-window__author">
+                  <strong className={`is-${group.colorKey}`}>{memberName(group.authorId)}</strong>
+                  {group.authorId !== currentPlayerId && (
+                    <button
+                      className="demo-chat-window__mute"
+                      type="button"
+                      aria-label={`Заглушить ${memberName(group.authorId)} до конца сессии`}
+                      onClick={() => onMute(group.authorId)}
+                    >
+                      <MuteIcon />
+                    </button>
+                  )}
+                </span>
+                <time>{new Date(group.firstTs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
+              </div>
+              {group.messages.map((message) => (
+                <p key={message.id}>{message.text}</p>
+              ))}
+            </article>
+          ))}
         </div>
         <form className="demo-chat-window__form" onSubmit={handleSubmit}>
           {emojiOpen && (
@@ -474,6 +507,7 @@ export function ChatWindow({
             autoComplete="off"
             aria-label="Сообщение в чат"
             enterKeyHint="send"
+            autoFocus
           />
           <button
             type="submit"

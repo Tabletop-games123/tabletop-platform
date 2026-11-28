@@ -71,7 +71,7 @@
   gap: 0;
 }
 
-.tt-chat__header button {
+.tt-chat__header-btn {
   position: relative;
   z-index: 3;
   display: grid;
@@ -79,15 +79,16 @@
   height: 28px;
   padding: 0;
   place-items: center;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
-  color: var(--text-secondary);
   cursor: pointer;
   font-size: 17px;
+  line-height: 1;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 90ms ease;
 }
 
-.tt-chat__header button svg {
+.tt-chat__header-btn svg {
   width: 16px;
   height: 16px;
   fill: none;
@@ -97,13 +98,51 @@
   stroke-width: 1.5;
 }
 
-.tt-chat__header button:hover {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
+.tt-chat__header-btn:focus-visible {
+  outline: 1px solid var(--accent-brand);
+  outline-offset: 1px;
 }
 
-.tt-chat__header-actions button.is-muted {
-  opacity: 0.55;
+.tt-chat__header-btn:active {
+  transform: scale(0.94);
+}
+
+/* Звук: приглушённый янтарный, чтобы кнопка читалась, но не спорила с контентом. */
+.tt-chat__header-btn--sound {
+  color: rgba(246, 193, 119, 0.62);
+}
+
+.tt-chat__header-btn--sound:hover {
+  border-color: rgba(246, 193, 119, 0.26);
+  background: rgba(246, 193, 119, 0.12);
+  color: rgba(246, 193, 119, 0.95);
+}
+
+.tt-chat__header-btn--sound:active {
+  background: rgba(246, 193, 119, 0.18);
+}
+
+.tt-chat__header-btn--sound.is-muted {
+  opacity: 0.5;
+}
+
+.tt-chat__header-btn--sound.is-muted:hover {
+  opacity: 0.9;
+}
+
+/* Закрытие: приглушённый красный той же плотности. */
+.tt-chat__header-btn--close {
+  color: rgba(240, 138, 134, 0.62);
+}
+
+.tt-chat__header-btn--close:hover {
+  border-color: rgba(229, 72, 77, 0.28);
+  background: rgba(229, 72, 77, 0.12);
+  color: rgba(255, 176, 171, 0.95);
+}
+
+.tt-chat__header-btn--close:active {
+  background: rgba(229, 72, 77, 0.18);
 }
 
 .tt-chat__muted-bar {
@@ -322,7 +361,9 @@
   left: 8px;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  width: calc(100% - 16px);
+  max-width: 269px;
+  grid-template-columns: repeat(auto-fit, minmax(34px, 1fr));
   gap: 5px;
   padding: 8px;
   border: 1px solid var(--border-strong);
@@ -333,15 +374,15 @@
 
 .tt-chat__emoji-item {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 100%;
+  height: 34px;
   padding: 0;
   place-items: center;
   border: 0;
   border-radius: 8px;
   background: transparent;
   cursor: pointer;
-  font-size: 21px;
+  font-size: 19px;
   line-height: 1;
 }
 

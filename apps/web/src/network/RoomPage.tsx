@@ -104,7 +104,6 @@ export function RoomInner({ code }: { code: string }) {
 
   const [chatOpen, setChatOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
-  const [lastUnreadTeam, setLastUnreadTeam] = useState<Team | null>(null);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
   const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(loadChatSoundMuted);
@@ -195,11 +194,10 @@ export function RoomInner({ code }: { code: string }) {
     }
     if (chatOpen) {
       setUnreadChatCount(0);
-      setLastUnreadTeam(null);
     }
   }, [state?.room.chatEnabled, chatOpen]);
 
-  // Непрочитанные: считаем только новые сообщения при закрытом чате, красим по команде отправителя.
+  // Непрочитанные: считаем только новые сообщения при закрытом чате; бейдж всегда в акцентном цвете.
   useEffect(() => {
     const total = room.chat.length;
     if (total <= seenChatCount.current) {
@@ -216,10 +214,6 @@ export function RoomInner({ code }: { code: string }) {
     ));
     if (incoming.length > 0) {
       setUnreadChatCount((count) => count + incoming.length);
-      const last = incoming[incoming.length - 1];
-      if (last) {
-        setLastUnreadTeam(last.team);
-      }
     }
   }, [room.chat, chatOpen, you, mutedIds]);
 
@@ -543,7 +537,7 @@ export function RoomInner({ code }: { code: string }) {
           >
             <ChatIcon />
             {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
-              <span className={`demo-topbar__badge${lastUnreadTeam === 'red' ? ' is-red' : lastUnreadTeam === 'blue' ? ' is-blue' : ''}`}>
+              <span className="demo-topbar__badge">
                 {unreadChatCount > 9 ? '9+' : unreadChatCount}
               </span>
             )}

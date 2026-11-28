@@ -87,7 +87,7 @@ interface ResizeState extends DragState {
   corner: ResizeCorner;
 }
 
-const DEFAULT_MIN_WIDTH = 260;
+const DEFAULT_MIN_WIDTH = 224;
 const MAX_WIDTH = 520;
 const MIN_HEIGHT = 220;
 const MAX_HEIGHT = 560;
@@ -478,7 +478,7 @@ export function ChatWindow({
             {onToggleSound && (
               <button
                 type="button"
-                className={soundMuted ? 'is-muted' : undefined}
+                className={`tt-chat__header-btn tt-chat__header-btn--sound${soundMuted ? ' is-muted' : ''}`}
                 onClick={onToggleSound}
                 aria-label={soundMuted ? labels.unmuteSound : labels.muteSound}
                 title={soundMuted ? labels.unmuteSound : labels.muteSound}
@@ -486,7 +486,13 @@ export function ChatWindow({
                 {soundMuted ? <BellOffIcon /> : <BellOnIcon />}
               </button>
             )}
-            <button type="button" onClick={onClose} aria-label={labels.close} title={labels.close}>×</button>
+            <button
+              type="button"
+              className="tt-chat__header-btn tt-chat__header-btn--close"
+              onClick={onClose}
+              aria-label={labels.close}
+              title={labels.close}
+            >×</button>
           </div>
         </header>
         {mutedIds.length > 0 && (

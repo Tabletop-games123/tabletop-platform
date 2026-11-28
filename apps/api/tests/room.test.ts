@@ -60,6 +60,15 @@ function viewOf(actor: RoomActor, playerId: string): CodenamesView {
   return actor.snapshotFor(playerId, 'resync').gameView as CodenamesView;
 }
 
+/** Слово-подсказка, которого нет на доске (движок запрещает подсказки, совпадающие с картой). */
+function safeClueWord(actor: RoomActor, playerId: string): string {
+  const board = new Set(
+    viewOf(actor, playerId).cards.map((card) => card.text.raw.toLowerCase().replaceAll('ё', 'е')),
+  );
+  const candidates = ['тест', 'проверка', 'загадка', 'ключик', 'словечко', 'шифровка', 'разгадка'];
+  return candidates.find((word) => !board.has(word.toLowerCase().replaceAll('ё', 'е'))) ?? 'абвгдеж';
+}
+
 describe('RoomActor', () => {
   it('создаёт комнату, рассаживает игроков и стартует матч', async () => {
     const { actor } = makeActor();
@@ -79,14 +88,15 @@ describe('RoomActor', () => {
     const activeTeam = viewOf(actor, 'p1').activeTeam;
     const captain = activeTeam === 'red' ? 'p1' : 'p3';
     const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    const clueWord = safeClueWord(actor, captain);
 
     await actor.act(captain, actor.snapshotFor(captain).matchId!, 'cmd-clue', {
-      type: 'submit_clue', word: 'тест', count: 1,
+      type: 'submit_clue', word: clueWord, count: 1,
     });
 
     const captainView = viewOf(actor, captain);
     expect(captainView.phase).toBe('guess');
-    expect(captainView.clue?.clue.raw).toBe('тест');
+    expect(captainView.clue?.clue.raw).toBe(clueWord);
 
     // Получение скрытой роли у оперпа не утекает.
     const operativeView = viewOf(actor, operative);
@@ -110,14 +120,15 @@ describe('RoomActor', () => {
     const activeTeam = viewOf(actor, 'p1').activeTeam;
     const captain = activeTeam === 'red' ? 'p1' : 'p3';
     const matchId = actor.snapshotFor(captain).matchId!;
+    const clueWord = safeClueWord(actor, captain);
 
     const first = await actor.act(captain, matchId, 'cmd-dup', {
-      type: 'submit_clue', word: 'тест', count: 1,
+      type: 'submit_clue', word: clueWord, count: 1,
     });
     expect(first.status).toBe('accepted');
 
     const dup = await actor.act(captain, matchId, 'cmd-dup', {
-      type: 'submit_clue', word: 'тест', count: 1,
+      type: 'submit_clue', word: clueWord, count: 1,
     });
     expect(dup.status).toBe('duplicate');
     expect(dup.revision).toBe(first.revision);

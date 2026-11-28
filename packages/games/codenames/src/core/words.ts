@@ -1,4 +1,4 @@
-import { hyphenateText } from '../mocks/hyphenate.mock';
+import { hyphenateText } from './hyphenate';
 import type { HyphenatedText } from './types';
 
 const RAW_DEFAULT_WORDS = [

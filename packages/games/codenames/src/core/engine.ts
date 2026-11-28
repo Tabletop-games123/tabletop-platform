@@ -1,4 +1,4 @@
-import { hyphenateText, sanitizeWord } from '../mocks/hyphenate.mock';
+import { hyphenateText, sanitizeWord } from './hyphenate';
 import {
   CARD_LAYOUT,
   CLUE_EDIT_GRACE_MS,

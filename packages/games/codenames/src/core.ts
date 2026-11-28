@@ -22,7 +22,7 @@ export { codenamesManifest } from './core/manifest';
 export { projectState } from './core/projector';
 export { mulberry32, shuffled } from './core/prng';
 export { DEFAULT_WORDS } from './core/words';
-export { hyphenateText, sanitizeWord } from './mocks/hyphenate.mock';
+export { hyphenateText, sanitizeWord } from './core/hyphenate';
 export {
   CARD_LAYOUT,
   CLUE_EDIT_GRACE_MS,

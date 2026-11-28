@@ -267,6 +267,30 @@ export function RoomInner({ code }: { code: string }) {
     ts: message.createdAt,
   }));
 
+  if (room.removed) {
+    return (
+      <div className="home">
+        <header className="home__header">
+          <strong className="home__brand">CODENAMES</strong>
+        </header>
+        <div className="home__card">
+          <p className="home__subtitle">
+            {room.removed === 'banned'
+              ? 'Вы забанены в этой комнате. Доступ закрыт.'
+              : 'Вас исключили из комнаты. Можно вернуться по той же ссылке.'}
+          </p>
+          <button
+            className="home__button home__button--primary"
+            type="button"
+            onClick={() => window.location.assign('/')}
+          >
+            На главную
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!state || !you || !viewer) {
     return (
       <div className="demo-room">

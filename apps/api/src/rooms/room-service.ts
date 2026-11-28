@@ -275,8 +275,28 @@ export class RoomService {
       outbox: persistence.outbox,
       actions: persistence.actions,
       broadcast: (code, reason) => this.sendState(code, reason),
+      onMemberRemoved: (playerId, reason) => this.handleMemberRemoved(playerId, reason),
       ...(this.options.now ? { now: this.options.now } : {}),
     };
+  }
+
+  private handleMemberRemoved(playerId: string, reason: 'kicked' | 'banned'): void {
+    const set = this.sockets.get(playerId);
+    this.sockets.delete(playerId);
+    this.socketByPlayer.delete(playerId);
+    if (!set) {
+      return;
+    }
+    const code = reason === 'banned' ? 'ERR_BANNED' : 'ERR_KICKED';
+    const message = reason === 'banned' ? 'Вы забанены в этой комнате' : 'Вас исключили из комнаты';
+    for (const socket of set) {
+      socket.emit('system:error', { code, message });
+      if (socket.data.roomCode) {
+        void socket.leave(`room:${socket.data.roomCode}`);
+      }
+      // Небольшая задержка, чтобы клиент успел получить system:error до разрыва.
+      setTimeout(() => socket.disconnect(true), 150);
+    }
   }
 
   private registerSocket(playerId: string, socket: GameSocket): void {

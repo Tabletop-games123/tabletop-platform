@@ -45,6 +45,7 @@ export interface RoomActorDeps {
   outbox: OutboxStore;
   actions: ActionsStore;
   broadcast(code: string, reason: RoomStateReason): void;
+  onMemberRemoved?: (playerId: string, reason: 'kicked' | 'banned') => void;
   now?: () => number;
 }
 
@@ -420,6 +421,7 @@ export class RoomActor {
           revision: this.revision + 1,
         });
         await this.commit(snapshot, 'presence');
+        this.deps.onMemberRemoved?.(action.targetPlayerId, action.action === 'ban' ? 'banned' : 'kicked');
         return this.snapshotFor(playerId, 'presence');
       }
 

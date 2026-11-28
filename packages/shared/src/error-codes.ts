@@ -42,6 +42,7 @@ export type RoomErrorCode =
   | 'ERR_ROOM_NOT_FOUND'
   | 'ERR_WRONG_PASSWORD'
   | 'ERR_BANNED'
+  | 'ERR_KICKED'
   | 'ERR_ROOM_FULL'
   | 'ERR_ROLES_LOCKED'
   | 'ERR_CAPTAIN_SLOT_TAKEN'

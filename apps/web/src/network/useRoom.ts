@@ -43,6 +43,7 @@ export interface RoomState {
   state: RoomStateMessage<CodenamesView> | null;
   chat: ChatMessageDTO[];
   errorCode: string | null;
+  removed: 'kicked' | 'banned' | null;
   connected: boolean;
   serverTimeOffset: number;
   sendGameAction: (action: GameAction) => void;
@@ -58,6 +59,7 @@ export function useRoom(code: string | null): RoomState {
   const [state, setState] = useState<RoomStateMessage<CodenamesView> | null>(null);
   const [chat, setChat] = useState<ChatMessageDTO[]>([]);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<'kicked' | 'banned' | null>(null);
   const [connected, setConnected] = useState(false);
   const [serverTimeOffset, setServerTimeOffset] = useState(0);
 
@@ -99,6 +101,8 @@ export function useRoom(code: string | null): RoomState {
         if (result?.ok && result.data) {
           applyState(result.data as RoomStateMessage<CodenamesView>);
           setErrorCode(null);
+        } else if (result?.code === 'ERR_BANNED') {
+          setRemoved('banned');
         } else {
           setErrorCode(result?.code ?? 'ERR_ROOM_NOT_FOUND');
         }
@@ -117,6 +121,11 @@ export function useRoom(code: string | null): RoomState {
     });
     socket.on('system:error', (error: { code: string; message?: string }) => {
       if (error.code === 'ERR_SESSION_TAKEN_OVER') {
+        return;
+      }
+      if (error.code === 'ERR_BANNED' || error.code === 'ERR_KICKED') {
+        setRemoved(error.code === 'ERR_BANNED' ? 'banned' : 'kicked');
+        socket.disconnect();
         return;
       }
       setErrorCode(error.code);
@@ -207,6 +216,7 @@ export function useRoom(code: string | null): RoomState {
     state,
     chat,
     errorCode,
+    removed,
     connected,
     serverTimeOffset,
     sendGameAction,

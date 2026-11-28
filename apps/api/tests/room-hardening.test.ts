@@ -116,6 +116,17 @@ describe('анти-обход бана', () => {
     await expect(actor.join('p2', 'Аня', 'ip-red')).resolves.toBeTruthy();
   });
 
+  it('не запирает IP хоста, если гость был из той же сети', async () => {
+    const { actor } = makeActor({ banIpCooldownMs: 60_000 });
+    await seatFullLobby(actor, 'ip-host');
+    await actor.join('p2', 'Аня', 'ip-host');
+    await actor.hostAction('p1', { action: 'ban', targetPlayerId: 'p2' });
+
+    await expect(actor.join('p2', 'Аня', 'ip-host')).rejects.toMatchObject({ code: 'ERR_BANNED' });
+    // Новый игрок из сети хоста не попадает под IP-карантин.
+    await expect(actor.join('p7', 'Сосед', 'ip-host')).resolves.toBeTruthy();
+  });
+
   it('без хеша IP обычный вход не ломается', async () => {
     const { actor } = makeActor();
     await actor.join('p1', 'Хост');

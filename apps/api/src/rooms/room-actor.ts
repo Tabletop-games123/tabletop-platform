@@ -1233,6 +1233,12 @@ export class RoomActor {
     if (!ipHash || cooldown <= 0) {
       return;
     }
+    // Не запираем сеть самого хоста: иначе бан гостя из той же квартиры/NAT
+    // заблокировал бы возврат хоста после переподключения.
+    const hostIpHash = this.memberIpHashes.get(this.meta.hostPlayerId);
+    if (ipHash === hostIpHash) {
+      return;
+    }
     this.ipBans.set(ipHash, now + cooldown);
   }
 

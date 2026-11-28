@@ -656,6 +656,14 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               onPlayerColorChange={handlePlayerColorChange}
               onOpenDisputes={() => setDisputesOpen(true)}
               errorCode={errorCode}
+              rolesLocked={settings.rolesLocked}
+              onJoinSlot={(team, role) => {
+                setMembers((curr) => assignRole(
+                  assignTeam(curr, currentPlayerId, team).members,
+                  currentPlayerId,
+                  role,
+                ).members);
+              }}
               onAction={handleAction}
               onRestart={() => handleNewGame()}
             />

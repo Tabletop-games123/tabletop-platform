@@ -233,6 +233,7 @@ export function RoomInner({ code }: { code: string }) {
   }, [view?.journal, state?.lobbyJournal]);
 
   const visibleMessages = room.chat.filter((message) => !mutedIds.includes(message.playerId));
+  const lastChatTeam = visibleMessages[visibleMessages.length - 1]?.team ?? null;
   const chatMessages = visibleMessages.map((message) => ({
     id: message.createdAt,
     authorId: message.playerId,
@@ -466,7 +467,9 @@ export function RoomInner({ code }: { code: string }) {
           >
             <ChatIcon />
             {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
-              <span className="demo-topbar__badge">{unreadChatCount > 9 ? '9+' : unreadChatCount}</span>
+              <span className={`demo-topbar__badge${lastChatTeam === 'red' ? ' is-red' : lastChatTeam === 'blue' ? ' is-blue' : ''}`}>
+                {unreadChatCount > 9 ? '9+' : unreadChatCount}
+              </span>
             )}
           </button>
         </div>
@@ -485,6 +488,14 @@ export function RoomInner({ code }: { code: string }) {
               onPlayerColorChange={handleColorChange}
               onOpenDisputes={() => setDisputesOpen(true)}
               errorCode={room.errorCode}
+              serverTimeOffset={room.serverTimeOffset}
+              rolesLocked={settings.rolesLocked}
+              onJoinSlot={(team, role) => {
+                room.sendSeat({ action: 'set_team', targetPlayerId: you.playerId, team });
+                if (role === 'captain') {
+                  room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role: 'captain' });
+                }
+              }}
               onAction={room.sendGameAction}
               onRestart={() => room.sendHostAction({ action: 'new_game' })}
             />

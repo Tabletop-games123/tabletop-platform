@@ -46,21 +46,32 @@ export function useRoom(code: string | null): RoomState {
   stateRef.current = state;
   const codeRef = useRef<string | null>(code);
   codeRef.current = code;
+  const revisionRef = useRef(-1);
 
   useEffect(() => {
     if (!code) {
       return;
     }
 
+    revisionRef.current = -1;
     const socket = io({ withCredentials: true });
     socketRef.current = socket;
 
+    const applyState = (next: RoomStateMessage<CodenamesView>) => {
+      if (next.revision < revisionRef.current) {
+        return;
+      }
+      revisionRef.current = next.revision;
+      setState(next);
+      setServerTimeOffset(next.serverNow - Date.now());
+    };
+
     const join = () => {
+      // Пересинк: чистим буфер чата, сервер пришлёт его заново при join.
+      setChat([]);
       socket.emit('room:join', { code }, (result: { ok: boolean; data?: RoomStateMessage; code?: string }) => {
         if (result?.ok && result.data) {
-          const next = result.data as RoomStateMessage<CodenamesView>;
-          setState(next);
-          setServerTimeOffset(next.serverNow - Date.now());
+          applyState(result.data as RoomStateMessage<CodenamesView>);
           setErrorCode(null);
         } else {
           setErrorCode(result?.code ?? 'ERR_ROOM_NOT_FOUND');
@@ -73,12 +84,10 @@ export function useRoom(code: string | null): RoomState {
       join();
     });
     socket.on('room:state', (message: RoomStateMessage) => {
-      const next = message as RoomStateMessage<CodenamesView>;
-      setState(next);
-      setServerTimeOffset(next.serverNow - Date.now());
+      applyState(message as RoomStateMessage<CodenamesView>);
     });
     socket.on('chat:message', (message: ChatMessageDTO) => {
-      setChat((current) => [...current, message]);
+      setChat((current) => (current.some((entry) => entry.id === message.id) ? current : [...current, message]));
     });
     socket.on('system:error', (error: { code: string; message?: string }) => {
       if (error.code === 'ERR_SESSION_TAKEN_OVER') {
@@ -94,7 +103,20 @@ export function useRoom(code: string | null): RoomState {
       setConnected(false);
     });
 
+    const resync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return;
+      }
+      if (socket.connected) {
+        join();
+      }
+    };
+    document.addEventListener('visibilitychange', resync);
+    window.addEventListener('focus', resync);
+
     return () => {
+      document.removeEventListener('visibilitychange', resync);
+      window.removeEventListener('focus', resync);
       socket.disconnect();
       socketRef.current = null;
     };

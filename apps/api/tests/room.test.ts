@@ -29,6 +29,12 @@ function makeActor() {
     broadcast: (_code, reason) => {
       broadcasts.push(reason);
     },
+    chat: {
+      appendChat: async () => undefined,
+      readChat: async () => [],
+      clearChat: async () => undefined,
+      nextChatSeq: async (_code, floor) => floor + 1,
+    },
     now: () => now,
   };
   const actor = RoomActor.create(

@@ -1,6 +1,18 @@
 import { Redis } from 'ioredis';
 
+import type { ChatMessageDTO } from '@tabletop/shared';
+
+import { normalizeChatHistory } from '../rooms/chat';
 import type { RoomSnapshot, SnapshotStore } from '../rooms/types';
+
+const NEXT_CHAT_SEQ_SCRIPT = `
+local current = tonumber(redis.call('GET', KEYS[1]) or '0')
+local floor = tonumber(ARGV[1])
+if current < floor then current = floor end
+current = current + 1
+redis.call('SET', KEYS[1], current, 'EX', ARGV[2])
+return current
+`;
 
 const SAVE_SNAPSHOT_SCRIPT = `
 local current = tonumber(redis.call('HGET', KEYS[1], 'revision'))
@@ -57,8 +69,10 @@ export class RedisSnapshotStore implements SnapshotStore {
 
 export interface RedisStore {
   readonly snapshots: SnapshotStore;
-  appendChat(code: string, message: unknown): Promise<void>;
-  readChat(code: string): Promise<unknown[]>;
+  appendChat(code: string, message: ChatMessageDTO): Promise<void>;
+  readChat(code: string): Promise<ChatMessageDTO[]>;
+  clearChat(code: string): Promise<void>;
+  nextChatSeq(code: string, floor: number): Promise<number>;
   appendAction(code: string, action: unknown): Promise<void>;
   readActions(code: string): Promise<unknown[]>;
   clearActions(code: string): Promise<void>;
@@ -79,6 +93,7 @@ export function createRedisStore(redis: Redis, roomTtlSeconds: number): RedisSto
   const snapshots = new RedisSnapshotStore(redis, roomTtlSeconds);
 
   const chatKey = (code: string) => `room:${code}:chat`;
+  const chatSeqKey = (code: string) => `room:${code}:chatseq`;
   const actionsKey = (code: string) => `room:${code}:actions`;
   const publicKey = 'rooms:public';
   const outboxKey = 'matches:pending_persist';
@@ -96,13 +111,30 @@ export function createRedisStore(redis: Redis, roomTtlSeconds: number): RedisSto
 
     async readChat(code) {
       const items = await redis.lrange(chatKey(code), 0, -1);
-      return items.map((raw) => {
+      const parsed: unknown[] = [];
+      for (const raw of items) {
         try {
-          return JSON.parse(raw) as unknown;
+          parsed.push(JSON.parse(raw));
         } catch {
-          return raw;
+          // повреждённая запись не должна ломать всю историю
         }
-      });
+      }
+      return normalizeChatHistory(parsed);
+    },
+
+    async clearChat(code) {
+      await redis.del(chatKey(code));
+    },
+
+    async nextChatSeq(code, floor) {
+      const result = await redis.eval(
+        NEXT_CHAT_SEQ_SCRIPT,
+        1,
+        chatSeqKey(code),
+        String(floor),
+        String(roomTtl),
+      );
+      return Number(result);
     },
 
     async appendAction(code, action) {

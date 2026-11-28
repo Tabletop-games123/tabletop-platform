@@ -240,9 +240,6 @@ export class RoomService {
 
   async sendChat(code: string, playerId: string, text: string): Promise<ChatMessageDTO> {
     const actor = await this.getRoom(code);
-    if (!actor.roomMeta.chatEnabled) {
-      throw new AppError('ERR_CHAT_DISABLED', 'Чат отключён хостом');
-    }
     const decision = this.chatLimiter.consume(
       `${actor.code}:${playerId}`,
       this.options.security.limits.chatPerMinute,
@@ -251,21 +248,35 @@ export class RoomService {
     if (!decision.allowed) {
       throw new AppError('ERR_RATE_LIMITED', 'Слишком часто пишете в чат', 429);
     }
-    const member = actor.memberList.find((entry) => entry.playerId === playerId);
-    if (!member) {
-      throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
+    return actor.sendTextChat(playerId, text);
+  }
+
+  async sendClaim(
+    code: string,
+    playerId: string,
+    commandId: string,
+    matchId: string,
+    cardIds: readonly string[],
+  ): Promise<ChatMessageDTO> {
+    const decision = this.chatLimiter.consume(`${code}:${playerId}:claim`, 20, 60_000);
+    if (!decision.allowed) {
+      throw new AppError('ERR_RATE_LIMITED', 'Слишком часто отправляете клейм', 429);
     }
-    const message: ChatMessageDTO = {
-      id: randomUUID(),
-      playerId,
-      authorName: member.nickname,
-      team: member.team,
-      text,
-      createdAt: Date.now(),
-    };
-    await this.options.persistence.chat.appendChat(actor.code, message);
-    this.options.io.to(`room:${actor.code}`).emit('chat:message', message);
-    return message;
+    const actor = await this.getRoom(code);
+    return actor.sendClaimChat(playerId, commandId, matchId, cardIds);
+  }
+
+  async fullClearChat(
+    code: string,
+    playerId: string,
+    commandId: string,
+  ): Promise<import('@tabletop/shared').ChatClearedEvent> {
+    const decision = this.chatLimiter.consume(`${code}:${playerId}:clear`, 10, 60_000);
+    if (!decision.allowed) {
+      throw new AppError('ERR_RATE_LIMITED', 'Слишком часто очищаете чат', 429);
+    }
+    const actor = await this.getRoom(code);
+    return actor.fullClearChat(playerId, commandId);
   }
 
   sendState(code: string, reason: RoomStateReason): void {
@@ -307,6 +318,13 @@ export class RoomService {
       outbox: persistence.outbox,
       actions: persistence.actions,
       broadcast: (code, reason) => this.sendState(code, reason),
+      chat: persistence.chat,
+      onChatMessage: (roomCode, message) => {
+        this.options.io.to(`room:${roomCode}`).emit('chat:message', message as never);
+      },
+      onChatCleared: (roomCode, event) => {
+        this.options.io.to(`room:${roomCode}`).emit('chat:cleared', event as never);
+      },
       onMemberRemoved: (playerId, reason) => this.handleMemberRemoved(playerId, reason),
       banIpCooldownMs: this.options.security.banIpCooldownSeconds * 1000,
       commandQueueLimit: this.options.security.limits.commandQueue,

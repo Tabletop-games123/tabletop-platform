@@ -1,4 +1,4 @@
-import type { LobbyJournalEntryDTO, RoomMetaDTO, RoomMemberDTO } from '@tabletop/shared';
+import type { ChatMessageDTO, LobbyJournalEntryDTO, RoomMetaDTO, RoomMemberDTO } from '@tabletop/shared';
 
 export interface RoomSnapshot {
   version: 1;
@@ -15,6 +15,7 @@ export interface RoomSnapshot {
   revision: number;
   persistedMatchFinished: boolean;
   commandCache: Record<string, { hash: string; revision: number }>;
+  chatSeq?: number;
   /** Временный карантин IP после бана: hash(ip) → timestamp окончания. */
   ipBans?: Record<string, number>;
   /** hash(ip) участников: нужен только серверу для анти-обхода бана. */
@@ -59,8 +60,11 @@ export interface MatchRepository {
 }
 
 export interface ChatStore {
-  appendChat(code: string, message: unknown): Promise<void>;
-  readChat(code: string): Promise<unknown[]>;
+  appendChat(code: string, message: ChatMessageDTO): Promise<void>;
+  readChat(code: string): Promise<ChatMessageDTO[]>;
+  clearChat(code: string): Promise<void>;
+  /** Монотонный seq: не меньше floor и всегда больше предыдущего значения. */
+  nextChatSeq(code: string, floor: number): Promise<number>;
 }
 
 export interface ActionsStore {

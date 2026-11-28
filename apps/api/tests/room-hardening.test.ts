@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CodenamesView } from '@tabletop/game-codenames/core';
+import type { ChatMessageDTO } from '@tabletop/shared';
 import { DEFAULT_TIMER_CONFIG } from '@tabletop/shared';
 
 import { codenamesRuntime } from '../src/games/codenames';
+import { normalizeChatHistory } from '../src/rooms/chat';
 import { RoomActor, type RoomActorDeps } from '../src/rooms/room-actor';
 import { MemoryMatchRepository, MemorySnapshotStore } from '../src/rooms/types';
 
@@ -16,6 +18,8 @@ function makeActor(options: ActorOptions = {}) {
   let now = 1_000_000;
   const broadcasts: string[] = [];
   const actionsLog: unknown[] = [];
+  const chatMessages: ChatMessageDTO[] = [];
+  let chatSeq = 0;
   const deps: RoomActorDeps = {
     runtime: codenamesRuntime as never,
     snapshots: new MemorySnapshotStore(),
@@ -37,6 +41,19 @@ function makeActor(options: ActorOptions = {}) {
     broadcast: (_code, reason) => {
       broadcasts.push(reason);
     },
+    chat: {
+      appendChat: async (_code, message) => {
+        chatMessages.push(message);
+      },
+      readChat: async () => [...chatMessages],
+      clearChat: async () => {
+        chatMessages.length = 0;
+      },
+      nextChatSeq: async (_code, floor) => {
+        chatSeq = Math.max(chatSeq, floor) + 1;
+        return chatSeq;
+      },
+    },
     now: () => now,
     banIpCooldownMs: options.banIpCooldownMs ?? 60_000,
     commandQueueLimit: options.commandQueueLimit ?? 64,
@@ -55,6 +72,7 @@ function makeActor(options: ActorOptions = {}) {
     actor,
     broadcasts,
     actionsLog,
+    chatMessages,
     deps,
     advance: (ms: number) => {
       now += ms;
@@ -168,6 +186,118 @@ describe('пинги', () => {
     advance(1_000); // больше 300 мс, но меньше 5 секунд кулдауна движка
     const second = await actor.act(opponent, matchId, 'opp-b', { type: 'ping_card', cardId });
     expect(second).toMatchObject({ status: 'accepted', revision: first.revision });
+  });
+});
+
+describe('чат и slash-команды', () => {
+  it('поднимает старые сообщения Redis в новую модель', () => {
+    const [message] = normalizeChatHistory([{
+      id: 'old-1',
+      playerId: 'p1',
+      authorName: 'Аня',
+      team: 'red',
+      text: 'старое сообщение',
+      createdAt: 123,
+    }]);
+    expect(message).toMatchObject({
+      kind: 'text',
+      seq: 1,
+      senderId: 'p1',
+      senderName: 'Аня',
+      teamAtSend: 'red',
+      text: 'старое сообщение',
+    });
+  });
+
+  it('отгадывающий отправляет claim без цвета карт и идемпотентно', async () => {
+    const { actor, chatMessages } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    const cards = viewOf(actor, 'p1').cards.filter((card) => !card.revealed).slice(0, 3);
+
+    const message = await actor.sendClaimChat(
+      operative,
+      'claim-1',
+      matchId,
+      cards.map((card) => card.id),
+    );
+    expect(message.kind).toBe('claim');
+    if (message.kind !== 'claim') {
+      return;
+    }
+    expect(message.items).toHaveLength(3);
+    expect(message.teamAtSend).toBe(activeTeam);
+    expect(message).not.toHaveProperty('role');
+    expect(message).not.toHaveProperty('color');
+    expect(message.items[0]?.word).toBe(cards[0]?.text.raw);
+    expect(chatMessages).toHaveLength(1);
+
+    const duplicate = await actor.sendClaimChat(
+      operative,
+      'claim-1',
+      matchId,
+      cards.map((card) => card.id),
+    );
+    expect(duplicate.id).toBe(message.id);
+    expect(chatMessages).toHaveLength(1);
+  });
+
+  it('отклоняет капитана, дубли карт и устаревший matchId', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    const cardId = viewOf(actor, 'p1').cards[0]!.id;
+
+    await expect(actor.sendClaimChat('p1', 'c1', matchId, [cardId]))
+      .rejects.toMatchObject({ code: 'ERR_CLAIM_NOT_ALLOWED_ROLE' });
+    await expect(actor.sendClaimChat(operative, 'c2', matchId, [cardId, cardId]))
+      .rejects.toMatchObject({ code: 'ERR_CLAIM_INVALID_CARD' });
+    await expect(actor.sendClaimChat(operative, 'c3', 'other-match', [cardId]))
+      .rejects.toMatchObject({ code: 'ERR_CLAIM_MATCH_MISMATCH' });
+  });
+
+  it('отклоняет клейм с уже открытой картой', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const captain = activeTeam === 'red' ? 'p1' : 'p3';
+    const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    const word = safeClueWord(actor, captain);
+    await actor.act(captain, matchId, 'clue-for-claim', { type: 'submit_clue', word, count: 1 });
+
+    const cardId = viewOf(actor, operative).cards[0]!.id;
+    await actor.act(operative, matchId, 'reveal-for-claim', { type: 'reveal_card', cardId });
+    await expect(actor.sendClaimChat(operative, 'claim-revealed', matchId, [cardId]))
+      .rejects.toMatchObject({ code: 'ERR_CLAIM_CARD_ALREADY_REVEALED' });
+  });
+
+  it('хост очищает чат, остаётся системное сообщение', async () => {
+    const { actor, chatMessages } = makeActor();
+    await seatFullLobby(actor);
+    await actor.sendTextChat('p1', 'старое сообщение');
+    expect(chatMessages).toHaveLength(1);
+
+    await expect(actor.fullClearChat('p2', 'clear-1'))
+      .rejects.toMatchObject({ code: 'ERR_HOST_ONLY' });
+
+    const event = await actor.fullClearChat('p1', 'clear-2');
+    expect(event.clearedBeforeSeq).toBeGreaterThan(0);
+    expect(event.systemMessage.kind).toBe('system');
+    expect(event.systemMessage.kind === 'system' ? event.systemMessage.code : '').toBe('CHAT_CLEARED_BY_HOST');
+    expect(chatMessages).toHaveLength(1);
+    expect(chatMessages[0]).toMatchObject({ kind: 'system', code: 'CHAT_CLEARED_BY_HOST' });
+
+    const repeat = await actor.fullClearChat('p1', 'clear-2');
+    expect(repeat.clearedBeforeSeq).toBe(event.clearedBeforeSeq);
+    expect(chatMessages).toHaveLength(1);
   });
 });
 

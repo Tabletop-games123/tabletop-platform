@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 import {
+  ChatFullClearPayloadSchema,
+  ChatSendClaimPayloadSchema,
   ChatSendSchema,
   CHAT_MAX_LENGTH,
   CommandEnvelopeSchema,
@@ -322,6 +324,56 @@ export function setupRealtimeGateway({ io, service, sessions, config }: GatewayD
           }
           await service.sendChat(roomCode, playerId, text);
           safeAck(ack, { ok: true });
+        } catch (error) {
+          safeAck(ack, fail(error));
+        }
+      })();
+    });
+
+    socket.on('chat:claim', (payload, ack) => {
+      void (async () => {
+        try {
+          if (!eventAllowed()) {
+            safeAck(ack, fail(new AppError('ERR_RATE_LIMITED', 'Слишком много запросов', 429)));
+            return;
+          }
+          if (!consume(chats, `chat:${playerId}`, limits.chatPerMinute, 60_000)) {
+            safeAck(ack, fail(new AppError('ERR_RATE_LIMITED', 'Слишком часто пишете в чат', 429)));
+            return;
+          }
+          const input = ChatSendClaimPayloadSchema.parse((payload ?? {}) as unknown);
+          const roomCode = socket.data.roomCode;
+          if (!roomCode) {
+            throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
+          }
+          const message = await service.sendClaim(
+            roomCode,
+            playerId,
+            input.commandId,
+            input.matchId,
+            input.cardIds,
+          );
+          safeAck(ack, { ok: true, data: message });
+        } catch (error) {
+          safeAck(ack, fail(error));
+        }
+      })();
+    });
+
+    socket.on('chat:fullclear', (payload, ack) => {
+      void (async () => {
+        try {
+          if (!eventAllowed()) {
+            safeAck(ack, fail(new AppError('ERR_RATE_LIMITED', 'Слишком много запросов', 429)));
+            return;
+          }
+          const input = ChatFullClearPayloadSchema.parse((payload ?? {}) as unknown);
+          const roomCode = socket.data.roomCode;
+          if (!roomCode) {
+            throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
+          }
+          const event = await service.fullClearChat(roomCode, playerId, input.commandId);
+          safeAck(ack, { ok: true, data: event });
         } catch (error) {
           safeAck(ack, fail(error));
         }

@@ -1,3 +1,5 @@
+import type { ChatMessageDTO } from '@tabletop/shared';
+
 import type { SessionStore } from '../auth/session';
 import { MemorySessionStore } from '../auth/session';
 import {
@@ -24,9 +26,10 @@ export interface Persistence {
 }
 
 class MemoryChatStore implements ChatStore {
-  private readonly rooms = new Map<string, unknown[]>();
+  private readonly rooms = new Map<string, ChatMessageDTO[]>();
+  private readonly seqs = new Map<string, number>();
 
-  async appendChat(code: string, message: unknown): Promise<void> {
+  async appendChat(code: string, message: ChatMessageDTO): Promise<void> {
     const list = this.rooms.get(code) ?? [];
     list.push(message);
     if (list.length > 100) {
@@ -35,8 +38,18 @@ class MemoryChatStore implements ChatStore {
     this.rooms.set(code, list);
   }
 
-  async readChat(code: string): Promise<unknown[]> {
+  async readChat(code: string): Promise<ChatMessageDTO[]> {
     return [...(this.rooms.get(code) ?? [])];
+  }
+
+  async clearChat(code: string): Promise<void> {
+    this.rooms.set(code, []);
+  }
+
+  async nextChatSeq(code: string, floor: number): Promise<number> {
+    const next = Math.max(this.seqs.get(code) ?? 0, floor) + 1;
+    this.seqs.set(code, next);
+    return next;
   }
 }
 

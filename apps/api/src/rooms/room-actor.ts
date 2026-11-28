@@ -1,6 +1,8 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 
 import type {
+  ChatClearedEvent,
+  ChatMessageDTO,
   HostAction,
   LobbyJournalEntryDTO,
   MemberUpdate,
@@ -20,6 +22,7 @@ import { AppError } from '../errors';
 import type { GameActor, GameRuntime, GameStepContext } from '../games/types';
 import type {
   ActionsStore,
+  ChatStore,
   MatchFinishInput,
   MatchRepository,
   OutboxStore,
@@ -46,6 +49,9 @@ export interface RoomActorDeps {
   actions: ActionsStore;
   broadcast(code: string, reason: RoomStateReason): void;
   onMemberRemoved?: (playerId: string, reason: 'kicked' | 'banned') => void;
+  chat: ChatStore;
+  onChatMessage?: (code: string, message: ChatMessageDTO) => void;
+  onChatCleared?: (code: string, event: ChatClearedEvent) => void;
   now?: () => number;
   /** Временный карантин hash(ip) после бана; 0 — не включать. */
   banIpCooldownMs?: number;
@@ -93,6 +99,12 @@ export class RoomActor {
   private startedAt = 0;
   private initialSnapshot: unknown = null;
   private actions: unknown[] = [];
+  private chatSeq = 0;
+  private chatCommands = new Map<string, {
+    hash: string;
+    message?: ChatMessageDTO;
+    cleared?: ChatClearedEvent;
+  }>();
   private closed = false;
 
   constructor(
@@ -630,6 +642,188 @@ export class RoomActor {
     });
   }
 
+  // ── Чат ─────────────────────────────────────────────────────────────────
+
+  async sendTextChat(playerId: string, text: string): Promise<ChatMessageDTO> {
+    return this.enqueueExternal(async () => {
+      const member = this.requireMember(playerId);
+      if (!this.meta.chatEnabled) {
+        throw new AppError('ERR_CHAT_DISABLED', 'Чат отключён хостом');
+      }
+      const message: ChatMessageDTO = {
+        kind: 'text',
+        id: randomUUID(),
+        seq: await this.nextChatSeq(),
+        ts: clock(this.deps),
+        senderId: playerId,
+        senderName: member.nickname,
+        teamAtSend: member.team ?? 'spectator',
+        text: text.slice(0, 100),
+      };
+      await this.appendChat(message);
+      return message;
+    });
+  }
+
+  async sendClaimChat(
+    playerId: string,
+    commandId: string,
+    matchId: string,
+    cardIds: readonly string[],
+  ): Promise<ChatMessageDTO> {
+    return this.enqueueExternal(async () => {
+      const cacheKey = `claim:${playerId}:${commandId}`;
+      const hash = createHash('sha256')
+        .update(JSON.stringify({ matchId, cardIds }))
+        .digest('hex');
+      const cached = this.chatCommands.get(cacheKey);
+      if (cached) {
+        if (cached.hash === hash && cached.message?.kind === 'claim') {
+          return cached.message;
+        }
+        throw new AppError('ERR_INVALID_ACTION', 'commandId повторён с другим payload');
+      }
+
+      const member = this.requireMember(playerId);
+      if (!this.meta.chatEnabled) {
+        throw new AppError('ERR_CHAT_DISABLED', 'Чат отключён хостом');
+      }
+      if (member.role !== 'operative' || !member.team) {
+        throw new AppError('ERR_CLAIM_NOT_ALLOWED_ROLE', 'Клейм доступен только отгадывающим');
+      }
+      if (this.meta.status !== 'active' || !this.gameState) {
+        throw new AppError('ERR_CLAIM_NOT_ALLOWED_ROLE', 'Клейм доступен только в активной партии');
+      }
+      if (!this.matchId || matchId !== this.matchId) {
+        throw new AppError('ERR_CLAIM_MATCH_MISMATCH', 'Клейм относится к другой партии');
+      }
+
+      const view = this.deps.runtime.project(this.gameState, {
+        playerId: member.playerId,
+        nickname: member.nickname,
+        role: member.role,
+        team: member.team,
+        isHost: member.playerId === this.meta.hostPlayerId,
+      }) as { phase?: string; cards?: Array<{ id: string; text: { raw: string }; revealed: boolean }> };
+      if (view.phase !== 'clue' && view.phase !== 'guess') {
+        throw new AppError('ERR_CLAIM_NOT_ALLOWED_ROLE', 'Клейм доступен только в ходе партии');
+      }
+      if (cardIds.length === 0 || cardIds.length > 10 || new Set(cardIds).size !== cardIds.length) {
+        throw new AppError('ERR_CLAIM_INVALID_CARD', 'Некорректный набор карт клейма');
+      }
+      const board = new Map((view.cards ?? []).map((card) => [card.id, card]));
+      const items = cardIds.map((cardId) => {
+        const card = board.get(cardId);
+        if (!card) {
+          throw new AppError('ERR_CLAIM_INVALID_CARD', 'Карта не найдена на доске');
+        }
+        if (card.revealed) {
+          throw new AppError('ERR_CLAIM_CARD_ALREADY_REVEALED', 'Карта уже открыта');
+        }
+        return { cardId, word: card.text.raw };
+      });
+
+      const message: ChatMessageDTO = {
+        kind: 'claim',
+        id: randomUUID(),
+        seq: await this.nextChatSeq(),
+        ts: clock(this.deps),
+        senderId: playerId,
+        senderName: member.nickname,
+        teamAtSend: member.team,
+        gameId: 'codenames',
+        matchId,
+        items,
+      };
+      await this.appendChat(message);
+      this.rememberChatCommand(cacheKey, hash, { message });
+      return message;
+    });
+  }
+
+  async fullClearChat(playerId: string, commandId: string): Promise<ChatClearedEvent> {
+    return this.enqueueExternal(async () => {
+      const cacheKey = `fullclear:${playerId}:${commandId}`;
+      const cached = this.chatCommands.get(cacheKey);
+      if (cached?.cleared) {
+        return cached.cleared;
+      }
+
+      this.requireHost(playerId);
+      const host = this.requireMember(playerId);
+      const now = clock(this.deps);
+      const clearedBeforeSeq = await this.nextChatSeq();
+      try {
+        await this.deps.chat.clearChat(this.code);
+      } catch {
+        throw new AppError('ERR_INTERNAL', 'Не удалось очистить чат', 500);
+      }
+      const systemMessage: ChatMessageDTO = {
+        kind: 'system',
+        id: randomUUID(),
+        seq: await this.nextChatSeq(),
+        ts: now,
+        senderId: null,
+        senderName: host.nickname,
+        teamAtSend: 'spectator',
+        code: 'CHAT_CLEARED_BY_HOST',
+      };
+      await this.appendChat(systemMessage);
+      const event: ChatClearedEvent = { clearedBeforeSeq, systemMessage };
+      this.rememberChatCommand(cacheKey, commandId, { cleared: event });
+      this.lobbyJournal = this.appendJournal(
+        this.lobbyJournal,
+        'CHAT_CLEARED_BY_HOST',
+        { nickname: host.nickname },
+        now,
+      );
+      await this.commit(
+        this.buildSnapshot({
+          meta: { ...this.meta, updatedAt: now },
+          lobbyJournal: this.lobbyJournal,
+          revision: this.revision + 1,
+        }),
+        'settings',
+      );
+      this.deps.onChatCleared?.(this.code, event);
+      return event;
+    });
+  }
+
+  private async nextChatSeq(): Promise<number> {
+    if (this.chatSeq === 0) {
+      const history = await this.deps.chat.readChat(this.code);
+      this.chatSeq = history.reduce((max, message) => Math.max(max, message.seq), 0);
+    }
+    const seq = await this.deps.chat.nextChatSeq(this.code, this.chatSeq);
+    this.chatSeq = seq;
+    return seq;
+  }
+
+  private async appendChat(message: ChatMessageDTO): Promise<void> {
+    try {
+      await this.deps.chat.appendChat(this.code, message);
+    } catch {
+      throw new AppError('ERR_INTERNAL', 'Не удалось сохранить сообщение', 500);
+    }
+    this.deps.onChatMessage?.(this.code, message);
+  }
+
+  private rememberChatCommand(
+    key: string,
+    hash: string,
+    value: { message?: ChatMessageDTO; cleared?: ChatClearedEvent },
+  ): void {
+    this.chatCommands.set(key, { hash, ...value });
+    while (this.chatCommands.size > 200) {
+      const oldest = this.chatCommands.keys().next().value;
+      if (oldest === undefined) {
+        break;
+      }
+      this.chatCommands.delete(oldest);
+    }
+  }
+
   // ── Чтение ──────────────────────────────────────────────────────────────
 
   snapshotFor(playerId: string, reason: RoomStateReason = 'resync'): RoomStateMessage {
@@ -1075,6 +1269,7 @@ export class RoomActor {
       revision: this.revision,
       persistedMatchFinished: this.persistedMatchFinished,
       commandCache: Object.fromEntries(this.commandCache),
+      chatSeq: this.chatSeq,
       ipBans: Object.fromEntries(this.ipBans),
       memberIpHashes: Object.fromEntries(this.memberIpHashes),
       ...overrides,
@@ -1094,6 +1289,7 @@ export class RoomActor {
     this.revision = snapshot.revision;
     this.persistedMatchFinished = snapshot.persistedMatchFinished ?? false;
     this.commandCache = new Map(Object.entries(snapshot.commandCache ?? {}));
+    this.chatSeq = snapshot.chatSeq ?? 0;
     this.ipBans = new Map(Object.entries(snapshot.ipBans ?? {}));
     this.memberIpHashes = new Map(Object.entries(snapshot.memberIpHashes ?? {}));
   }

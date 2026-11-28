@@ -14,6 +14,14 @@ import type { Persistence } from './persistence';
 import type { RoomService } from './rooms/room-service';
 import { isOriginAllowed, isUnsafeMethod } from './security/origin';
 
+/** Fastify не принимает число хопов, поэтому превращаем его в trust-функцию. */
+function fastifyTrustProxy(value: boolean | number): boolean | ((address: string, hop: number) => boolean) {
+  if (typeof value === 'number') {
+    return (_address, hop) => hop < value;
+  }
+  return value;
+}
+
 export interface AppDeps {
   config: AppConfig;
   service: RoomService;
@@ -24,7 +32,7 @@ export async function createBaseApp(config: AppConfig): Promise<FastifyInstance>
   const app = Fastify({
     // По умолчанию не доверяем X-Forwarded-For: приложение работает напрямую,
     // а подмена заголовка ломала бы IP-лимиты и анти-обход бана.
-    trustProxy: config.security.trustProxy,
+    trustProxy: fastifyTrustProxy(config.security.trustProxy),
     bodyLimit: config.bodyLimitBytes,
     logger: config.nodeEnv === 'test'
       ? false

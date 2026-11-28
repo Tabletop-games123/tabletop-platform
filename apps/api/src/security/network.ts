@@ -27,7 +27,7 @@ export function normalizeIp(value: string | undefined | null): string | undefine
 export function resolveClientIp(
   remoteAddress: string | undefined,
   forwardedFor: string | string[] | undefined,
-  trustProxy: boolean | string,
+  trustProxy: boolean | number,
 ): string | undefined {
   const remote = normalizeIp(remoteAddress);
   if (!trustProxy) {
@@ -44,8 +44,14 @@ export function resolveClientIp(
     return remote;
   }
 
-  // true — доверяем всей цепочке; строковый allowlist (loopback/subnet)
-  // означает, что перед нами прокси, и клиент — самый левый адрес.
+  if (typeof trustProxy === 'number') {
+    // N доверенных хопов: клиент — N-й адрес с конца цепочки. Так подставленный
+    // клиентом левый X-Forwarded-For не становится «клиентом».
+    const index = chain.length - trustProxy;
+    return (index >= 0 ? chain[index] : chain[0]) ?? remote;
+  }
+
+  // trustProxy === true: вся цепочка доверенная, клиент — самый левый адрес.
   return chain[0] ?? remote;
 }
 

@@ -23,13 +23,16 @@ interface Harness {
   service: RoomService;
   persistence: Persistence;
   close: () => Promise<void>;
-  connect: (token: string, origin?: string) => Promise<ClientSocket>;
+  connect: (token: string, ip: string, origin?: string) => Promise<ClientSocket>;
   session: (nickname: string, ip: string) => Promise<{ token: string; playerId: string }>;
 }
 
 async function startHarness(): Promise<Harness> {
   const config = loadConfig({ NODE_ENV: 'test', WEB_ORIGIN: 'http://localhost:5174' });
   config.security.banIpCooldownSeconds = 60;
+  // В тесте все соединения идут с 127.0.0.1; эмулируем разные IP через
+  // доверенный прокси-заголовок, как это было бы за Caddy.
+  config.security.trustProxy = 1;
   const app = await createBaseApp(config);
   const io = new Server(app.server, {
     path: '/socket.io',
@@ -49,7 +52,7 @@ async function startHarness(): Promise<Harness> {
     return { token: created.token, playerId: created.session.playerId };
   };
 
-  const connect = (token: string, origin?: string) => new Promise<ClientSocket>((resolve, reject) => {
+  const connect = (token: string, ip: string, origin?: string) => new Promise<ClientSocket>((resolve, reject) => {
     const socket = clientIo(`http://127.0.0.1:${port}`, {
       path: '/socket.io',
       transports: ['websocket'],
@@ -58,6 +61,7 @@ async function startHarness(): Promise<Harness> {
       extraHeaders: {
         Cookie: `${config.sessionCookie}=${token}`,
         Origin: origin ?? `http://127.0.0.1:${port}`,
+        'X-Forwarded-For': ip,
       },
     });
     clients.push(socket);
@@ -106,7 +110,7 @@ describe('WebSocket-граница', () => {
 
   it('блокирует handshake с чужого origin', async () => {
     const host = await harness.session('Хост', '10.0.0.1');
-    await expect(harness.connect(host.token, 'http://evil.example')).rejects.toThrow();
+    await expect(harness.connect(host.token, '10.0.0.1', 'http://evil.example')).rejects.toThrow();
   });
 
   it('не пускает забаненного с новым playerId на тот же IP и не даёт подслушивать', async () => {
@@ -119,10 +123,10 @@ describe('WebSocket-граница', () => {
     );
     const code = actor.code;
 
-    const hostSocket = await harness.connect(host.token);
+    const hostSocket = await harness.connect(host.token, '10.0.0.1');
     expect(await emitAck(hostSocket, 'room:join', { code })).toMatchObject({ ok: true });
 
-    const guestSocket = await harness.connect(guest.token);
+    const guestSocket = await harness.connect(guest.token, '10.0.0.2');
     expect(await emitAck(guestSocket, 'room:join', { code })).toMatchObject({ ok: true });
 
     const kicked = new Promise<string>((resolve) => {
@@ -140,7 +144,7 @@ describe('WebSocket-граница', () => {
 
     // Инкогнито: новая сессия и playerId, но тот же IP.
     const incognito = await harness.session('Инкогнито', '10.0.0.2');
-    const incognitoSocket = await harness.connect(incognito.token);
+    const incognitoSocket = await harness.connect(incognito.token, '10.0.0.2');
     const joinResult = await emitAck<{ ok: boolean; code?: string }>(incognitoSocket, 'room:join', { code });
     expect(joinResult).toMatchObject({ ok: false, code: 'ERR_BANNED' });
 
@@ -159,7 +163,7 @@ describe('WebSocket-граница', () => {
       { playerId: host.playerId, nickname: 'Хост' },
       { mode: 'casual', timerConfig: DEFAULT_TIMER_CONFIG, privacy: 'unlisted' },
     );
-    const socket = await harness.connect(host.token);
+    const socket = await harness.connect(host.token, '10.0.0.1');
     expect(await emitAck(socket, 'room:join', { code: actor.code })).toMatchObject({ ok: true });
 
     const ack = await emitAck<{ status: string; errorCode?: string }>(socket, 'room:seat_change', {

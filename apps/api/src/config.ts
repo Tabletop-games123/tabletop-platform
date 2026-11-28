@@ -33,9 +33,9 @@ export interface SecurityConfig {
   /**
    * Доверять ли заголовкам прокси. false по умолчанию: приложение работает
    * напрямую, и подделанный X-Forwarded-For не должен влиять на лимиты и баны.
-   * За reverse-proxy задаётся числом хопов (например, 1).
+   * За reverse-proxy задаётся числом доверенных хопов (например, 1).
    */
-  trustProxy: boolean | string;
+  trustProxy: boolean | number;
   /** Явный allowlist origin'ов для CORS и проверки CSRF. */
   allowedOrigins: string[];
   /** Секрет для необратимого хеширования IP (баны и лимиты). */
@@ -88,16 +88,15 @@ function int(value: string | undefined, fallback: number): number {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-function trustProxy(value: string | undefined): boolean | string {
-  if (value === undefined || value === '' || value === 'false' || value === '0') {
+function trustProxy(value: string | undefined): boolean | number {
+  if (value === undefined || value === '' || value === 'false') {
     return false;
   }
   if (value === 'true') {
     return true;
   }
-  // Строка — список доверенных адресов/подсетей, например "loopback" или
-  // "127.0.0.1,10.0.0.0/8". Число хопов Fastify не принимает.
-  return value;
+  const hops = Number(value);
+  return Number.isInteger(hops) && hops > 0 ? hops : false;
 }
 
 function origins(webOrigin: string, extra: string | undefined, nodeEnv: AppConfig['nodeEnv']): string[] {

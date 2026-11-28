@@ -3,9 +3,11 @@ import { balanceRows } from '@tabletop/game-codenames';
 
 import { readClearedSeq, writeClearedSeq } from '../src/chat/clear';
 import {
+  canEditClaimWindow,
   canSubmitClaim,
   claimSubmitHint,
   resolveClaimChipTone,
+  withoutClaimTokenId,
 } from '../src/games/codenames/claim';
 import { filterVisibleMessages, groupChatMessages } from '../src/chat/group';
 import { rankSlashMatch, sortSlashSuggestions } from '../src/chat/slash';
@@ -105,6 +107,32 @@ describe('окно отправки /claim', () => {
       .toContain('капитан');
     expect(claimSubmitHint({ phase: 'clue', activeTeam: 'red', viewerTeam: 'red', hasSentClaim: false, editing: false }))
       .toBeNull();
+  });
+});
+
+describe('источник истины selectedIds', () => {
+  it('удаление по id сохраняет порядок остальных', () => {
+    expect(withoutClaimTokenId(['a', 'b', 'c'], 'b')).toEqual(['a', 'c']);
+    expect(withoutClaimTokenId(['a'], 'x')).toEqual(['a']);
+  });
+});
+
+describe('кнопка редактирования /claim', () => {
+  it('видна только до шифра капитана в своём ходу', () => {
+    const base = {
+      isSelf: true,
+      sameMatch: true,
+      sameTurn: true,
+      isOperative: true,
+      phase: 'clue',
+      activeTeam: 'red',
+      viewerTeam: 'red',
+    };
+    expect(canEditClaimWindow(base)).toBe(true);
+    expect(canEditClaimWindow({ ...base, phase: 'guess' })).toBe(false);
+    expect(canEditClaimWindow({ ...base, activeTeam: 'blue' })).toBe(false);
+    expect(canEditClaimWindow({ ...base, sameTurn: false })).toBe(false);
+    expect(canEditClaimWindow({ ...base, isSelf: false })).toBe(false);
   });
 });
 

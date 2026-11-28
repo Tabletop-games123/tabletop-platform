@@ -58,7 +58,35 @@ export function claimSubmitHint(input: ClaimSubmitWindow): string | null {
     return 'Клейм уже отправлен — нажмите на него, чтобы изменить';
   }
   if (!input.viewerTeam || input.phase !== 'clue' || input.activeTeam !== input.viewerTeam) {
-    return 'Отправить можно, пока капитан вашей команды не дал подсказку';
+    return 'Отправка доступна, пока капитан не дал шифр';
   }
   return null;
+}
+
+export interface EditClaimWindow {
+  isSelf: boolean;
+  sameMatch: boolean;
+  sameTurn: boolean;
+  isOperative: boolean;
+  phase?: string | undefined;
+  activeTeam?: string | undefined;
+  viewerTeam?: string | null | undefined;
+}
+
+/** Карандаш виден только пока капитан своей команды ещё не дал шифр. */
+export function canEditClaimWindow(input: EditClaimWindow): boolean {
+  return Boolean(
+    input.isSelf
+    && input.sameMatch
+    && input.sameTurn
+    && input.isOperative
+    && input.phase === 'clue'
+    && input.activeTeam === input.viewerTeam
+    && input.viewerTeam != null,
+  );
+}
+
+/** Единый источник истины удаления карты из клейма (крестик, клик по доске, Backspace). */
+export function withoutClaimTokenId(selectedIds: readonly string[], tokenId: string): string[] {
+  return selectedIds.filter((id) => id !== tokenId);
 }

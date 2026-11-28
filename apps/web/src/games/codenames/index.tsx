@@ -36,7 +36,7 @@ import type {
   SlashTokenSuggestion,
 } from '../../chat/types';
 import { ClaimDotsLazy } from './ClaimDotsLazy';
-import { canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from './claim';
+import { canEditClaimWindow, canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from './claim';
 import { HostSettings } from './HostSettings';
 import { MemberMenu } from './MemberMenu';
 import { DisputesModal, JournalModal, RulesModal } from './RoomModals';
@@ -531,11 +531,12 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
   const viewerIsHost = currentMember?.isHost ?? false;
   const viewerIsCaptain = currentMember?.role === 'captain';
-  const hasSentClaim = useMemo(() => messages.some((message) => (
+  const hasSentThisTurn = useMemo(() => messages.some((message) => (
     message.kind === 'claim'
     && message.matchId === demoMatchId
+    && message.turn === state.turn
     && message.senderId === currentPlayerId
-  )), [currentPlayerId, demoMatchId, messages]);
+  )), [currentPlayerId, demoMatchId, messages, state.turn]);
 
   const claimCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'claim',
@@ -563,14 +564,14 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       phase: view.phase,
       activeTeam: view.activeTeam,
       viewerTeam: viewer.team,
-      hasSentClaim,
+      hasSentClaim: hasSentThisTurn,
       editing: Boolean(messageId),
     }),
     submitHint: ({ messageId }) => claimSubmitHint({
       phase: view.phase,
       activeTeam: view.activeTeam,
       viewerTeam: viewer.team,
-      hasSentClaim,
+      hasSentClaim: hasSentThisTurn,
       editing: Boolean(messageId),
     }),
     onExecute: ({ tokenIds, messageId }) => {
@@ -617,7 +618,15 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       }
       setEditClaim(null);
     },
-  }), [chatOpen, currentMember?.name, currentMember?.team, currentPlayerId, demoMatchId, hasSentClaim, state.turn, view, viewer.role, viewer.team]);
+  }), [chatOpen, currentMember?.name, currentMember?.team, currentPlayerId, demoMatchId, hasSentThisTurn, state.turn, view, viewer.role, viewer.team]);
+
+  const getClaimRevealed = useCallback((
+    _message: ChatClaimMessage,
+    item: { cardId: string },
+  ): boolean => {
+    const card = view.cards.find((candidate) => candidate.id === item.cardId);
+    return card?.revealed ?? false;
+  }, [view]);
 
   const getClaimChipTone = useCallback((
     message: ChatClaimMessage,
@@ -686,18 +695,41 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     if (message.matchId !== demoMatchId) {
       return;
     }
-    if (message.senderId === currentPlayerId
-      && viewer.role === 'operative'
-      && (view.phase === 'clue' || view.phase === 'guess')) {
-      setEditClaim({
-        messageId: message.id,
-        items: message.items,
-        nonce: Date.now(),
-      });
+    startClaimWave(message);
+  }, [demoMatchId, startClaimWave]);
+
+  const canEditClaim = useCallback((message: ChatClaimMessage) => canEditClaimWindow({
+    isSelf: message.senderId === currentPlayerId,
+    sameMatch: message.matchId === demoMatchId,
+    sameTurn: message.turn === state.turn,
+    isOperative: currentMember?.role === 'operative',
+    phase: view.phase,
+    activeTeam: view.activeTeam,
+    viewerTeam: currentMember?.team,
+  }), [currentMember?.role, currentMember?.team, currentPlayerId, demoMatchId, state.turn, view.activeTeam, view.phase]);
+
+  const handleEditClaim = useCallback((message: ChatClaimMessage) => {
+    setEditClaim({ messageId: message.id, items: message.items, nonce: Date.now() });
+  }, []);
+
+  useEffect(() => {
+    if (!editClaim) {
       return;
     }
-    startClaimWave(message);
-  }, [currentPlayerId, demoMatchId, startClaimWave, view.phase, viewer.role]);
+    const message = messages.find((entry) => entry.id === editClaim.messageId);
+    const stillValid = Boolean(
+      message
+      && message.kind === 'claim'
+      && view.phase === 'clue'
+      && view.activeTeam === currentMember?.team
+      && state.turn === message.turn
+      && demoMatchId === message.matchId,
+    );
+    if (!stillValid) {
+      setEditClaim(null);
+      claimBridgeRef.current?.clearDraft();
+    }
+  }, [currentMember?.team, demoMatchId, editClaim, messages, state.turn, view.activeTeam, view.phase]);
 
   useEffect(() => () => {
     for (const timer of claimWaveTimers.current) {
@@ -940,6 +972,9 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           onPickStateChange={setClaimBridge}
           getClaimChipTone={getClaimChipTone}
           onClaimMessageClick={handleClaimMessageClick}
+          canEditClaim={canEditClaim}
+          onEditClaim={handleEditClaim}
+          getClaimRevealed={getClaimRevealed}
           claimWave={claimWave}
           claimTurn={state.turn}
           ClaimContent={ClaimDotsLazy}

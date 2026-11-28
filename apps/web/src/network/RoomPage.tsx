@@ -18,7 +18,7 @@ import { normalizeSlashText, sortSlashSuggestions } from '../chat/slash';
 import { ChatWindow } from '../chat/ChatWindow';
 import type { ClaimEditRequest } from '../chat/types';
 import { ClaimDotsLazy } from '../games/codenames/ClaimDotsLazy';
-import { canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from '../games/codenames/claim';
+import { canEditClaimWindow, canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from '../games/codenames/claim';
 import type {
   ChatClaimMessage,
   ChatClaimWave,
@@ -163,13 +163,14 @@ export function RoomInner({ code }: { code: string }) {
   const menuMember = members.find((member) => member.id === menuMemberId) ?? null;
   const viewerIsHost = you?.isHost ?? false;
   const viewerIsCaptain = you?.role === 'captain';
-  const hasSentClaim = useMemo(() => Boolean(
-    you && state?.matchId && room.chat.some((message) => (
+  const hasSentThisTurn = useMemo(() => Boolean(
+    you && state?.matchId && view && room.chat.some((message) => (
       message.kind === 'claim'
       && message.matchId === state.matchId
+      && message.turn === view.turn
       && message.senderId === you.playerId
     )),
-  ), [room.chat, state?.matchId, you]);
+  ), [room.chat, state?.matchId, view, you]);
 
   const claimCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'claim',
@@ -203,14 +204,14 @@ export function RoomInner({ code }: { code: string }) {
       phase: view?.phase,
       activeTeam: view?.activeTeam,
       viewerTeam: viewer?.team,
-      hasSentClaim,
+      hasSentClaim: hasSentThisTurn,
       editing: Boolean(messageId),
     }),
     submitHint: ({ messageId }) => claimSubmitHint({
       phase: view?.phase,
       activeTeam: view?.activeTeam,
       viewerTeam: viewer?.team,
-      hasSentClaim,
+      hasSentClaim: hasSentThisTurn,
       editing: Boolean(messageId),
     }),
     onExecute: ({ tokenIds, messageId }) => {
@@ -219,7 +220,7 @@ export function RoomInner({ code }: { code: string }) {
         setEditClaim(null);
       }
     },
-  }), [hasSentClaim, room.sendClaim, state?.matchId, view, viewer?.role, viewer?.team]);
+  }), [hasSentThisTurn, room.sendClaim, state?.matchId, view, viewer?.role, viewer?.team]);
   const fullClearCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'fullclear',
     description: 'Очистить чат для всех',
@@ -233,6 +234,14 @@ export function RoomInner({ code }: { code: string }) {
     () => [claimCommand, fullClearCommand],
     [claimCommand, fullClearCommand],
   );
+
+  const getClaimRevealed = useCallback((
+    _message: ChatClaimMessage,
+    item: { cardId: string },
+  ): boolean => {
+    const card = view?.cards.find((candidate) => candidate.id === item.cardId);
+    return card?.revealed ?? false;
+  }, [view]);
 
   const getClaimChipTone = useCallback((
     message: ChatClaimMessage,
@@ -303,18 +312,46 @@ export function RoomInner({ code }: { code: string }) {
     if (!state?.matchId || message.matchId !== state.matchId) {
       return;
     }
-    if (you && message.senderId === you.playerId
-      && viewer?.role === 'operative'
-      && view && (view.phase === 'clue' || view.phase === 'guess')) {
-      setEditClaim({
-        messageId: message.id,
-        items: message.items,
-        nonce: Date.now(),
-      });
+    startClaimWave(message);
+  }, [startClaimWave, state?.matchId]);
+
+  const canEditClaim = useCallback((message: ChatClaimMessage) => canEditClaimWindow({
+    isSelf: Boolean(you && message.senderId === you.playerId),
+    sameMatch: Boolean(state?.matchId) && message.matchId === state?.matchId,
+    sameTurn: view?.turn === message.turn,
+    isOperative: viewer?.role === 'operative',
+    phase: view?.phase,
+    activeTeam: view?.activeTeam,
+    viewerTeam: viewer?.team,
+  }), [state?.matchId, view?.activeTeam, view?.phase, view?.turn, viewer, you]);
+
+  const handleEditClaim = useCallback((message: ChatClaimMessage) => {
+    setEditClaim({
+      messageId: message.id,
+      items: message.items,
+      nonce: Date.now(),
+    });
+  }, []);
+
+  // Автовыход из редактирования при шифре капитана / смене хода / партии.
+  useEffect(() => {
+    if (!editClaim) {
       return;
     }
-    startClaimWave(message);
-  }, [startClaimWave, state?.matchId, view, viewer?.role, you]);
+    const message = room.chat.find((entry) => entry.id === editClaim.messageId);
+    const stillValid = Boolean(
+      message
+      && message.kind === 'claim'
+      && view?.phase === 'clue'
+      && view?.activeTeam === viewer?.team
+      && view?.turn === message.turn
+      && state?.matchId === message.matchId,
+    );
+    if (!stillValid) {
+      setEditClaim(null);
+      claimBridgeRef.current?.clearDraft();
+    }
+  }, [editClaim, room.chat, state?.matchId, view?.activeTeam, view?.phase, view?.turn, viewer?.team]);
 
   useEffect(() => () => {
     for (const timer of claimWaveTimers.current) {
@@ -808,6 +845,9 @@ export function RoomInner({ code }: { code: string }) {
           onPickStateChange={setClaimBridge}
           getClaimChipTone={getClaimChipTone}
           onClaimMessageClick={handleClaimMessageClick}
+          canEditClaim={canEditClaim}
+          onEditClaim={handleEditClaim}
+          getClaimRevealed={getClaimRevealed}
           claimWave={claimWave}
           claimTurn={view?.turn ?? 0}
           ClaimContent={ClaimDotsLazy}

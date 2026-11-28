@@ -103,7 +103,15 @@ export function useRoom(code: string | null): RoomState {
       if (next.revision < revisionRef.current) {
         return;
       }
+      const previousMatchId = stateRef.current?.matchId ?? null;
       revisionRef.current = next.revision;
+      // При смене доски сервер удаляет клеймы прошлой игры; страхуемся от
+      // пропущенного события chat:claims_removed прямо по room:state.
+      if (previousMatchId !== null && next.matchId !== previousMatchId) {
+        setChat((current) => current.filter((message) => (
+          message.kind !== 'claim' || message.matchId === next.matchId
+        )));
+      }
       setState(next);
       setServerTimeOffset(next.serverNow - Date.now());
     };

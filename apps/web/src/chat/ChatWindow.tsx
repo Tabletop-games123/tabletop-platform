@@ -43,6 +43,9 @@ export interface ChatWindowLabels {
   claim: string;
   claimPlaceholder: string;
   clearedByHost: string;
+  editClaim: string;
+  expandClaim: string;
+  collapseClaim: string;
 }
 
 const DEFAULT_LABELS: ChatWindowLabels = {
@@ -62,6 +65,9 @@ const DEFAULT_LABELS: ChatWindowLabels = {
   claim: 'CLAIM',
   claimPlaceholder: 'Поиск слова…',
   clearedByHost: 'Хост очистил чат',
+  editClaim: 'Редактировать клейм',
+  expandClaim: 'Развернуть клейм',
+  collapseClaim: 'Свернуть клейм в точки',
 };
 
 export interface ChatWindowProps {
@@ -86,6 +92,8 @@ export interface ChatWindowProps {
   onPickStateChange?: (bridge: ChatPickBridge | null) => void;
   /** Цвет чипса клейма. Без резолвера все чипсы белые/нейтральные. */
   getClaimChipTone?: (message: ChatClaimMessage, item: ChatClaimItem, index: number) => ClaimChipTone;
+  /** Открыта ли карта клейма сейчас (для публичного цвета/затемнения). */
+  getClaimRevealed?: (message: ChatClaimMessage, item: ChatClaimItem, index: number) => boolean;
   /** Клик по сообщению клейма: запуск волны на доске. */
   onClaimMessageClick?: (message: ChatClaimMessage) => void;
   claimWave?: ChatClaimWave | null;
@@ -93,6 +101,10 @@ export interface ChatWindowProps {
   claimTurn?: number;
   /** Кастомный рендер содержимого клейма (точки/чипсы из игры). */
   ClaimContent?: ClaimContentComponent;
+  /** Можно ли редактировать этот клейм (показывает карандаш). */
+  canEditClaim?: (message: ChatClaimMessage) => boolean;
+  /** Отдельная кнопка входа в редактирование своего клейма. */
+  onEditClaim?: (message: ChatClaimMessage) => void;
   /** Запрос на редактирование своего клейма из чата. */
   editClaim?: ClaimEditRequest | null;
   /** Наведение на карту из клейма (подсветка доски). */
@@ -279,10 +291,13 @@ export function ChatWindow({
   slashCommands = [],
   onPickStateChange,
   getClaimChipTone,
+  getClaimRevealed,
   onClaimMessageClick,
   claimWave,
   claimTurn = 0,
   ClaimContent,
+  canEditClaim,
+  onEditClaim,
   editClaim,
   onHoverClaimCard,
   clearStorageKey,
@@ -300,6 +315,7 @@ export function ChatWindow({
   const [tokenIndex, setTokenIndex] = useState(0);
   const [claimMinimized, setClaimMinimized] = useState(false);
   const [activeClaimMessageId, setActiveClaimMessageId] = useState<string | null>(null);
+  const [expandedClaims, setExpandedClaims] = useState<Record<string, boolean>>({});
   const [layout, setLayout] = useState<ChatLayout>(() => loadLayout(storageKey, minWidth));
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   const layoutRef = useRef(layout);
@@ -372,9 +388,24 @@ export function ChatWindow({
     [currentPlayerId, visibleMessages],
   );
 
+  const isClaimExpanded = useCallback((message: ChatClaimMessage) => (
+    expandedClaims[message.id] ?? message.turn === claimTurn
+  ), [claimTurn, expandedClaims]);
+
+  const toggleClaim = useCallback((messageId: string) => {
+    setExpandedClaims((current) => {
+      const previous = current[messageId];
+      return { ...current, [messageId]: previous === undefined ? false : !previous };
+    });
+  }, []);
+
   useEffect(() => {
     setClearedSeq(readClearedSeq(clearKey));
   }, [clearKey]);
+
+  useEffect(() => {
+    setExpandedClaims({});
+  }, [claimTurn]);
 
   useEffect(() => {
     if (clearedBeforeSeq !== undefined && clearedBeforeSeq > clearedSeq) {
@@ -899,21 +930,56 @@ export function ChatWindow({
                     }
                   }}
                 >
-                  <div className="tt-chat__meta">
+                  <div className="tt-chat__meta tt-chat__meta--claim">
                     <span className="tt-chat__claim-badge">{labels.claim}</span>
                     <span className="tt-chat__author">
                       <strong className={`is-${colorOf(message, currentPlayerId)}`}>
                         {message.senderId === currentPlayerId ? labels.self : message.senderName}
                       </strong>
                     </span>
-                    <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
+                    <span className="tt-chat__claim-actions">
+                      <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
+                      {canEditClaim?.(message) && (
+                        <button
+                          type="button"
+                          className="tt-chat__claim-edit"
+                          aria-label={labels.editClaim}
+                          title={labels.editClaim}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onEditClaim?.(message);
+                          }}
+                        >
+                          <svg viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M11.2 2.8 L13.2 4.8 L5.6 12.4 L2.8 13.2 L3.6 10.4 Z" />
+                          </svg>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={`tt-chat__claim-toggle${isClaimExpanded(message) ? ' is-open' : ''}`}
+                        aria-expanded={isClaimExpanded(message)}
+                        aria-label={isClaimExpanded(message) ? labels.collapseClaim : labels.expandClaim}
+                        title={isClaimExpanded(message) ? labels.collapseClaim : labels.expandClaim}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggleClaim(message.id);
+                        }}
+                      >
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M4 6 L8 10 L12 6" />
+                        </svg>
+                      </button>
+                    </span>
                   </div>
                   {ClaimContent ? (
                     <ClaimContent
                       message={message}
                       currentTurn={claimTurn}
+                      expanded={isClaimExpanded(message)}
                       wave={claimWave ?? null}
                       getTone={(claimItem, index) => getClaimChipTone?.(message, claimItem, index) ?? 'white'}
+                      getRevealed={(claimItem, index) => getClaimRevealed?.(message, claimItem, index) ?? false}
                       onHoverCard={onHoverClaimCard}
                     />
                   ) : (
@@ -988,22 +1054,26 @@ export function ChatWindow({
                 </button>
               )}
               {tokens.map((token, index) => (
-                <button
-                  type="button"
-                  className="tt-chat__claim-token"
-                  key={token.id}
-                  title="Убрать из клейма"
-                  onClick={() => removeToken(token.id)}
-                >
+                <span className="tt-chat__claim-token" key={token.id}>
                   <span className="tt-chat__claim-token-index">{index + 1}</span>
-                  {token.label}
-                  <span className="tt-chat__claim-token-remove" aria-hidden="true">×</span>
-                </button>
+                  <span className="tt-chat__claim-token-label">{token.label}</span>
+                  <button
+                    type="button"
+                    className="tt-chat__claim-token-remove"
+                    aria-label={`Убрать ${token.label}`}
+                    title="Убрать из клейма"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      removeToken(token.id);
+                    }}
+                  >×</button>
+                </span>
               ))}
-              {submitHint && (
-                <span className="tt-chat__claim-hint">{submitHint}</span>
-              )}
             </div>
+          )}
+          {submitHint && (
+            <div className="tt-chat__claim-hint">{submitHint}</div>
           )}
           {activeCommand && activeCommand.argMode === 'ordered-tokens' && tokenSuggestions.length > 0 && (
             <div className="tt-chat__slash-list" role="listbox" aria-label="Подсказки слов">

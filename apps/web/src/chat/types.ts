@@ -99,8 +99,11 @@ export interface ClaimContentProps {
   message: ChatClaimMessage;
   /** Текущий ход матча: старые клеймы автоматически сворачиваются. */
   currentTurn: number;
+  /** Свернут ли клейм в точки (управляется шапкой сообщения). */
+  expanded: boolean;
   wave: ChatClaimWave | null;
   getTone: (item: ChatClaimItem, index: number) => ClaimChipTone;
+  getRevealed: (item: ChatClaimItem, index: number) => boolean;
   onHoverCard?: ((cardId: string | null) => void) | undefined;
 }
 

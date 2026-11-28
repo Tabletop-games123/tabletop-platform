@@ -21,15 +21,6 @@ export interface RoomSettings {
   chatEnabled: boolean;
 }
 
-export interface ChatMessage {
-  id: number;
-  authorId: string;
-  text: string;
-  ts: number;
-  /** Команда отправителя на момент отправки (для цвета облачка; null — зритель). */
-  team?: Team | null;
-}
-
 export interface RoomJournalItem {
   id: string;
   ts: number;

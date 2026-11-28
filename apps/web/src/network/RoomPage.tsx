@@ -13,7 +13,7 @@ import type {
   RoomMemberDTO,
 } from '@tabletop/shared';
 
-import { ChatWindow } from '../games/codenames/ChatWindow';
+import { ChatWindow } from '../chat/ChatWindow';
 import { HostSettings } from '../games/codenames/HostSettings';
 import { MemberMenu } from '../games/codenames/MemberMenu';
 import { DisputesModal, JournalModal, RulesModal } from '../games/codenames/RoomModals';
@@ -583,8 +583,8 @@ export function RoomInner({ code }: { code: string }) {
           members={members}
           mutedIds={mutedIds}
           currentPlayerId={you.playerId}
-          chatSoundMuted={chatSoundMuted}
-          onToggleChatSound={() => {
+          soundMuted={chatSoundMuted}
+          onToggleSound={() => {
             setChatSoundMuted((current) => {
               const next = !current;
               saveChatSoundMuted(next);

@@ -5,22 +5,67 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from 'react';
 
-import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
-import type { ChatMessage, RoomMember } from './lobby';
+import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../lib/userText';
+import type { ChatMember, ChatMessage } from './types';
+import './chat.css';
 
 const CHAT_EMOJIS = ['👍', '👎', '🔥', '😂', '🤔', '👀', '❤️', '🎉', '💀', '🤯', '👏', '🙏'] as const;
 
-interface ChatWindowProps {
-  messages: ChatMessage[];
-  members: RoomMember[];
-  mutedIds: string[];
+/** Тексты интерфейса. Игры могут переопределить любые подписи. */
+export interface ChatWindowLabels {
+  title: string;
+  empty: string;
+  self: string;
+  placeholder: string;
+  send: string;
+  emoji: string;
+  close: string;
+  muteSound: string;
+  unmuteSound: string;
+  mutedPrefix: string;
+  muteMember: (name: string) => string;
+  unmuteMember: (name: string) => string;
+  resize: (corner: string) => string;
+}
+
+const DEFAULT_LABELS: ChatWindowLabels = {
+  title: 'Чат',
+  empty: 'Сообщений пока нет',
+  self: 'Вы',
+  placeholder: 'Сообщение…',
+  send: 'Отправить сообщение',
+  emoji: 'Добавить эмодзи',
+  close: 'Закрыть чат (Esc)',
+  muteSound: 'Отключить звук сообщений',
+  unmuteSound: 'Включить звук сообщений',
+  mutedPrefix: 'Заглушены:',
+  muteMember: (name) => `Заглушить ${name} до конца сессии`,
+  unmuteMember: (name) => `Вернуть сообщения от ${name}`,
+  resize: (corner) => `Изменить размер чата за ${corner} угол`,
+};
+
+export interface ChatWindowProps {
+  messages: readonly ChatMessage[];
+  members: readonly ChatMember[];
   currentPlayerId: string;
-  chatSoundMuted: boolean;
-  onToggleChatSound: () => void;
   onSend: (text: string) => void;
-  onMute: (memberId: string) => void;
-  onUnmute: (memberId: string) => void;
   onClose: () => void;
+  /** Заглушённые участники: их сообщения не показываются, а в шапке есть список для возврата. */
+  mutedIds?: readonly string[];
+  onMute?: (memberId: string) => void;
+  onUnmute?: (memberId: string) => void;
+  /** Звук сообщений: если обработчик не передан, кнопка звука скрыта. */
+  soundMuted?: boolean;
+  onToggleSound?: () => void;
+  /** Список эмодзи быстрого выбора. */
+  emojis?: readonly string[];
+  /** Минимальная ширина окна на десктопе. */
+  minWidth?: number;
+  /** DOM-id окна, на который ссылается кнопка чата в шапке игры. */
+  id?: string;
+  /** Ключ localStorage для запоминания позиции и размера. */
+  storageKey?: string;
+  labels?: Partial<ChatWindowLabels>;
 }
 
 interface ChatLayout {
@@ -42,8 +87,7 @@ interface ResizeState extends DragState {
   corner: ResizeCorner;
 }
 
-const STORAGE_KEY = 'codenames-chat-layout-v1';
-const MIN_WIDTH = 260;
+const DEFAULT_MIN_WIDTH = 260;
 const MAX_WIDTH = 520;
 const MIN_HEIGHT = 220;
 const MAX_HEIGHT = 560;
@@ -59,10 +103,10 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-function constrainLayout(layout: ChatLayout): ChatLayout {
+function constrainLayout(layout: ChatLayout, minWidth: number): ChatLayout {
   const maxWidth = Math.min(MAX_WIDTH, window.innerWidth - VIEWPORT_GAP * 2);
   const maxHeight = Math.min(MAX_HEIGHT, window.innerHeight - VIEWPORT_GAP * 2);
-  const width = clamp(layout.width, Math.min(MIN_WIDTH, maxWidth), maxWidth);
+  const width = clamp(layout.width, Math.min(minWidth, maxWidth), maxWidth);
   const height = clamp(layout.height, Math.min(MIN_HEIGHT, maxHeight), maxHeight);
 
   return {
@@ -73,14 +117,20 @@ function constrainLayout(layout: ChatLayout): ChatLayout {
   };
 }
 
-function resizeFromCorner(layout: ChatLayout, corner: ResizeCorner, deltaX: number, deltaY: number): ChatLayout {
+function resizeFromCorner(
+  layout: ChatLayout,
+  corner: ResizeCorner,
+  deltaX: number,
+  deltaY: number,
+  minWidth: number,
+): ChatLayout {
   const fromWest = corner === 'nw' || corner === 'sw';
   const fromNorth = corner === 'nw' || corner === 'ne';
   const right = layout.x + layout.width;
   const bottom = layout.y + layout.height;
   const maxWidth = Math.min(MAX_WIDTH, window.innerWidth - VIEWPORT_GAP * 2);
   const maxHeight = Math.min(MAX_HEIGHT, window.innerHeight - VIEWPORT_GAP * 2);
-  const width = clamp(layout.width + (fromWest ? -deltaX : deltaX), MIN_WIDTH, maxWidth);
+  const width = clamp(layout.width + (fromWest ? -deltaX : deltaX), minWidth, maxWidth);
   const height = clamp(layout.height + (fromNorth ? -deltaY : deltaY), MIN_HEIGHT, maxHeight);
 
   return constrainLayout({
@@ -88,37 +138,37 @@ function resizeFromCorner(layout: ChatLayout, corner: ResizeCorner, deltaX: numb
     height,
     x: fromWest ? right - width : layout.x,
     y: fromNorth ? bottom - height : layout.y,
-  });
+  }, minWidth);
 }
 
-function createDefaultLayout(): ChatLayout {
+function createDefaultLayout(minWidth: number): ChatLayout {
   return constrainLayout({
     width: 340,
     height: 380,
     x: window.innerWidth - 356,
     y: 62,
-  });
+  }, minWidth);
 }
 
-function loadLayout(): ChatLayout {
+function loadLayout(storageKey: string, minWidth: number): ChatLayout {
   try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null');
+    const stored: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? 'null');
     if (stored && typeof stored === 'object') {
       const candidate = stored as Partial<ChatLayout>;
       if (['x', 'y', 'width', 'height'].every((key) => typeof candidate[key as keyof ChatLayout] === 'number')) {
-        return constrainLayout(candidate as ChatLayout);
+        return constrainLayout(candidate as ChatLayout, minWidth);
       }
     }
   } catch {
-    return createDefaultLayout();
+    return createDefaultLayout(minWidth);
   }
 
-  return createDefaultLayout();
+  return createDefaultLayout(minWidth);
 }
 
-function saveLayout(layout: ChatLayout) {
+function saveLayout(storageKey: string, layout: ChatLayout) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+    window.localStorage.setItem(storageKey, JSON.stringify(layout));
   } catch {
     return;
   }
@@ -189,7 +239,7 @@ interface ChatGroup {
  * Ключ группировки включает цвет на момент отправки — при смене команды
  * начинается новое облачко, даже если автор тот же.
  */
-function groupChatMessages(messages: ChatMessage[], currentPlayerId: string): ChatGroup[] {
+export function groupChatMessages(messages: readonly ChatMessage[], currentPlayerId: string): ChatGroup[] {
   const groups: ChatGroup[] = [];
   for (const message of messages) {
     const colorKey: ChatColorKey = message.authorId === currentPlayerId
@@ -199,13 +249,12 @@ function groupChatMessages(messages: ChatMessage[], currentPlayerId: string): Ch
         : message.team === 'blue'
           ? 'blue'
           : 'spectator';
-    const groupKey = `${message.authorId}:${colorKey}`;
     const last = groups[groups.length - 1];
     if (last && last.authorId === message.authorId && last.colorKey === colorKey) {
       last.messages.push(message);
     } else {
       groups.push({
-        key: `${groupKey}:${message.id}`,
+        key: `${message.authorId}:${colorKey}:${message.id}`,
         authorId: message.authorId,
         colorKey,
         firstTs: message.ts,
@@ -219,18 +268,24 @@ function groupChatMessages(messages: ChatMessage[], currentPlayerId: string): Ch
 export function ChatWindow({
   messages,
   members,
-  mutedIds,
   currentPlayerId,
-  chatSoundMuted,
-  onToggleChatSound,
   onSend,
+  onClose,
+  mutedIds = [],
   onMute,
   onUnmute,
-  onClose,
+  soundMuted = false,
+  onToggleSound,
+  emojis = CHAT_EMOJIS,
+  minWidth = DEFAULT_MIN_WIDTH,
+  id = 'room-chat',
+  storageKey = 'tabletop-chat-layout-v1',
+  labels: labelOverrides,
 }: ChatWindowProps) {
+  const labels = { ...DEFAULT_LABELS, ...labelOverrides };
   const [draft, setDraft] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const [layout, setLayout] = useState<ChatLayout>(loadLayout);
+  const [layout, setLayout] = useState<ChatLayout>(() => loadLayout(storageKey, minWidth));
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   const layoutRef = useRef(layout);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -238,7 +293,7 @@ export function ChatWindow({
   const resizeRef = useRef<ResizeState | null>(null);
   layoutRef.current = layout;
 
-  const memberName = (id: string) => members.find((member) => member.id === id)?.name ?? id;
+  const memberName = (memberId: string) => members.find((member) => member.id === memberId)?.name ?? memberId;
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -255,17 +310,17 @@ export function ChatWindow({
   }, []);
 
   useEffect(() => {
-    const handleResize = () => setLayout((current) => constrainLayout(current));
+    const handleResize = () => setLayout((current) => constrainLayout(current, minWidth));
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [minWidth]);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => saveLayout(layout), 120);
+    const timeout = window.setTimeout(() => saveLayout(storageKey, layout), 120);
     return () => window.clearTimeout(timeout);
-  }, [layout]);
+  }, [layout, storageKey]);
 
-  useEffect(() => () => saveLayout(layoutRef.current), []);
+  useEffect(() => () => saveLayout(storageKey, layoutRef.current), [storageKey]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -320,13 +375,13 @@ export function ChatWindow({
       ...drag.layout,
       x: drag.layout.x + event.clientX - drag.pointerX,
       y: drag.layout.y + event.clientY - drag.pointerY,
-    }));
+    }, minWidth));
   };
 
   const handleDragEnd = (event: ReactPointerEvent<HTMLElement>) => {
     if (dragRef.current) {
       dragRef.current = null;
-      saveLayout(layoutRef.current);
+      saveLayout(storageKey, layoutRef.current);
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
@@ -360,13 +415,14 @@ export function ChatWindow({
       resize.corner,
       event.clientX - resize.pointerX,
       event.clientY - resize.pointerY,
+      minWidth,
     ));
   };
 
   const handleResizeEnd = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (resizeRef.current) {
       resizeRef.current = null;
-      saveLayout(layoutRef.current);
+      saveLayout(storageKey, layoutRef.current);
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
@@ -387,15 +443,17 @@ export function ChatWindow({
 
     event.preventDefault();
     const corner = event.currentTarget.dataset.corner as ResizeCorner;
-    setLayout((current) => resizeFromCorner(current, corner, delta[0], delta[1]));
+    setLayout((current) => resizeFromCorner(current, corner, delta[0], delta[1], minWidth));
   };
+
+  const showMuteControls = Boolean(onMute || onUnmute);
 
   return (
     <>
-      {mobile && <div className="demo-chat-mobile-backdrop" onClick={onClose} />}
+      {mobile && <div className="tt-chat-mobile-backdrop" onClick={onClose} />}
       <section
-        id="room-chat"
-        className={`demo-chat-window${mobile ? ' is-mobile' : ''}`}
+        id={id}
+        className={`tt-chat${mobile ? ' is-mobile' : ''}`}
         style={mobile ? undefined : {
           left: layout.x,
           top: layout.y,
@@ -404,66 +462,68 @@ export function ChatWindow({
         }}
         role={mobile ? 'dialog' : 'complementary'}
         aria-modal={mobile || undefined}
-        aria-label="Общий чат"
+        aria-label={labels.title}
       >
         <header
-          className="demo-chat-window__header"
+          className="tt-chat__header"
           onPointerDown={handleDragStart}
           onPointerMove={handleDragMove}
           onPointerUp={handleDragEnd}
           onPointerCancel={handleDragEnd}
         >
           <div>
-            <strong>Чат</strong>
+            <strong>{labels.title}</strong>
           </div>
-          <div className="demo-chat-window__header-actions">
-            <button
-              type="button"
-              className={chatSoundMuted ? 'is-muted' : undefined}
-              onClick={onToggleChatSound}
-              aria-label={chatSoundMuted ? 'Включить звук сообщений' : 'Отключить звук сообщений'}
-              title={chatSoundMuted ? 'Включить звук сообщений' : 'Отключить звук сообщений'}
-            >
-              {chatSoundMuted ? <BellOffIcon /> : <BellOnIcon />}
-            </button>
-            <button type="button" onClick={onClose} aria-label="Закрыть чат" title="Закрыть чат (Esc)">×</button>
+          <div className="tt-chat__header-actions">
+            {onToggleSound && (
+              <button
+                type="button"
+                className={soundMuted ? 'is-muted' : undefined}
+                onClick={onToggleSound}
+                aria-label={soundMuted ? labels.unmuteSound : labels.muteSound}
+                title={soundMuted ? labels.unmuteSound : labels.muteSound}
+              >
+                {soundMuted ? <BellOffIcon /> : <BellOnIcon />}
+              </button>
+            )}
+            <button type="button" onClick={onClose} aria-label={labels.close} title={labels.close}>×</button>
           </div>
         </header>
         {mutedIds.length > 0 && (
-          <div className="demo-chat-window__muted-bar" aria-label="Заглушенные игроки">
-            <span>Заглушены:</span>
-            {mutedIds.map((id) => (
+          <div className="tt-chat__muted-bar" aria-label={labels.mutedPrefix}>
+            <span>{labels.mutedPrefix}</span>
+            {mutedIds.map((memberId) => (
               <button
-                key={id}
+                key={memberId}
                 type="button"
-                className="demo-chat-window__unmute"
-                title={`Вернуть сообщения от ${memberName(id)}`}
-                onClick={() => onUnmute(id)}
+                className="tt-chat__unmute"
+                title={labels.unmuteMember(memberName(memberId))}
+                onClick={() => onUnmute?.(memberId)}
               >
-                {memberName(id)} ×
+                {memberName(memberId)} ×
               </button>
             ))}
           </div>
         )}
-        <div className="demo-chat-window__messages" ref={scrollRef}>
+        <div className="tt-chat__messages" ref={scrollRef}>
           {messages.length === 0 ? (
-            <span className="demo-chat-window__empty">Сообщений пока нет</span>
+            <span className="tt-chat__empty">{labels.empty}</span>
           ) : groupChatMessages(messages, currentPlayerId).map((group) => (
             <article
-              className={`demo-chat-window__message demo-chat-window__message--${group.colorKey}`}
+              className={`tt-chat__message tt-chat__message--${group.colorKey}`}
               key={group.key}
             >
-              <div className="demo-chat-window__meta">
-                <span className="demo-chat-window__author">
+              <div className="tt-chat__meta">
+                <span className="tt-chat__author">
                   <strong className={`is-${group.colorKey}`}>
-                    {group.colorKey === 'self' ? 'Вы' : memberName(group.authorId)}
+                    {group.colorKey === 'self' ? labels.self : memberName(group.authorId)}
                   </strong>
-                  {group.colorKey !== 'self' && (
+                  {showMuteControls && group.colorKey !== 'self' && (
                     <button
-                      className="demo-chat-window__mute"
+                      className="tt-chat__mute"
                       type="button"
-                      aria-label={`Заглушить ${memberName(group.authorId)} до конца сессии`}
-                      onClick={() => onMute(group.authorId)}
+                      aria-label={labels.muteMember(memberName(group.authorId))}
+                      onClick={() => onMute?.(group.authorId)}
                     >
                       <MuteIcon />
                     </button>
@@ -477,14 +537,14 @@ export function ChatWindow({
             </article>
           ))}
         </div>
-        <form className="demo-chat-window__form" onSubmit={handleSubmit}>
+        <form className="tt-chat__form" onSubmit={handleSubmit}>
           {emojiOpen && (
-            <div className="demo-chat-window__emoji-popover" role="listbox" aria-label="Выбрать эмодзи">
-              {CHAT_EMOJIS.map((emoji) => (
+            <div className="tt-chat__emoji-popover" role="listbox" aria-label={labels.emoji}>
+              {emojis.map((emoji) => (
                 <button
                   key={emoji}
                   type="button"
-                  className="demo-chat-window__emoji-item"
+                  className="tt-chat__emoji-item"
                   onClick={() => handlePickEmoji(emoji)}
                 >
                   {emoji}
@@ -494,39 +554,39 @@ export function ChatWindow({
           )}
           <button
             type="button"
-            className={`demo-chat-window__emoji-btn${emojiOpen ? ' is-active' : ''}`}
-            aria-label="Добавить эмодзи"
+            className={`tt-chat__emoji-btn${emojiOpen ? ' is-active' : ''}`}
+            aria-label={labels.emoji}
             aria-expanded={emojiOpen}
-            onClick={() => setEmojiOpen((curr) => !curr)}
+            onClick={() => setEmojiOpen((current) => !current)}
           >
             <EmojiFaceIcon />
           </button>
           <input
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Сообщение…"
+            placeholder={labels.placeholder}
             maxLength={CHAT_MESSAGE_MAX_LENGTH}
             autoComplete="off"
-            aria-label="Сообщение в чат"
+            aria-label={labels.placeholder}
             enterKeyHint="send"
             autoFocus
           />
           <button
             type="submit"
-            className="demo-chat-window__send-btn"
+            className="tt-chat__send-btn"
             disabled={!draft.trim()}
-            aria-label="Отправить сообщение"
+            aria-label={labels.send}
           >
             <SendPlaneIcon />
           </button>
         </form>
         {!mobile && (['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
           <button
-            className={`demo-chat-window__resize demo-chat-window__resize--${corner}`}
+            className={`tt-chat__resize tt-chat__resize--${corner}`}
             type="button"
             data-corner={corner}
             key={corner}
-            aria-label={`Изменить размер чата за ${RESIZE_LABELS[corner]} угол`}
+            aria-label={labels.resize(RESIZE_LABELS[corner])}
             onPointerDown={handleResizeStart}
             onPointerMove={handleResizeMove}
             onPointerUp={handleResizeEnd}

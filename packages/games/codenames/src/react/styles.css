@@ -889,22 +889,22 @@
 }
 
 .cn-clue-log__hit--red {
-  background: var(--cn-red-panel);
+  background: var(--cn-chip-red-bg);
   color: var(--cn-red-text);
 }
 
 .cn-clue-log__hit--blue {
-  background: var(--cn-blue-panel);
+  background: var(--cn-chip-blue-bg);
   color: var(--cn-blue-text);
 }
 
 .cn-clue-log__hit--neutral {
-  background: var(--cn-border-subtle);
+  background: var(--cn-chip-neutral-bg);
   color: var(--cn-text-secondary);
 }
 
 .cn-clue-log__hit--assassin {
-  background: var(--cn-assassin-card);
+  background: var(--cn-chip-assassin-bg);
   color: var(--cn-assassin-card-text);
 }
 
@@ -2253,20 +2253,20 @@
 
 .cn-claim {
   /* Плотные игровые цвета: без alpha, чтобы не просвечивал фон чата. */
-  --cn-claim-red-bg: #2e1c20;
-  --cn-claim-red-fg: #ffd6d2;
+  --cn-claim-red-bg: #5a2d2a;
+  --cn-claim-red-fg: #e3aaa3;
   --cn-claim-red-border: transparent;
-  --cn-claim-blue-bg: #1a2538;
-  --cn-claim-blue-fg: #d2e3fc;
+  --cn-claim-blue-bg: #29425e;
+  --cn-claim-blue-fg: #a6c6dc;
   --cn-claim-blue-border: transparent;
-  --cn-claim-neutral-bg: #2b2e33;
-  --cn-claim-neutral-fg: #c7ccd2;
+  --cn-claim-neutral-bg: #343638;
+  --cn-claim-neutral-fg: #a2a8ad;
   --cn-claim-neutral-border: transparent;
-  --cn-claim-assassin-bg: #15161b;
-  --cn-claim-assassin-fg: #f4f5f8;
+  --cn-claim-assassin-bg: #454649;
+  --cn-claim-assassin-fg: #dedbd3;
   --cn-claim-assassin-border: transparent;
-  --cn-claim-dot-red: #e5484d;
-  --cn-claim-dot-blue: #3d8bfd;
+  --cn-claim-dot-red: #e3aaa3;
+  --cn-claim-dot-blue: #a6c6dc;
   --cn-claim-dot-neutral: #a2a8ad;
   display: flex;
   align-items: flex-start;
@@ -2317,19 +2317,18 @@
   max-width: 100%;
   align-items: center;
   gap: 4px;
-  padding: 3px 6px;
+  padding: 3px 8px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 6px;
+  border-radius: 5px;
   background: #edeff3;
   color: #181b22;
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-size: 10.5px;
+  font-weight: 500;
   line-height: 1.25;
   text-overflow: ellipsis;
   text-transform: uppercase;
-  transition: transform 120ms ease, box-shadow 120ms ease;
+  transition: box-shadow 120ms ease;
   white-space: nowrap;
 }
 
@@ -2346,19 +2345,19 @@
 }
 
 .cn-claim__chip--red {
-  border-color: var(--cn-claim-red-border);
+  border: 0;
   background: var(--cn-claim-red-bg);
   color: var(--cn-claim-red-fg);
 }
 
 .cn-claim__chip--blue {
-  border-color: var(--cn-claim-blue-border);
+  border: 0;
   background: var(--cn-claim-blue-bg);
   color: var(--cn-claim-blue-fg);
 }
 
 .cn-claim__chip--neutral {
-  border-color: var(--cn-claim-neutral-border);
+  border: 0;
   background: var(--cn-claim-neutral-bg);
   color: var(--cn-claim-neutral-fg);
 }
@@ -2448,13 +2447,6 @@
   filter: brightness(1.16);
 }
 
-.cn-claim__chip.is-revealed {
-  filter: brightness(0.82) saturate(0.75);
-}
-
-.cn-claim__dot.is-revealed {
-  filter: brightness(0.72);
-}
 
 .cn-card.is-claim-hovered {
   box-shadow:

@@ -318,10 +318,13 @@ export function ChatWindow({
   const [claimMinimized, setClaimMinimized] = useState(false);
   const [activeClaimMessageId, setActiveClaimMessageId] = useState<string | null>(null);
   const [expandedClaims, setExpandedClaims] = useState<Record<string, boolean>>({});
+  const [popupMaxHeight, setPopupMaxHeight] = useState(180);
   const [layout, setLayout] = useState<ChatLayout>(() => loadLayout(storageKey, minWidth));
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   const layoutRef = useRef(layout);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const resizeRef = useRef<ResizeState | null>(null);
@@ -823,9 +826,7 @@ export function ChatWindow({
   };
 
   const showMuteControls = Boolean(onMute || onUnmute);
-  const slashMaxHeight = mobile
-    ? 'min(180px, 40dvh)'
-    : `${Math.max(96, Math.min(180, layout.height - (activeCommand ? 190 : 118)))}px`;
+
 
   return (
     <>
@@ -834,6 +835,7 @@ export function ChatWindow({
       )}
       <section
         id={id}
+        ref={chatRef}
         className={`tt-chat${mobile ? ' is-mobile' : ''}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}`}
         style={mobile ? undefined : {
           left: layout.x,
@@ -1054,7 +1056,7 @@ export function ChatWindow({
             );
           })}
         </div>
-        <form className="tt-chat__form" onSubmit={handleSubmit}>
+        <form className="tt-chat__form" ref={formRef} onSubmit={handleSubmit}>
           {activeCommand && activeCommand.argMode === 'ordered-tokens' && (
             <div className="tt-chat__claim-draft" aria-label="Черновик клейма">
               <span className="tt-chat__claim-draft-badge">/{activeCommand.name}</span>
@@ -1091,7 +1093,7 @@ export function ChatWindow({
               className="tt-chat__slash-list"
               role="listbox"
               aria-label="Подсказки слов"
-              style={{ maxHeight: slashMaxHeight }}
+              style={{ maxHeight: popupMaxHeight }}
             >
               {tokenSuggestions.slice(0, 8).map((suggestion, index) => (
                 <button
@@ -1113,7 +1115,7 @@ export function ChatWindow({
               className="tt-chat__slash-list"
               role="listbox"
               aria-label="Команды чата"
-              style={{ maxHeight: slashMaxHeight }}
+              style={{ maxHeight: popupMaxHeight }}
             >
               {menuItems.map((command, index) => (
                 <button

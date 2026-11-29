@@ -67,20 +67,22 @@ export function Lobby(props: LobbyProps) {
           </button>
         </div>
         <div className="demo-topbar__center">
-          <span className="demo-topbar__code">КОМНАТА · {code.toUpperCase()}</span>
+          <div className="demo-topbar__pill">
+            <span className="demo-topbar__pill-mode">КОМНАТА</span>
+            <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
+            <span className="demo-topbar__pill-code">{code.toUpperCase()}</span>
+          </div>
         </div>
         <div className="demo-topbar__right">
-          {viewerIsHost && (
-            <button
-              className="demo-topbar__icon-button"
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Настройки комнаты"
-              title="Настройки комнаты"
-            >
-              <SettingsIcon />
-            </button>
-          )}
+          <button
+            className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Настройки комнаты"
+            title="Настройки комнаты"
+          >
+            <SettingsIcon />
+          </button>
         </div>
       </header>
 

@@ -46,6 +46,8 @@ import {
   EnterSpectatorsIcon,
   EyeIcon,
   JournalIcon,
+  NewGameDiceIcon,
+  ReshuffleCardsIcon,
   RulesIcon,
   SettingsIcon,
 } from './icons';
@@ -924,12 +926,16 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         </div>
 
         <div className="demo-topbar__center">
-          <span
-            className={`demo-topbar__mode demo-topbar__mode--${view.mode}`}
+          <div
+            className="demo-topbar__pill"
             title={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}
           >
-            {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
-          </span>
+            <span className={`demo-topbar__pill-mode demo-topbar__pill-mode--${view.mode}`}>
+              {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
+            </span>
+            <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
+            <span className="demo-topbar__pill-code">{(_props.roomCode ?? 'DEMO').toUpperCase()}</span>
+          </div>
         </div>
 
         <div className="demo-topbar__right">
@@ -1037,6 +1043,28 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               </span>
             )}
           </button>
+          {viewerIsHost && (
+            <>
+              <button
+                className="demo-topbar__icon-button"
+                type="button"
+                onClick={handleReshuffleWords}
+                aria-label="Решафл слов на столе"
+                title="Решафл слов на столе (сохранить составы)"
+              >
+                <ReshuffleCardsIcon />
+              </button>
+              <button
+                className="demo-topbar__icon-button"
+                type="button"
+                onClick={() => handleNewGame()}
+                aria-label="Новая партия (перемешать игроков и слова)"
+                title="Новая партия (перемешать игроков и слова)"
+              >
+                <NewGameDiceIcon />
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -1062,7 +1090,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
                 ).members);
               }}
               onAction={handleAction}
-              onRestart={() => handleNewGame()}
               claimPick={claimBridge}
               claimWave={claimWave}
               externalHoveredCardId={claimHoverCardId}

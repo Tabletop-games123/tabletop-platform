@@ -89,3 +89,31 @@ export function EyeIcon() {
     </svg>
   );
 }
+
+export function ReshuffleCardsIcon() {
+  // Vector adaptation of Icons/card.png (overlapping cards)
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M8.15 17.8 H4.8 C3.9 17.8 3.2 17.1 3.2 16.2 V4.4 C3.2 3.5 3.9 2.8 4.8 2.8 H12.2 C13.1 2.8 13.8 3.5 13.8 4.4 V6.75" />
+      <rect x="8.6" y="6.8" width="10.8" height="14.6" rx="1.6" transform="rotate(6 14 14)" />
+    </svg>
+  );
+}
+
+export function NewGameDiceIcon() {
+  // Vector adaptation of Icons/dice.png (isometric die with 1 / 2 / 5 pips)
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M10.4 3.3 L4.8 6.5 C4.1 6.9 3.7 7.6 3.7 8.4 V15.6 C3.7 16.4 4.1 17.1 4.8 17.5 L10.4 20.7 C11.4 21.3 12.6 21.3 13.6 20.7 L19.2 17.5 C19.9 17.1 20.3 16.4 20.3 15.6 V8.4 C20.3 7.6 19.9 6.9 19.2 6.5 L13.6 3.3 C12.6 2.7 11.4 2.7 10.4 3.3 Z" />
+      <path d="M4.2 7.4 L12 11.9 L19.8 7.4 M12 11.9 V21" />
+      <circle cx="12" cy="7.3" r="1.05" fill="currentColor" stroke="none" />
+      <circle cx="6.7" cy="12.2" r="0.95" fill="currentColor" stroke="none" />
+      <circle cx="9.2" cy="15.8" r="0.95" fill="currentColor" stroke="none" />
+      <circle cx="16.1" cy="14.3" r="0.88" fill="currentColor" stroke="none" />
+      <circle cx="14.3" cy="12.6" r="0.88" fill="currentColor" stroke="none" />
+      <circle cx="17.9" cy="10.7" r="0.88" fill="currentColor" stroke="none" />
+      <circle cx="14.3" cy="17.6" r="0.88" fill="currentColor" stroke="none" />
+      <circle cx="17.9" cy="15.7" r="0.88" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}

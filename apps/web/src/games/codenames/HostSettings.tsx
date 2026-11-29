@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { DEFAULT_TIMER_CONFIG, normalizeTimerConfig } from '@tabletop/game-codenames/core';
 import type { GameMode, TimerConfig } from '@tabletop/game-codenames/core';
 
+import { UI_THEME_OPTIONS, useUiTheme } from '../../styles/theme';
 import type { RoomMember, RoomSettings } from './lobby';
 
 interface HostSettingsProps {
@@ -43,6 +44,7 @@ export function HostSettings({
   onUnban,
   onClose,
 }: HostSettingsProps) {
+  const [uiTheme, setUiTheme] = useUiTheme();
   const [timerDraft, setTimerDraft] = useState<TimerConfig>(settings.timerConfig);
 
   useEffect(() => {
@@ -80,10 +82,40 @@ export function HostSettings({
         <header className="demo-modal__header">
           <div>
             <strong>Настройки комнаты</strong>
-            <span>{viewerIsHost ? 'Управление хоста и правила партии' : 'Параметры текущей комнаты'}</span>
+            <span>{viewerIsHost ? 'Тема, правила и управление комнатой' : 'Выбор темы и параметры комнаты'}</span>
           </div>
           <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
         </header>
+
+        <div className="demo-modal__section">
+          <span className="demo-modal__caption">Тема оформления (для вас)</span>
+          <div className="demo-theme-grid" role="radiogroup" aria-label="Тема оформления">
+            {UI_THEME_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                className={`demo-modal__action demo-theme-option${uiTheme === option.id ? ' is-selected' : ''}`}
+                type="button"
+                role="radio"
+                aria-checked={uiTheme === option.id}
+                onClick={() => setUiTheme(option.id)}
+              >
+                <span className="demo-theme-option__swatches" aria-hidden="true">
+                  {option.swatches.map((color) => (
+                    <span
+                      key={color}
+                      className="demo-theme-option__swatch"
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                </span>
+                <span className="demo-theme-option__text">
+                  <strong>{option.label}</strong>
+                  <span>{option.description}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="demo-modal__section">
           <span className="demo-modal__caption">Режим правил</span>

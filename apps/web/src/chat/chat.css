@@ -14,8 +14,8 @@
   overflow: hidden;
   border: 1px solid var(--border-strong);
   border-radius: 14px;
-  background: rgba(14, 16, 21, 0.52);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+  background: var(--chat-bg, rgba(24, 28, 27, 0.88));
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.54);
   backdrop-filter: blur(22px);
   animation: tt-chat-in 160ms ease-out;
 }
@@ -204,22 +204,26 @@
 
 .tt-chat__message--red {
   align-self: flex-start;
-  background: rgba(229, 72, 77, 0.4);
+  border: 1px solid var(--chat-red-border);
+  background: var(--chat-red-bg);
 }
 
 .tt-chat__message--blue {
   align-self: flex-start;
-  background: rgba(61, 139, 253, 0.4);
+  border: 1px solid var(--chat-blue-border);
+  background: var(--chat-blue-bg);
 }
 
 .tt-chat__message--spectator {
   align-self: flex-start;
-  background: rgba(220, 222, 232, 0.3);
+  border: 1px solid var(--chat-spec-border);
+  background: var(--chat-spec-bg);
 }
 
 .tt-chat__message--self {
   align-self: flex-end;
-  background: rgba(180, 160, 255, 0.46);
+  border: 1px solid var(--chat-self-border);
+  background: var(--chat-self-bg);
 }
 
 .tt-chat__meta {
@@ -316,10 +320,10 @@
   flex: 1;
   min-width: 0;
   height: 36px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  background: rgba(31, 36, 48, 0.66);
+  border-radius: 10px;
+  background: var(--bg-elevated);
   color: var(--text-primary);
   font-size: 12.5px;
 }
@@ -387,8 +391,8 @@
   padding: 8px;
   border: 1px solid var(--border-strong);
   border-radius: 12px;
-  background: var(--bg-surface, #191c1f);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+  background: var(--bg-surface, #161619);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.56);
 }
 
 .tt-chat__emoji-item {
@@ -462,7 +466,7 @@
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
   border-radius: 14px 0 0 14px;
-  background: rgba(14, 16, 21, 0.94);
+  background: var(--chat-mobile-bg, rgba(24, 28, 27, 0.96));
   animation: tt-chat-drawer-in 180ms ease-out;
   inset: 0 0 0 auto;
 }
@@ -589,8 +593,8 @@
   padding: 4px;
   border: 1px solid var(--border-strong);
   border-radius: 10px;
-  background: var(--bg-surface, #191c1f);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+  background: var(--bg-surface, #161619);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.56);
 }
 
 .tt-chat__slash-item {
@@ -831,7 +835,7 @@
   width: 100%;
   height: auto;
   border-radius: 12px 12px 0 0;
-  background: rgba(14, 16, 21, 0.96);
+  background: var(--chat-mobile-bg, rgba(24, 28, 27, 0.96));
 }
 
 .tt-chat.is-claim-minimized > :not(.tt-chat__claim-mini) {

@@ -2,9 +2,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './app/App';
+import { initUiTheme } from './styles/theme';
 import './styles/tokens.css';
 import './styles/global.css';
 import './app/demo.css';
+
+initUiTheme();
 
 const root = document.getElementById('root');
 

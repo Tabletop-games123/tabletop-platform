@@ -59,7 +59,7 @@ export function SoundPopover({
   return (
     <div className="demo-sound-wrap" ref={wrapRef}>
       <button
-        className={`demo-topbar__icon-button${level === 0 ? '' : ' is-active'}${open ? ' is-open' : ''}`}
+        className={`demo-topbar__icon-button${open ? ' is-active is-open' : ''}${level === 0 ? ' is-muted' : ''}`}
         type="button"
         aria-expanded={open}
         aria-label="Громкость и звук"

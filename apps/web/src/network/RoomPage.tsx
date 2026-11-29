@@ -35,6 +35,8 @@ import {
   EnterSpectatorsIcon,
   EyeIcon,
   JournalIcon,
+  NewGameDiceIcon,
+  ReshuffleCardsIcon,
   RulesIcon,
   SettingsIcon,
 } from '../games/codenames/icons';
@@ -688,18 +690,21 @@ export function RoomInner({ code }: { code: string }) {
         </div>
 
         <div className="demo-topbar__center">
-          <span
-            className={`demo-topbar__mode demo-topbar__mode--${view.mode}`}
+          <div
+            className="demo-topbar__pill"
             title={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}
           >
-            {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
-          </span>
-          <span className="demo-topbar__code">· {code.toUpperCase()}</span>
-          <span
-            className={`net-conn${room.connected ? ' is-online' : ' is-offline'}`}
-            title={room.connected ? 'Соединение активно' : 'Переподключение…'}
-            aria-label={room.connected ? 'Онлайн' : 'Оффлайн'}
-          />
+            <span className={`demo-topbar__pill-mode demo-topbar__pill-mode--${view.mode}`}>
+              {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
+            </span>
+            <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
+            <span className="demo-topbar__pill-code">{code.toUpperCase()}</span>
+            <span
+              className={`net-conn${room.connected ? ' is-online' : ' is-offline'}`}
+              title={room.connected ? 'Соединение активно' : 'Переподключение…'}
+              aria-label={room.connected ? 'Онлайн' : 'Оффлайн'}
+            />
+          </div>
         </div>
 
         <div className="demo-topbar__right">
@@ -770,17 +775,15 @@ export function RoomInner({ code }: { code: string }) {
               </div>
             )}
           </div>
-          {viewerIsHost && (
-            <button
-              className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Настройки комнаты"
-              title="Настройки комнаты"
-            >
-              <SettingsIcon />
-            </button>
-          )}
+          <button
+            className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Настройки комнаты"
+            title="Настройки комнаты"
+          >
+            <SettingsIcon />
+          </button>
           <SoundPopover
             muted={soundMuted}
             volume={soundVolume}
@@ -829,6 +832,28 @@ export function RoomInner({ code }: { code: string }) {
               </span>
             )}
           </button>
+          {viewerIsHost && (
+            <>
+              <button
+                className="demo-topbar__icon-button"
+                type="button"
+                onClick={() => room.sendHostAction({ action: 'reshuffle_words' })}
+                aria-label="Решафл слов на столе"
+                title="Решафл слов на столе (сохранить составы)"
+              >
+                <ReshuffleCardsIcon />
+              </button>
+              <button
+                className="demo-topbar__icon-button"
+                type="button"
+                onClick={() => room.sendHostAction({ action: 'new_game' })}
+                aria-label="Новая партия (перемешать игроков и слова)"
+                title="Новая партия (перемешать игроков и слова)"
+              >
+                <NewGameDiceIcon />
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -852,7 +877,6 @@ export function RoomInner({ code }: { code: string }) {
                 room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role });
               }}
               onAction={room.sendGameAction}
-              onRestart={() => room.sendHostAction({ action: 'new_game' })}
               claimPick={claimBridge}
               claimWave={claimWave}
               externalHoveredCardId={claimHoverCardId}

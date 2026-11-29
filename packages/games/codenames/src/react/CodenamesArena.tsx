@@ -459,13 +459,16 @@ function TeamPanel({
 
   const isWinner = view.phase === 'finished' && view.winner === team;
   const isLoser = view.phase === 'finished' && view.winner !== null && view.winner !== team;
+  const isActiveTurn = view.activeTeam === team && view.phase !== 'finished';
+  const isInactiveTurn = view.activeTeam !== team && view.phase !== 'finished';
 
   return (
     <aside
       className={[
         'cn-team-panel',
         `cn-team-panel--${team}`,
-        view.activeTeam === team && view.phase !== 'finished' ? 'is-active' : '',
+        isActiveTurn ? 'is-active' : '',
+        isInactiveTurn ? 'is-inactive' : '',
         isWinner ? 'is-winner' : '',
         isLoser ? 'is-loser' : '',
       ].filter(Boolean).join(' ')}
@@ -475,6 +478,8 @@ function TeamPanel({
         <strong>{teamName}</strong>
         {isWinner ? (
           <span className="cn-team-panel__turn is-victory">ПОБЕДА</span>
+        ) : isLoser ? (
+          <span className="cn-team-panel__turn is-defeat">ПОРАЖЕНИЕ</span>
         ) : (
           view.activeTeam === team && view.phase !== 'finished' && (
             <span className="cn-team-panel__turn">ХОД</span>
@@ -564,7 +569,6 @@ export function CodenamesArena({
   view,
   viewer,
   onAction,
-  onRestart,
   gameId = 'current-match',
   players = [],
   onPlayerClick,
@@ -1151,6 +1155,7 @@ export function CodenamesArena({
               className={[
                 'cn-timer',
                 `cn-timer--${view.phase === 'finished' ? 'finished' : view.activeTeam}`,
+                !paused && view.timer.enabled && remainingTimerMs > 10_000 && remainingTimerMs <= 15_000 ? 'is-warning' : '',
                 !paused && view.timer.enabled && remainingTimerMs <= 10_000 ? 'is-urgent' : '',
                 paused ? 'is-paused' : '',
                 isWaitingClueOvertime ? 'is-overtime' : '',
@@ -1373,21 +1378,7 @@ export function CodenamesArena({
         <div className="cn-control-zone">
           {errorMessage && <div className="cn-error" role="alert">{errorMessage}</div>}
 
-          {view.phase === 'finished' ? (
-            <div className="cn-finished">
-              <div>
-                <strong>{view.winner ? `${labels.victory}: ${teamLabel(view.winner)}` : labels.finished}</strong>
-                <span>
-                  {view.finishReason === 'assassin'
-                    ? labels.assassinEnding
-                    : view.finishReason === 'bonus_card'
-                      ? labels.bonusCardEnding
-                      : labels.allWordsEnding}
-                </span>
-              </div>
-              {onRestart && <button className="cn-primary-button" type="button" onClick={onRestart}>{labels.newGame}</button>}
-            </div>
-          ) : blockedByDispute ? (
+          {view.phase === 'finished' ? null : blockedByDispute ? (
             <div className="cn-status-message">
               <span>
                 {viewer.isHost
@@ -1405,7 +1396,14 @@ export function CodenamesArena({
               )}
             </div>
           ) : canGiveClue ? (
-            <form className="cn-clue-form" onSubmit={handleClueSubmit}>
+            <form
+              className={[
+                'cn-clue-form',
+                `cn-clue-form--${view.activeTeam}`,
+                clueInputError ? 'is-invalid' : '',
+              ].filter(Boolean).join(' ')}
+              onSubmit={handleClueSubmit}
+            >
               <input
                 ref={clueInputRef}
                 value={clueText}

@@ -48,23 +48,29 @@ export function ClaimDots({
     <div className="cn-claim">
       {expanded ? (
         <div className="cn-claim__chips">
-          {message.items.map((item, index) => (
-            <span
-              className={[
-                'cn-claim__chip',
-                `cn-claim__chip--${getTone(item, index)}`,
-                getRevealed(item, index) ? 'is-revealed' : '',
-                active(index) ? 'is-waving' : '',
-              ].filter(Boolean).join(' ')}
-              key={item.cardId}
-              title={item.word}
-              onMouseEnter={() => hover(item.cardId)}
-              onMouseLeave={() => hover(null)}
-            >
-              <span className="cn-claim__index">{index + 1}</span>
-              <span className="cn-claim__word">{item.word}</span>
-            </span>
-          ))}
+          {message.items.map((item, index) => {
+            const revealed = getRevealed(item, index);
+            return (
+              <span
+                className={[
+                  'cn-claim__chip',
+                  `cn-claim__chip--${getTone(item, index)}`,
+                  revealed ? 'is-revealed' : '',
+                  active(index) ? 'is-waving' : '',
+                ].filter(Boolean).join(' ')}
+                key={item.cardId}
+                title={revealed ? `${item.word} — уже открыто` : item.word}
+                onMouseEnter={() => hover(item.cardId)}
+                onMouseLeave={() => hover(null)}
+              >
+                <span className="cn-claim__index">{index + 1}</span>
+                <span className="cn-claim__word">{item.word}</span>
+                {revealed && (
+                  <span className="cn-claim__check" aria-hidden="true">✓</span>
+                )}
+              </span>
+            );
+          })}
         </div>
       ) : (
         <div className="cn-claim__dots" onMouseLeave={() => hover(null)}>

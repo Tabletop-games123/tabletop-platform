@@ -553,22 +553,25 @@
 
 .tt-chat__claim-token-remove {
   display: grid;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
   padding: 0;
   place-items: center;
   border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-muted);
+  border-radius: 5px;
+  background: rgba(198, 92, 92, 0.16);
+  color: #d38080;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1;
+  transition: background 120ms ease, color 120ms ease;
 }
 
 .tt-chat__claim-token-remove:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-primary);
+  background: rgba(206, 100, 100, 0.3);
+  color: #ffd9d9;
 }
 
 .tt-chat__slash-list {
@@ -614,7 +617,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -632,8 +635,12 @@
   display: block;
   width: 100%;
   max-width: 100%;
-  border: 1px solid transparent;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
   cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
 }
 
 .tt-chat__meta--claim {
@@ -685,6 +692,7 @@
 
 .tt-chat__message--claim:hover {
   border-color: var(--claim-badge-border);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .tt-chat__claim-badge {

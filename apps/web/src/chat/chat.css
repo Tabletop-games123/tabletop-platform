@@ -515,7 +515,7 @@
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-elevated);
   color: var(--text-primary);
   cursor: default;
   font-size: 10px;
@@ -860,13 +860,4 @@
 
 .tt-chat__claim-mini-cancel {
   color: var(--text-secondary);
-}
-
-.tt-chat__claim-hint {
-  flex: 1 0 100%;
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.25;
-  overflow-wrap: break-word;
-  white-space: normal;
 }

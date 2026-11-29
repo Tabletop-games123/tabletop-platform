@@ -498,11 +498,6 @@ export function ChatWindow({
     ? true
     : (activeCommand.canSubmit?.(submitContext) ?? true);
 
-  const submitHint = activeCommand?.argMode === 'ordered-tokens' && !canSubmitTokens
-    ? (typeof activeCommand.submitHint === 'function'
-      ? activeCommand.submitHint(submitContext)
-      : activeCommand.submitHint ?? null)
-    : null;
 
   const executeTokenCommand = useCallback(() => {
     if (!activeCommand || activeCommand.argMode !== 'ordered-tokens'
@@ -1079,9 +1074,6 @@ export function ChatWindow({
                 </span>
               ))}
             </div>
-          )}
-          {submitHint && (
-            <div className="tt-chat__claim-hint">{submitHint}</div>
           )}
           {activeCommand && activeCommand.argMode === 'ordered-tokens' && tokenSuggestions.length > 0 && (
             <div

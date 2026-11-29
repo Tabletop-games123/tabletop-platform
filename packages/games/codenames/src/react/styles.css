@@ -2252,16 +2252,19 @@
 /* ── Клейм в чате: чипсы и точки ───────────────────────────────────────── */
 
 .cn-claim {
-  /* Локальные семантические значения: клейм рендерится вне .cn-arena и не
-     наследует её переменные, но повторяет палитру истории подсказок. */
-  --cn-claim-red-bg: rgba(176, 68, 62, 0.34);
-  --cn-claim-red-fg: #e3aaa3;
-  --cn-claim-blue-bg: rgba(62, 111, 176, 0.34);
-  --cn-claim-blue-fg: #a6c6dc;
-  --cn-claim-neutral-bg: rgba(255, 255, 255, 0.09);
-  --cn-claim-neutral-fg: #a2a8ad;
+  /* Плотные игровые цвета: без alpha, чтобы не просвечивал фон чата. */
+  --cn-claim-red-bg: #2e1c20;
+  --cn-claim-red-fg: #ffd6d2;
+  --cn-claim-red-border: rgba(242, 139, 130, 0.48);
+  --cn-claim-blue-bg: #1a2538;
+  --cn-claim-blue-fg: #d2e3fc;
+  --cn-claim-blue-border: rgba(138, 180, 248, 0.48);
+  --cn-claim-neutral-bg: #27241f;
+  --cn-claim-neutral-fg: #eae0d2;
+  --cn-claim-neutral-border: rgba(214, 199, 178, 0.36);
   --cn-claim-assassin-bg: #15161b;
   --cn-claim-assassin-fg: #f4f5f8;
+  --cn-claim-assassin-border: rgba(237, 240, 247, 0.42);
   --cn-claim-dot-red: #e5484d;
   --cn-claim-dot-blue: #3d8bfd;
   --cn-claim-dot-neutral: #d6c7b2;
@@ -2343,25 +2346,25 @@
 }
 
 .cn-claim__chip--red {
-  border-color: transparent;
+  border-color: var(--cn-claim-red-border);
   background: var(--cn-claim-red-bg);
   color: var(--cn-claim-red-fg);
 }
 
 .cn-claim__chip--blue {
-  border-color: transparent;
+  border-color: var(--cn-claim-blue-border);
   background: var(--cn-claim-blue-bg);
   color: var(--cn-claim-blue-fg);
 }
 
 .cn-claim__chip--neutral {
-  border-color: transparent;
+  border-color: var(--cn-claim-neutral-border);
   background: var(--cn-claim-neutral-bg);
   color: var(--cn-claim-neutral-fg);
 }
 
 .cn-claim__chip--assassin {
-  border-color: rgba(237, 240, 247, 0.4);
+  border-color: var(--cn-claim-assassin-border);
   background:
     repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0 3px, transparent 3px 7px),
     var(--cn-claim-assassin-bg);
@@ -2370,7 +2373,7 @@
 
 .cn-claim__chip--archived {
   border-color: var(--cn-border-subtle);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--cn-bg-elevated);
   color: var(--cn-text-muted);
 }
 

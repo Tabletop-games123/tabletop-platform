@@ -32,13 +32,13 @@ import { MemberMenu } from '../games/codenames/MemberMenu';
 import { DisputesModal, JournalModal, RulesModal } from '../games/codenames/RoomModals';
 import {
   ChatIcon,
+  EnterSpectatorsIcon,
   EyeIcon,
   JournalIcon,
   RulesIcon,
   SettingsIcon,
-  SoundOffIcon,
-  SoundOnIcon,
 } from '../games/codenames/icons';
+import { SoundPopover } from '../games/codenames/SoundPopover';
 import {
   formatCoreJournalEntry,
   teamLabelRu,
@@ -48,11 +48,13 @@ import {
 } from '../games/codenames/lobby';
 import {
   loadChatSoundMuted,
+  loadMasterVolume,
   loadSoundMuted,
   playChatSendSound,
   playCueSound,
   playUrgentTick,
   saveChatSoundMuted,
+  saveMasterVolume,
   saveSoundMuted,
 } from '../games/codenames/sound';
 import { useRoom } from './useRoom';
@@ -130,6 +132,8 @@ export function RoomInner({ code }: { code: string }) {
   const [editClaim, setEditClaim] = useState<ClaimEditRequest | null>(null);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
+  const [soundVolume, setSoundVolume] = useState<number>(loadMasterVolume);
+  const lastNonZeroVolumeRef = useRef<number>(loadMasterVolume() > 0 ? loadMasterVolume() : 0.8);
   const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(loadChatSoundMuted);
 
   useEffect(() => {
@@ -714,8 +718,8 @@ export function RoomInner({ code }: { code: string }) {
               type="button"
               aria-expanded={spectatorsOpen}
               aria-controls="spectators"
-              aria-label={`Зрители в лобби: ${spectators.length}`}
-              title="Зрители в лобби"
+              aria-label={`Зрители: ${spectators.length}`}
+              title="Зрители"
               onClick={() => setSpectatorsOpen((current) => !current)}
             >
               <EyeIcon />
@@ -724,8 +728,22 @@ export function RoomInner({ code }: { code: string }) {
             {spectatorsOpen && (
               <div className="demo-spectators-popover" role="dialog" aria-label="Список зрителей">
                 <header className="demo-spectators-popover__header">
-                  <strong>Зрители в лобби</strong>
-                  <span>{spectators.length}</span>
+                  <div className="demo-popover-title-wrap">
+                    <strong>Зрители</strong>
+                    <span className="demo-popover-meta">{spectators.length}</span>
+                  </div>
+                  <button
+                    className="demo-popover-icon-btn"
+                    type="button"
+                    disabled={you.role === 'spectator'}
+                    aria-label="Перейти в зрители"
+                    title={you.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}
+                    onClick={() => {
+                      room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role: 'spectator' });
+                    }}
+                  >
+                    <EnterSpectatorsIcon />
+                  </button>
                 </header>
                 {spectators.length === 0 ? (
                   <p className="demo-spectators-popover__empty">Зрителей сейчас нет</p>
@@ -763,20 +781,38 @@ export function RoomInner({ code }: { code: string }) {
               <SettingsIcon />
             </button>
           )}
-          <button
-            className={`demo-topbar__icon-button${soundMuted ? '' : ' is-active'}`}
-            type="button"
-            aria-label={soundMuted ? 'Включить звук' : 'Выключить звук'}
-            onClick={() => {
-              setSoundMuted((current) => {
-                const next = !current;
-                saveSoundMuted(next);
-                return next;
-              });
+          <SoundPopover
+            muted={soundMuted}
+            volume={soundVolume}
+            onToggleMute={() => {
+              if (soundMuted || soundVolume <= 0) {
+                const restored = lastNonZeroVolumeRef.current > 0 ? lastNonZeroVolumeRef.current : 0.8;
+                setSoundMuted(false);
+                saveSoundMuted(false);
+                setSoundVolume(restored);
+                saveMasterVolume(restored);
+                return;
+              }
+              lastNonZeroVolumeRef.current = soundVolume;
+              setSoundMuted(true);
+              saveSoundMuted(true);
             }}
-          >
-            {soundMuted ? <SoundOffIcon /> : <SoundOnIcon />}
-          </button>
+            onVolumeChange={(nextPct) => {
+              const nextVol = Math.max(0, Math.min(1, nextPct / 100));
+              setSoundVolume(nextVol);
+              saveMasterVolume(nextVol);
+              if (nextVol > 0) {
+                lastNonZeroVolumeRef.current = nextVol;
+                if (soundMuted) {
+                  setSoundMuted(false);
+                  saveSoundMuted(false);
+                }
+              } else if (!soundMuted) {
+                setSoundMuted(true);
+                saveSoundMuted(true);
+              }
+            }}
+          />
           <button
             className={`demo-topbar__icon-button${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
             type="button"

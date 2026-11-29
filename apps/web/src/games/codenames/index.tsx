@@ -43,13 +43,13 @@ import { DisputesModal, JournalModal, RulesModal } from './RoomModals';
 import {
   ChatIcon,
   DemoIcon,
+  EnterSpectatorsIcon,
   EyeIcon,
   JournalIcon,
   RulesIcon,
   SettingsIcon,
-  SoundOffIcon,
-  SoundOnIcon,
 } from './icons';
+import { SoundPopover } from './SoundPopover';
 import {
   addRandomMember,
   assignRole,
@@ -67,11 +67,17 @@ import type { ChatMessage } from '../../chat/types';
 import type { RoomJournalItem, RoomMember, RoomRole, RoomSettings } from './lobby';
 import {
   loadChatSoundMuted,
+  loadMasterVolume,
   loadSoundMuted,
+  playCardPickSound,
+  playChatReceiveSound,
   playChatSendSound,
   playCueSound,
+  playEndTurnVoteSound,
   playUrgentTick,
+  preloadSounds,
   saveChatSoundMuted,
+  saveMasterVolume,
   saveSoundMuted,
 } from './sound';
 
@@ -94,6 +100,10 @@ const INITIAL_SETTINGS: RoomSettings = {
   chatEnabled: true,
 };
 
+function nextRandomSeed(): number {
+  return Math.floor(Math.random() * 2_147_483_646) + 1;
+}
+
 function createDemoGame(seed: number, words: readonly HyphenatedText[], mode: GameMode, timerConfig: TimerConfig) {
   return createGame({
     words: [...words],
@@ -107,11 +117,11 @@ function createDemoGame(seed: number, words: readonly HyphenatedText[], mode: Ga
 
 export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [currentPlayerId, setCurrentPlayerId] = useState('maxim');
-  const [matchSeed, setMatchSeed] = useState(20261127);
+  const [matchSeed, setMatchSeed] = useState(nextRandomSeed);
   const [useLongestWords, setUseLongestWords] = useState(false);
   const [settings, setSettings] = useState<RoomSettings>(INITIAL_SETTINGS);
   const [state, setState] = useState(() =>
-    createDemoGame(20261127, DEFAULT_WORDS, INITIAL_SETTINGS.mode, INITIAL_SETTINGS.timerConfig),
+    createDemoGame(matchSeed, DEFAULT_WORDS, INITIAL_SETTINGS.mode, INITIAL_SETTINGS.timerConfig),
   );
   const [errorCode, setErrorCode] = useState<CodenamesErrorCode | null>(null);
   const [members, setMembers] = useState<RoomMember[]>(INITIAL_MEMBERS);
@@ -140,6 +150,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [chatOpen, setChatOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
+  const [soundVolume, setSoundVolume] = useState<number>(loadMasterVolume);
+  const lastNonZeroVolumeRef = useRef<number>(loadMasterVolume() > 0 ? loadMasterVolume() : 0.8);
   const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(loadChatSoundMuted);
 
   const currentMember = members.find((member) => member.id === currentPlayerId);
@@ -156,6 +168,9 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const lastPlayedCueSeq = useRef<number>(0);
   const lastUrgentSec = useRef<number>(-1);
   const lastAutoOpenedDisputeId = useRef<number | null>(null);
+  const seenPingIdsRef = useRef<Set<string>>(new Set());
+  const prevEndTurnVotesRef = useRef<string[]>([]);
+  const prevMessageCountRef = useRef<number>(0);
   const spectatorsRef = useRef<HTMLDivElement>(null);
 
   const activeOperativeIds = useMemo(
@@ -186,6 +201,10 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     return () => window.clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    preloadSounds();
+  }, []);
+
   // Play cue sounds (including captain/host clue edit sounds & host dispute alert)
   useEffect(() => {
     if (!view.lastCue || view.lastCue.seq === lastPlayedCueSeq.current) {
@@ -194,6 +213,57 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     lastPlayedCueSeq.current = view.lastCue.seq;
     playCueSound(view.lastCue.kind, soundMuted);
   }, [view.lastCue, soundMuted]);
+
+  // Play soft tap when a teammate (not opponent) pings a card (50% quieter during clue phase)
+  useEffect(() => {
+    let hasTeammatePing = false;
+    for (const event of view.recentPingEvents) {
+      if (!seenPingIdsRef.current.has(event.id)) {
+        seenPingIdsRef.current.add(event.id);
+        if (!event.isOpponent && event.playerId !== currentPlayerId) {
+          hasTeammatePing = true;
+        }
+      }
+    }
+    if (hasTeammatePing) {
+      playCardPickSound(soundMuted, view.phase === 'clue' ? 0.5 : 1);
+    }
+  }, [view.recentPingEvents, view.phase, currentPlayerId, soundMuted]);
+
+  // Play distinct vote sound when a teammate toggles end-turn vote
+  useEffect(() => {
+    const prev = prevEndTurnVotesRef.current;
+    const curr = view.endTurnVotes;
+    prevEndTurnVotesRef.current = curr;
+
+    if (view.phase !== 'guess') {
+      return;
+    }
+    const addedByOther = curr.some((id) => !prev.includes(id) && id !== currentPlayerId);
+    const removedByOther = prev.some((id) => !curr.includes(id) && id !== currentPlayerId && curr.length > 0);
+    if (addedByOther || removedByOther) {
+      playEndTurnVoteSound(soundMuted);
+    }
+  }, [view.endTurnVotes, view.phase, currentPlayerId, soundMuted]);
+
+  // Play soft incoming chat sound when chat window is closed
+  useEffect(() => {
+    const prevCount = prevMessageCountRef.current;
+    prevMessageCountRef.current = messages.length;
+    if (messages.length <= prevCount) {
+      return;
+    }
+    const newest = messages[messages.length - 1];
+    if (
+      newest
+      && newest.authorId !== currentPlayerId
+      && !mutedIds.includes(newest.authorId)
+      && settings.chatEnabled
+      && !chatOpen
+    ) {
+      playChatReceiveSound(soundMuted || chatSoundMuted);
+    }
+  }, [messages, currentPlayerId, mutedIds, settings.chatEnabled, chatOpen, soundMuted, chatSoundMuted]);
 
   // Subtle tick during final 10 seconds when timer is active and running
   useEffect(() => {
@@ -288,6 +358,11 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       });
       setState(nextState);
       setErrorCode(null);
+      if (action.type === 'ping_card' && viewer.team === state.activeTeam) {
+        playCardPickSound(soundMuted, state.phase === 'clue' ? 0.5 : 1);
+      } else if (action.type === 'end_turn') {
+        playEndTurnVoteSound(soundMuted);
+      }
       return true;
     } catch (error) {
       if (error instanceof CodenamesRuleError) {
@@ -302,7 +377,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const activeWords = () => (useLongestWords ? LONGEST_WORDS : DEFAULT_WORDS);
 
   const handleNewGame = (overrideMode?: GameMode, overrideTimers?: TimerConfig) => {
-    const nextSeed = matchSeed + 1;
+    const nextSeed = nextRandomSeed();
     const mode = overrideMode ?? settings.mode;
     const timerConfig = overrideTimers ?? settings.timerConfig;
     setMatchSeed(nextSeed);
@@ -312,10 +387,11 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     setEditClaim(null);
     setErrorCode(null);
     setDisputesOpen(false);
+    playCueSound('game_reshuffled', soundMuted);
   };
 
   const handleReshuffleWords = () => {
-    const nextSeed = matchSeed + 1;
+    const nextSeed = nextRandomSeed();
     setMatchSeed(nextSeed);
     setState((current) => reshuffleWords(current, {
       words: [...activeWords()],
@@ -331,7 +407,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const handleToggleLongest = () => {
     const next = !useLongestWords;
     setUseLongestWords(next);
-    const nextSeed = matchSeed + 1;
+    const nextSeed = nextRandomSeed();
     setMatchSeed(nextSeed);
     setState((current) => reshuffleWords(current, {
       words: [...(next ? LONGEST_WORDS : DEFAULT_WORDS)],
@@ -497,11 +573,33 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   };
 
   const handleToggleSound = () => {
-    setSoundMuted((curr) => {
-      const next = !curr;
-      saveSoundMuted(next);
-      return next;
-    });
+    if (soundMuted || soundVolume <= 0) {
+      const restored = lastNonZeroVolumeRef.current > 0 ? lastNonZeroVolumeRef.current : 0.8;
+      setSoundMuted(false);
+      saveSoundMuted(false);
+      setSoundVolume(restored);
+      saveMasterVolume(restored);
+      return;
+    }
+    lastNonZeroVolumeRef.current = soundVolume;
+    setSoundMuted(true);
+    saveSoundMuted(true);
+  };
+
+  const handleVolumeChange = (nextPct: number) => {
+    const nextVol = Math.max(0, Math.min(1, nextPct / 100));
+    setSoundVolume(nextVol);
+    saveMasterVolume(nextVol);
+    if (nextVol > 0) {
+      lastNonZeroVolumeRef.current = nextVol;
+      if (soundMuted) {
+        setSoundMuted(false);
+        saveSoundMuted(false);
+      }
+    } else if (!soundMuted) {
+      setSoundMuted(true);
+      saveSoundMuted(true);
+    }
   };
 
   const handleToggleChatSound = () => {
@@ -849,8 +947,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               className={`demo-topbar__admin${spectatorsOpen ? ' is-active' : ''}`}
               type="button"
               aria-expanded={spectatorsOpen}
-              aria-label={`Зрители в лобби: ${spectators.length}`}
-              title="Зрители в лобби"
+              aria-label={`Зрители: ${spectators.length}`}
+              title="Зрители"
               onClick={() => setSpectatorsOpen((curr) => !curr)}
             >
               <EyeIcon />
@@ -859,8 +957,22 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             {spectatorsOpen && (
               <div className="demo-spectators-popover" role="dialog" aria-label="Список зрителей">
                 <header className="demo-spectators-popover__header">
-                  <strong>Зрители в лобби</strong>
-                  <span>{spectators.length}</span>
+                  <div className="demo-popover-title-wrap">
+                    <strong>Зрители</strong>
+                    <span className="demo-popover-meta">{spectators.length}</span>
+                  </div>
+                  <button
+                    className="demo-popover-icon-btn"
+                    type="button"
+                    disabled={viewer.role === 'spectator'}
+                    aria-label="Перейти в зрители"
+                    title={viewer.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}
+                    onClick={() => {
+                      handleRole(currentPlayerId, 'spectator');
+                    }}
+                  >
+                    <EnterSpectatorsIcon />
+                  </button>
                 </header>
                 {spectators.length === 0 ? (
                   <p className="demo-spectators-popover__empty">Зрителей сейчас нет</p>
@@ -896,15 +1008,12 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           >
             <SettingsIcon />
           </button>
-          <button
-            className={`demo-topbar__icon-button${soundMuted ? '' : ' is-active'}`}
-            type="button"
-            aria-label={soundMuted ? 'Включить звук' : 'Выключить звук'}
-            title={soundMuted ? 'Звук выключен (нажми чтобы включить)' : 'Звук включён (Mute)'}
-            onClick={handleToggleSound}
-          >
-            {soundMuted ? <SoundOffIcon /> : <SoundOnIcon />}
-          </button>
+          <SoundPopover
+            muted={soundMuted}
+            volume={soundVolume}
+            onToggleMute={handleToggleSound}
+            onVolumeChange={handleVolumeChange}
+          />
           <button
             className={`demo-topbar__icon-button${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
             type="button"

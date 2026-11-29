@@ -279,6 +279,7 @@ export function ColorPickerPopover({
     if (event.key === 'Enter') {
       event.preventDefault();
       commit();
+      onClose();
     }
   };
 
@@ -366,15 +367,18 @@ export function ColorPickerPopover({
           aria-label="HEX-код цвета (Enter — применить)"
           placeholder="#8DB99B"
         />
-        <label className="cn-color-popover__apply" title="Применить цвет (Enter)">
-          <input
-            type="checkbox"
-            checked={isApplied}
-            onChange={() => { if (!isApplied) commit(); }}
-            aria-label="Применить цвет"
-          />
-          <span className="cn-color-popover__apply-box" aria-hidden="true">✓</span>
-        </label>
+        <button
+          type="button"
+          className="cn-color-popover__apply"
+          title="Применить цвет (Enter)"
+          aria-label="Применить цвет"
+          onClick={() => {
+            commit();
+            onClose();
+          }}
+        >
+          ✓
+        </button>
       </div>
     </div>,
     portalTarget,

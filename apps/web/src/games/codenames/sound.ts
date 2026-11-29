@@ -1,9 +1,54 @@
 import type { CueKind } from '@tabletop/game-codenames/core';
 
 const SOUND_MUTE_KEY = 'codenames-sound-muted-v1';
+const SOUND_VOLUME_KEY = 'codenames-sound-volume-v1';
 const CHAT_SOUND_MUTE_KEY = 'codenames-chat-sound-muted-v1';
 
+export type SoundId =
+  | CueKind
+  | 'urgent_tick'
+  | 'card_pick'
+  | 'end_turn_vote'
+  | 'chat_send'
+  | 'chat_receive';
+
+interface SoundAsset {
+  src: string;
+  volume: number;
+}
+
+// 3 balanced tiers under the hood: quiet (0.24-0.34), medium (0.52-0.65), accent (0.72-0.85)
+const SOUND_ASSETS: Record<SoundId, SoundAsset> = {
+  // Digital / UI cues
+  clue_submitted: { src: '/sounds/clue_submitted.mp3', volume: 0.55 },
+  captain_clue_edited: { src: '/sounds/captain_clue_edited.mp3', volume: 0.55 },
+  host_clue_edited: { src: '/sounds/host_clue_edited.mp3', volume: 0.65 },
+  overtime_started: { src: '/sounds/overtime_started.mp3', volume: 0.62 },
+  dispute_filed: { src: '/sounds/dispute_filed.mp3', volume: 0.80 },
+  dispute_upheld: { src: '/sounds/dispute_upheld.mp3', volume: 0.72 },
+  dispute_rejected: { src: '/sounds/dispute_rejected.mp3', volume: 0.55 },
+  game_won: { src: '/sounds/game_won.mp3', volume: 0.85 },
+  card_assassin: { src: '/sounds/card_assassin.mp3', volume: 0.85 },
+
+  // Tactile card & table cues
+  card_own: { src: '/sounds/card_own.mp3', volume: 0.62 },
+  card_miss: { src: '/sounds/card_miss.mp3', volume: 0.55 },
+  bonus_revealed: { src: '/sounds/bonus_revealed.mp3', volume: 0.65 },
+  turn_passed: { src: '/sounds/turn_passed.mp3', volume: 0.52 },
+  game_reshuffled: { src: '/sounds/game_reshuffled.mp3', volume: 0.55 },
+
+  // Quiet / frequent UI cues
+  urgent_tick: { src: '/sounds/urgent_tick.mp3', volume: 0.24 },
+  card_pick: { src: '/sounds/card_pick.mp3', volume: 0.30 },
+  end_turn_vote: { src: '/sounds/end_turn_vote.mp3', volume: 0.34 },
+  chat_send: { src: '/sounds/chat_send.mp3', volume: 0.25 },
+  chat_receive: { src: '/sounds/chat_receive.mp3', volume: 0.30 },
+};
+
 let audioCtx: AudioContext | null = null;
+let masterVolume = loadMasterVolume();
+const bufferCache = new Map<SoundId, AudioBuffer>();
+const pendingLoads = new Map<SoundId, Promise<AudioBuffer | null>>();
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') {
@@ -26,6 +71,92 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
+async function loadBuffer(id: SoundId): Promise<AudioBuffer | null> {
+  const cached = bufferCache.get(id);
+  if (cached) {
+    return cached;
+  }
+  const existing = pendingLoads.get(id);
+  if (existing) {
+    return existing;
+  }
+  const ctx = getAudioContext();
+  if (!ctx || typeof fetch !== 'function') {
+    return null;
+  }
+
+  const task = fetch(SOUND_ASSETS[id].src)
+    .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`HTTP ${res.status}`))))
+    .then((buf) => ctx.decodeAudioData(buf))
+    .then((decoded) => {
+      bufferCache.set(id, decoded);
+      pendingLoads.delete(id);
+      return decoded;
+    })
+    .catch(() => {
+      pendingLoads.delete(id);
+      return null;
+    });
+
+  pendingLoads.set(id, task);
+  return task;
+}
+
+export function preloadSounds(): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  for (const id of Object.keys(SOUND_ASSETS) as SoundId[]) {
+    void loadBuffer(id);
+  }
+}
+
+function playSound(id: SoundId, muted: boolean, volumeScale = 1): void {
+  if (muted || masterVolume <= 0 || typeof window === 'undefined') {
+    return;
+  }
+
+  const asset = SOUND_ASSETS[id];
+  const effectiveVolume = Math.max(0, Math.min(1, asset.volume * masterVolume * volumeScale));
+  if (effectiveVolume <= 0) {
+    return;
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) {
+    try {
+      const audio = new Audio(asset.src);
+      audio.volume = effectiveVolume;
+      void audio.play().catch(() => undefined);
+    } catch {
+      return;
+    }
+    return;
+  }
+
+  const cached = bufferCache.get(id);
+  if (cached) {
+    playDecodedBuffer(ctx, cached, effectiveVolume);
+    return;
+  }
+
+  void loadBuffer(id).then((decoded) => {
+    if (decoded) {
+      playDecodedBuffer(ctx, decoded, effectiveVolume);
+    }
+  });
+}
+
+function playDecodedBuffer(ctx: AudioContext, buffer: AudioBuffer, volume: number): void {
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  source.buffer = buffer;
+  gain.gain.value = volume;
+  source.connect(gain);
+  gain.connect(ctx.destination);
+  source.start(0);
+}
+
 export function loadSoundMuted(): boolean {
   try {
     return window.localStorage.getItem(SOUND_MUTE_KEY) === '1';
@@ -37,6 +168,35 @@ export function loadSoundMuted(): boolean {
 export function saveSoundMuted(muted: boolean): void {
   try {
     window.localStorage.setItem(SOUND_MUTE_KEY, muted ? '1' : '0');
+  } catch {
+    return;
+  }
+}
+
+export function loadMasterVolume(): number {
+  if (typeof window === 'undefined') {
+    return 0.8;
+  }
+  try {
+    const raw = window.localStorage.getItem(SOUND_VOLUME_KEY);
+    if (raw === null) {
+      return 0.8;
+    }
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) {
+      return 0.8;
+    }
+    return Math.max(0, Math.min(1, parsed));
+  } catch {
+    return 0.8;
+  }
+}
+
+export function saveMasterVolume(volume: number): void {
+  const clamped = Math.max(0, Math.min(1, volume));
+  masterVolume = clamped;
+  try {
+    window.localStorage.setItem(SOUND_VOLUME_KEY, String(clamped));
   } catch {
     return;
   }
@@ -58,133 +218,26 @@ export function saveChatSoundMuted(muted: boolean): void {
   }
 }
 
-interface ToneStep {
-  freq: number;
-  delay: number;
-  duration: number;
-  gain: number;
-  type?: OscillatorType;
-}
-
-function playTones(steps: readonly ToneStep[]): void {
-  const ctx = getAudioContext();
-  if (!ctx) {
-    return;
-  }
-
-  const startAt = ctx.currentTime;
-  for (const step of steps) {
-    const osc = ctx.createOscillator();
-    const amp = ctx.createGain();
-    osc.type = step.type ?? 'sine';
-    osc.frequency.setValueAtTime(step.freq, startAt + step.delay);
-
-    amp.gain.setValueAtTime(0.0001, startAt + step.delay);
-    amp.gain.exponentialRampToValueAtTime(step.gain, startAt + step.delay + 0.015);
-    amp.gain.exponentialRampToValueAtTime(0.0001, startAt + step.delay + step.duration);
-
-    osc.connect(amp);
-    amp.connect(ctx.destination);
-    osc.start(startAt + step.delay);
-    osc.stop(startAt + step.delay + step.duration + 0.02);
-  }
-}
-
 export function playCueSound(kind: CueKind, muted: boolean): void {
-  if (muted) {
-    return;
-  }
-
-  switch (kind) {
-    case 'clue_submitted':
-      playTones([
-        { freq: 440, delay: 0, duration: 0.1, gain: 0.07, type: 'triangle' },
-        { freq: 587.33, delay: 0.09, duration: 0.14, gain: 0.08, type: 'triangle' },
-      ]);
-      break;
-    case 'captain_clue_edited':
-      // Quick distinct chirp signaling captain's 5s typo fix
-      playTones([
-        { freq: 659.25, delay: 0, duration: 0.07, gain: 0.07, type: 'triangle' },
-        { freq: 880, delay: 0.07, duration: 0.08, gain: 0.08, type: 'triangle' },
-        { freq: 659.25, delay: 0.15, duration: 0.1, gain: 0.06, type: 'sine' },
-      ]);
-      break;
-    case 'host_clue_edited':
-      // Authoritative low-mid double chime for Host clue edit
-      playTones([
-        { freq: 329.63, delay: 0, duration: 0.11, gain: 0.08, type: 'square' },
-        { freq: 493.88, delay: 0.11, duration: 0.16, gain: 0.07, type: 'triangle' },
-      ]);
-      break;
-    case 'card_own':
-      playTones([
-        { freq: 523.25, delay: 0, duration: 0.08, gain: 0.07, type: 'sine' },
-        { freq: 659.25, delay: 0.07, duration: 0.12, gain: 0.08, type: 'sine' },
-      ]);
-      break;
-    case 'card_miss':
-      playTones([
-        { freq: 220, delay: 0, duration: 0.11, gain: 0.07, type: 'triangle' },
-        { freq: 164.81, delay: 0.1, duration: 0.16, gain: 0.06, type: 'triangle' },
-      ]);
-      break;
-    case 'card_assassin':
-      playTones([
-        { freq: 146.83, delay: 0, duration: 0.35, gain: 0.09, type: 'sawtooth' },
-        { freq: 155.56, delay: 0.02, duration: 0.35, gain: 0.07, type: 'sawtooth' },
-        { freq: 110, delay: 0.15, duration: 0.4, gain: 0.09, type: 'triangle' },
-      ]);
-      break;
-    case 'dispute_filed':
-      playTones([
-        { freq: 783.99, delay: 0, duration: 0.1, gain: 0.08, type: 'sine' },
-        { freq: 987.77, delay: 0.1, duration: 0.18, gain: 0.09, type: 'sine' },
-      ]);
-      break;
-    case 'dispute_upheld':
-      playTones([
-        { freq: 440, delay: 0, duration: 0.12, gain: 0.07, type: 'triangle' },
-        { freq: 311.13, delay: 0.11, duration: 0.2, gain: 0.08, type: 'triangle' },
-      ]);
-      break;
-    case 'dispute_rejected':
-      playTones([
-        { freq: 392, delay: 0, duration: 0.09, gain: 0.05, type: 'sine' },
-        { freq: 440, delay: 0.08, duration: 0.12, gain: 0.06, type: 'sine' },
-      ]);
-      break;
-    case 'bonus_revealed':
-      playTones([
-        { freq: 587.33, delay: 0, duration: 0.08, gain: 0.07, type: 'triangle' },
-        { freq: 783.99, delay: 0.08, duration: 0.09, gain: 0.08, type: 'triangle' },
-        { freq: 987.77, delay: 0.16, duration: 0.15, gain: 0.08, type: 'sine' },
-      ]);
-      break;
-    case 'game_won':
-      playTones([
-        { freq: 523.25, delay: 0, duration: 0.1, gain: 0.07, type: 'triangle' },
-        { freq: 659.25, delay: 0.1, duration: 0.1, gain: 0.07, type: 'triangle' },
-        { freq: 783.99, delay: 0.2, duration: 0.12, gain: 0.08, type: 'triangle' },
-        { freq: 1046.5, delay: 0.31, duration: 0.28, gain: 0.09, type: 'sine' },
-      ]);
-      break;
-  }
+  playSound(kind, muted);
 }
 
 export function playUrgentTick(muted: boolean): void {
-  if (muted) {
-    return;
-  }
-  playTones([{ freq: 880, delay: 0, duration: 0.04, gain: 0.03, type: 'sine' }]);
+  playSound('urgent_tick', muted);
+}
+
+export function playCardPickSound(muted: boolean, scale = 1): void {
+  playSound('card_pick', muted, scale);
+}
+
+export function playEndTurnVoteSound(muted: boolean): void {
+  playSound('end_turn_vote', muted);
 }
 
 export function playChatSendSound(muted: boolean): void {
-  if (muted) {
-    return;
-  }
-  playTones([
-    { freq: 587.33, delay: 0, duration: 0.045, gain: 0.045, type: 'sine' },
-    { freq: 783.99, delay: 0.035, duration: 0.06, gain: 0.04, type: 'sine' },
-  ]);
+  playSound('chat_send', muted);
+}
+
+export function playChatReceiveSound(muted: boolean): void {
+  playSound('chat_receive', muted);
 }

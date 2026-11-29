@@ -8,11 +8,11 @@ export function ChatIcon() {
 }
 
 export function SettingsIcon() {
+  // Vector adaptation of setting.png (6-tooth gear + center circle)
   return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <circle cx="10" cy="10" r="2.6" />
-      <circle cx="10" cy="10" r="5.1" />
-      <path d="M10 2.4 V4.9 M10 15.1 V17.6 M2.4 10 H4.9 M15.1 10 H17.6 M4.6 4.6 L6.4 6.4 M13.6 13.6 L15.4 15.4 M15.4 4.6 L13.6 6.4 M6.4 13.6 L4.6 15.4" />
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="3.4" />
+      <path d="M9.6 2.5 H14.4 L15.1 4.9 C15.8 5.2 16.5 5.6 17.1 6.1 L19.5 5.4 L21.9 9.6 L20.1 11.3 C20.2 11.8 20.2 12.2 20.1 12.7 L21.9 14.4 L19.5 18.6 L17.1 17.9 C16.5 18.4 15.8 18.8 15.1 19.1 L14.4 21.5 H9.6 L8.9 19.1 C8.2 18.8 7.5 18.4 6.9 17.9 L4.5 18.6 L2.1 14.4 L3.9 12.7 C3.8 12.2 3.8 11.8 3.9 11.3 L2.1 9.6 L4.5 5.4 L6.9 6.1 C7.5 5.6 8.2 5.2 8.9 4.9 Z" />
     </svg>
   );
 }
@@ -26,21 +26,40 @@ export function DemoIcon() {
   );
 }
 
-export function SoundOnIcon() {
+export function VolumeIcon({ level }: { level: 0 | 1 | 2 | 3 }) {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <path d="M3 8 H6.5 L10.5 4.5 V15.5 L6.5 12 H3 Z" />
-      <path d="M13.5 7.2 C14.7 8.4 14.7 11.6 13.5 12.8" />
-      <path d="M15.8 5.2 C17.8 7.5 17.8 12.5 15.8 14.8" />
+      <path d="M3 8 H6 L9.8 4.6 V15.4 L6 12 H3 Z" />
+      {level === 0 && (
+        <path d="M13 7.5 L17.2 12.5 M17.2 7.5 L13 12.5" />
+      )}
+      {level >= 1 && (
+        <path d="M12.3 8.1 C13.2 9.1 13.2 10.9 12.3 11.9" />
+      )}
+      {level >= 2 && (
+        <path d="M14.3 6.3 C15.8 8.1 15.8 11.9 14.3 13.7" />
+      )}
+      {level >= 3 && (
+        <path d="M16.4 4.5 C18.5 7.2 18.5 12.8 16.4 15.5" />
+      )}
     </svg>
   );
 }
 
+export function SoundOnIcon() {
+  return <VolumeIcon level={3} />;
+}
+
 export function SoundOffIcon() {
+  return <VolumeIcon level={0} />;
+}
+
+export function EnterSpectatorsIcon() {
+  // Vector adaptation of enter.png (doorway on right + arrow entering from left)
   return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <path d="M3 8 H6.5 L10.5 4.5 V15.5 L6.5 12 H3 Z" />
-      <path d="M13.5 7.5 L17.5 12.5 M17.5 7.5 L13.5 12.5" />
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M10.5 6.8 V4.8 C10.5 3.9 11.2 3.2 12.1 3.2 H18.5 C19.5 3.2 20.3 4 20.3 5 V19 C20.3 20 19.5 20.8 18.5 20.8 H12.1 C11.2 20.8 10.5 20.1 10.5 19.2 V17.2" />
+      <path d="M3.2 12 H14.2 M10.8 8.4 L14.4 12 L10.8 15.6" />
     </svg>
   );
 }

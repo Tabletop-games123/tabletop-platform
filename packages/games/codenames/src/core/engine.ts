@@ -519,11 +519,14 @@ export function reshuffleWords(state: CodenamesState, options: ReshuffleWordsOpt
     lastCue: null,
   };
 
-  return appendJournal(resetState, options.now, 'WORDS_RESHUFFLED', {
-    mode: state.mode,
-    startingTeam,
-    noRandomGuess: state.noRandomGuess,
-  });
+  return withCue(
+    appendJournal(resetState, options.now, 'WORDS_RESHUFFLED', {
+      mode: state.mode,
+      startingTeam,
+      noRandomGuess: state.noRandomGuess,
+    }),
+    'game_reshuffled',
+  );
 }
 
 function validateClueTokens(
@@ -991,9 +994,16 @@ function togglePing(
     addedMark = true;
   }
 
+  let endTurnVotes = synced.endTurnVotes;
+  if (addedMark && endTurnVotes[actor.playerId]) {
+    endTurnVotes = { ...endTurnVotes };
+    delete endTurnVotes[actor.playerId];
+  }
+
   let nextState: CodenamesState = {
     ...synced,
     pings,
+    endTurnVotes,
   };
 
   if (addedMark && actor.team) {
@@ -1193,14 +1203,20 @@ function endTurn(state: CodenamesState, actor: CodenamesViewer, context: StepCon
 
   const synced = syncActiveOperatives(state, context);
   const endTurnVotes = { ...synced.endTurnVotes };
+  let pings = synced.pings;
   if (endTurnVotes[actor.playerId]) {
     delete endTurnVotes[actor.playerId];
   } else if (actor.team) {
     endTurnVotes[actor.playerId] = { team: actor.team, selectedAt: context.now };
+    if (pings[actor.playerId]) {
+      pings = { ...pings };
+      delete pings[actor.playerId];
+    }
   }
 
   return {
     ...synced,
+    pings,
     endTurnVotes,
   };
 }
@@ -1619,7 +1635,10 @@ export function expireTurn(state: CodenamesState, context: StepContext): Codenam
       );
 
     if (endTurnAt < revealAt && canTriggerBeforeTimeout(endTurnAt)) {
-      nextState = transitionToNextCaptain(expireActiveGrace(nextState, endTurnAt), endTurnAt);
+      nextState = withCue(
+        transitionToNextCaptain(expireActiveGrace(nextState, endTurnAt), endTurnAt),
+        'turn_passed',
+      );
     } else if (completedPick && canTriggerBeforeTimeout(revealAt)) {
       nextState = revealCardById(nextState, completedPick.cardId, { ...context, now: revealAt });
       if (isTimerPaused(nextState.timer, nextState.phase)) {
@@ -1639,18 +1658,24 @@ export function expireTurn(state: CodenamesState, context: StepContext): Codenam
     const expiredAt = nextState.timer.endsAt;
 
     if (nextState.timer.stage === 'captain') {
-      nextState = {
-        ...nextState,
-        timer: {
-          ...nextState.timer,
-          stage: 'guessers_waiting_clue',
-          isFirstCaptainTurn: false,
-          startedAt: expiredAt,
-          endsAt: expiredAt + nextState.timerConfig.guessSeconds * 1000,
+      nextState = withCue(
+        {
+          ...nextState,
+          timer: {
+            ...nextState.timer,
+            stage: 'guessers_waiting_clue',
+            isFirstCaptainTurn: false,
+            startedAt: expiredAt,
+            endsAt: expiredAt + nextState.timerConfig.guessSeconds * 1000,
+          },
         },
-      };
+        'overtime_started',
+      );
     } else {
-      nextState = transitionToNextCaptain(expireActiveGrace(nextState, expiredAt), expiredAt);
+      nextState = withCue(
+        transitionToNextCaptain(expireActiveGrace(nextState, expiredAt), expiredAt),
+        'turn_passed',
+      );
     }
   }
 

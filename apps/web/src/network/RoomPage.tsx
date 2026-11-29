@@ -333,6 +333,11 @@ export function RoomInner({ code }: { code: string }) {
     });
   }, []);
 
+  const handleLocalClear = useCallback((seq: number) => {
+    setLocalClearedSeq(seq);
+    setUnreadChatCount(0);
+  }, []);
+
   // Автовыход из редактирования при шифре капитана / смене хода / партии.
   useEffect(() => {
     if (!editClaim) {
@@ -855,10 +860,7 @@ export function RoomInner({ code }: { code: string }) {
           onHoverClaimCard={setClaimHoverCardId}
           clearStorageKey={clearKey}
           {...(room.clearedBeforeSeq !== null ? { clearedBeforeSeq: room.clearedBeforeSeq } : {})}
-          onLocalClear={(seq) => {
-            setLocalClearedSeq(seq);
-            setUnreadChatCount(0);
-          }}
+          onLocalClear={handleLocalClear}
         />
       )}
 

@@ -2252,6 +2252,19 @@
 /* ── Клейм в чате: чипсы и точки ───────────────────────────────────────── */
 
 .cn-claim {
+  /* Локальные семантические значения: клейм рендерится вне .cn-arena и не
+     наследует её переменные, но повторяет палитру истории подсказок. */
+  --cn-claim-red-bg: rgba(176, 68, 62, 0.34);
+  --cn-claim-red-fg: #e3aaa3;
+  --cn-claim-blue-bg: rgba(62, 111, 176, 0.34);
+  --cn-claim-blue-fg: #a6c6dc;
+  --cn-claim-neutral-bg: rgba(255, 255, 255, 0.09);
+  --cn-claim-neutral-fg: #a2a8ad;
+  --cn-claim-assassin-bg: #15161b;
+  --cn-claim-assassin-fg: #f4f5f8;
+  --cn-claim-dot-red: #e5484d;
+  --cn-claim-dot-blue: #3d8bfd;
+  --cn-claim-dot-neutral: #d6c7b2;
   display: flex;
   align-items: flex-start;
   gap: 4px;
@@ -2330,29 +2343,29 @@
 }
 
 .cn-claim__chip--red {
-  border-color: rgba(229, 72, 77, 0.6);
-  background: rgba(229, 72, 77, 0.42);
-  color: #ffe0dd;
+  border-color: transparent;
+  background: var(--cn-claim-red-bg);
+  color: var(--cn-claim-red-fg);
 }
 
 .cn-claim__chip--blue {
-  border-color: rgba(61, 139, 253, 0.6);
-  background: rgba(61, 139, 253, 0.42);
-  color: #dbe9ff;
+  border-color: transparent;
+  background: var(--cn-claim-blue-bg);
+  color: var(--cn-claim-blue-fg);
 }
 
 .cn-claim__chip--neutral {
-  border-color: rgba(214, 199, 178, 0.45);
-  background: rgba(214, 199, 178, 0.3);
-  color: #f0e8db;
+  border-color: transparent;
+  background: var(--cn-claim-neutral-bg);
+  color: var(--cn-claim-neutral-fg);
 }
 
 .cn-claim__chip--assassin {
-  border-color: rgba(237, 240, 247, 0.55);
+  border-color: rgba(237, 240, 247, 0.4);
   background:
     repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0 3px, transparent 3px 7px),
-    #15161b;
-  color: #f4f5f8;
+    var(--cn-claim-assassin-bg);
+  color: var(--cn-claim-assassin-fg);
 }
 
 .cn-claim__chip--archived {
@@ -2402,20 +2415,20 @@
 }
 
 .cn-claim__dot--red {
-  background: #e5484d;
+  background: var(--cn-claim-dot-red);
 }
 
 .cn-claim__dot--blue {
-  background: #3d8bfd;
+  background: var(--cn-claim-dot-blue);
 }
 
 .cn-claim__dot--neutral {
-  background: #d6c7b2;
+  background: var(--cn-claim-dot-neutral);
 }
 
 .cn-claim__dot--assassin {
   border-color: rgba(237, 240, 247, 0.7);
-  background: #15161b;
+  background: var(--cn-claim-assassin-bg);
 }
 
 .cn-claim__dot--archived {
@@ -2433,12 +2446,11 @@
 }
 
 .cn-claim__chip.is-revealed {
-  opacity: 0.72;
-  text-decoration: line-through;
+  filter: brightness(0.82) saturate(0.75);
 }
 
 .cn-claim__dot.is-revealed {
-  filter: brightness(0.7);
+  filter: brightness(0.72);
 }
 
 .cn-card.is-claim-hovered {

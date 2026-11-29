@@ -714,6 +714,10 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     setEditClaim({ messageId: message.id, items: message.items, nonce: Date.now() });
   }, []);
 
+  const handleLocalClear = useCallback(() => {
+    setUnreadChatCount(0);
+  }, []);
+
   useEffect(() => {
     if (!editClaim) {
       return;
@@ -983,7 +987,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           editClaim={editClaim}
           onHoverClaimCard={setClaimHoverCardId}
           clearStorageKey="tt-chat:demo"
-          onLocalClear={() => setUnreadChatCount(0)}
+          onLocalClear={handleLocalClear}
         />
       )}
 

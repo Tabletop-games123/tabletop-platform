@@ -357,6 +357,9 @@ export function ChatWindow({
       .sort((a, b) => b.priority - a.priority);
   }, [clearCommand, slashCommands]);
 
+  const commandsRef = useRef(commands);
+  commandsRef.current = commands;
+
   const menuOpen = !activeCommand && draft.startsWith('/');
   const menuQuery = menuOpen ? draft.slice(1).trim().toLowerCase() : '';
   const menuItems = menuOpen
@@ -441,7 +444,7 @@ export function ChatWindow({
     if (!editClaim) {
       return;
     }
-    const command = commands.find((candidate) => (
+    const command = commandsRef.current.find((candidate) => (
       candidate.name === 'claim' && candidate.argMode === 'ordered-tokens'
     ));
     if (!command) {
@@ -457,7 +460,9 @@ export function ChatWindow({
     setDraft('');
     setClaimMinimized(false);
     inputRef.current?.focus();
-  }, [editClaim, commands]);
+    // Намеренно только nonce: смена tokens не должна перезаписывать черновик.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editClaim?.nonce]);
 
   const cancelCommand = useCallback(() => {
     setActiveCommand(null);
@@ -812,6 +817,9 @@ export function ChatWindow({
   };
 
   const showMuteControls = Boolean(onMute || onUnmute);
+  const slashMaxHeight = mobile
+    ? 'min(180px, 40dvh)'
+    : `${Math.max(96, Math.min(180, layout.height - (activeCommand ? 190 : 118)))}px`;
 
   return (
     <>
@@ -1076,7 +1084,12 @@ export function ChatWindow({
             <div className="tt-chat__claim-hint">{submitHint}</div>
           )}
           {activeCommand && activeCommand.argMode === 'ordered-tokens' && tokenSuggestions.length > 0 && (
-            <div className="tt-chat__slash-list" role="listbox" aria-label="Подсказки слов">
+            <div
+              className="tt-chat__slash-list"
+              role="listbox"
+              aria-label="Подсказки слов"
+              style={{ maxHeight: slashMaxHeight }}
+            >
               {tokenSuggestions.slice(0, 8).map((suggestion, index) => (
                 <button
                   type="button"
@@ -1093,7 +1106,12 @@ export function ChatWindow({
             </div>
           )}
           {menuOpen && menuItems.length > 0 && (
-            <div className="tt-chat__slash-list" role="listbox" aria-label="Команды чата">
+            <div
+              className="tt-chat__slash-list"
+              role="listbox"
+              aria-label="Команды чата"
+              style={{ maxHeight: slashMaxHeight }}
+            >
               {menuItems.map((command, index) => (
                 <button
                   type="button"

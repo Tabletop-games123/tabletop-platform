@@ -568,7 +568,7 @@
   left: 8px;
   z-index: 11;
   display: flex;
-  max-height: min(160px, 40%);
+  max-height: 180px;
   flex-direction: column;
   overflow-y: auto;
   padding: 4px;
@@ -581,10 +581,10 @@
 .tt-chat__slash-item {
   display: flex;
   min-width: 0;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 8px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -602,7 +602,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--text-primary);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -611,7 +611,7 @@
 .tt-chat__slash-desc {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 9.5px;
+  font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

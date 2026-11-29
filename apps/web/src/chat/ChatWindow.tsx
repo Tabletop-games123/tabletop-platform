@@ -386,6 +386,32 @@ export function ChatWindow({
     }
   }, [activeCommand, draft, tokens]);
 
+  // Подсказки показываем только при вводе запроса: так они не закрывают
+  // выбранные чипсы постоянно и не отнимают высоту у черновика.
+  const suggestionsOpen = Boolean(
+    activeCommand?.argMode === 'ordered-tokens'
+    && draft.trim().length > 0
+    && tokenSuggestions.length > 0,
+  );
+
+  useEffect(() => {
+    if (!menuOpen && !suggestionsOpen) {
+      return undefined;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      const chat = chatRef.current?.getBoundingClientRect();
+      const form = formRef.current?.getBoundingClientRect();
+      if (!chat || !form) {
+        return;
+      }
+      // Список стоит над строкой ввода (bottom: 48px) и может перекрывать
+      // черновик, поэтому его высота не зависит от количества чипов.
+      const available = form.bottom - 48 - chat.top - 50;
+      setPopupMaxHeight(Math.max(48, Math.min(180, Math.floor(available))));
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [draft, layout.height, layout.width, menuOpen, mobile, suggestionsOpen, tokens.length]);
+
   const visibleMessages = useMemo(
     () => filterVisibleMessages(messages, clearedSeq, mutedIds),
     [clearedSeq, messages, mutedIds],
@@ -1088,7 +1114,7 @@ export function ChatWindow({
               ))}
             </div>
           )}
-          {activeCommand && activeCommand.argMode === 'ordered-tokens' && tokenSuggestions.length > 0 && (
+          {activeCommand && activeCommand.argMode === 'ordered-tokens' && suggestionsOpen && (
             <div
               className="tt-chat__slash-list"
               role="listbox"

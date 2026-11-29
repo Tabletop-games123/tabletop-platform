@@ -900,12 +900,14 @@
 
 .cn-clue-log__hit--neutral {
   background: var(--cn-chip-neutral-bg);
-  color: var(--cn-text-secondary);
+  color: var(--cn-chip-neutral-fg);
 }
 
 .cn-clue-log__hit--assassin {
-  background: var(--cn-chip-assassin-bg);
-  color: var(--cn-assassin-card-text);
+  background:
+    repeating-linear-gradient(135deg, transparent 0 8px, rgba(255, 255, 255, 0.05) 8px 11px),
+    var(--cn-chip-assassin-bg);
+  color: var(--cn-chip-assassin-fg);
 }
 
 .cn-history-tooltip {
@@ -2259,15 +2261,15 @@
   --cn-claim-blue-bg: #29425e;
   --cn-claim-blue-fg: #a6c6dc;
   --cn-claim-blue-border: transparent;
-  --cn-claim-neutral-bg: #343638;
-  --cn-claim-neutral-fg: #a2a8ad;
+  --cn-claim-neutral-bg: #d2cfc7;
+  --cn-claim-neutral-fg: #55534d;
   --cn-claim-neutral-border: transparent;
-  --cn-claim-assassin-bg: #454649;
-  --cn-claim-assassin-fg: #dedbd3;
+  --cn-claim-assassin-bg: #15161b;
+  --cn-claim-assassin-fg: #f4f5f8;
   --cn-claim-assassin-border: transparent;
   --cn-claim-dot-red: #e3aaa3;
   --cn-claim-dot-blue: #a6c6dc;
-  --cn-claim-dot-neutral: #a2a8ad;
+  --cn-claim-dot-neutral: #d2cfc7;
   display: flex;
   align-items: flex-start;
   gap: 4px;
@@ -2371,9 +2373,14 @@
 }
 
 .cn-claim__chip--archived {
-  border-color: var(--cn-border-subtle);
-  background: var(--cn-bg-elevated);
-  color: var(--cn-text-muted);
+  border-color: rgba(255, 255, 255, 0.09);
+  background: #23272b;
+  color: #8b929a;
+}
+
+.cn-claim__chip--neutral .cn-claim__index {
+  background: rgba(0, 0, 0, 0.12);
+  color: var(--cn-claim-neutral-fg);
 }
 
 .cn-claim__chip--red .cn-claim__index,
@@ -2434,7 +2441,7 @@
 }
 
 .cn-claim__dot--archived {
-  background: var(--cn-text-muted);
+  background: #8b929a;
 }
 
 .cn-claim__dot-hit:hover .cn-claim__dot {

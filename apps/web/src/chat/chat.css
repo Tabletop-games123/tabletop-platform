@@ -574,7 +574,9 @@
 .tt-chat__slash-list {
   position: absolute;
   right: 8px;
-  bottom: calc(100% + 4px);
+  /* Открываемся над строкой ввода и перекрываем черновик, чтобы список
+     не сжимался при 10 выбранных словах. */
+  bottom: 48px;
   left: 8px;
   z-index: 11;
   display: flex;

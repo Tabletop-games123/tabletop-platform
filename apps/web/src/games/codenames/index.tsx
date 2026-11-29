@@ -256,8 +256,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     const newest = messages[messages.length - 1];
     if (
       newest
-      && newest.authorId !== currentPlayerId
-      && !mutedIds.includes(newest.authorId)
+      && newest.senderId !== currentPlayerId
+      && !mutedIds.includes(newest.senderId ?? '')
       && settings.chatEnabled
       && !chatOpen
     ) {

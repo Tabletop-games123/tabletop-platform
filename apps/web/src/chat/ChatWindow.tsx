@@ -46,6 +46,7 @@ export interface ChatWindowLabels {
   editClaim: string;
   expandClaim: string;
   collapseClaim: string;
+  commands: string;
 }
 
 const DEFAULT_LABELS: ChatWindowLabels = {
@@ -68,6 +69,7 @@ const DEFAULT_LABELS: ChatWindowLabels = {
   editClaim: 'Редактировать клейм',
   expandClaim: 'Развернуть клейм',
   collapseClaim: 'Свернуть клейм в точки',
+  commands: 'Команды чата',
 };
 
 export interface ChatWindowProps {
@@ -471,6 +473,15 @@ export function ChatWindow({
     setEmojiOpen(false);
     setClaimMinimized(false);
     setActiveClaimMessageId(null);
+  }, []);
+
+  const openSlashMenu = useCallback(() => {
+    setEmojiOpen(false);
+    setActiveCommand(null);
+    setTokens([]);
+    setClaimMinimized(false);
+    setDraft((current) => (current === '/' ? '' : '/'));
+    window.requestAnimationFrame(() => inputRef.current?.focus());
   }, []);
 
   const startCommand = useCallback((command: ChatSlashCommand) => {
@@ -1149,6 +1160,15 @@ export function ChatWindow({
             }}
           >
             <EmojiFaceIcon />
+          </button>
+          <button
+            type="button"
+            className={`tt-chat__slash-btn${menuOpen ? ' is-active' : ''}`}
+            aria-label={labels.commands}
+            aria-expanded={menuOpen}
+            onClick={openSlashMenu}
+          >
+            /
           </button>
           <input
             ref={inputRef}

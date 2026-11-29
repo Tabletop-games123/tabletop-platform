@@ -325,6 +325,7 @@
 }
 
 .tt-chat__emoji-btn,
+.tt-chat__slash-btn,
 .tt-chat__send-btn {
   position: relative;
   z-index: 3;
@@ -341,6 +342,13 @@
   cursor: pointer;
 }
 
+.tt-chat__slash-btn {
+  color: var(--text-secondary);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 17px;
+  font-weight: 700;
+}
+
 .tt-chat__emoji-btn svg,
 .tt-chat__send-btn svg {
   width: 20px;
@@ -354,6 +362,8 @@
 
 .tt-chat__emoji-btn:hover,
 .tt-chat__emoji-btn.is-active,
+.tt-chat__slash-btn:hover,
+.tt-chat__slash-btn.is-active,
 .tt-chat__send-btn:not(:disabled):hover {
   border-color: var(--border-strong);
   color: var(--text-primary);

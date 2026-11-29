@@ -2255,19 +2255,19 @@
   /* Плотные игровые цвета: без alpha, чтобы не просвечивал фон чата. */
   --cn-claim-red-bg: #2e1c20;
   --cn-claim-red-fg: #ffd6d2;
-  --cn-claim-red-border: rgba(242, 139, 130, 0.48);
+  --cn-claim-red-border: transparent;
   --cn-claim-blue-bg: #1a2538;
   --cn-claim-blue-fg: #d2e3fc;
-  --cn-claim-blue-border: rgba(138, 180, 248, 0.48);
-  --cn-claim-neutral-bg: #27241f;
-  --cn-claim-neutral-fg: #eae0d2;
-  --cn-claim-neutral-border: rgba(214, 199, 178, 0.36);
+  --cn-claim-blue-border: transparent;
+  --cn-claim-neutral-bg: #2b2e33;
+  --cn-claim-neutral-fg: #c7ccd2;
+  --cn-claim-neutral-border: transparent;
   --cn-claim-assassin-bg: #15161b;
   --cn-claim-assassin-fg: #f4f5f8;
-  --cn-claim-assassin-border: rgba(237, 240, 247, 0.42);
+  --cn-claim-assassin-border: transparent;
   --cn-claim-dot-red: #e5484d;
   --cn-claim-dot-blue: #3d8bfd;
-  --cn-claim-dot-neutral: #d6c7b2;
+  --cn-claim-dot-neutral: #a2a8ad;
   display: flex;
   align-items: flex-start;
   gap: 4px;

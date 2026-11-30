@@ -73,7 +73,7 @@ export function HostSettings({
   return (
     <div className="demo-modal-backdrop" onClick={onClose}>
       <div
-        className="demo-modal demo-settings-modal"
+        className="demo-modal demo-settings-modal ui-surface"
         role="dialog"
         aria-modal="true"
         aria-label="Настройки комнаты"
@@ -87,13 +87,13 @@ export function HostSettings({
           <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
         </header>
 
-        <div className="demo-modal__section">
+        <div className="demo-modal__section ui-divider">
           <span className="demo-modal__caption">Тема оформления (для вас)</span>
           <div className="demo-theme-grid" role="radiogroup" aria-label="Тема оформления">
             {UI_THEME_OPTIONS.map((option) => (
               <button
                 key={option.id}
-                className={`demo-modal__action demo-theme-option${uiTheme === option.id ? ' is-selected' : ''}`}
+                className={`demo-modal__action ui-button demo-theme-option${uiTheme === option.id ? ' is-selected' : ''}`}
                 type="button"
                 role="radio"
                 aria-checked={uiTheme === option.id}
@@ -117,11 +117,11 @@ export function HostSettings({
           </div>
         </div>
 
-        <div className="demo-modal__section">
+        <div className="demo-modal__section ui-divider">
           <span className="demo-modal__caption">Режим правил</span>
           <div className="demo-admin-grid">
             <button
-              className={`demo-modal__action${settings.mode === 'casual' ? ' is-selected' : ''}`}
+              className={`demo-modal__action ui-button${settings.mode === 'casual' ? ' is-selected' : ''}`}
               type="button"
               disabled={!viewerIsHost || settings.mode === 'casual'}
               onClick={() => onChangeMode('casual')}
@@ -129,7 +129,7 @@ export function HostSettings({
               Casual
             </button>
             <button
-              className={`demo-modal__action${settings.mode === 'advanced' ? ' is-selected' : ''}`}
+              className={`demo-modal__action ui-button${settings.mode === 'advanced' ? ' is-selected' : ''}`}
               type="button"
               disabled={!viewerIsHost || settings.mode === 'advanced'}
               onClick={() => onChangeMode('advanced')}
@@ -142,7 +142,7 @@ export function HostSettings({
           )}
         </div>
 
-        <div className="demo-modal__section">
+        <div className="demo-modal__section ui-divider">
           <span className="demo-modal__caption">Игровая опция</span>
           <label className="demo-setting demo-setting--toggle">
             <span>Не тыкать наугад</span>
@@ -158,7 +158,7 @@ export function HostSettings({
           </span>
         </div>
 
-        <form className="demo-modal__section" onSubmit={handleTimerSubmit}>
+        <form className="demo-modal__section ui-divider" onSubmit={handleTimerSubmit}>
           <span className="demo-modal__caption">Таймеры хода</span>
           <label className="demo-setting demo-setting--toggle">
             <span>Таймеры включены (снять = Без таймера)</span>
@@ -226,7 +226,7 @@ export function HostSettings({
           {viewerIsHost && (
             <div className="demo-admin-grid">
               <button
-                className="demo-modal__action"
+                className="demo-modal__action ui-button"
                 type="button"
                 onClick={() => setTimerDraft(DEFAULT_TIMER_CONFIG)}
               >
@@ -241,7 +241,7 @@ export function HostSettings({
 
         {viewerIsHost && (
           <>
-            <div className="demo-modal__section">
+            <div className="demo-modal__section ui-divider">
               <span className="demo-modal__caption">Управление комнатой (Хост)</span>
               <label className="demo-setting demo-setting--toggle">
                 <span>Текстовый чат в комнате</span>
@@ -261,19 +261,19 @@ export function HostSettings({
               </label>
             </div>
 
-            <div className="demo-modal__section">
+            <div className="demo-modal__section ui-divider">
               <span className="demo-modal__caption">Партия и составы</span>
               <div className="demo-admin-grid">
-                <button className="demo-modal__action" type="button" onClick={onReshuffleWords}>
+                <button className="demo-modal__action ui-button" type="button" onClick={onReshuffleWords}>
                   Решафл слов (сохранить составы)
                 </button>
-                <button className="demo-modal__action" type="button" onClick={onNewGame}>
+                <button className="demo-modal__action ui-button" type="button" onClick={onNewGame}>
                   Новая партия (перемешать всё)
                 </button>
               </div>
             </div>
 
-            <div className="demo-modal__section">
+            <div className="demo-modal__section ui-divider">
               <span className="demo-modal__caption">Права хоста</span>
               {members.map((member) => (
                 <div className="demo-ban-row" key={member.id}>
@@ -281,7 +281,7 @@ export function HostSettings({
                   {member.isHost ? (
                     <span className="demo-modal__caption">Текущий хост</span>
                   ) : (
-                    <button className="demo-modal__action" type="button" onClick={() => onTransferHost(member.id)}>
+                    <button className="demo-modal__action ui-button" type="button" onClick={() => onTransferHost(member.id)}>
                       Передать хоста
                     </button>
                   )}
@@ -290,12 +290,12 @@ export function HostSettings({
             </div>
 
             {bannedMembers.length > 0 && (
-              <div className="demo-modal__section">
+              <div className="demo-modal__section ui-divider">
                 <span className="demo-modal__caption">Бан-лист</span>
                 {bannedMembers.map((member) => (
                   <div className="demo-ban-row" key={member.id}>
                     <span>{member.name}</span>
-                    <button className="demo-modal__action" type="button" onClick={() => onUnban(member.id)}>Разбанить</button>
+                    <button className="demo-modal__action ui-button" type="button" onClick={() => onUnban(member.id)}>Разбанить</button>
                   </div>
                 ))}
               </div>

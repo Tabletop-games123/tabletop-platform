@@ -1,64 +1,7 @@
 :root {
   color-scheme: dark;
 
-  /* Базовая палитра для standalone-сценариев; в приложении по умолчанию
-     используется «Графит» через data-theme на html. */
-  --bg-canvas: #151817;
-  --bg-surface: #1b1e1d;
-  --bg-elevated: #232725;
-  --bg-active: #222624;
-  --border-subtle: rgba(239, 236, 230, 0.08);
-  --border-strong: rgba(239, 236, 230, 0.18);
-  --text-primary: #efece6;
-  --text-secondary: #b0aca3;
-  --text-muted: #7a776f;
-  --accent-brand: #efece6;
-  --accent-contrast: #151817;
-  --accent-hover: #f8f5ef;
-  --team-red-text: #e5a99b;
-  --team-blue-text: #9cbad1;
 
-  --topbar-bg: #171a19;
-  --pill-bg: #212523;
-  --pill-border: rgba(239, 236, 230, 0.08);
-  --pill-mode-casual: #efece6;
-  --pill-mode-advanced: #d6c89d;
-  --pill-muted: #969288;
-
-  --chat-bg: rgba(24, 28, 27, 0.88);
-  --chat-mobile-bg: rgba(24, 28, 27, 0.96);
-  --chat-red-bg: rgba(201, 122, 107, 0.16);
-  --chat-red-border: rgba(201, 122, 107, 0.22);
-  --chat-blue-bg: rgba(110, 147, 176, 0.16);
-  --chat-blue-border: rgba(110, 147, 176, 0.22);
-  --chat-spec-bg: rgba(239, 236, 230, 0.06);
-  --chat-spec-border: rgba(239, 236, 230, 0.1);
-  --chat-self-bg: rgba(239, 236, 230, 0.11);
-  --chat-self-border: rgba(239, 236, 230, 0.16);
-
-  /* Slash-команды чата и клейм /claim */
-  --claim-badge-bg: rgba(239, 236, 230, 0.1);
-  --claim-badge-border: rgba(239, 236, 230, 0.28);
-  --claim-badge-fg: #efece6;
-  --claim-chip-white-bg: #dfd8c9;
-  --claim-chip-white-border: rgba(239, 236, 230, 0.72);
-  --claim-chip-white-fg: #26231e;
-  --claim-chip-white-index-bg: rgba(38, 35, 30, 0.14);
-  --claim-chip-red-bg: rgba(201, 122, 107, 0.24);
-  --claim-chip-red-fg: #f3cbc2;
-  --claim-chip-blue-bg: rgba(110, 147, 176, 0.24);
-  --claim-chip-blue-fg: #c9ddeb;
-  --claim-chip-neutral-bg: rgba(207, 201, 186, 0.22);
-  --claim-chip-neutral-fg: #e7e2d7;
-  --claim-chip-assassin-bg: #1b1c1a;
-  --claim-chip-assassin-fg: #efece6;
-  --claim-wave-ring: rgba(239, 236, 230, 0.75);
-  --claim-wave-glow: rgba(239, 236, 230, 0.22);
-  --claim-index-badge-bg: #efece6;
-  --claim-index-badge-fg: #151817;
-}
-
-:root[data-theme='obsidian'] {
   --bg-canvas: #111113;
   --bg-surface: #161619;
   --bg-elevated: #1d1d22;
@@ -113,7 +56,62 @@
   --claim-index-badge-fg: #111113;
 }
 
-:root[data-theme='light'] {
+:root[data-theme='felt'] {
+  --bg-canvas: #141C18;
+  --bg-surface: #1B2520;
+  --bg-elevated: #222E28;
+  --bg-active: #202B25;
+  --border-subtle: rgba(207, 199, 178, 0.10);
+  --border-strong: rgba(207, 199, 178, 0.22);
+  --text-primary: #ECE8DE;
+  --text-secondary: #BAB5A6;
+  --text-muted: #949080;
+  --accent-brand: #CFAF72;
+  --accent-contrast: #17140F;
+  --accent-hover: #D9BC85;
+  --team-red-text: #D99B8E;
+  --team-blue-text: #9DBFD2;
+
+  --topbar-bg: #17201B;
+  --pill-bg: #1F2A24;
+  --pill-border: rgba(207, 199, 178, 0.12);
+  --pill-mode-casual: #ECE8DE;
+  --pill-mode-advanced: #CFAF72;
+  --pill-muted: #A7A18F;
+
+  --chat-bg: rgba(22, 31, 26, 0.90);
+  --chat-mobile-bg: rgba(22, 31, 26, 0.97);
+  --chat-red-bg: rgba(201, 122, 107, 0.16);
+  --chat-red-border: rgba(201, 122, 107, 0.24);
+  --chat-blue-bg: rgba(120, 155, 180, 0.16);
+  --chat-blue-border: rgba(120, 155, 180, 0.24);
+  --chat-spec-bg: rgba(236, 232, 222, 0.06);
+  --chat-spec-border: rgba(236, 232, 222, 0.12);
+  --chat-self-bg: rgba(207, 175, 114, 0.10);
+  --chat-self-border: rgba(207, 175, 114, 0.20);
+
+  --claim-badge-bg: rgba(207, 175, 114, 0.12);
+  --claim-badge-border: rgba(207, 175, 114, 0.28);
+  --claim-badge-fg: #ECE8DE;
+  --claim-chip-white-bg: #E4DCC9;
+  --claim-chip-white-border: rgba(236, 232, 222, 0.60);
+  --claim-chip-white-fg: #2A261F;
+  --claim-chip-white-index-bg: rgba(42, 38, 31, 0.12);
+  --claim-chip-red-bg: rgba(201, 122, 107, 0.22);
+  --claim-chip-red-fg: #F0C9C0;
+  --claim-chip-blue-bg: rgba(120, 155, 180, 0.22);
+  --claim-chip-blue-fg: #CFE2ED;
+  --claim-chip-neutral-bg: rgba(207, 199, 178, 0.20);
+  --claim-chip-neutral-fg: #E9E3D7;
+  --claim-chip-assassin-bg: #262B27;
+  --claim-chip-assassin-fg: #EFEADD;
+  --claim-wave-ring: rgba(207, 175, 114, 0.70);
+  --claim-wave-glow: rgba(207, 175, 114, 0.20);
+  --claim-index-badge-bg: #CFAF72;
+  --claim-index-badge-fg: #17140F;
+}
+
+:root[data-theme='paper'] {
   color-scheme: light;
 
   --bg-canvas: #e9e6df;
@@ -170,7 +168,7 @@
   --claim-index-badge-fg: #faf8f3;
 }
 
-:root[data-theme='classic'] {
+:root[data-theme='neon'] {
   --bg-canvas: #111315;
   --bg-surface: #191c1f;
   --bg-elevated: #23272b;

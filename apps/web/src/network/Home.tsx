@@ -77,7 +77,7 @@ export function Home() {
   };
 
   return (
-    <div className="home">
+    <div className="home ui-canvas">
       <header className="home__header">
         <strong className="home__brand">CODENAMES</strong>
         <span className="home__subtitle">Сетевые кодовые слова</span>
@@ -85,7 +85,7 @@ export function Home() {
 
       {!sessionReady && (
         <form
-          className="home__card"
+          className="home__card ui-surface"
           onSubmit={(event) => {
             event.preventDefault();
             void handleCreate();
@@ -93,33 +93,33 @@ export function Home() {
         >
           <label className="home__label">Ваш никнейм</label>
           <input
-            className="home__input"
+            className="home__input ui-action-input__field"
             value={nickname}
             maxLength={20}
             placeholder="Например, Аня"
             onChange={(event) => setNickname(event.target.value)}
             autoFocus
           />
-          <button className="home__button home__button--primary" type="submit" disabled={busy}>
+          <button className="home__button home__button--primary ui-button ui-button--primary" type="submit" disabled={busy}>
             {busy ? 'Создаём…' : 'Создать комнату'}
           </button>
         </form>
       )}
 
       {sessionReady && (
-        <div className="home__card">
-          <button className="home__button home__button--primary" type="button" onClick={() => void handleCreate()} disabled={busy}>
+        <div className="home__card ui-surface">
+          <button className="home__button home__button--primary ui-button ui-button--primary" type="button" onClick={() => void handleCreate()} disabled={busy}>
             Создать комнату
           </button>
-          <div className="home__join">
+          <div className="home__join ui-action-input">
             <input
-              className="home__input"
+              className="home__input ui-action-input__field"
               value={joinCode}
               maxLength={6}
               placeholder="Код комнаты"
               onChange={(event) => setJoinCode(event.target.value)}
             />
-            <button className="home__button" type="button" onClick={() => void handleJoin()} disabled={busy}>
+            <button className="home__button ui-button" type="button" onClick={() => void handleJoin()} disabled={busy}>
               Войти
             </button>
           </div>
@@ -135,7 +135,7 @@ export function Home() {
             {rooms.map((room) => (
               <li key={room.code}>
                 <button
-                  className="home__room"
+                  className="home__room ui-surface"
                   type="button"
                   onClick={() => {
                     void ensureSession().then((ok) => {

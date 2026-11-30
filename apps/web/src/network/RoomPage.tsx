@@ -541,18 +541,18 @@ export function RoomInner({ code }: { code: string }) {
 
   if (room.removed) {
     return (
-      <div className="home">
+      <div className="home ui-canvas">
         <header className="home__header">
           <strong className="home__brand">CODENAMES</strong>
         </header>
-        <div className="home__card">
+        <div className="home__card ui-surface">
           <p className="home__subtitle">
             {room.removed === 'banned'
               ? 'Вы забанены в этой комнате. Доступ закрыт.'
               : 'Вас исключили из комнаты. Можно вернуться по той же ссылке.'}
           </p>
           <button
-            className="home__button home__button--primary"
+            className="home__button home__button--primary ui-button ui-button--primary"
             type="button"
             onClick={() => window.location.assign('/')}
           >
@@ -565,7 +565,7 @@ export function RoomInner({ code }: { code: string }) {
 
   if (!state || !you || !viewer) {
     return (
-      <div className="demo-room">
+      <div className="demo-room ui-canvas">
         <div className="game-loading">
           {room.errorCode
             ? `Не удалось войти: ${room.errorCode}`
@@ -665,12 +665,12 @@ export function RoomInner({ code }: { code: string }) {
   }
 
   return (
-    <div className="demo-room">
+    <div className="demo-room ui-canvas">
       <header className="demo-topbar">
         <div className="demo-topbar__left">
           <strong className="demo-topbar__brand">CODENAMES</strong>
           <button
-            className={`demo-topbar__admin${rulesOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__admin ui-button${rulesOpen ? ' is-active' : ''}`}
             type="button"
             onClick={() => setRulesOpen(true)}
             aria-label="Правила игры"
@@ -679,7 +679,7 @@ export function RoomInner({ code }: { code: string }) {
             <span>Правила</span>
           </button>
           <button
-            className={`demo-topbar__admin${journalOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__admin ui-button${journalOpen ? ' is-active' : ''}`}
             type="button"
             onClick={() => setJournalOpen(true)}
             aria-label="Журнал партии"
@@ -691,7 +691,7 @@ export function RoomInner({ code }: { code: string }) {
 
         <div className="demo-topbar__center">
           <div
-            className="demo-topbar__pill"
+            className="demo-topbar__pill ui-chip"
             title={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}
           >
             <span className={`demo-topbar__pill-mode demo-topbar__pill-mode--${view.mode}`}>
@@ -710,7 +710,7 @@ export function RoomInner({ code }: { code: string }) {
         <div className="demo-topbar__right">
           {viewerIsHost && view.activeDispute && (
             <button
-              className="demo-topbar__dispute-btn"
+              className="demo-topbar__dispute-btn ui-button"
               type="button"
               onClick={() => setDisputesOpen(true)}
             >
@@ -719,7 +719,7 @@ export function RoomInner({ code }: { code: string }) {
           )}
           <div className="demo-spectators-wrap" ref={spectatorsRef}>
             <button
-              className={`demo-topbar__admin${spectatorsOpen ? ' is-active' : ''}`}
+              className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active' : ''}`}
               type="button"
               aria-expanded={spectatorsOpen}
               aria-controls="spectators"
@@ -776,7 +776,7 @@ export function RoomInner({ code }: { code: string }) {
             )}
           </div>
           <button
-            className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-label="Настройки комнаты"
@@ -817,7 +817,7 @@ export function RoomInner({ code }: { code: string }) {
             }}
           />
           <button
-            className={`demo-topbar__icon-button${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
+            className={`demo-topbar__icon-button ui-button ui-button--icon${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
             type="button"
             disabled={!settings.chatEnabled}
             aria-expanded={chatOpen && settings.chatEnabled}
@@ -827,7 +827,7 @@ export function RoomInner({ code }: { code: string }) {
           >
             <ChatIcon />
             {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
-              <span className="demo-topbar__badge">
+              <span className="demo-topbar__badge ui-chip">
                 {unreadChatCount > 9 ? '9+' : unreadChatCount}
               </span>
             )}
@@ -835,7 +835,7 @@ export function RoomInner({ code }: { code: string }) {
           {viewerIsHost && (
             <>
               <button
-                className="demo-topbar__icon-button"
+                className="demo-topbar__icon-button ui-button ui-button--icon"
                 type="button"
                 onClick={() => room.sendHostAction({ action: 'reshuffle_words' })}
                 aria-label="Решафл слов на столе"
@@ -844,7 +844,7 @@ export function RoomInner({ code }: { code: string }) {
                 <ReshuffleCardsIcon />
               </button>
               <button
-                className="demo-topbar__icon-button"
+                className="demo-topbar__icon-button ui-button ui-button--icon"
                 type="button"
                 onClick={() => room.sendHostAction({ action: 'new_game' })}
                 aria-label="Новая партия (перемешать игроков и слова)"
@@ -990,7 +990,7 @@ export function RoomPage({ code }: { code: string }) {
 
   if (!session.ready) {
     return (
-      <div className="home">
+      <div className="home ui-canvas">
         <p className="home__subtitle">Загрузка…</p>
       </div>
     );
@@ -998,13 +998,13 @@ export function RoomPage({ code }: { code: string }) {
 
   if (!session.session) {
     return (
-      <div className="home">
+      <div className="home ui-canvas">
         <header className="home__header">
           <strong className="home__brand">CODENAMES</strong>
           <span className="home__subtitle">Введите ник, чтобы войти в комнату</span>
         </header>
         <form
-          className="home__card"
+          className="home__card ui-surface"
           onSubmit={(event) => {
             event.preventDefault();
             setBusy(true);
@@ -1020,7 +1020,7 @@ export function RoomPage({ code }: { code: string }) {
             autoFocus
             onChange={(event) => setNickname(event.target.value)}
           />
-          <button className="home__button home__button--primary" type="submit" disabled={busy}>
+          <button className="home__button home__button--primary ui-button ui-button--primary" type="submit" disabled={busy}>
             {busy ? 'Входим…' : 'Войти в комнату'}
           </button>
         </form>

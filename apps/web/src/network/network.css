@@ -15,7 +15,7 @@
   color: var(--text-primary, #efece6);
 }
 
-:root[data-theme='obsidian'] .home {
+:root[data-theme='graphite'] .home {
   background-image: radial-gradient(
     ellipse 60% 50% at 50% 42%,
     rgba(255, 248, 235, 0.03) 0%,
@@ -23,7 +23,7 @@
   );
 }
 
-:root[data-theme='classic'] .home {
+:root[data-theme='neon'] .home {
   background-image: none;
 }
 
@@ -113,12 +113,12 @@
   background: var(--accent-hover, #f8f5ef);
 }
 
-:root[data-theme='classic'] .home__button--primary {
+:root[data-theme='neon'] .home__button--primary {
   background: #f4a261;
   color: #16161e;
 }
 
-:root[data-theme='classic'] .home__button--primary:not(:disabled):hover {
+:root[data-theme='neon'] .home__button--primary:not(:disabled):hover {
   background: #f7b078;
 }
 
@@ -300,21 +300,21 @@
   background: var(--accent-hover, #f8f5ef);
 }
 
-:root[data-theme='classic'] .lobby__start {
+:root[data-theme='neon'] .lobby__start {
   background: #f4a261;
   color: #16161e;
   box-shadow: none;
 }
 
-:root[data-theme='classic'] .lobby__start:hover {
+:root[data-theme='neon'] .lobby__start:hover {
   background: #f7b078;
 }
 
-:root[data-theme='classic'] .net-conn.is-online {
+:root[data-theme='neon'] .net-conn.is-online {
   background: #34d399;
   box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.25);
 }
 
-:root[data-theme='classic'] .net-conn.is-offline {
+:root[data-theme='neon'] .net-conn.is-offline {
   background: #e5484d;
 }

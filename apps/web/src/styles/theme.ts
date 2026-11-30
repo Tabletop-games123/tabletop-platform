@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react';
 
-export type UiThemeId = 'warm' | 'obsidian' | 'light' | 'classic';
+export type UiThemeId = 'graphite' | 'paper' | 'felt' | 'neon';
 
-export const DEFAULT_UI_THEME: UiThemeId = 'obsidian';
+export const DEFAULT_UI_THEME: UiThemeId = 'graphite';
 export const UI_THEME_STORAGE_KEY = 'tabletop.ui-theme';
 
 const THEME_CHANGE_EVENT = 'tabletop:theme-change';
+
+/** Старые идентификаторы из предыдущей итерации тем. */
+const LEGACY_THEME_IDS: Readonly<Record<string, UiThemeId>> = {
+  obsidian: 'graphite',
+  light: 'paper',
+  warm: 'felt',
+  classic: 'neon',
+};
 
 export interface UiThemeOption {
   id: UiThemeId;
@@ -17,28 +25,28 @@ export interface UiThemeOption {
 
 export const UI_THEME_OPTIONS: readonly UiThemeOption[] = [
   {
-    id: 'obsidian',
+    id: 'graphite',
     label: 'Графит',
     description: 'Строгая тёмная база без визуального шума',
     metaColor: '#111113',
     swatches: ['#111113', '#c7bbab', '#cf8880', '#83abc6'],
   },
   {
-    id: 'light',
+    id: 'paper',
     label: 'Бумага',
     description: 'Спокойная светлая тема на тёплом фоне',
     metaColor: '#e9e6df',
     swatches: ['#e9e6df', '#d8d2c5', '#c56b5d', '#5f8cb4'],
   },
   {
-    id: 'warm',
+    id: 'felt',
     label: 'Фетр',
     description: 'Уютный оливковый стол с мягкой фактурой',
-    metaColor: '#151817',
-    swatches: ['#151817', '#c6bba9', '#cb8478', '#7aa0bc'],
+    metaColor: '#141C18',
+    swatches: ['#141C18', '#1B2520', '#CFAF72', '#ECE8DE'],
   },
   {
-    id: 'classic',
+    id: 'neon',
     label: 'Неон',
     description: 'Контрастный тёмный стиль с цветной подсветкой',
     metaColor: '#111315',
@@ -48,7 +56,18 @@ export const UI_THEME_OPTIONS: readonly UiThemeOption[] = [
 
 /** Проверяет, что строка совпадает с одним из поддерживаемых идентификаторов тем. */
 export function isUiThemeId(value: unknown): value is UiThemeId {
-  return value === 'warm' || value === 'obsidian' || value === 'light' || value === 'classic';
+  return value === 'graphite' || value === 'paper' || value === 'felt' || value === 'neon';
+}
+
+/** Приводит новый или устаревший идентификатор темы к актуальному. */
+export function normalizeUiTheme(value: unknown): UiThemeId {
+  if (isUiThemeId(value)) {
+    return value;
+  }
+  if (typeof value === 'string' && Object.prototype.hasOwnProperty.call(LEGACY_THEME_IDS, value)) {
+    return LEGACY_THEME_IDS[value]!;
+  }
+  return DEFAULT_UI_THEME;
 }
 
 /** Читает выбранную тему игрока из localStorage с откатом на «Графит». */
@@ -58,7 +77,12 @@ export function loadUiTheme(): UiThemeId {
       return DEFAULT_UI_THEME;
     }
     const stored = window.localStorage.getItem(UI_THEME_STORAGE_KEY);
-    return isUiThemeId(stored) ? stored : DEFAULT_UI_THEME;
+    if (typeof stored === 'string' && Object.prototype.hasOwnProperty.call(LEGACY_THEME_IDS, stored)) {
+      const migrated = LEGACY_THEME_IDS[stored]!;
+      window.localStorage.setItem(UI_THEME_STORAGE_KEY, migrated);
+      return migrated;
+    }
+    return normalizeUiTheme(stored);
   } catch {
     return DEFAULT_UI_THEME;
   }
@@ -119,7 +143,7 @@ export function useUiTheme(): [UiThemeId, (nextTheme: UiThemeId) => void] {
 
     const handleStorage = (event: StorageEvent) => {
       if (event.key === UI_THEME_STORAGE_KEY) {
-        const next = isUiThemeId(event.newValue) ? event.newValue : DEFAULT_UI_THEME;
+        const next = normalizeUiTheme(event.newValue);
         applyUiTheme(next);
         setTheme(next);
       }

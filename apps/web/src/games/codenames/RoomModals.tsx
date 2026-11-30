@@ -21,7 +21,7 @@ export function RulesModal({ onClose }: RulesModalProps) {
   return (
     <div className="demo-modal-backdrop" onClick={onClose}>
       <div
-        className="demo-modal demo-rules-modal"
+        className="demo-modal demo-rules-modal ui-surface"
         role="dialog"
         aria-modal="true"
         aria-label="Правила Codenames"
@@ -110,7 +110,7 @@ export function JournalModal({ entries, onClose }: JournalModalProps) {
   return (
     <div className="demo-modal-backdrop" onClick={onClose}>
       <div
-        className="demo-modal demo-admin-panel"
+        className="demo-modal demo-admin-panel ui-surface"
         role="dialog"
         aria-modal="true"
         aria-label="Журнал партии"
@@ -172,7 +172,7 @@ export function DisputesModal({ activeDispute, disputes, onResolve, onClose }: D
   return (
     <div className="demo-modal-backdrop" onClick={onClose}>
       <div
-        className="demo-modal demo-disputes-modal"
+        className="demo-modal demo-disputes-modal ui-surface"
         role="dialog"
         aria-modal="true"
         aria-label="Спор по шифру (Хост)"
@@ -229,7 +229,7 @@ export function DisputesModal({ activeDispute, disputes, onResolve, onClose }: D
                         Нарушение (штраф)
                       </button>
                       <button
-                        className="demo-modal__action"
+                        className="demo-modal__action ui-button"
                         type="button"
                         onClick={() => onResolve(dispute.id, false)}
                       >

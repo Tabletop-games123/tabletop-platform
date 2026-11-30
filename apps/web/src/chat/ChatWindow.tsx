@@ -862,7 +862,7 @@ export function ChatWindow({
       <section
         id={id}
         ref={chatRef}
-        className={`tt-chat${mobile ? ' is-mobile' : ''}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}`}
+        className={`tt-chat ui-surface${mobile ? ' is-mobile' : ''}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}`}
         style={mobile ? undefined : {
           left: layout.x,
           top: layout.y,
@@ -1082,7 +1082,7 @@ export function ChatWindow({
             );
           })}
         </div>
-        <form className="tt-chat__form" ref={formRef} onSubmit={handleSubmit}>
+        <form className="tt-chat__form ui-action-input" ref={formRef} onSubmit={handleSubmit}>
           {activeCommand && activeCommand.argMode === 'ordered-tokens' && (
             <div className="tt-chat__claim-draft" aria-label="Черновик клейма">
               <span className="tt-chat__claim-draft-badge">/{activeCommand.name}</span>
@@ -1175,7 +1175,7 @@ export function ChatWindow({
           )}
           <button
             type="button"
-            className={`tt-chat__emoji-btn${emojiOpen ? ' is-active' : ''}`}
+            className={`tt-chat__emoji-btn ui-button ui-button--icon${emojiOpen ? ' is-active' : ''}`}
             aria-label={labels.emoji}
             aria-expanded={emojiOpen}
             onClick={() => {
@@ -1191,7 +1191,7 @@ export function ChatWindow({
           </button>
           <button
             type="button"
-            className={`tt-chat__slash-btn${menuOpen ? ' is-active' : ''}`}
+            className={`tt-chat__slash-btn ui-button ui-button--icon${menuOpen ? ' is-active' : ''}`}
             aria-label={labels.commands}
             aria-expanded={menuOpen}
             onClick={openSlashMenu}
@@ -1200,6 +1200,7 @@ export function ChatWindow({
           </button>
           <input
             ref={inputRef}
+            className="ui-action-input__field"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleInputKeyDown}
@@ -1212,7 +1213,7 @@ export function ChatWindow({
           />
           <button
             type="submit"
-            className="tt-chat__send-btn"
+            className="tt-chat__send-btn ui-button ui-action-input__submit"
             disabled={
               activeCommand
                 ? (activeCommand.argMode === 'ordered-tokens'

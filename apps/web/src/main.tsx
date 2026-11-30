@@ -6,7 +6,8 @@ import { initUiTheme } from './styles/theme';
 import './styles/tokens.css';
 import './styles/global.css';
 import './app/demo.css';
-import './styles/theme-light.css';
+import './styles/theme-paper.css';
+import './styles/theme-felt.css';
 
 initUiTheme();
 

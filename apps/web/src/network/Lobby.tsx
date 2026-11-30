@@ -52,12 +52,12 @@ export function Lobby(props: LobbyProps) {
   const activeCount = members.filter((member) => member.role !== 'spectator').length;
 
   return (
-    <div className="demo-room">
+    <div className="demo-room ui-canvas">
       <header className="demo-topbar">
         <div className="demo-topbar__left">
           <strong className="demo-topbar__brand">CODENAMES</strong>
           <button
-            className={`demo-topbar__admin${rulesOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__admin ui-button${rulesOpen ? ' is-active' : ''}`}
             type="button"
             onClick={() => setRulesOpen(true)}
             aria-label="Правила игры"
@@ -67,7 +67,7 @@ export function Lobby(props: LobbyProps) {
           </button>
         </div>
         <div className="demo-topbar__center">
-          <div className="demo-topbar__pill">
+          <div className="demo-topbar__pill ui-chip">
             <span className="demo-topbar__pill-mode">КОМНАТА</span>
             <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
             <span className="demo-topbar__pill-code">{code.toUpperCase()}</span>
@@ -75,7 +75,7 @@ export function Lobby(props: LobbyProps) {
         </div>
         <div className="demo-topbar__right">
           <button
-            className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-label="Настройки комнаты"
@@ -95,7 +95,7 @@ export function Lobby(props: LobbyProps) {
           {members.map((member) => (
             <li key={member.id}>
               <button
-                className="lobby__member"
+                className="lobby__member ui-surface"
                 type="button"
                 onClick={() => setMenuMemberId(member.id)}
               >
@@ -109,7 +109,7 @@ export function Lobby(props: LobbyProps) {
           ))}
         </ul>
         {viewerIsHost && (
-          <button className="lobby__start" type="button" onClick={onStart}>
+          <button className="lobby__start ui-button ui-button--primary" type="button" onClick={onStart}>
             Начать партию
           </button>
         )}

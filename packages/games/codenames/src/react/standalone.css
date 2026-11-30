@@ -1,71 +1,6 @@
 .cn-arena {
-  /* Палитра по умолчанию для автономного пакета: «Фетр» (warm) */
-  --cn-bg-canvas: #151817;
-  --cn-bg-surface: #1b1e1d;
-  --cn-bg-elevated: #232725;
-  --cn-bg-active: #222624;
-  --cn-border-subtle: rgba(239, 236, 230, 0.08);
-  --cn-border-strong: rgba(239, 236, 230, 0.18);
-  --cn-text-primary: #efece6;
-  --cn-text-secondary: #b0aca3;
-  --cn-text-muted: #7a776f;
-  --cn-accent: #efece6;
-  --cn-accent-contrast: #151817;
-  --cn-accent-hover: #f8f5ef;
-  --cn-chip-red-bg: rgba(201, 122, 107, 0.16);
-  --cn-chip-blue-bg: rgba(110, 147, 176, 0.16);
-  --cn-chip-neutral-bg: rgba(239, 236, 230, 0.08);
-  --cn-chip-neutral-fg: #b8b3a9;
-  --cn-chip-assassin-bg: #1c1e1c;
-  --cn-chip-assassin-fg: #e5e0d5;
-  --cn-red-panel: rgba(201, 122, 107, 0.16);
-  --cn-red-line: rgba(229, 169, 155, 0.48);
-  --cn-red-text: #e5a99b;
-  --cn-red-highlight: #e5a99b;
-  --cn-red-highlight-glow: rgba(229, 169, 155, 0.14);
-  --cn-red-pulse-ring: rgba(229, 169, 155, 0.56);
-  --cn-red-pulse-glow: rgba(229, 169, 155, 0.12);
-  --cn-red-current-ring: rgba(229, 169, 155, 0.72);
-  --cn-red-captain-ring: rgba(229, 169, 155, 0.75);
-  --cn-red-captain-glow: rgba(229, 169, 155, 0.12);
-  --cn-blue-panel: rgba(110, 147, 176, 0.16);
-  --cn-blue-line: rgba(156, 186, 209, 0.48);
-  --cn-blue-text: #9cbad1;
-  --cn-blue-highlight: #9cbad1;
-  --cn-blue-highlight-glow: rgba(156, 186, 209, 0.14);
-  --cn-blue-pulse-ring: rgba(156, 186, 209, 0.56);
-  --cn-blue-pulse-glow: rgba(156, 186, 209, 0.12);
-  --cn-blue-current-ring: rgba(156, 186, 209, 0.72);
-  --cn-blue-captain-ring: rgba(156, 186, 209, 0.75);
-  --cn-blue-captain-glow: rgba(156, 186, 209, 0.12);
-  --cn-closed-card: #c5baa7;
-  --cn-closed-text: #454038;
-  --cn-red-card: #cb8478;
-  --cn-red-card-text: #592e29;
-  --cn-blue-card: #7aa0bc;
-  --cn-blue-card-text: #273e51;
-  --cn-neutral-card: #e3dfd5;
-  --cn-neutral-card-text: #565249;
-  --cn-assassin-card: #434340;
-  --cn-assassin-card-text: #e2ddd2;
-  --cn-red-spent-text: #29120e;
-  --cn-blue-spent-text: #12202c;
-  --cn-neutral-spent-text: #23211d;
-  --cn-assassin-spent-text: #e5e0d5;
-  --cn-red-clue-active: rgba(239, 236, 230, 0.04);
-  --cn-blue-clue-active: rgba(239, 236, 230, 0.04);
-  --cn-neutral-highlight: #efece6;
-  --cn-neutral-highlight-glow: rgba(239, 236, 230, 0.14);
-  --cn-assassin-highlight: #efece6;
-  --cn-assassin-highlight-glow: rgba(239, 236, 230, 0.16);
-  --cn-tooltip-border: rgba(239, 236, 230, 0.14);
-  --cn-tooltip-shadow: rgba(0, 0, 0, 0.55);
-  --cn-warning-bg: rgba(42, 34, 21, 0.9);
-  --cn-warning-line: rgba(230, 181, 110, 0.44);
-  --cn-warning-text: #f0cf99;
-}
+  /* Базовая палитра автономного пакета: «Графит». */
 
-:root[data-theme='obsidian'] .cn-arena {
   --cn-bg-canvas: #111113;
   --cn-bg-surface: #161619;
   --cn-bg-elevated: #1d1d22;
@@ -131,7 +66,73 @@
   --cn-warning-text: #f3d49b;
 }
 
-:root[data-theme='light'] .cn-arena {
+:root[data-theme='felt'] .cn-arena {
+  --cn-bg-canvas: #141C18;
+  --cn-bg-surface: #1B2520;
+  --cn-bg-elevated: #222E28;
+  --cn-bg-active: #202B25;
+  --cn-border-subtle: rgba(207, 199, 178, 0.10);
+  --cn-border-strong: rgba(207, 199, 178, 0.22);
+  --cn-text-primary: #ECE8DE;
+  --cn-text-secondary: #BAB5A6;
+  --cn-text-muted: #949080;
+  --cn-accent: #CFAF72;
+  --cn-accent-contrast: #17140F;
+  --cn-accent-hover: #D9BC85;
+  --cn-chip-red-bg: rgba(201, 122, 107, 0.20);
+  --cn-chip-blue-bg: rgba(120, 155, 180, 0.20);
+  --cn-chip-neutral-bg: rgba(207, 199, 178, 0.18);
+  --cn-chip-neutral-fg: #E9E3D7;
+  --cn-chip-assassin-bg: #262B27;
+  --cn-chip-assassin-fg: #EFEADD;
+  --cn-red-panel: rgba(201, 122, 107, 0.12);
+  --cn-red-line: rgba(217, 155, 142, 0.50);
+  --cn-red-text: #D99B8E;
+  --cn-red-highlight: #E3A99A;
+  --cn-red-highlight-glow: rgba(227, 169, 154, 0.16);
+  --cn-red-pulse-ring: rgba(217, 155, 142, 0.55);
+  --cn-red-pulse-glow: rgba(217, 155, 142, 0.12);
+  --cn-red-current-ring: rgba(217, 155, 142, 0.68);
+  --cn-red-captain-ring: rgba(217, 155, 142, 0.75);
+  --cn-red-captain-glow: rgba(217, 155, 142, 0.14);
+  --cn-blue-panel: rgba(120, 155, 180, 0.12);
+  --cn-blue-line: rgba(157, 191, 210, 0.50);
+  --cn-blue-text: #9DBFD2;
+  --cn-blue-highlight: #B2CFDF;
+  --cn-blue-highlight-glow: rgba(178, 207, 223, 0.16);
+  --cn-blue-pulse-ring: rgba(157, 191, 210, 0.55);
+  --cn-blue-pulse-glow: rgba(157, 191, 210, 0.12);
+  --cn-blue-current-ring: rgba(157, 191, 210, 0.68);
+  --cn-blue-captain-ring: rgba(157, 191, 210, 0.75);
+  --cn-blue-captain-glow: rgba(157, 191, 210, 0.14);
+  --cn-closed-card: #CBBFA8;
+  --cn-closed-text: #3B352C;
+  --cn-red-card: #C17868;
+  --cn-red-card-text: #35130F;
+  --cn-blue-card: #7C9DB5;
+  --cn-blue-card-text: #1B3345;
+  --cn-neutral-card: #DCD5C5;
+  --cn-neutral-card-text: #49443A;
+  --cn-assassin-card: #383934;
+  --cn-assassin-card-text: #E9E3D7;
+  --cn-red-spent-text: #EDE2D2;
+  --cn-blue-spent-text: #EDE2D2;
+  --cn-neutral-spent-text: #EDE2D2;
+  --cn-assassin-spent-text: #E9E3D7;
+  --cn-red-clue-active: rgba(201, 122, 107, 0.08);
+  --cn-blue-clue-active: rgba(120, 155, 180, 0.08);
+  --cn-neutral-highlight: #CFAF72;
+  --cn-neutral-highlight-glow: rgba(207, 175, 114, 0.16);
+  --cn-assassin-highlight: #ECE8DE;
+  --cn-assassin-highlight-glow: rgba(236, 232, 222, 0.18);
+  --cn-tooltip-border: rgba(207, 199, 178, 0.18);
+  --cn-tooltip-shadow: rgba(0, 0, 0, 0.50);
+  --cn-warning-bg: rgba(42, 34, 21, 0.90);
+  --cn-warning-line: rgba(230, 181, 110, 0.44);
+  --cn-warning-text: #F0CF99;
+}
+
+:root[data-theme='paper'] .cn-arena {
   --cn-bg-canvas: #e9e6df;
   --cn-bg-surface: #f2f0ea;
   --cn-bg-elevated: #faf8f3;
@@ -197,7 +198,7 @@
   --cn-warning-text: #6f4f1c;
 }
 
-:root[data-theme='classic'] .cn-arena {
+:root[data-theme='neon'] .cn-arena {
   --cn-bg-canvas: #111315;
   --cn-bg-surface: #191c1f;
   --cn-bg-elevated: #23272b;

@@ -887,12 +887,12 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   );
 
   return (
-    <div className="demo-room">
+    <div className="demo-room ui-canvas">
       <header className="demo-topbar">
         <div className="demo-topbar__left">
           <strong className="demo-topbar__brand">CODENAMES</strong>
           <button
-            className={`demo-topbar__admin${rulesOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__admin ui-button${rulesOpen ? ' is-active' : ''}`}
             type="button"
             onClick={() => setRulesOpen(true)}
             aria-label="Правила игры"
@@ -901,7 +901,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             <span>Правила</span>
           </button>
           <button
-            className={`demo-topbar__admin${journalOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__admin ui-button${journalOpen ? ' is-active' : ''}`}
             type="button"
             onClick={() => setJournalOpen(true)}
             aria-label="Журнал партии"
@@ -910,7 +910,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             <span>Журнал ({combinedJournal.length})</span>
           </button>
           <button
-            className={`demo-topbar__admin${adminOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__admin ui-button${adminOpen ? ' is-active' : ''}`}
             type="button"
             aria-expanded={adminOpen}
             aria-controls="demo-admin"
@@ -927,7 +927,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
         <div className="demo-topbar__center">
           <div
-            className="demo-topbar__pill"
+            className="demo-topbar__pill ui-chip"
             title={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}
           >
             <span className={`demo-topbar__pill-mode demo-topbar__pill-mode--${view.mode}`}>
@@ -941,7 +941,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         <div className="demo-topbar__right">
           {viewerIsHost && view.activeDispute && (
             <button
-              className="demo-topbar__dispute-btn"
+              className="demo-topbar__dispute-btn ui-button"
               type="button"
               onClick={() => setDisputesOpen(true)}
             >
@@ -950,7 +950,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           )}
           <div className="demo-spectators-wrap" ref={spectatorsRef}>
             <button
-              className={`demo-topbar__admin${spectatorsOpen ? ' is-active' : ''}`}
+              className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active' : ''}`}
               type="button"
               aria-expanded={spectatorsOpen}
               aria-label={`Зрители: ${spectators.length}`}
@@ -1006,7 +1006,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             )}
           </div>
           <button
-            className={`demo-topbar__icon-button${settingsOpen ? ' is-active' : ''}`}
+            className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-label="Настройки комнаты"
@@ -1021,7 +1021,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             onVolumeChange={handleVolumeChange}
           />
           <button
-            className={`demo-topbar__icon-button${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
+            className={`demo-topbar__icon-button ui-button ui-button--icon${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
             type="button"
             disabled={!settings.chatEnabled}
             aria-expanded={chatOpen && settings.chatEnabled}
@@ -1038,7 +1038,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           >
             <ChatIcon />
             {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
-              <span className="demo-topbar__badge" aria-label={`Непрочитанных сообщений: ${unreadChatCount}`}>
+              <span className="demo-topbar__badge ui-chip" aria-label={`Непрочитанных сообщений: ${unreadChatCount}`}>
                 {unreadChatCount > 9 ? '9+' : unreadChatCount}
               </span>
             )}
@@ -1046,7 +1046,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           {viewerIsHost && (
             <>
               <button
-                className="demo-topbar__icon-button"
+                className="demo-topbar__icon-button ui-button ui-button--icon"
                 type="button"
                 onClick={handleReshuffleWords}
                 aria-label="Решафл слов на столе"
@@ -1055,7 +1055,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
                 <ReshuffleCardsIcon />
               </button>
               <button
-                className="demo-topbar__icon-button"
+                className="demo-topbar__icon-button ui-button ui-button--icon"
                 type="button"
                 onClick={() => handleNewGame()}
                 aria-label="Новая партия (перемешать игроков и слова)"

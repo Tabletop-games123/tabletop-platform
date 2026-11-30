@@ -466,6 +466,7 @@ function TeamPanel({
     <aside
       className={[
         'cn-team-panel',
+        'ui-surface',
         `cn-team-panel--${team}`,
         isActiveTurn ? 'is-active' : '',
         isInactiveTurn ? 'is-inactive' : '',
@@ -474,15 +475,15 @@ function TeamPanel({
       ].filter(Boolean).join(' ')}
       aria-label={teamName}
     >
-      <header className="cn-team-panel__header">
+      <header className="cn-team-panel__header ui-divider">
         <strong>{teamName}</strong>
         {isWinner ? (
-          <span className="cn-team-panel__turn is-victory">ПОБЕДА</span>
+          <span className="cn-team-panel__turn ui-chip is-victory">ПОБЕДА</span>
         ) : isLoser ? (
-          <span className="cn-team-panel__turn is-defeat">ПОРАЖЕНИЕ</span>
+          <span className="cn-team-panel__turn ui-chip is-defeat">ПОРАЖЕНИЕ</span>
         ) : (
           view.activeTeam === team && view.phase !== 'finished' && (
-            <span className="cn-team-panel__turn">ХОД</span>
+            <span className="cn-team-panel__turn ui-chip">ХОД</span>
           )
         )}
       </header>
@@ -531,7 +532,7 @@ function TeamPanel({
         onMouseEnter={() => onCounterHighlight(team, true)}
         onMouseLeave={() => onCounterHighlight(team, false)}
       >
-        <strong>{view.remaining[team]}</strong>
+        <strong className="ui-metric ui-metric--score">{view.remaining[team]}</strong>
         <span>{labels.wordsLeft}</span>
       </div>
 
@@ -1124,7 +1125,7 @@ export function CodenamesArena({
     }
   };
 
-  const rootClassName = ['cn-arena', className].filter(Boolean).join(' ');
+  const rootClassName = ['cn-arena', 'ui-canvas', className].filter(Boolean).join(' ');
 
   return (
     <section className={rootClassName} aria-label="Кодовые слова">
@@ -1154,6 +1155,8 @@ export function CodenamesArena({
             <time
               className={[
                 'cn-timer',
+                'ui-metric',
+                'ui-metric--timer',
                 `cn-timer--${view.phase === 'finished' ? 'finished' : view.activeTeam}`,
                 !paused && view.timer.enabled && remainingTimerMs > 10_000 && remainingTimerMs <= 15_000 ? 'is-warning' : '',
                 !paused && view.timer.enabled && remainingTimerMs <= 10_000 ? 'is-urgent' : '',
@@ -1166,7 +1169,7 @@ export function CodenamesArena({
             </time>
             {viewer.isHost && view.timer.enabled && view.phase !== 'finished' && (
               <button
-                className={`cn-timer-pause${view.timer.manualPaused ? ' is-paused' : ''}`}
+                className={`cn-timer-pause ui-button ui-button--icon${view.timer.manualPaused ? ' is-paused' : ''}`}
                 type="button"
                 disabled={blockedByDispute}
                 aria-label={view.timer.manualPaused ? 'Снять таймер с паузы' : 'Поставить таймер на паузу'}
@@ -1201,7 +1204,7 @@ export function CodenamesArena({
                     : 'Штрафной бонус: выберите 1 закрытое слово своего цвета на поле'}
                 </span>
                 <button
-                  className="cn-primary-button cn-primary-button--compact"
+                  className="cn-primary-button ui-button ui-button--primary cn-primary-button--compact"
                   type="button"
                   disabled={!selectedBonusCard || blockedByDispute}
                   onClick={() => onAction({ type: 'confirm_bonus_reveal' })}
@@ -1269,6 +1272,7 @@ export function CodenamesArena({
                   && card.id !== effectiveHoveredCardId;
                 const classes = [
                   'cn-card',
+                  'ui-game-tile',
                   `cn-card--${visibleKind ?? 'closed'}`,
                   `cn-card--text-${textSize}`,
                   card.revealed ? 'is-revealed' : '',
@@ -1387,7 +1391,7 @@ export function CodenamesArena({
               </span>
               {viewer.isHost && view.activeDispute && (
                 <button
-                  className="cn-secondary-button cn-secondary-button--warn"
+                  className="cn-secondary-button ui-button cn-secondary-button--warn"
                   type="button"
                   onClick={() => onOpenDisputes?.()}
                 >
@@ -1399,6 +1403,7 @@ export function CodenamesArena({
             <form
               className={[
                 'cn-clue-form',
+                'ui-action-input',
                 `cn-clue-form--${view.activeTeam}`,
                 clueInputError ? 'is-invalid' : '',
               ].filter(Boolean).join(' ')}
@@ -1416,9 +1421,9 @@ export function CodenamesArena({
                 aria-label={labels.cluePlaceholder}
                 aria-invalid={clueInputError ? true : undefined}
                 aria-describedby={clueInputError ? clueHintId : undefined}
-                className={clueInputError ? 'is-invalid' : undefined}
+              className={`ui-action-input__field${clueInputError ? ' is-invalid' : ''}`}
               />
-              <button className="cn-primary-button" type="submit" disabled={!clueText.trim()}>{labels.submitClue}</button>
+              <button className="cn-primary-button ui-button ui-button--primary ui-action-input__submit" type="submit" disabled={!clueText.trim()}>{labels.submitClue}</button>
               {clueInputError && (
                 <span className="cn-clue-hint" id={clueHintId} role="alert">
                   {clueErrorText(clueInputError, remainingTeamWords)}
@@ -1461,7 +1466,7 @@ export function CodenamesArena({
                       </svg>
                     )}
                     <button
-                      className={`cn-secondary-button cn-end-turn-btn${votedByViewer ? ` is-voted is-voted--${view.activeTeam}` : ''}`}
+                      className={`cn-secondary-button ui-button cn-end-turn-btn${votedByViewer ? ` is-voted is-voted--${view.activeTeam}` : ''}`}
                       type="button"
                       aria-pressed={votedByViewer}
                       disabled={blockedByDispute}
@@ -1502,7 +1507,7 @@ export function CodenamesArena({
                   </span>
                   <button
                     type="button"
-                    className="cn-secondary-button"
+                    className="cn-secondary-button ui-button"
                     onClick={claimPick.clearDraft}
                   >
                     Отмена
@@ -1605,8 +1610,8 @@ export function CodenamesArena({
                 </span>
               )}
               <div className="cn-dialog__actions">
-                <button className="cn-secondary-button" type="button" onClick={() => setEditTarget(null)}>Отмена</button>
-                <button className="cn-primary-button" type="submit">Сохранить</button>
+                <button className="cn-secondary-button ui-button" type="button" onClick={() => setEditTarget(null)}>Отмена</button>
+                <button className="cn-primary-button ui-button ui-button--primary" type="submit">Сохранить</button>
               </div>
             </form>
           </div>
@@ -1645,8 +1650,8 @@ export function CodenamesArena({
                 Если Хост подтвердит нарушение, {teamLabel(disputeTarget.team)} пропустят ход, а {teamLabel(OTHER_TEAM[disputeTarget.team])} получат 1 бонусное слово.
               </span>
               <div className="cn-dialog__actions">
-                <button className="cn-secondary-button" type="button" onClick={() => setDisputeTarget(null)}>Отмена</button>
-                <button className="cn-primary-button" type="submit">Отправить Хосту</button>
+                <button className="cn-secondary-button ui-button" type="button" onClick={() => setDisputeTarget(null)}>Отмена</button>
+                <button className="cn-primary-button ui-button ui-button--primary" type="submit">Отправить Хосту</button>
               </div>
             </form>
           </div>

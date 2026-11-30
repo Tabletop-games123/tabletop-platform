@@ -86,13 +86,13 @@
   font-weight: 500;
 }
 
-:root[data-theme='classic'] .demo-topbar__pill {
+:root[data-theme='neon'] .demo-topbar__pill {
   padding: 0;
   border: 0;
   background: transparent;
 }
 
-:root[data-theme='classic'] .demo-topbar__pill-mode {
+:root[data-theme='neon'] .demo-topbar__pill-mode {
   display: inline-flex;
   align-items: center;
   height: 30px;
@@ -103,13 +103,13 @@
   font-weight: 700;
 }
 
-:root[data-theme='classic'] .demo-topbar__pill-mode--casual {
+:root[data-theme='neon'] .demo-topbar__pill-mode--casual {
   border-color: rgba(141, 185, 155, 0.5);
   background: rgba(141, 185, 155, 0.14);
   color: #a8d5b6;
 }
 
-:root[data-theme='classic'] .demo-topbar__pill-mode--advanced {
+:root[data-theme='neon'] .demo-topbar__pill-mode--advanced {
   border-color: rgba(180, 160, 255, 0.52);
   background: rgba(180, 160, 255, 0.14);
   color: #c5b5ff;
@@ -215,20 +215,20 @@
   color: var(--text-primary);
 }
 
-:root[data-theme='classic'] .demo-topbar__icon-button.is-active,
-:root[data-theme='classic'] .demo-topbar__admin.is-active {
+:root[data-theme='neon'] .demo-topbar__icon-button.is-active,
+:root[data-theme='neon'] .demo-topbar__admin.is-active {
   border-color: var(--accent-brand);
   background: rgba(180, 160, 255, 0.08);
   color: var(--accent-brand);
 }
 
-:root[data-theme='classic'] .demo-topbar__dispute-btn {
+:root[data-theme='neon'] .demo-topbar__dispute-btn {
   border-color: var(--border-strong);
   background: var(--bg-elevated);
   color: var(--text-primary);
 }
 
-:root[data-theme='classic'] .demo-topbar__dispute-btn:hover {
+:root[data-theme='neon'] .demo-topbar__dispute-btn:hover {
   border-color: var(--accent-brand);
   background: var(--bg-elevated);
 }
@@ -497,19 +497,19 @@
   font-weight: 600;
 }
 
-:root[data-theme='classic'] .demo-modal__action.is-selected {
+:root[data-theme='neon'] .demo-modal__action.is-selected {
   border-color: var(--accent-brand);
   background: rgba(180, 160, 255, 0.14);
   color: var(--accent-brand);
 }
 
-:root[data-theme='classic'] .demo-modal__action--accent {
+:root[data-theme='neon'] .demo-modal__action--accent {
   border: 1px solid rgba(180, 160, 255, 0.45);
   background: var(--bg-elevated);
   color: var(--accent-brand);
 }
 
-:root[data-theme='classic'] .demo-setting--toggle input {
+:root[data-theme='neon'] .demo-setting--toggle input {
   accent-color: #b4a0ff;
 }
 
@@ -794,7 +794,7 @@
   cursor: pointer;
 }
 
-:root[data-theme='classic'] .demo-sound-popover__slider {
+:root[data-theme='neon'] .demo-sound-popover__slider {
   accent-color: #8ab4f8;
 }
 
@@ -911,7 +911,7 @@
   background: #8db99b;
 }
 
-:root[data-theme='classic'] .demo-spectators-popover__item b {
+:root[data-theme='neon'] .demo-spectators-popover__item b {
   border-color: rgba(180, 160, 255, 0.35);
   background: rgba(180, 160, 255, 0.12);
   color: var(--accent-brand);

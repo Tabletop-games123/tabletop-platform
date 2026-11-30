@@ -48,6 +48,16 @@
   background: rgba(52, 46, 38, 0.05);
 }
 
+:root[data-theme='paper'] .cn-team-panel--red .cn-team-panel__turn:not(.is-victory):not(.is-defeat) {
+  background: var(--cn-red-text);
+  color: var(--cn-accent-contrast);
+}
+
+:root[data-theme='paper'] .cn-team-panel--blue .cn-team-panel__turn:not(.is-victory):not(.is-defeat) {
+  background: var(--cn-blue-text);
+  color: var(--cn-accent-contrast);
+}
+
 :root[data-theme='paper'] .cn-player:hover,
 :root[data-theme='paper'] .cn-player.is-viewer {
   background: rgba(43, 40, 34, 0.05);

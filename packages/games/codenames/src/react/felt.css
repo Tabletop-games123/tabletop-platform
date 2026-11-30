@@ -53,8 +53,15 @@
 }
 
 :root[data-theme='felt'] .cn-team-panel__count strong.ui-metric--score {
-  color: var(--cn-accent);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.32);
+}
+
+:root[data-theme='felt'] .cn-team-panel--red .cn-team-panel__count strong.ui-metric--score {
+  color: var(--cn-red-text);
+}
+
+:root[data-theme='felt'] .cn-team-panel--blue .cn-team-panel__count strong.ui-metric--score {
+  color: var(--cn-blue-text);
 }
 
 :root[data-theme='felt'] .cn-team-panel__turn.ui-chip {

@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { initUiTheme } from './styles/theme';
 import './styles/tokens.css';
+import './styles/ui-kit-tokens.css';
+import './styles/ui-kit.css';
 import './styles/global.css';
 import './app/demo.css';
 import './styles/theme-paper.css';

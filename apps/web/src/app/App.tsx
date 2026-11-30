@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 
 import CodenamesDemo from '../games/codenames';
+import { UIKitPage } from './UIKitPage';
 import { Home } from '../network/Home';
 import { RoomPage } from '../network/RoomPage';
 import '../network/network.css';
@@ -24,6 +25,7 @@ export function App() {
           element={isFrontendOnly ? <Navigate to="/room/DEMO" replace /> : <Home />}
         />
         <Route path="/room/:code" element={<RoomRoute />} />
+        <Route path="/ui-kit" element={<UIKitPage />} />
         <Route path="*" element={<Navigate to={isFrontendOnly ? '/room/DEMO' : '/'} replace />} />
       </Routes>
     </BrowserRouter>

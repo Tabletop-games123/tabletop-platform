@@ -10,11 +10,9 @@
 
 :root[data-theme='felt'] .demo-room.ui-canvas,
 :root[data-theme='felt'] .home.ui-canvas {
-  background-image:
-    radial-gradient(ellipse 68% 56% at 50% 42%, rgba(235, 216, 172, 0.06), transparent 72%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-  background-size: auto, 180px 180px;
-  box-shadow: inset 0 0 180px rgba(0, 0, 0, 0.34);
+  background-image: var(--ui-canvas-glow), var(--ui-canvas-noise);
+  background-size: auto, var(--ui-canvas-noise-size);
+  box-shadow: var(--ui-canvas-vignette);
 }
 
 :root[data-theme='felt'] .demo-modal.ui-surface,
@@ -22,12 +20,10 @@
 :root[data-theme='felt'] .home__room.ui-surface,
 :root[data-theme='felt'] .lobby__member.ui-surface,
 :root[data-theme='felt'] .tt-chat.ui-surface {
-  border-radius: 14px;
-  border-color: var(--border-subtle);
-  background: var(--bg-surface);
-  box-shadow:
-    0 16px 34px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(236, 232, 222, 0.04);
+  border-radius: var(--ui-surface-radius);
+  border-color: var(--ui-surface-border);
+  background: var(--ui-surface-bg);
+  box-shadow: var(--ui-surface-shadow);
 }
 
 :root[data-theme='felt'] .demo-modal.ui-surface,
@@ -44,59 +40,57 @@
 :root[data-theme='felt'] .tt-chat.ui-surface::after {
   content: '';
   position: absolute;
-  inset: 5px;
-  border: 1px dashed rgba(236, 232, 222, 0.11);
+  inset: var(--ui-surface-stitch-inset);
+  border: 1px var(--ui-surface-stitch-style) var(--ui-surface-stitch-color);
   border-radius: inherit;
   pointer-events: none;
 }
 
 :root[data-theme='felt'] .demo-modal.ui-surface {
-  border-radius: 16px;
-  box-shadow:
-    0 28px 64px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(236, 232, 222, 0.05);
+  border-radius: var(--ui-surface-radius-lg);
+  box-shadow: var(--ui-surface-shadow-strong);
 }
 
 :root[data-theme='felt'] .home__card.ui-surface {
-  border-radius: 16px;
+  border-radius: var(--ui-surface-radius-lg);
 }
 
 :root[data-theme='felt'] .home__room.ui-surface:hover,
 :root[data-theme='felt'] .lobby__member.ui-surface:hover {
-  border-color: var(--border-strong);
-  background: #26332C;
+  border-color: var(--ui-surface-border);
+  background: var(--ui-surface-hover-bg);
 }
 
 :root[data-theme='felt'] .tt-chat.ui-surface {
-  border-radius: 14px;
+  border-radius: var(--ui-surface-radius);
 }
 
 :root[data-theme='felt'] .demo-modal-backdrop {
-  background: rgba(8, 12, 9, 0.62);
+  background: var(--ui-backdrop);
 }
 
 :root[data-theme='felt'] .demo-topbar {
   background: var(--topbar-bg);
-  border-bottom-color: rgba(207, 199, 178, 0.1);
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+  border-bottom-color: var(--ui-divider-color);
+  box-shadow: var(--ui-topbar-shadow);
 }
 
 :root[data-theme='felt'] .demo-topbar__pill.ui-chip {
   border-color: var(--pill-border);
   background: var(--pill-bg);
-  box-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.28);
+  box-shadow: var(--ui-chip-shadow);
 }
 
 :root[data-theme='felt'] .demo-topbar__badge.ui-chip {
-  border: 1px solid rgba(0, 0, 0, 0.18);
-  background: var(--accent-brand);
-  color: var(--accent-contrast);
-  box-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.26);
+  border: 1px solid var(--ui-chip-border);
+  background: var(--ui-chip-active-bg);
+  color: var(--ui-chip-active-fg);
+  box-shadow: var(--ui-chip-shadow);
 }
 
 :root[data-theme='felt'] .ui-button {
-  border-radius: 9px;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.32);
+  border-radius: var(--ui-button-radius);
+  box-shadow: var(--ui-button-shadow);
   transition:
     transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 170ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -106,83 +100,81 @@
 }
 
 :root[data-theme='felt'] .ui-button:not(:disabled):hover {
-  border-color: var(--border-strong);
-  background: rgba(236, 232, 222, 0.06);
+  border-color: var(--ui-button-hover-border);
+  background: var(--ui-button-hover-bg);
 }
 
 :root[data-theme='felt'] .ui-button.ui-button--primary:not(:disabled):hover,
 :root[data-theme='felt'] .home__button.ui-button--primary:not(:disabled):hover,
 :root[data-theme='felt'] .lobby__start.ui-button--primary:not(:disabled):hover {
-  border-color: rgba(0, 0, 0, 0.2);
-  background: var(--accent-hover);
+  border-color: var(--ui-button-primary-border);
+  background: var(--ui-button-primary-hover-bg);
 }
 
 :root[data-theme='felt'] .ui-button:not(:disabled):active {
-  transform: translateY(1px);
-  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  transform: translateY(var(--ui-button-press));
+  box-shadow: none;
 }
 
 :root[data-theme='felt'] .ui-button--icon {
-  border-radius: 8px;
+  border-radius: var(--ui-button-icon-radius);
 }
 
 :root[data-theme='felt'] .home__button.ui-button--primary,
 :root[data-theme='felt'] .lobby__start.ui-button--primary,
 :root[data-theme='felt'] .demo-modal__action--accent .ui-button,
 :root[data-theme='felt'] .demo-modal__action--accent {
-  border-color: rgba(0, 0, 0, 0.2);
-  background: var(--accent-brand);
-  color: var(--accent-contrast);
-  box-shadow: 0 2px 0 #8f7748;
+  border-color: var(--ui-button-primary-border);
+  background: var(--ui-button-primary-bg);
+  color: var(--ui-button-primary-fg);
+  box-shadow: var(--ui-button-primary-shadow);
 }
 
 :root[data-theme='felt'] .demo-modal__action {
-  border-radius: 9px;
-  background: var(--bg-elevated);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+  border-radius: var(--ui-button-radius);
+  background: var(--ui-button-bg);
+  box-shadow: var(--ui-button-shadow);
 }
 
 :root[data-theme='felt'] .demo-modal__action:hover {
   filter: none;
-  background: #26332C;
+  background: var(--ui-surface-hover-bg);
 }
 
 :root[data-theme='felt'] .demo-modal__action.is-selected {
-  border-color: rgba(207, 175, 114, 0.42);
-  background: rgba(207, 175, 114, 0.12);
+  border-color: var(--ui-selection-border);
+  background: var(--ui-selection-bg);
   color: var(--text-primary);
 }
 
 :root[data-theme='felt'] .demo-setting--toggle input {
-  accent-color: var(--accent-brand);
+  accent-color: var(--ui-focus-color);
 }
 
 :root[data-theme='felt'] .demo-modal__action.demo-modal__action--accent {
-  border-color: rgba(0, 0, 0, 0.2);
-  background: var(--accent-brand);
-  color: var(--accent-contrast);
-  box-shadow: 0 2px 0 #8f7748;
+  border-color: var(--ui-button-primary-border);
+  background: var(--ui-button-primary-bg);
+  color: var(--ui-button-primary-fg);
+  box-shadow: var(--ui-button-primary-shadow);
 }
 
 :root[data-theme='felt'] .ui-chip {
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
-  box-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.28);
+  border-radius: var(--ui-chip-radius);
+  border: 1px solid var(--ui-chip-border);
+  background: var(--ui-chip-bg);
+  box-shadow: var(--ui-chip-shadow);
 }
 
 :root[data-theme='felt'] .demo-modal__section.ui-divider {
-  border-top-style: dashed;
-  border-top-color: rgba(236, 232, 222, 0.1);
+  border-top-style: var(--ui-divider-style);
+  border-top-color: var(--ui-divider-color);
 }
 
 :root[data-theme='felt'] .ui-action-input {
-  border: 1px solid var(--border-subtle);
-  border-radius: 14px;
-  background: var(--bg-surface);
-  box-shadow:
-    inset 0 2px 8px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(236, 232, 222, 0.04);
+  border: 1px solid var(--ui-input-border);
+  border-radius: var(--ui-input-radius);
+  background: var(--ui-input-bg);
+  box-shadow: var(--ui-input-shadow);
 }
 
 :root[data-theme='felt'] .home__join.ui-action-input {
@@ -203,30 +195,30 @@
 
 :root[data-theme='felt'] .tt-chat__form.ui-action-input {
   border-top-style: solid;
-  border-top-color: rgba(236, 232, 222, 0.08);
-  border-radius: 0 0 14px 14px;
-  background: var(--bg-surface);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.24);
+  border-top-color: var(--ui-input-border);
+  border-radius: 0 0 var(--ui-input-radius) var(--ui-input-radius);
+  background: var(--ui-input-bg);
+  box-shadow: var(--ui-input-shadow);
 }
 
 :root[data-theme='felt'] .tt-chat__form input.ui-action-input__field {
   border-color: transparent;
-  background: rgba(20, 28, 24, 0.55);
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.26);
+  background: var(--ui-input-chat-field-bg);
+  box-shadow: var(--ui-input-chat-field-shadow);
 }
 
 :root[data-theme='felt'] .tt-chat__send-btn.ui-button {
-  background: var(--bg-elevated);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+  background: var(--ui-button-bg);
+  box-shadow: var(--ui-button-shadow);
 }
 
 :root[data-theme='felt'] .tt-chat__send-btn.ui-button:not(:disabled):active {
-  transform: translateY(1px);
+  transform: translateY(var(--ui-button-press));
   box-shadow: none;
 }
 
 :root[data-theme='felt'] :focus-visible {
-  outline-color: var(--accent-brand);
+  outline-color: var(--ui-focus-color);
 }
 
 @media (prefers-reduced-motion: reduce) {

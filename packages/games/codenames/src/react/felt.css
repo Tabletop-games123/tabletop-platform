@@ -6,54 +6,48 @@
 
 :root[data-theme='felt'] .cn-arena.ui-canvas {
   background-color: var(--cn-bg-canvas);
-  background-image: radial-gradient(
-    ellipse 68% 58% at 50% 45%,
-    rgba(235, 216, 172, 0.06),
-    transparent 72%
-  );
-  box-shadow: inset 0 0 170px rgba(0, 0, 0, 0.36);
+  background-image: var(--ui-canvas-glow);
+  box-shadow: var(--ui-canvas-vignette);
 }
 
 :root[data-theme='felt'] .cn-arena.ui-canvas::before {
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  opacity: 1;
+  background-image: var(--ui-canvas-noise);
 }
 
 :root[data-theme='felt'] .cn-team-panel.ui-surface {
-  border-radius: 14px;
-  border-color: var(--cn-border-subtle);
-  background: var(--cn-bg-surface);
-  box-shadow:
-    0 14px 28px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(236, 232, 222, 0.04);
+  border-radius: var(--ui-surface-radius);
+  border-color: var(--ui-surface-border);
+  background: var(--ui-surface-bg);
+  box-shadow: var(--ui-surface-shadow);
 }
 
 :root[data-theme='felt'] .cn-team-panel.ui-surface::after {
   content: '';
   position: absolute;
-  inset: 5px;
-  border: 1px dashed rgba(236, 232, 222, 0.11);
+  inset: var(--ui-surface-stitch-inset);
+  border: 1px var(--ui-surface-stitch-style) var(--ui-surface-stitch-color);
   border-radius: inherit;
   pointer-events: none;
 }
 
 :root[data-theme='felt'] .cn-team-panel.is-active {
-  border-color: rgba(207, 175, 114, 0.46);
+  border-color: var(--ui-selection-border);
   background: var(--cn-bg-active);
 }
 
 :root[data-theme='felt'] .cn-team-panel.is-active::before {
-  background: var(--cn-accent);
+  background: var(--ui-chip-active-bg);
   opacity: 0.82;
 }
 
 :root[data-theme='felt'] .cn-team-panel__header.ui-divider {
-  border-bottom-style: dashed;
-  border-bottom-color: rgba(236, 232, 222, 0.1);
+  border-bottom-style: var(--ui-divider-style);
+  border-bottom-color: var(--ui-divider-color);
 }
 
 :root[data-theme='felt'] .cn-team-panel__count strong.ui-metric--score {
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.32);
+  text-shadow: var(--ui-metric-score-shadow);
 }
 
 :root[data-theme='felt'] .cn-team-panel--red .cn-team-panel__count strong.ui-metric--score {
@@ -65,10 +59,10 @@
 }
 
 :root[data-theme='felt'] .cn-team-panel__turn.ui-chip {
-  border: 1px solid rgba(0, 0, 0, 0.18);
-  background: var(--cn-accent);
-  color: var(--cn-accent-contrast);
-  box-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--ui-chip-border);
+  background: var(--ui-chip-active-bg);
+  color: var(--ui-chip-active-fg);
+  box-shadow: var(--ui-chip-shadow);
 }
 
 :root[data-theme='felt'] .cn-team-panel__turn.ui-chip.is-defeat {
@@ -79,96 +73,86 @@
 }
 
 :root[data-theme='felt'] .cn-card.ui-game-tile {
-  border: 1px solid rgba(236, 232, 222, 0.12);
-  border-radius: 10px;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.03));
-  box-shadow:
-    0 3px 0 rgba(0, 0, 0, 0.42),
-    0 9px 18px rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--ui-tile-border);
+  border-radius: var(--ui-tile-radius);
+  background-image: var(--ui-tile-surface-image);
+  box-shadow: var(--ui-tile-shadow);
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    filter 180ms ease;
+    transform var(--ui-motion-fast) var(--ui-motion-ease),
+    box-shadow var(--ui-motion-fast) var(--ui-motion-ease),
+    filter var(--ui-motion-fast) ease;
 }
 
 :root[data-theme='felt'] .cn-card.ui-game-tile::after {
   content: '';
   position: absolute;
-  inset: 5px;
-  border: 1px solid rgba(236, 232, 222, 0.08);
-  border-radius: 6px;
+  inset: var(--ui-tile-frame-inset);
+  border: 1px solid var(--ui-tile-frame-color);
+  border-radius: max(0px, calc(var(--ui-tile-radius) - 4px));
   pointer-events: none;
 }
 
 :root[data-theme='felt'] .cn-card.ui-game-tile:not(.is-disabled):hover {
-  transform: translateY(-2px);
-  filter: brightness(1.02);
-  box-shadow:
-    0 4px 0 rgba(0, 0, 0, 0.34),
-    0 13px 24px rgba(0, 0, 0, 0.3);
+  transform: translateY(var(--ui-tile-hover-lift));
+  filter: var(--ui-tile-hover-filter);
+  box-shadow: var(--ui-tile-hover-shadow);
 }
 
 :root[data-theme='felt'] .cn-card.ui-game-tile:not(.is-disabled):active {
-  transform: translateY(2px);
-  filter: brightness(0.98);
-  box-shadow:
-    0 1px 0 rgba(0, 0, 0, 0.3),
-    inset 0 2px 7px rgba(0, 0, 0, 0.26);
+  transform: translateY(var(--ui-tile-press));
+  filter: var(--ui-tile-active-filter);
+  box-shadow: var(--ui-tile-active-shadow);
 }
 
 :root[data-theme='felt'] .cn-card.ui-game-tile.is-spent {
   transform: none;
-  border-color: rgba(236, 232, 222, 0.1);
-  box-shadow:
-    inset 0 2px 8px rgba(0, 0, 0, 0.46),
-    0 1px 0 rgba(0, 0, 0, 0.26);
+  border-color: var(--ui-tile-border);
+  box-shadow: var(--ui-tile-spent-shadow);
 }
 
 :root[data-theme='felt'] .cn-card.is-spent .cn-card__word {
-  opacity: 0.92;
+  opacity: var(--ui-tile-spent-opacity);
 }
 
 :root[data-theme='felt'] .cn-card--red.is-spent {
-  background: #4a2b26;
+  background: var(--cn-red-spent-bg);
   color: var(--cn-red-spent-text);
 }
 
 :root[data-theme='felt'] .cn-card--blue.is-spent {
-  background: #263a48;
+  background: var(--cn-blue-spent-bg);
   color: var(--cn-blue-spent-text);
 }
 
 :root[data-theme='felt'] .cn-card--neutral.is-spent {
-  background: #3a3b36;
+  background: var(--cn-neutral-spent-bg);
   color: var(--cn-neutral-spent-text);
 }
 
 :root[data-theme='felt'] .cn-card--assassin.is-spent {
-  background-color: #2a2b27;
+  background-color: var(--cn-assassin-spent-bg);
   color: var(--cn-assassin-spent-text);
 }
 
 :root[data-theme='felt'] .cn-card.is-spent .cn-card__done {
-  background: rgba(0, 0, 0, 0.28);
-  color: rgba(237, 226, 210, 0.82);
+  background: var(--ui-tile-done-bg);
+  color: var(--ui-tile-done-fg);
 }
 
 :root[data-theme='felt'] .ui-action-input {
-  border: 1px solid var(--cn-border-subtle);
-  border-radius: 14px;
-  background: var(--cn-bg-surface);
-  box-shadow:
-    inset 0 2px 8px rgba(0, 0, 0, 0.38),
-    inset 0 1px 0 rgba(236, 232, 222, 0.04);
+  border: 1px solid var(--ui-input-border);
+  border-radius: var(--ui-input-radius);
+  background: var(--ui-input-bg);
+  box-shadow: var(--ui-input-shadow);
 }
 
 :root[data-theme='felt'] .cn-clue-form.ui-action-input {
-  padding: 5px 5px 5px 16px;
+  padding: var(--ui-input-padding-clue);
 }
 
 :root[data-theme='felt'] .cn-clue-form:focus-within {
-  border-color: rgba(207, 175, 114, 0.52);
-  background: #1d2822;
+  border-color: var(--ui-input-focus-border);
+  background: var(--ui-input-focus-bg);
 }
 
 :root[data-theme='felt'] .cn-clue-form .ui-action-input__field {
@@ -176,76 +160,74 @@
 }
 
 :root[data-theme='felt'] .cn-clue-form .cn-primary-button.ui-button {
-  border-radius: 10px;
-  box-shadow: 0 2px 0 #8f7748;
+  border-radius: var(--ui-input-submit-radius);
+  box-shadow: var(--ui-input-submit-shadow);
 }
 
 :root[data-theme='felt'] .cn-clue-form .cn-primary-button.ui-button:active {
-  transform: translateY(1px);
+  transform: translateY(var(--ui-button-press));
   box-shadow: none;
 }
 
 :root[data-theme='felt'] .ui-button {
-  border-radius: 9px;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.32);
+  border-radius: var(--ui-button-radius);
+  box-shadow: var(--ui-button-shadow);
   transition:
-    transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 170ms cubic-bezier(0.22, 1, 0.36, 1),
-    background 170ms ease,
-    border-color 170ms ease,
-    color 170ms ease;
+    transform var(--ui-motion-fast) var(--ui-motion-ease),
+    box-shadow var(--ui-motion-fast) var(--ui-motion-ease),
+    background var(--ui-motion-fast) ease,
+    border-color var(--ui-motion-fast) ease,
+    color var(--ui-motion-fast) ease;
 }
 
 :root[data-theme='felt'] .ui-button:not(:disabled):hover {
   border-color: var(--cn-border-strong);
-  background: rgba(236, 232, 222, 0.06);
+  background: var(--ui-button-hover-bg);
 }
 
 :root[data-theme='felt'] .ui-button:not(:disabled):active {
-  transform: translateY(1px);
-  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  transform: translateY(var(--ui-button-press));
+  box-shadow: none;
 }
 
 :root[data-theme='felt'] .cn-primary-button.ui-button {
-  border: 1px solid rgba(0, 0, 0, 0.18);
-  background: var(--cn-accent);
-  color: var(--cn-accent-contrast);
-  box-shadow: 0 2px 0 #8f7748;
+  border: 1px solid var(--ui-button-primary-border);
+  background: var(--ui-button-primary-bg);
+  color: var(--ui-button-primary-fg);
+  box-shadow: var(--ui-button-primary-shadow);
 }
 
 :root[data-theme='felt'] .cn-secondary-button.ui-button {
-  background: var(--cn-bg-elevated);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.32);
+  background: var(--ui-button-bg);
+  box-shadow: var(--ui-button-shadow);
 }
 
 :root[data-theme='felt'] .ui-chip {
-  border-radius: 999px;
-  border: 1px solid var(--cn-border-subtle);
-  background: var(--cn-bg-elevated);
-  box-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.28);
+  border-radius: var(--ui-chip-radius);
+  border: 1px solid var(--ui-chip-border);
+  background: var(--ui-chip-bg);
+  box-shadow: var(--ui-chip-shadow);
 }
 
 :root[data-theme='felt'] .cn-timer.ui-metric--timer {
-  padding: 2px 13px 3px;
-  border: 1px solid var(--cn-border-subtle);
-  border-radius: 9px;
-  background: linear-gradient(180deg, #1a241f 0%, #16201b 100%);
-  box-shadow:
-    inset 0 2px 6px rgba(0, 0, 0, 0.4),
-    0 1px 0 rgba(236, 232, 222, 0.04);
-  color: var(--cn-text-primary);
+  padding: var(--ui-metric-padding);
+  border: 1px solid var(--ui-metric-border);
+  border-radius: var(--ui-metric-radius);
+  background: var(--ui-metric-bg);
+  box-shadow: var(--ui-metric-shadow);
+  color: var(--ui-metric-fg);
 }
 
 :root[data-theme='felt'] .cn-timer.is-warning {
-  color: #e8c98d;
+  color: var(--ui-metric-warning-fg);
 }
 
 :root[data-theme='felt'] .cn-timer.is-urgent {
-  color: #e09286;
+  color: var(--ui-metric-urgent-fg);
 }
 
 :root[data-theme='felt'] .cn-arena :focus-visible {
-  outline-color: var(--cn-accent);
+  outline-color: var(--ui-focus-color);
 }
 
 @media (prefers-reduced-motion: reduce) {

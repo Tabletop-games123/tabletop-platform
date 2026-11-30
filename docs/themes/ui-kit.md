@@ -1,0 +1,140 @@
+# UI-кит и состояния компонентов
+
+**Статус:** нормативный. Документ для дизайнеров и разработчиков, которые добавляют тему, игру или новый экран. Он отвечает на три вопроса: из каких токенов состоит компонент, как он ведёт себя в состояниях и где посмотреть эталон.
+
+## 1. Зачем нужен UI-кит
+
+Раньше темы задавались наборами селекторов в компонентных CSS: один и тот же визуальный приём мог быть описан в трёх местах, а новая тема требовала правок в каждом компоненте. Теперь визуальные значения живут в **компонентных токенах** `--ui-*`, а компонент читает только их.
+
+Правило: **тема меняет токены, а не селекторы компонентов**. Если для нового состояния нужна другая структура, она добавляется в `.ui-*` примитив и документируется здесь; произвольные `box-shadow` и `#hex` в теме считаются ошибкой.
+
+## 2. Файлы и границы
+
+| Файл | Ответственность |
+| --- | --- |
+| `apps/web/src/styles/ui-kit-tokens.css` | контракт `--ui-*`: базовые значения `graphite` + переопределения `paper`, `felt`, `neon` |
+| `apps/web/src/styles/ui-kit.css` | эталонные стили восьми `.ui-*` примитивов для страницы `/ui-kit`; читает только токены |
+| `apps/web/src/styles/ui-kit-contract.ts` | список обязательных токенов для теста и ревью |
+| `apps/web/tests/ui-kit.test.ts` | проверяет, что базовый слой определяет контракт, а `felt` задаёт свою морфологию |
+| `apps/web/src/app/UIKitPage.tsx` | живая галерея состояний; переключатель тем |
+| `apps/web/src/styles/theme-felt.css`, `packages/games/codenames/src/react/felt.css` | фактические компоненты «Фетра»; значения берут из `--ui-*` |
+
+Граница: `ui-kit-tokens.css` не импортирует игру, игра не импортирует сайт. Игровые компоненты «Фетра» читают `--ui-*` из платформенного контекста: характерная тема — часть платформы, а не игры. Автономный пакет сохраняет базовые `--cn-*` темы и получает UI-токены от хоста, который включает `felt`.
+
+## 3. Слои значений
+
+```text
+палитра темы (--bg-*, --text-*, --accent-*)
+        ↓
+UI-токены (--ui-surface-*, --ui-tile-*, ...)
+        ↓
+компонент (.ui-surface, .ui-game-tile, ...)
+        ↓
+состояния (default / hover / focus / active / disabled / played)
+```
+
+Палитра отвечает на «какой цвет у темы». UI-токены — на «какой это компонент и в каком состоянии». Компонент не должен знать, `felt` это или `neon`.
+
+### Группы токенов
+
+| Группа | Примеры |
+| --- | --- |
+| Canvas | `--ui-canvas-bg`, `--ui-canvas-glow`, `--ui-canvas-noise`, `--ui-canvas-vignette` |
+| Surface | `--ui-surface-bg`, `--ui-surface-border`, `--ui-surface-radius`, `--ui-surface-shadow`, `--ui-surface-stitch-*` |
+| GameTile | `--ui-tile-bg`, `--ui-tile-radius`, `--ui-tile-shadow`, `--ui-tile-hover-lift`, `--ui-tile-press`, `--ui-tile-frame-*`, `--ui-tile-spent-*` |
+| ActionInput | `--ui-input-bg`, `--ui-input-border`, `--ui-input-radius`, `--ui-input-shadow`, `--ui-input-submit-*`, `--ui-input-focus-*` |
+| Button | `--ui-button-bg`, `--ui-button-radius`, `--ui-button-shadow`, `--ui-button-press`, `--ui-button-primary-*` |
+| Chip / Badge | `--ui-chip-bg`, `--ui-chip-fg`, `--ui-chip-border`, `--ui-chip-shadow`, `--ui-chip-active-*` |
+| Metric | `--ui-metric-bg`, `--ui-metric-border`, `--ui-metric-shadow`, `--ui-metric-padding`, `--ui-metric-score-*` |
+| Divider / Focus | `--ui-divider-color`, `--ui-divider-style`, `--ui-focus-color`, `--ui-focus-width` |
+| Движение / выбор | `--ui-motion-fast`, `--ui-motion-ease`, `--ui-selection-*` |
+
+Полный список и значения — в `ui-kit-tokens.css`; обязательный минимум — в `ui-kit-contract.ts`.
+
+## 4. Восемь примитивов и их состояния
+
+| Примитив | Анатомия | Обязательные состояния |
+| --- | --- | --- |
+| Canvas | фон приложения/стола, свет, шум, виньетка | default, `prefers-reduced-motion` |
+| Surface | панель/модалка/карточка: фон, рамка, радиус, тень, строчка | default, active, hover (для интерактивной карточки) |
+| GameTile | плитка слова/игры: фон, рамка, кромка, внутренняя рамка | default, hover, active/pressed, selected, disabled, played/spent |
+| ActionInput | лоток/капсула: поле + submit | default, focus-within, disabled, error |
+| Button | действие/иконка: фон, рамка, кромка, нажатие | default, hover, focus-visible, active, disabled, primary |
+| Chip / Badge | компактный статус: код, режим, «ХОД» | default, active, muted |
+| Metric | таймер, счётчик: окно/типографика | default, warning, urgent; score |
+| Divider / Focus | разделитель и focus-ring | solid/dashed, focus-visible |
+
+### Как показаны состояния в галерее
+
+Галерея использует статические классы, чтобы состояния можно было снять скриншотом без наведения мышью:
+
+- `.is-hover` — hover;
+- `.is-pressed` — active;
+- `.is-focused` — focus-visible/focus-within;
+- `.is-played` — spent/played;
+- `.is-disabled` — disabled;
+- `.is-active` — выбранный surface/chip или primary-тема.
+
+В реальных компонентах эти состояния включаются псевдоклассами и `aria-*`, а не классами.
+
+### Доступность
+
+- Focus-visible всегда виден: `outline: var(--ui-focus-width) solid var(--ui-focus-color)`.
+- Disabled-компоненты остаются читаемыми; непрозрачность не ниже 0.42.
+- Цвет команды дублируется текстом/меткой, а не только оттенком.
+- `prefers-reduced-motion: reduce` убирает подъём/вдавливание и необязательные переходы.
+- Все кнопки в галерее имеют доступное имя; иконки — `aria-label`.
+
+## 5. Скриншоты
+
+Галерея снята в четырёх темах; на каждом снимке видны default/hover/active/played/disabled и focus-состояния.
+
+### Графит
+
+![UI-кит, графит](assets/ui-kit-graphite.png)
+
+### Бумага
+
+![UI-кит, бумага](assets/ui-kit-paper.png)
+
+### Фетр
+
+![UI-кит, фетр](assets/ui-kit-felt.png)
+
+### Неон
+
+![UI-кит, неон](assets/ui-kit-neon.png)
+
+## 6. Новая тема: чек-лист
+
+1. Добавить ID, подпись и превью в `apps/web/src/styles/theme.ts`.
+2. Задать обязательные примитивы в `tokens.css` и `standalone.css` (игровой пакет).
+3. Переопределить UI-токены в `ui-kit-tokens.css` в блоке `:root[data-theme='<id>']`. Не писать новые правила для `.demo-*`/`.cn-*`.
+4. Проверить `pnpm --filter @tabletop/web test` — контракт UI-кита должен быть зелёным.
+5. Открыть `/ui-kit`, переключить тему и проверить все состояния.
+6. Снять четыре скриншота (по темам) или один для новой темы, положить в `docs/themes/assets/`, добавить в `docs/themes/<id>.md`.
+7. Прогнать `pnpm check`; для визуального изменения — desktop и мобильную ширину.
+
+### Что не делать
+
+- Не добавлять в тему `box-shadow`, радиусы и цвета напрямую, если для этого есть `--ui-*`.
+- Не создавать отдельный компонент под тему (`FeltButton`); тема — это токены.
+- Не дублировать один и тот же визуальный приём в нескольких компонентных CSS.
+- Не менять базовую пару `graphite`/`paper` без синхронной проверки геометрии.
+
+## 7. Проверка
+
+```bash
+pnpm --filter @tabletop/web test
+pnpm check
+```
+
+В браузере: `http://localhost:5199/ui-kit` (dev) или `/ui-kit` на собранном фронте. Тема переключается кнопками в шапке галереи; текущая тема сохраняется в localStorage.
+
+## Связанные документы
+
+- [Архитектура тем](README.md)
+- [Графит](graphite.md)
+- [Бумага](paper.md)
+- [Фетр](felt.md)
+- [Неон](neon.md)

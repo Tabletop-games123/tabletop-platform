@@ -1,7 +1,8 @@
 :root {
   color-scheme: dark;
 
-  /* Тема по умолчанию: Warm Tabletop Club */
+  /* Базовая палитра для standalone-сценариев; в приложении по умолчанию
+     используется «Графит» через data-theme на html. */
   --bg-canvas: #151817;
   --bg-surface: #1b1e1d;
   --bg-elevated: #232725;
@@ -110,6 +111,63 @@
   --claim-wave-glow: rgba(237, 237, 239, 0.2);
   --claim-index-badge-bg: #f2f2f4;
   --claim-index-badge-fg: #111113;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-canvas: #e9e6df;
+  --bg-surface: #f2f0ea;
+  --bg-elevated: #faf8f3;
+  --bg-active: #e0dcd3;
+  --border-subtle: rgba(52, 46, 38, 0.12);
+  --border-strong: rgba(52, 46, 38, 0.26);
+  --text-primary: #26231e;
+  --text-secondary: #565149;
+  --text-muted: #665e51;
+  --accent-brand: #2b2822;
+  --accent-contrast: #faf8f3;
+  --accent-hover: #3a362e;
+  --team-red-text: #a83424;
+  --team-blue-text: #1f5f93;
+
+  --topbar-bg: #f4f2ec;
+  --pill-bg: #e6e2da;
+  --pill-border: rgba(52, 46, 38, 0.12);
+  --pill-mode-casual: #2b2822;
+  --pill-mode-advanced: #7a5a22;
+  --pill-muted: #665e51;
+
+  --chat-bg: rgba(244, 241, 234, 0.92);
+  --chat-mobile-bg: rgba(244, 241, 234, 0.98);
+  --chat-red-bg: rgba(178, 91, 79, 0.12);
+  --chat-red-border: rgba(178, 91, 79, 0.26);
+  --chat-blue-bg: rgba(73, 115, 145, 0.12);
+  --chat-blue-border: rgba(73, 115, 145, 0.26);
+  --chat-spec-bg: rgba(52, 46, 38, 0.05);
+  --chat-spec-border: rgba(52, 46, 38, 0.12);
+  --chat-self-bg: rgba(52, 46, 38, 0.09);
+  --chat-self-border: rgba(52, 46, 38, 0.18);
+
+  --claim-badge-bg: rgba(52, 46, 38, 0.07);
+  --claim-badge-border: rgba(52, 46, 38, 0.22);
+  --claim-badge-fg: #26231e;
+  --claim-chip-white-bg: #fbf9f4;
+  --claim-chip-white-border: rgba(38, 35, 30, 0.55);
+  --claim-chip-white-fg: #26231e;
+  --claim-chip-white-index-bg: rgba(38, 35, 30, 0.1);
+  --claim-chip-red-bg: rgba(178, 91, 79, 0.16);
+  --claim-chip-red-fg: #7a2f26;
+  --claim-chip-blue-bg: rgba(73, 115, 145, 0.16);
+  --claim-chip-blue-fg: #2c4a60;
+  --claim-chip-neutral-bg: rgba(120, 110, 95, 0.18);
+  --claim-chip-neutral-fg: #46413a;
+  --claim-chip-assassin-bg: #2a2723;
+  --claim-chip-assassin-fg: #f4f1ea;
+  --claim-wave-ring: rgba(43, 40, 34, 0.65);
+  --claim-wave-glow: rgba(43, 40, 34, 0.16);
+  --claim-index-badge-bg: #2b2822;
+  --claim-index-badge-fg: #faf8f3;
 }
 
 :root[data-theme='classic'] {

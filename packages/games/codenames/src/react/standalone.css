@@ -1,5 +1,5 @@
 .cn-arena {
-  /* Тема по умолчанию: Warm Tabletop Club */
+  /* Палитра по умолчанию для автономного пакета: «Фетр» (warm) */
   --cn-bg-canvas: #151817;
   --cn-bg-surface: #1b1e1d;
   --cn-bg-elevated: #232725;
@@ -129,6 +129,72 @@
   --cn-warning-bg: rgba(40, 32, 20, 0.88);
   --cn-warning-line: rgba(246, 193, 119, 0.42);
   --cn-warning-text: #f3d49b;
+}
+
+:root[data-theme='light'] .cn-arena {
+  --cn-bg-canvas: #e9e6df;
+  --cn-bg-surface: #f2f0ea;
+  --cn-bg-elevated: #faf8f3;
+  --cn-bg-active: #e0dcd3;
+  --cn-border-subtle: rgba(52, 46, 38, 0.12);
+  --cn-border-strong: rgba(52, 46, 38, 0.26);
+  --cn-text-primary: #26231e;
+  --cn-text-secondary: #565149;
+  --cn-text-muted: #665e51;
+  --cn-accent: #2b2822;
+  --cn-accent-contrast: #faf8f3;
+  --cn-accent-hover: #3a362e;
+  --cn-chip-red-bg: rgba(178, 91, 79, 0.16);
+  --cn-chip-blue-bg: rgba(73, 115, 145, 0.16);
+  --cn-chip-neutral-bg: rgba(120, 110, 95, 0.18);
+  --cn-chip-neutral-fg: #46413a;
+  --cn-chip-assassin-bg: #2a2723;
+  --cn-chip-assassin-fg: #f4f1ea;
+  --cn-red-panel: rgba(178, 91, 79, 0.1);
+  --cn-red-line: rgba(155, 70, 58, 0.42);
+  --cn-red-text: #a83424;
+  --cn-red-highlight: #a24f43;
+  --cn-red-highlight-glow: rgba(162, 79, 67, 0.16);
+  --cn-red-pulse-ring: rgba(162, 79, 67, 0.5);
+  --cn-red-pulse-glow: rgba(162, 79, 67, 0.12);
+  --cn-red-current-ring: rgba(162, 79, 67, 0.65);
+  --cn-red-captain-ring: rgba(162, 79, 67, 0.72);
+  --cn-red-captain-glow: rgba(162, 79, 67, 0.12);
+  --cn-blue-panel: rgba(73, 115, 145, 0.1);
+  --cn-blue-line: rgba(63, 96, 120, 0.42);
+  --cn-blue-text: #1f5f93;
+  --cn-blue-highlight: #3f6078;
+  --cn-blue-highlight-glow: rgba(63, 96, 120, 0.16);
+  --cn-blue-pulse-ring: rgba(63, 96, 120, 0.5);
+  --cn-blue-pulse-glow: rgba(63, 96, 120, 0.12);
+  --cn-blue-current-ring: rgba(63, 96, 120, 0.65);
+  --cn-blue-captain-ring: rgba(63, 96, 120, 0.72);
+  --cn-blue-captain-glow: rgba(63, 96, 120, 0.12);
+  --cn-closed-card: #c9beac;
+  --cn-closed-text: #3f3a32;
+  --cn-red-card: #c56b5d;
+  --cn-red-card-text: #2a0c08;
+  --cn-blue-card: #5f8cb4;
+  --cn-blue-card-text: #0a1f2d;
+  --cn-neutral-card: #d8d2c5;
+  --cn-neutral-card-text: #454139;
+  --cn-assassin-card: #3c3b38;
+  --cn-assassin-card-text: #efeae0;
+  --cn-red-spent-text: #2a0f0c;
+  --cn-blue-spent-text: #0e2230;
+  --cn-neutral-spent-text: #2b2822;
+  --cn-assassin-spent-text: #e6e0d5;
+  --cn-red-clue-active: rgba(178, 91, 79, 0.08);
+  --cn-blue-clue-active: rgba(73, 115, 145, 0.08);
+  --cn-neutral-highlight: #2b2822;
+  --cn-neutral-highlight-glow: rgba(43, 40, 34, 0.16);
+  --cn-assassin-highlight: #1f1d19;
+  --cn-assassin-highlight-glow: rgba(31, 29, 25, 0.2);
+  --cn-tooltip-border: rgba(52, 46, 38, 0.2);
+  --cn-tooltip-shadow: rgba(40, 35, 28, 0.2);
+  --cn-warning-bg: rgba(255, 246, 228, 0.96);
+  --cn-warning-line: rgba(154, 112, 42, 0.5);
+  --cn-warning-text: #6f4f1c;
 }
 
 :root[data-theme='classic'] .cn-arena {

@@ -1,6 +1,7 @@
 import './react/fonts.css';
 import './react/standalone.css';
 import './react/styles.css';
+import './react/light.css';
 
 export { CodenamesArena, DEFAULT_CODENAMES_LABELS } from './react/CodenamesArena';
 export { ClaimDots } from './react/ClaimDots';

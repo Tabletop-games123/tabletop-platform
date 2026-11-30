@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
-export type UiThemeId = 'warm' | 'obsidian' | 'classic';
+export type UiThemeId = 'warm' | 'obsidian' | 'light' | 'classic';
 
-export const DEFAULT_UI_THEME: UiThemeId = 'warm';
+export const DEFAULT_UI_THEME: UiThemeId = 'obsidian';
 export const UI_THEME_STORAGE_KEY = 'tabletop.ui-theme';
 
 const THEME_CHANGE_EVENT = 'tabletop:theme-change';
@@ -17,23 +17,30 @@ export interface UiThemeOption {
 
 export const UI_THEME_OPTIONS: readonly UiThemeOption[] = [
   {
-    id: 'warm',
-    label: 'Warm Tabletop Club',
-    description: 'Тёплый клубный стол (по умолчанию)',
-    metaColor: '#151817',
-    swatches: ['#151817', '#c6bba9', '#cb8478', '#7aa0bc'],
-  },
-  {
     id: 'obsidian',
-    label: 'Editorial Obsidian',
-    description: 'Строгий тёплый графит без бликов',
+    label: 'Графит',
+    description: 'Строгая тёмная база без визуального шума',
     metaColor: '#111113',
     swatches: ['#111113', '#c7bbab', '#cf8880', '#83abc6'],
   },
   {
+    id: 'light',
+    label: 'Бумага',
+    description: 'Спокойная светлая тема на тёплом фоне',
+    metaColor: '#e9e6df',
+    swatches: ['#e9e6df', '#d8d2c5', '#c56b5d', '#5f8cb4'],
+  },
+  {
+    id: 'warm',
+    label: 'Фетр',
+    description: 'Уютный оливковый стол с мягкой фактурой',
+    metaColor: '#151817',
+    swatches: ['#151817', '#c6bba9', '#cb8478', '#7aa0bc'],
+  },
+  {
     id: 'classic',
-    label: 'Неоновая классика',
-    description: 'Прежний стиль до редизайна',
+    label: 'Неон',
+    description: 'Контрастный тёмный стиль с цветной подсветкой',
     metaColor: '#111315',
     swatches: ['#111315', '#b4a0ff', '#cf8880', '#83abc6'],
   },
@@ -41,10 +48,10 @@ export const UI_THEME_OPTIONS: readonly UiThemeOption[] = [
 
 /** Проверяет, что строка совпадает с одним из поддерживаемых идентификаторов тем. */
 export function isUiThemeId(value: unknown): value is UiThemeId {
-  return value === 'warm' || value === 'obsidian' || value === 'classic';
+  return value === 'warm' || value === 'obsidian' || value === 'light' || value === 'classic';
 }
 
-/** Читает выбранную тему игрока из localStorage с откатом на Warm Tabletop Club. */
+/** Читает выбранную тему игрока из localStorage с откатом на «Графит». */
 export function loadUiTheme(): UiThemeId {
   try {
     if (typeof window === 'undefined') {

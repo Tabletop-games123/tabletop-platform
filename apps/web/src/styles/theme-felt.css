@@ -63,6 +63,7 @@
 
 :root[data-theme='felt'] .tt-chat.ui-surface {
   border-radius: var(--ui-surface-radius);
+  background: var(--chat-bg);
 }
 
 :root[data-theme='felt'] .demo-modal-backdrop {
@@ -99,7 +100,7 @@
     color 170ms ease;
 }
 
-:root[data-theme='felt'] .ui-button:not(:disabled):hover {
+:root[data-theme='felt'] .ui-button:not(:disabled):not(.ui-button--primary):not(.ui-button--ghost):hover {
   border-color: var(--ui-button-hover-border);
   background: var(--ui-button-hover-bg);
 }
@@ -107,8 +108,8 @@
 :root[data-theme='felt'] .ui-button.ui-button--primary:not(:disabled):hover,
 :root[data-theme='felt'] .home__button.ui-button--primary:not(:disabled):hover,
 :root[data-theme='felt'] .lobby__start.ui-button--primary:not(:disabled):hover {
-  border-color: var(--ui-button-primary-border);
-  background: var(--ui-button-primary-hover-bg);
+  border-color: var(--ui-btn-primary-border);
+  background: var(--ui-btn-primary-bg-hover);
 }
 
 :root[data-theme='felt'] .ui-button:not(:disabled):active {
@@ -124,9 +125,9 @@
 :root[data-theme='felt'] .lobby__start.ui-button--primary,
 :root[data-theme='felt'] .demo-modal__action--accent .ui-button,
 :root[data-theme='felt'] .demo-modal__action--accent {
-  border-color: var(--ui-button-primary-border);
-  background: var(--ui-button-primary-bg);
-  color: var(--ui-button-primary-fg);
+  border-color: var(--ui-btn-primary-border);
+  background: var(--ui-btn-primary-bg);
+  color: var(--ui-btn-primary-text);
   box-shadow: var(--ui-button-primary-shadow);
 }
 
@@ -152,9 +153,9 @@
 }
 
 :root[data-theme='felt'] .demo-modal__action.demo-modal__action--accent {
-  border-color: var(--ui-button-primary-border);
-  background: var(--ui-button-primary-bg);
-  color: var(--ui-button-primary-fg);
+  border-color: var(--ui-btn-primary-border);
+  background: var(--ui-btn-primary-bg);
+  color: var(--ui-btn-primary-text);
   box-shadow: var(--ui-button-primary-shadow);
 }
 

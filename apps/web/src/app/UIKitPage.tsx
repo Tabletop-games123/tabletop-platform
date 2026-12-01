@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import '../../../../packages/games/codenames/src/react/fonts.css';
 import '../../../../packages/games/codenames/src/react/standalone.css';
 import '../../../../packages/games/codenames/src/react/styles.css';
@@ -6,6 +6,19 @@ import '../../../../packages/games/codenames/src/react/paper.css';
 import '../../../../packages/games/codenames/src/react/felt.css';
 import '../chat/chat.css';
 import { CloseIcon, EmojiIcon, SendIcon, SpeakerIcon } from '../chat/icons';
+import { UiMenu } from '../components/UiMenu';
+import { UiPopover } from '../components/UiPopover';
+import {
+  UiBanIcon,
+  UiChatOffIcon,
+  UiCrownIcon,
+  UiEyeIcon,
+  UiHostIcon,
+  UiLogOutIcon,
+  UiOperativeIcon,
+  UiPencilIcon,
+  UiTeamDot,
+} from '../components/UiIcons';
 import { UI_THEME_OPTIONS, useUiTheme } from '../styles/theme';
 
 type KitTab = 'general' | 'codenames' | 'chat';
@@ -14,7 +27,7 @@ type CardState = 'default' | 'selected' | 'wave' | 'hovered' | 'dimmed' | 'spent
 
 const TABS: Array<{ id: KitTab; label: string }> = [
   { id: 'general', label: 'Общие' },
-  { id: 'codenames', label: 'Codenames' },
+  { id: 'codenames', label: 'Кодик' },
   { id: 'chat', label: 'Чат' },
 ];
 
@@ -145,7 +158,7 @@ function GeneralTab() {
 
         <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-tile">
           <h2 id="ui-kit-tile">GameTile</h2>
-          <p>Реальные карточки Codenames: закрытая, красная, синяя, сыгранная, выбранная и недоступная. Полный набор перспектив — на вкладке Codenames.</p>
+          <p>Реальные карточки «Кодика»: закрытая, красная, синяя, сыгранная, выбранная и недоступная. Полный набор перспектив — на вкладке «Кодик».</p>
           <div className="cn-arena ui-kit__cn-arena">
             <div className="ui-kit__cn-cards">
               <div className="ui-kit__cn-card-item"><GameCard tone="closed" word="СЛОВО" /><span className="ui-kit__label">closed</span></div>
@@ -160,7 +173,7 @@ function GeneralTab() {
 
         <section className="ui-kit__section" aria-labelledby="ui-kit-input">
           <h2 id="ui-kit-input">ActionInput</h2>
-          <p>Повторяет формат игрового поля Codenames: поле, фокус, ошибка, disabled.</p>
+          <p>Повторяет формат игрового поля «Кодика»: поле, фокус, ошибка, disabled.</p>
           <div className="ui-kit__column">
             <div className="ui-kit__sample"><div className="ui-action-input">
               <input className="ui-action-input__field" defaultValue="космос 3" aria-label="Пример подсказки" />
@@ -185,6 +198,17 @@ function GeneralTab() {
           </div>
         </section>
 
+        <section className="ui-kit__section" aria-labelledby="ui-kit-input-field">
+          <h2 id="ui-kit-input-field">Input</h2>
+          <p>Стандартное поле: углублённый фон, спокойная рамка, мягкое фокусное кольцо и компактный размер для поповеров.</p>
+          <div className="ui-kit__column ui-kit__input-demo">
+            <div className="ui-kit__sample"><input className="ui-input" defaultValue="Видимый текст" aria-label="Обычное поле" /><span className="ui-kit__label">default</span></div>
+            <div className="ui-kit__sample"><input className="ui-input is-focused" defaultValue="Фокус" aria-label="Поле в фокусе" /><span className="ui-kit__label">focused</span></div>
+            <div className="ui-kit__sample"><input className="ui-input ui-input--sm" defaultValue="Компактное поле" aria-label="Компактное поле" /><span className="ui-kit__label">sm</span></div>
+            <div className="ui-kit__sample"><input className="ui-input" defaultValue="Недоступно" aria-label="Недоступное поле" disabled /><span className="ui-kit__label">disabled</span></div>
+          </div>
+        </section>
+
         <section className="ui-kit__section" aria-labelledby="ui-kit-button">
           <h2 id="ui-kit-button">Button</h2>
           <p>Действия, иконочные кнопки и состояния.</p>
@@ -192,8 +216,14 @@ function GeneralTab() {
             <div className="ui-kit__sample"><button className="ui-button" type="button">Обычная</button><span className="ui-kit__label">default</span></div>
             <div className="ui-kit__sample"><button className="ui-button is-hover" type="button">Hover</button><span className="ui-kit__label">hover</span></div>
             <div className="ui-kit__sample"><button className="ui-button is-pressed" type="button">Pressed</button><span className="ui-kit__label">active</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--secondary" type="button">Secondary</button><span className="ui-kit__label">secondary</span></div>
             <div className="ui-kit__sample"><button className="ui-button ui-button--primary" type="button">Primary</button><span className="ui-kit__label">primary</span></div>
-            <div className="ui-kit__sample"><button className="ui-button" type="button" disabled>Disabled</button><span className="ui-kit__label">disabled</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--ghost" type="button">Ghost</button><span className="ui-kit__label">ghost</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--sm" type="button">Small</button><span className="ui-kit__label">sm</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--primary ui-button--sm" type="button">Primary sm</button><span className="ui-kit__label">primary sm</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--warn" type="button">Warn</button><span className="ui-kit__label">warn</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--danger" type="button">Danger</button><span className="ui-kit__label">danger</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--primary" type="button" disabled>Disabled</button><span className="ui-kit__label">primary disabled</span></div>
           </div>
         </section>
 
@@ -261,8 +291,233 @@ function GeneralTab() {
             </div>
           </div>
         </section>
+
+        <PopoverSection />
       </div>
     </div>
+  );
+}
+
+function PopoverSection() {
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const popoverARef = useRef<HTMLButtonElement>(null);
+  const popoverBRef = useRef<HTMLButtonElement>(null);
+  const confirmTriggerRef = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [contextAnchor, setContextAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [openPopover, setOpenPopover] = useState<'a' | 'b' | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmView, setConfirmView] = useState<'menu' | 'confirm'>('menu');
+  const closeConfirm = () => {
+    setConfirmOpen(false);
+    setConfirmView('menu');
+  };
+  const confirmContent = (
+    <form
+      className="member-menu-confirm"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        setConfirmView('menu');
+      }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        closeConfirm();
+      }}
+    >
+      <header className="member-menu-confirm__title">Забанить · Аня</header>
+      <p className="member-menu-confirm__description">Игрок не сможет вернуться в комнату, пока вы не разбаните его в настройках.</p>
+      <div className="member-menu-confirm__actions">
+        <button className="ui-button ui-button--ghost ui-button--sm" type="button" autoFocus onClick={() => setConfirmView('menu')}>Назад</button>
+        <button className="ui-button ui-button--danger ui-button--sm" type="submit">Забанить</button>
+      </div>
+    </form>
+  );
+
+  return (
+    <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-popovers">
+      <h2 id="ui-kit-popovers">Контекстные окна и меню</h2>
+      <p><code>UiPopover</code> и <code>UiMenu</code>: позиционирование от кнопки или точки ПКМ, один активный поповер, мобильный bottom sheet.</p>
+      <div className="ui-kit__popover-demo">
+        <div className="ui-kit__popover-example">
+          <span className="ui-kit__label">UiMenu · триггер</span>
+          <button
+            ref={menuTriggerRef}
+            className={`ui-button${menuOpen ? ' is-active is-open' : ''}`}
+            type="button"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((current) => !current)}
+          >
+            Действия игрока
+          </button>
+          <UiMenu
+            open={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            anchor={menuTriggerRef.current}
+            placement="bottom-start"
+            ariaLabel="Демонстрационное меню игрока"
+            id="ui-kit-player-menu"
+          >
+            <UiMenu.Header title="Аня" subtitle="Отгадывающий · Красные" badge="HOST" />
+            <UiMenu.Group label="Игрок">
+              <UiMenu.Item icon={<UiEyeIcon />} trailing="Сейчас" onSelect={() => undefined}>Смотреть от игрока</UiMenu.Item>
+              <UiMenu.Item icon={<UiPencilIcon />} onSelect={() => undefined}>Сменить ник</UiMenu.Item>
+              <UiMenu.Item icon={<UiChatOffIcon />} onSelect={() => undefined}>Заглушить в чате</UiMenu.Item>
+            </UiMenu.Group>
+            <UiMenu.Separator />
+            <UiMenu.Group label="Роль и команда">
+              <UiMenu.Item icon={<UiOperativeIcon />} active onSelect={() => undefined}>Отгадывающий</UiMenu.Item>
+              <UiMenu.Item icon={<UiCrownIcon />} disabled onSelect={() => undefined}>Слот капитана занят</UiMenu.Item>
+              <UiMenu.Item icon={<UiEyeIcon />} onSelect={() => undefined}>В зрители</UiMenu.Item>
+              <UiMenu.Item icon={<UiTeamDot team="red" />} trailing="сейчас" onSelect={() => undefined}>В красные</UiMenu.Item>
+              <UiMenu.Item icon={<UiTeamDot team="blue" />} onSelect={() => undefined}>В синие</UiMenu.Item>
+            </UiMenu.Group>
+            <UiMenu.Separator />
+            <UiMenu.Group label="Управление хоста">
+              <UiMenu.Item icon={<UiHostIcon />} onSelect={() => undefined}>Передать хоста</UiMenu.Item>
+              <UiMenu.Item icon={<UiLogOutIcon />} tone="warn" onSelect={() => undefined}>Исключить</UiMenu.Item>
+              <UiMenu.Item icon={<UiBanIcon />} tone="danger" onSelect={() => undefined}>Забанить</UiMenu.Item>
+            </UiMenu.Group>
+          </UiMenu>
+        </div>
+
+        <div className="ui-kit__popover-example">
+          <span className="ui-kit__label">виртуальный якорь · ПКМ</span>
+          <div
+            className="ui-kit__context-zone"
+            tabIndex={0}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setContextAnchor({ x: event.clientX, y: event.clientY });
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+                event.preventDefault();
+                const rect = event.currentTarget.getBoundingClientRect();
+                setContextAnchor({ x: rect.left + 24, y: rect.top + 24 });
+              }
+            }}
+          >
+            <span>Правый клик по зоне</span>
+            <span className="ui-kit__label">точка {contextAnchor ? `${Math.round(contextAnchor.x)}, ${Math.round(contextAnchor.y)}` : '—'}</span>
+          </div>
+          <UiMenu
+            open={contextAnchor !== null}
+            onClose={() => setContextAnchor(null)}
+            anchor={contextAnchor}
+            placement="bottom-start"
+            ariaLabel="Контекстное меню карточки"
+            id="ui-kit-context-menu"
+          >
+            <UiMenu.Header title="Карточка" subtitle="Виртуальный якорь" />
+            <UiMenu.Group>
+              <UiMenu.Item onSelect={() => undefined}>Открыть карточку</UiMenu.Item>
+              <UiMenu.Item onSelect={() => undefined}>Скопировать слово</UiMenu.Item>
+            </UiMenu.Group>
+          </UiMenu>
+        </div>
+
+        <div className="ui-kit__popover-example">
+          <span className="ui-kit__label">1-click · два popover</span>
+          <div className="ui-kit__popover-trigger-row">
+            <button
+              ref={popoverARef}
+              type="button"
+              className={`ui-button${openPopover === 'a' ? ' is-active is-open' : ''}`}
+              aria-expanded={openPopover === 'a'}
+              onClick={() => setOpenPopover((current) => (current === 'a' ? null : 'a'))}
+            >
+              Поповер A
+            </button>
+            <button
+              ref={popoverBRef}
+              type="button"
+              className={`ui-button${openPopover === 'b' ? ' is-active is-open' : ''}`}
+              aria-expanded={openPopover === 'b'}
+              onClick={() => setOpenPopover((current) => (current === 'b' ? null : 'b'))}
+            >
+              Поповер B
+            </button>
+          </div>
+          <UiPopover
+            open={openPopover === 'a'}
+            onClose={() => setOpenPopover(null)}
+            anchor={popoverARef.current}
+            placement="bottom-start"
+            ariaLabel="Поповер A"
+            id="ui-kit-popover-a"
+          >
+            <div className="ui-kit__popover-body">
+              <strong>Поповер A</strong>
+              <span>Открыт над кнопкой A. Клик по B закроет его и откроет B.</span>
+            </div>
+          </UiPopover>
+          <UiPopover
+            open={openPopover === 'b'}
+            onClose={() => setOpenPopover(null)}
+            anchor={popoverBRef.current}
+            placement="bottom-start"
+            ariaLabel="Поповер B"
+            id="ui-kit-popover-b"
+          >
+            <div className="ui-kit__popover-body">
+              <strong>Поповер B</strong>
+              <label className="ui-kit__popover-field">
+                <span className="ui-kit__label">Ник</span>
+                <input className="ui-input ui-input--sm" defaultValue="Аня" aria-label="Ник в компактной форме" />
+              </label>
+              <div className="ui-kit__popover-actions">
+                <button className="ui-button ui-button--ghost ui-button--sm" type="button">Назад</button>
+                <button className="ui-button ui-button--primary ui-button--sm" type="button">Сохранить</button>
+              </div>
+            </div>
+          </UiPopover>
+        </div>
+
+        <div className="ui-kit__popover-example">
+          <span className="ui-kit__label">inline confirm · UiMenu</span>
+          <button
+            ref={confirmTriggerRef}
+            type="button"
+            className={`ui-button${confirmOpen ? ' is-active is-open' : ''}`}
+            aria-expanded={confirmOpen}
+            onClick={() => {
+              if (confirmOpen) closeConfirm();
+              else {
+                setConfirmView('menu');
+                setConfirmOpen(true);
+              }
+            }}
+          >
+            Забанить игрока
+          </button>
+          <UiMenu
+            open={confirmOpen}
+            onClose={closeConfirm}
+            anchor={confirmTriggerRef.current}
+            placement="bottom-start"
+            ariaLabel="Подтверждение действия"
+            id="ui-kit-confirm-menu"
+            className="ui-popover--member-menu"
+            variant={confirmView === 'confirm' ? 'dialog' : 'menu'}
+            content={confirmView === 'confirm' ? confirmContent : undefined}
+          >
+            <UiMenu.Header title="Аня" subtitle="Отгадывающий · Красные" />
+            <UiMenu.Group>
+              <UiMenu.Item
+                icon={<UiBanIcon />}
+                tone="danger"
+                closeOnSelect={false}
+                onSelect={() => setConfirmView('confirm')}
+              >
+                Забанить
+              </UiMenu.Item>
+            </UiMenu.Group>
+          </UiMenu>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -271,7 +526,7 @@ function CodenamesTab() {
     <div className="ui-kit__layout">
       <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-cn-timer">
         <h2 id="ui-kit-cn-timer">Таймер и пауза</h2>
-        <p>Реальные классы Codenames: рабочее состояние, пауза, предупреждение и критическое время. Кнопка паузы интерактивна.</p>
+        <p>Реальные классы «Кодика»: рабочее состояние, пауза, предупреждение и критическое время. Кнопка паузы интерактивна.</p>
         <div className="cn-arena ui-kit__cn-arena">
           <TimerPreview />
         </div>
@@ -308,7 +563,7 @@ function CodenamesTab() {
       </section>
 
       <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-cn-cards">
-        <h2 id="ui-kit-cn-cards">Карты Codenames</h2>
+        <h2 id="ui-kit-cn-cards">Карты «Кодик»</h2>
         <p>Цвета ролей и перспективы: капитан, полевой игрок, раскрытые, выбор/волна, недоступные.</p>
         <div className="cn-arena ui-kit__cn-arena">
           <div className="ui-kit__cn-group">

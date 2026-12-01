@@ -52,6 +52,7 @@ import {
   SettingsIcon,
 } from './icons';
 import { SoundPopover } from './SoundPopover';
+import { UiPopover } from '../../components/UiPopover';
 import {
   addRandomMember,
   assignRole,
@@ -132,6 +133,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [adminError, setAdminError] = useState<string | null>(null);
 
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -165,6 +168,13 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   }), [currentMember, currentPlayerId]);
 
   const menuMember = members.find((member) => member.id === menuMemberId) ?? null;
+  const openMemberMenu = (id: string, anchor: HTMLElement | null, point?: { x: number; y: number }) => {
+    setMenuMemberId(id);
+    setMenuAnchor(anchor);
+    setMenuPoint(point ?? null);
+  };
+
+
   const view = projectState(state, viewer);
   const demoMatchId = String(matchSeed);
   const lastPlayedCueSeq = useRef<number>(0);
@@ -173,7 +183,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const seenPingIdsRef = useRef<Set<string>>(new Set());
   const prevEndTurnVotesRef = useRef<string[]>([]);
   const prevMessageCountRef = useRef<number>(0);
-  const spectatorsRef = useRef<HTMLDivElement>(null);
+  const spectatorsTriggerRef = useRef<HTMLButtonElement>(null);
 
   const activeOperativeIds = useMemo(
     () => members
@@ -329,28 +339,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     const timer = window.setInterval(update, 250);
     return () => window.clearInterval(timer);
   }, [view.disputeExpiresAt]);
-
-  useEffect(() => {
-    if (!spectatorsOpen) {
-      return;
-    }
-    const handlePointerDown = (event: PointerEvent) => {
-      if (spectatorsRef.current && !spectatorsRef.current.contains(event.target as Node)) {
-        setSpectatorsOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setSpectatorsOpen(false);
-      }
-    };
-    window.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('pointerdown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [spectatorsOpen]);
 
   const handleAction = (action: CodenamesAction) => {
     try {
@@ -709,7 +697,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           senderId: currentPlayerId,
           senderName: currentMember?.name ?? 'Вы',
           teamAtSend: currentMember?.team ?? 'spectator',
-          gameId: 'codenames',
+          gameId: 'cluekeys',
           matchId: demoMatchId,
           turn: state.turn,
           items,
@@ -890,7 +878,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     <div className="demo-room ui-canvas">
       <header className="demo-topbar">
         <div className="demo-topbar__left">
-          <strong className="demo-topbar__brand">CODENAMES</strong>
+          <strong className="demo-topbar__brand">КОДИК</strong>
           <button
             className={`demo-topbar__admin ui-button${rulesOpen ? ' is-active' : ''}`}
             type="button"
@@ -948,11 +936,13 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               Спор · {disputeSecLeft}с
             </button>
           )}
-          <div className="demo-spectators-wrap" ref={spectatorsRef}>
+          <div className="demo-spectators-wrap">
             <button
-              className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active' : ''}`}
+              ref={spectatorsTriggerRef}
+              className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active is-open' : ''}`}
               type="button"
               aria-expanded={spectatorsOpen}
+              aria-controls="room-spectators-popover"
               aria-label={`Зрители: ${spectators.length}`}
               title="Зрители"
               onClick={() => setSpectatorsOpen((curr) => !curr)}
@@ -960,50 +950,56 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               <EyeIcon />
               <span>{spectators.length}</span>
             </button>
-            {spectatorsOpen && (
-              <div className="demo-spectators-popover" role="dialog" aria-label="Список зрителей">
-                <header className="demo-spectators-popover__header">
-                  <div className="demo-popover-title-wrap">
-                    <strong>Зрители</strong>
-                    <span className="demo-popover-meta">{spectators.length}</span>
-                  </div>
-                  <button
-                    className="demo-popover-icon-btn"
-                    type="button"
-                    disabled={viewer.role === 'spectator'}
-                    aria-label="Перейти в зрители"
-                    title={viewer.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}
-                    onClick={() => {
-                      handleRole(currentPlayerId, 'spectator');
-                    }}
-                  >
-                    <EnterSpectatorsIcon />
-                  </button>
-                </header>
-                {spectators.length === 0 ? (
-                  <p className="demo-spectators-popover__empty">Зрителей сейчас нет</p>
-                ) : (
-                  <ul className="demo-spectators-popover__list">
-                    {spectators.map((spec) => (
-                      <li key={spec.id}>
-                        <button
-                          type="button"
-                          className={`demo-spectators-popover__item${spec.id === currentPlayerId ? ' is-self' : ''}`}
-                          onClick={() => {
-                            setMenuMemberId(spec.id);
-                            setSpectatorsOpen(false);
-                          }}
-                        >
-                          <span className={`demo-spectator-dot${spec.connected ? ' is-online' : ''}`} />
-                          <span>{spec.name}{spec.id === currentPlayerId ? ' (вы)' : ''}</span>
-                          {spec.isHost && <b>Хост</b>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
+            <UiPopover
+              open={spectatorsOpen}
+              onClose={() => setSpectatorsOpen(false)}
+              anchor={spectatorsTriggerRef.current}
+              placement="bottom-end"
+              ariaLabel="Список зрителей"
+              id="room-spectators-popover"
+              className="ui-popover--spectators"
+            >
+              <header className="demo-spectators-popover__header">
+                <div className="demo-popover-title-wrap">
+                  <strong>Зрители</strong>
+                  <span className="demo-popover-meta">{spectators.length}</span>
+                </div>
+                <button
+                  className="demo-popover-icon-btn"
+                  type="button"
+                  disabled={viewer.role === 'spectator'}
+                  aria-label="Перейти в зрители"
+                  title={viewer.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}
+                  onClick={() => {
+                    handleRole(currentPlayerId, 'spectator');
+                  }}
+                >
+                  <EnterSpectatorsIcon />
+                </button>
+              </header>
+              {spectators.length === 0 ? (
+                <p className="demo-spectators-popover__empty">Зрителей сейчас нет</p>
+              ) : (
+                <ul className="demo-spectators-popover__list">
+                  {spectators.map((spec) => (
+                    <li key={spec.id}>
+                      <button
+                        type="button"
+                        className={`demo-spectators-popover__item${spec.id === currentPlayerId ? ' is-self' : ''}`}
+                        onClick={(event) => {
+                          openMemberMenu(spec.id, spectatorsTriggerRef.current, { x: event.clientX, y: event.clientY });
+                          setSpectatorsOpen(false);
+                        }}
+                      >
+                        <span className={`demo-spectator-dot${spec.connected ? ' is-online' : ''}`} />
+                        <span>{spec.name}{spec.id === currentPlayerId ? ' (вы)' : ''}</span>
+                        {spec.isHost && <b>Хост</b>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </UiPopover>
           </div>
           <button
             className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
@@ -1077,7 +1073,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               view={view}
               viewer={viewer}
               players={members}
-              onPlayerClick={setMenuMemberId}
+              onPlayerClick={openMemberMenu}
               onPlayerColorChange={handlePlayerColorChange}
               onOpenDisputes={() => setDisputesOpen(true)}
               errorCode={errorCode}
@@ -1176,9 +1172,16 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           isSelf={menuMember.id === currentPlayerId}
           viewerIsHost={viewerIsHost}
           rolesLocked={settings.rolesLocked}
+          anchor={menuAnchor}
+          point={menuPoint}
+          chatEnabled={settings.chatEnabled}
+          muted={mutedIds.includes(menuMember.id)}
+          onToggleMute={() => (
+            mutedIds.includes(menuMember.id) ? handleUnmute(menuMember.id) : handleMute(menuMember.id)
+          )}
+          onTransferHost={() => handleTransferHost(menuMember.id)}
           onClose={() => setMenuMemberId(null)}
           onRole={(role) => handleRole(menuMember.id, role)}
-          onFreeCaptain={handleFreeCaptain}
           onTeam={(team) => handleTeam(menuMember.id, team)}
           onRename={(newName) => handleRenameMember(menuMember.id, newName)}
           onWatch={() => {

@@ -238,6 +238,18 @@ describe('пинги', () => {
   });
 });
 
+describe('совместимость старых снапшотов', () => {
+  it('нормализует старый gameId комнаты при восстановлении', () => {
+    const { actor, deps } = makeActor();
+    const snapshot = actor.toSnapshot();
+    const restored = new RoomActor({
+      ...snapshot,
+      meta: { ...snapshot.meta, gameId: 'codenames' },
+    }, deps);
+    expect(restored.roomMeta.gameId).toBe('cluekeys');
+  });
+});
+
 describe('чат и slash-команды', () => {
   it('поднимает старые сообщения Redis в новую модель', () => {
     const [message] = normalizeChatHistory([{
@@ -279,6 +291,7 @@ describe('чат и slash-команды', () => {
     }
     expect(message.items).toHaveLength(3);
     expect(message.teamAtSend).toBe(activeTeam);
+    expect(message.gameId).toBe('cluekeys');
     expect(message).not.toHaveProperty('role');
     expect(message).not.toHaveProperty('color');
     expect(message.items[0]?.word).toBe(cards[0]?.text.raw);
@@ -475,6 +488,119 @@ describe('чат и slash-команды', () => {
     await actor.act(operative, matchId, 'reveal-for-claim', { type: 'reveal_card', cardId });
     await expect(actor.sendClaimChat(operative, 'claim-revealed', matchId, [cardId]))
       .rejects.toMatchObject({ code: 'ERR_CLAIM_CARD_ALREADY_REVEALED' });
+  });
+
+  it('отклоняет чужие роли, команды и ники от не-хоста', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    await expect(actor.seat('p2', { action: 'set_role', targetPlayerId: 'p1', role: 'operative' }))
+      .rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+    await expect(actor.seat('p2', { action: 'set_team', targetPlayerId: 'p3', team: 'red' }))
+      .rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+    await expect(actor.updateMember('p2', { action: 'rename', targetPlayerId: 'p1', name: 'Чужой' }))
+      .rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+  });
+
+  it('закрывает собственную смену роли и команды при rolesLocked', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.updateSettings('p1', { rolesLocked: true });
+
+    await expect(actor.seat('p2', { action: 'set_role', targetPlayerId: 'p2', role: 'operative' }))
+      .rejects.toMatchObject({ code: 'ERR_ROLES_LOCKED' });
+    await expect(actor.seat('p2', { action: 'set_team', targetPlayerId: 'p2', team: 'blue' }))
+      .rejects.toMatchObject({ code: 'ERR_ROLES_LOCKED' });
+  });
+
+  it('разрешает free_captain только хосту или капитану своей команды', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    await expect(actor.seat('p2', { action: 'free_captain', team: 'red' }))
+      .rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+
+    await actor.seat('p1', { action: 'set_role', targetPlayerId: 'p1', role: 'operative' });
+    await actor.seat('p2', { action: 'set_role', targetPlayerId: 'p2', role: 'captain' });
+    await actor.seat('p2', { action: 'free_captain', team: 'red' });
+    expect(actor.snapshotFor('p1').members.find((member) => member.playerId === 'p2')?.role)
+      .toBe('operative');
+
+    await actor.updateSettings('p1', { rolesLocked: true });
+    await actor.seat('p1', { action: 'set_role', targetPlayerId: 'p1', role: 'captain' });
+    await expect(actor.seat('p2', { action: 'free_captain', team: 'red' }))
+      .rejects.toMatchObject({ code: 'ERR_ROLES_LOCKED' });
+  });
+
+  it('не-хост не получает host-действия', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    for (const action of [
+      { action: 'kick' as const, targetPlayerId: 'p3' },
+      { action: 'ban' as const, targetPlayerId: 'p3' },
+      { action: 'unban' as const, targetPlayerId: 'p3' },
+      { action: 'transfer_host' as const, targetPlayerId: 'p3' },
+    ]) {
+      await expect(actor.hostAction('p2', action)).rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+    }
+    await expect(actor.hostAction('p1', { action: 'transfer_host', targetPlayerId: 'p1' }))
+      .rejects.toMatchObject({ code: 'ERR_INVALID_ACTION' });
+  });
+
+  it('переводит капитана в operative при смене команды и не создаёт второго капитана', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    await actor.seat('p1', { action: 'set_team', targetPlayerId: 'p1', team: 'blue' });
+    const members = actor.snapshotFor('p1').members;
+    const moved = members.find((member) => member.playerId === 'p1');
+    const blueCaptains = members.filter((member) => member.team === 'blue' && member.role === 'captain');
+    expect(moved).toMatchObject({ role: 'operative', team: 'blue' });
+    expect(blueCaptains).toHaveLength(1);
+    expect(blueCaptains[0]?.playerId).toBe('p3');
+  });
+
+  it('переводит зрителя в operative при выборе команды', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    await actor.seat('p4', { action: 'set_role', targetPlayerId: 'p4', role: 'spectator' });
+    await actor.seat('p4', { action: 'set_team', targetPlayerId: 'p4', team: 'red' });
+    expect(actor.snapshotFor('p4').members.find((member) => member.playerId === 'p4'))
+      .toMatchObject({ role: 'operative', team: 'red' });
+  });
+
+  it('разрешает переименовать только себя, даже хосту чужой ник запрещён', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    await expect(actor.updateMember('p1', { action: 'rename', targetPlayerId: 'p2', name: 'Чужое имя' }))
+      .rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+
+    await actor.updateMember('p2', { action: 'rename', targetPlayerId: 'p2', name: '  Новое имя  ' });
+    expect(actor.snapshotFor('p2').members.find((member) => member.playerId === 'p2')?.nickname)
+      .toBe('Новое имя');
+
+    await expect(actor.updateMember('p2', { action: 'rename', targetPlayerId: 'p2', name: '   ' }))
+      .rejects.toMatchObject({ code: 'ERR_INVALID_PAYLOAD' });
+  });
+
+  it('нормализует старый gameId клейма при чтении истории', () => {
+    const [message] = normalizeChatHistory([{
+      kind: 'claim',
+      id: 'old-claim',
+      seq: 1,
+      ts: 123,
+      senderId: 'p1',
+      senderName: 'Аня',
+      teamAtSend: 'red',
+      gameId: 'codenames',
+      matchId: 'match-1',
+      turn: 1,
+      items: [{ cardId: 'card-1', word: 'слово' }],
+    }]);
+    expect(message).toMatchObject({ kind: 'claim', gameId: 'cluekeys' });
   });
 
   it('хост очищает чат, остаётся системное сообщение', async () => {

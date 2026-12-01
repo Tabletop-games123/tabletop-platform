@@ -1,5 +1,5 @@
 export const codenamesManifest = {
-  id: 'codenames',
+  id: 'cluekeys',
   engineVersion: 1,
   minPlayers: 4,
   maxPlayers: 8,

@@ -41,6 +41,7 @@ import {
   SettingsIcon,
 } from '../games/codenames/icons';
 import { SoundPopover } from '../games/codenames/SoundPopover';
+import { UiPopover } from '../components/UiPopover';
 import {
   formatCoreJournalEntry,
   teamLabelRu,
@@ -117,6 +118,8 @@ export function RoomInner({ code }: { code: string }) {
   const { state } = room;
 
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
@@ -147,7 +150,7 @@ export function RoomInner({ code }: { code: string }) {
   const lastUrgentSec = useRef<number>(-1);
   const lastAutoOpenedDisputeId = useRef<number | null>(null);
   const seenChatCount = useRef(0);
-  const spectatorsRef = useRef<HTMLDivElement>(null);
+  const spectatorsTriggerRef = useRef<HTMLButtonElement>(null);
   const claimWaveTimers = useRef<number[]>([]);
   const claimBridgeRef = useRef<ChatPickBridge | null>(null);
   claimBridgeRef.current = claimBridge;
@@ -167,6 +170,13 @@ export function RoomInner({ code }: { code: string }) {
   } : null;
 
   const menuMember = members.find((member) => member.id === menuMemberId) ?? null;
+  const openMemberMenu = (id: string, anchor: HTMLElement | null, point?: { x: number; y: number }) => {
+    setMenuMemberId(id);
+    setMenuAnchor(anchor);
+    setMenuPoint(point ?? null);
+  };
+
+
   const viewerIsHost = you?.isHost ?? false;
   const viewerIsCaptain = you?.role === 'captain';
   const hasSentThisTurn = useMemo(() => Boolean(
@@ -479,28 +489,6 @@ export function RoomInner({ code }: { code: string }) {
     }
   }, [localClearedSeq, room.clearedBeforeSeq]);
 
-  useEffect(() => {
-    if (!spectatorsOpen) {
-      return;
-    }
-    const handlePointerDown = (event: PointerEvent) => {
-      if (spectatorsRef.current && !spectatorsRef.current.contains(event.target as Node)) {
-        setSpectatorsOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setSpectatorsOpen(false);
-      }
-    };
-    window.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('pointerdown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [spectatorsOpen]);
-
   const combinedJournal = useMemo<RoomJournalItem[]>(() => {
     const coreItems: RoomJournalItem[] = (view?.journal ?? []).map((entry) => ({
       id: `core-${entry.id}`,
@@ -543,7 +531,7 @@ export function RoomInner({ code }: { code: string }) {
     return (
       <div className="home ui-canvas">
         <header className="home__header">
-          <strong className="home__brand">CODENAMES</strong>
+          <strong className="home__brand">КОДИК</strong>
         </header>
         <div className="home__card ui-surface">
           <p className="home__subtitle">
@@ -660,6 +648,12 @@ export function RoomInner({ code }: { code: string }) {
         onApplyTimerConfig={handleApplyTimerConfig}
         onReshuffleWords={() => room.sendHostAction({ action: 'reshuffle_words' })}
         onTransferHost={handleTransferHost}
+        mutedIds={mutedIds}
+        onToggleMute={(memberId) => setMutedIds((current) => (
+          current.includes(memberId)
+            ? current.filter((id) => id !== memberId)
+            : [...current, memberId]
+        ))}
       />
     );
   }
@@ -668,7 +662,7 @@ export function RoomInner({ code }: { code: string }) {
     <div className="demo-room ui-canvas">
       <header className="demo-topbar">
         <div className="demo-topbar__left">
-          <strong className="demo-topbar__brand">CODENAMES</strong>
+          <strong className="demo-topbar__brand">КОДИК</strong>
           <button
             className={`demo-topbar__admin ui-button${rulesOpen ? ' is-active' : ''}`}
             type="button"
@@ -717,12 +711,13 @@ export function RoomInner({ code }: { code: string }) {
               Спор · {disputeSecLeft}с
             </button>
           )}
-          <div className="demo-spectators-wrap" ref={spectatorsRef}>
+          <div className="demo-spectators-wrap">
             <button
-              className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active' : ''}`}
+              ref={spectatorsTriggerRef}
+              className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active is-open' : ''}`}
               type="button"
               aria-expanded={spectatorsOpen}
-              aria-controls="spectators"
+              aria-controls="room-spectators-popover"
               aria-label={`Зрители: ${spectators.length}`}
               title="Зрители"
               onClick={() => setSpectatorsOpen((current) => !current)}
@@ -730,50 +725,56 @@ export function RoomInner({ code }: { code: string }) {
               <EyeIcon />
               <span>{spectators.length}</span>
             </button>
-            {spectatorsOpen && (
-              <div className="demo-spectators-popover" role="dialog" aria-label="Список зрителей">
-                <header className="demo-spectators-popover__header">
-                  <div className="demo-popover-title-wrap">
-                    <strong>Зрители</strong>
-                    <span className="demo-popover-meta">{spectators.length}</span>
-                  </div>
-                  <button
-                    className="demo-popover-icon-btn"
-                    type="button"
-                    disabled={you.role === 'spectator'}
-                    aria-label="Перейти в зрители"
-                    title={you.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}
-                    onClick={() => {
-                      room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role: 'spectator' });
-                    }}
-                  >
-                    <EnterSpectatorsIcon />
-                  </button>
-                </header>
-                {spectators.length === 0 ? (
-                  <p className="demo-spectators-popover__empty">Зрителей сейчас нет</p>
-                ) : (
-                  <ul className="demo-spectators-popover__list">
-                    {spectators.map((spec) => (
-                      <li key={spec.id}>
-                        <button
-                          type="button"
-                          className="demo-spectators-popover__item"
-                          onClick={() => {
-                            setMenuMemberId(spec.id);
-                            setSpectatorsOpen(false);
-                          }}
-                        >
-                          <span className={`demo-spectator-dot${spec.connected ? ' is-online' : ''}`} />
-                          <span>{spec.name}</span>
-                          {spec.isHost && <b>Хост</b>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
+            <UiPopover
+              open={spectatorsOpen}
+              onClose={() => setSpectatorsOpen(false)}
+              anchor={spectatorsTriggerRef.current}
+              placement="bottom-end"
+              ariaLabel="Список зрителей"
+              id="room-spectators-popover"
+              className="ui-popover--spectators"
+            >
+              <header className="demo-spectators-popover__header">
+                <div className="demo-popover-title-wrap">
+                  <strong>Зрители</strong>
+                  <span className="demo-popover-meta">{spectators.length}</span>
+                </div>
+                <button
+                  className="demo-popover-icon-btn"
+                  type="button"
+                  disabled={you.role === 'spectator'}
+                  aria-label="Перейти в зрители"
+                  title={you.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}
+                  onClick={() => {
+                    room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role: 'spectator' });
+                  }}
+                >
+                  <EnterSpectatorsIcon />
+                </button>
+              </header>
+              {spectators.length === 0 ? (
+                <p className="demo-spectators-popover__empty">Зрителей сейчас нет</p>
+              ) : (
+                <ul className="demo-spectators-popover__list">
+                  {spectators.map((spec) => (
+                    <li key={spec.id}>
+                      <button
+                        type="button"
+                        className="demo-spectators-popover__item"
+                        onClick={(event) => {
+                          openMemberMenu(spec.id, spectatorsTriggerRef.current, { x: event.clientX, y: event.clientY });
+                          setSpectatorsOpen(false);
+                        }}
+                      >
+                        <span className={`demo-spectator-dot${spec.connected ? ' is-online' : ''}`} />
+                        <span>{spec.name}</span>
+                        {spec.isHost && <b>Хост</b>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </UiPopover>
           </div>
           <button
             className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
@@ -866,7 +867,7 @@ export function RoomInner({ code }: { code: string }) {
               view={view}
               viewer={viewer}
               players={members}
-              onPlayerClick={setMenuMemberId}
+              onPlayerClick={openMemberMenu}
               onPlayerColorChange={handleColorChange}
               onOpenDisputes={() => setDisputesOpen(true)}
               errorCode={room.errorCode}
@@ -958,12 +959,20 @@ export function RoomInner({ code }: { code: string }) {
           isSelf={menuMember.id === you.playerId}
           viewerIsHost={viewerIsHost}
           rolesLocked={settings.rolesLocked}
+          anchor={menuAnchor}
+          point={menuPoint}
+          chatEnabled={settings.chatEnabled}
+          muted={mutedIds.includes(menuMember.id)}
+          onToggleMute={() => setMutedIds((current) => (
+            current.includes(menuMember.id)
+              ? current.filter((id) => id !== menuMember.id)
+              : [...current, menuMember.id]
+          ))}
+          onTransferHost={() => handleTransferHost(menuMember.id)}
           onClose={() => setMenuMemberId(null)}
           onRole={(role) => handleRole(menuMember.id, role)}
-          onFreeCaptain={handleFreeCaptain}
           onTeam={(team) => handleTeam(menuMember.id, team)}
           onRename={(name) => handleRename(menuMember.id, name)}
-          onWatch={() => undefined}
           onKick={() => handleKick(menuMember.id)}
           onBan={() => handleBan(menuMember.id)}
         />
@@ -1000,7 +1009,7 @@ export function RoomPage({ code }: { code: string }) {
     return (
       <div className="home ui-canvas">
         <header className="home__header">
-          <strong className="home__brand">CODENAMES</strong>
+          <strong className="home__brand">КОДИК</strong>
           <span className="home__subtitle">Введите ник, чтобы войти в комнату</span>
         </header>
         <form

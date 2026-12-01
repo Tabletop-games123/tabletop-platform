@@ -176,7 +176,7 @@ export const CreateSessionSchema = z.strictObject({
 export type CreateSessionInput = z.infer<typeof CreateSessionSchema>;
 
 export const CreateRoomSchema = z.strictObject({
-  gameId: GameIdSchema.default('codenames'),
+  gameId: GameIdSchema.default('cluekeys'),
   mode: GameModeSchema.default('casual'),
   timerConfig: TimerConfigSchema.partial().optional(),
   privacy: RoomPrivacySchema.default('unlisted'),

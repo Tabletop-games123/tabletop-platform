@@ -24,8 +24,8 @@
   --pill-mode-advanced: #c9bdf7;
   --pill-muted: #8e8e96;
 
-  --chat-bg: rgba(20, 20, 23, 0.84);
-  --chat-mobile-bg: rgba(20, 20, 23, 0.96);
+  --chat-bg: linear-gradient(180deg, #1a1a1f 0%, #141417 100%);
+  --chat-mobile-bg: linear-gradient(180deg, #19191e 0%, #141417 100%);
   --chat-red-bg: rgba(207, 136, 128, 0.14);
   --chat-red-border: rgba(207, 136, 128, 0.18);
   --chat-blue-bg: rgba(131, 171, 198, 0.14);
@@ -79,8 +79,8 @@
   --pill-mode-advanced: #CFAF72;
   --pill-muted: #A7A18F;
 
-  --chat-bg: rgba(22, 31, 26, 0.90);
-  --chat-mobile-bg: rgba(22, 31, 26, 0.97);
+  --chat-bg: linear-gradient(180deg, #1e2a24 0%, #17211c 100%);
+  --chat-mobile-bg: linear-gradient(180deg, #1e2a24 0%, #17211c 100%);
   --chat-red-bg: rgba(201, 122, 107, 0.16);
   --chat-red-border: rgba(201, 122, 107, 0.24);
   --chat-blue-bg: rgba(120, 155, 180, 0.16);
@@ -136,8 +136,8 @@
   --pill-mode-advanced: #7a5a22;
   --pill-muted: #665e51;
 
-  --chat-bg: rgba(244, 241, 234, 0.92);
-  --chat-mobile-bg: rgba(244, 241, 234, 0.98);
+  --chat-bg: linear-gradient(180deg, #f7f4ed 0%, #f0ece3 100%);
+  --chat-mobile-bg: linear-gradient(180deg, #f7f4ed 0%, #f0ece3 100%);
   --chat-red-bg: rgba(178, 91, 79, 0.12);
   --chat-red-border: rgba(178, 91, 79, 0.26);
   --chat-blue-bg: rgba(73, 115, 145, 0.12);

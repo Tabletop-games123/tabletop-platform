@@ -1,9 +1,30 @@
-import { useState } from 'react';
-import type { FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 
 import type { Team } from '@tabletop/game-codenames/core';
 
 import type { RoomMember, RoomRole } from './lobby';
+import type { PopoverPlacement } from '../../ui/popoverPosition';
+import { UiMenu } from '../../components/UiMenu';
+import {
+  UiBanIcon,
+  UiChatIcon,
+  UiChatOffIcon,
+  UiCrownIcon,
+  UiEyeIcon,
+  UiHostIcon,
+  UiLogOutIcon,
+  UiOperativeIcon,
+  UiPencilIcon,
+  UiTeamDot,
+} from '../../components/UiIcons';
+
+type MemberMenuView =
+  | 'menu'
+  | 'rename'
+  | 'confirm_transfer_host'
+  | 'confirm_kick'
+  | 'confirm_ban';
 
 interface MemberMenuProps {
   member: RoomMember;
@@ -11,14 +32,23 @@ interface MemberMenuProps {
   isSelf: boolean;
   viewerIsHost: boolean;
   rolesLocked: boolean;
+  anchor: HTMLElement | null;
+  point?: { x: number; y: number } | null;
+  chatEnabled?: boolean;
+  muted?: boolean;
+  onToggleMute?: () => void;
+  onTransferHost?: () => void;
+  onWatch?: () => void;
   onClose: () => void;
   onRole: (role: RoomRole) => void;
-  onFreeCaptain: (team: Team) => void;
   onTeam: (team: Team) => void;
   onRename: (newName: string) => void;
-  onWatch: () => void;
   onKick: () => void;
   onBan: () => void;
+}
+
+function teamLabel(team: Team | null): string {
+  return team === 'red' ? 'Красные' : team === 'blue' ? 'Синие' : 'Без команды';
 }
 
 export function MemberMenu({
@@ -27,114 +57,297 @@ export function MemberMenu({
   isSelf,
   viewerIsHost,
   rolesLocked,
+  anchor,
+  point,
+  chatEnabled = false,
+  muted = false,
+  onToggleMute,
+  onTransferHost,
+  onWatch,
   onClose,
   onRole,
-  onFreeCaptain,
   onTeam,
   onRename,
-  onWatch,
   onKick,
   onBan,
 }: MemberMenuProps) {
   const [nameDraft, setNameDraft] = useState(member.name);
+  const [view, setView] = useState<MemberMenuView>('menu');
+  const renameInputRef = useRef<HTMLInputElement>(null);
+  const confirmBackRef = useRef<HTMLButtonElement>(null);
+  const trimmedName = nameDraft.trim();
+  const renameDisabled = !trimmedName || trimmedName === member.name;
   const canEditRoles = viewerIsHost || (isSelf && !rolesLocked);
-  const canRename = isSelf || viewerIsHost;
+  const canRename = isSelf;
+  const showMute = Boolean(!isSelf && chatEnabled && onToggleMute);
+  const showRoleActions = isSelf ? (canEditRoles || rolesLocked) : viewerIsHost;
+  const showHostTools = viewerIsHost && !isSelf;
   const roleLabel = member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель';
-  const teamLabel = member.team === 'red' ? 'Красные' : member.team === 'blue' ? 'Синие' : 'Без команды';
-  const targetTeam = member.team ?? 'red';
-  const existingCaptain = members.find(
-    (candidate) => candidate.id !== member.id && candidate.team === targetTeam && candidate.role === 'captain',
-  );
+  const currentTeam = member.team;
+  const oppositeTeam: Team | null = currentTeam === 'red' ? 'blue' : currentTeam === 'blue' ? 'red' : null;
+  const existingCaptain = currentTeam
+    ? members.find((candidate) => (
+        candidate.id !== member.id && candidate.team === currentTeam && candidate.role === 'captain'
+      ))
+    : undefined;
+  const placement: PopoverPlacement = point
+    ? 'bottom-start'
+    : currentTeam === 'red'
+      ? 'right-start'
+      : currentTeam === 'blue'
+        ? 'left-start'
+        : 'bottom-end';
+
+  useEffect(() => {
+    setView('menu');
+    setNameDraft(member.name);
+  }, [member.id, member.name]);
+
+  useEffect(() => {
+    if (view !== 'rename') return;
+    const frame = window.requestAnimationFrame(() => {
+      renameInputRef.current?.focus();
+      renameInputRef.current?.select();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [view]);
+
+  useEffect(() => {
+    if (!view.startsWith('confirm_')) return;
+    const frame = window.requestAnimationFrame(() => confirmBackRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [view]);
 
   const handleRenameSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (nameDraft.trim()) {
-      onRename(nameDraft);
+    if (!renameDisabled) {
+      onRename(trimmedName);
     }
   };
 
-  return (
-    <div className="demo-modal-backdrop" onClick={onClose}>
-      <div className="demo-modal ui-surface" role="dialog" aria-label={`Участник ${member.name}`} onClick={(event) => event.stopPropagation()}>
-        <header className="demo-modal__header">
-          <div>
-            <strong>{member.name}</strong>
-            <span>{roleLabel} · {teamLabel}{member.isHost ? ' · Хост' : ''}</span>
-          </div>
-          <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть">×</button>
-        </header>
+  const handleInnerKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    setView('menu');
+  };
 
-        <div className="demo-modal__section ui-divider">
-          <button className="demo-modal__action ui-button" type="button" onClick={onWatch}>Смотреть от этого игрока</button>
-        </div>
-
-        {canRename && (
-          <form className="demo-modal__section ui-divider" onSubmit={handleRenameSubmit}>
-            <span className="demo-modal__caption">Никнейм</span>
-            <div className="demo-inline-form">
-              <input
-                value={nameDraft}
-                onChange={(event) => setNameDraft(event.target.value)}
-                maxLength={20}
-                placeholder="Новый никнейм"
-                autoComplete="off"
-              />
-              <button className="demo-modal__action ui-button" type="submit" disabled={!nameDraft.trim()}>
-                Сохранить
-              </button>
-            </div>
-          </form>
-        )}
-
-        {canEditRoles ? (
-          <div className="demo-modal__section ui-divider">
-            <span className="demo-modal__caption">Роль и команда</span>
-            {member.role === 'captain' && member.team && (
-              <button className="demo-modal__action ui-button" type="button" onClick={() => onFreeCaptain(member.team as Team)}>
-                Освободить слот капитана
-              </button>
-            )}
-            {member.role !== 'captain' && (
-              <button
-                className="demo-modal__action ui-button"
-                type="button"
-                disabled={Boolean(existingCaptain)}
-                onClick={() => onRole('captain')}
-              >
-                {existingCaptain
-                  ? `Слот капитана занят (${existingCaptain.name})`
-                  : 'Занять слот капитана'}
-              </button>
-            )}
-            {member.role !== 'operative' && (
-              <button className="demo-modal__action ui-button" type="button" onClick={() => onRole('operative')}>В отгадывающие</button>
-            )}
-            {member.role !== 'spectator' && (
-              <button className="demo-modal__action ui-button" type="button" onClick={() => onRole('spectator')}>В зрители</button>
-            )}
-            {member.team !== 'red' && (
-              <button className="demo-modal__action ui-button" type="button" onClick={() => onTeam('red')}>В красные</button>
-            )}
-            {member.team !== 'blue' && (
-              <button className="demo-modal__action ui-button" type="button" onClick={() => onTeam('blue')}>В синие</button>
-            )}
-          </div>
-        ) : (
-          isSelf && rolesLocked && (
-            <div className="demo-modal__section ui-divider">
-              <span className="demo-modal__hint">Слоты закрыты хостом — менять команду и роль сейчас нельзя.</span>
-            </div>
-          )
-        )}
-
-        {viewerIsHost && !member.isHost && (
-          <div className="demo-modal__section ui-divider">
-            <span className="demo-modal__caption">Управление хоста</span>
-            <button className="demo-modal__action demo-modal__action--warn" type="button" onClick={onKick}>Исключить из комнаты</button>
-            <button className="demo-modal__action demo-modal__action--danger" type="button" onClick={onBan}>Забанить</button>
-          </div>
-        )}
+  const renameForm = (
+    <form className="member-menu-rename" onSubmit={handleRenameSubmit} onKeyDown={handleInnerKeyDown}>
+      <header className="member-menu-rename__header">
+        <strong>Сменить ник</strong>
+        <span aria-live="polite">{nameDraft.length}/20</span>
+      </header>
+      <input
+        ref={renameInputRef}
+        className="ui-input ui-input--sm"
+        value={nameDraft}
+        onChange={(event) => setNameDraft(event.target.value)}
+        maxLength={20}
+        placeholder="Новый никнейм"
+        autoComplete="off"
+        aria-label="Новый никнейм"
+      />
+      <div className="member-menu-rename__actions">
+        <button className="ui-button ui-button--ghost ui-button--sm" type="button" onClick={() => setView('menu')}>Назад</button>
+        <button className="ui-button ui-button--primary ui-button--sm" type="submit" disabled={renameDisabled}>Сохранить</button>
       </div>
-    </div>
+    </form>
+  );
+
+  const confirmCopy = {
+    confirm_transfer_host: {
+      title: 'Передать хоста',
+      description: 'Вы передадите управление комнатой игроку и потеряете права хоста.',
+      action: 'Передать',
+      tone: 'primary',
+      onConfirm: onTransferHost,
+    },
+    confirm_kick: {
+      title: 'Исключить',
+      description: 'Игрок покинет комнату, но сможет вернуться по ссылке.',
+      action: 'Исключить',
+      tone: 'warn',
+      onConfirm: onKick,
+    },
+    confirm_ban: {
+      title: 'Забанить',
+      description: 'Игрок не сможет вернуться в комнату, пока вы не разбаните его в настройках.',
+      action: 'Забанить',
+      tone: 'danger',
+      onConfirm: onBan,
+    },
+  } as const;
+
+  const confirmView = view.startsWith('confirm_')
+    ? view as Exclude<MemberMenuView, 'menu' | 'rename'>
+    : null;
+  const confirm = confirmView ? confirmCopy[confirmView] : null;
+  const confirmForm = confirm ? (
+    <form
+      className="member-menu-confirm"
+      onKeyDown={handleInnerKeyDown}
+      onSubmit={(event) => {
+        event.preventDefault();
+        confirm.onConfirm?.();
+        onClose();
+      }}
+    >
+      <header className="member-menu-confirm__title" title={`${confirm.title}: ${member.name}`}>
+        {confirm.title} · {member.name}
+      </header>
+      <p className="member-menu-confirm__description">{confirm.description}</p>
+      <div className="member-menu-confirm__actions">
+        <button
+          ref={confirmBackRef}
+          className="ui-button ui-button--ghost ui-button--sm"
+          type="button"
+          onClick={() => setView('menu')}
+        >
+          Назад
+        </button>
+        <button
+          className={`ui-button ui-button--${confirm.tone} ui-button--sm`}
+          type="submit"
+        >
+          {confirm.action}
+        </button>
+      </div>
+    </form>
+  ) : null;
+
+  const roleTransitions: ReactNode = (() => {
+    if (!canEditRoles) return null;
+
+    if (member.role === 'captain' && currentTeam) {
+      return (
+        <>
+          <UiMenu.Item icon={<UiOperativeIcon />} onSelect={() => onRole('operative')}>В отгадывающие</UiMenu.Item>
+          <UiMenu.Item icon={<UiEyeIcon />} onSelect={() => onRole('spectator')}>В зрители</UiMenu.Item>
+          {oppositeTeam && (
+            <UiMenu.Item icon={<UiTeamDot team={oppositeTeam} />} onSelect={() => onTeam(oppositeTeam)}>
+              В {oppositeTeam === 'red' ? 'красные' : 'синие'}
+            </UiMenu.Item>
+          )}
+        </>
+      );
+    }
+
+    if (member.role === 'operative' && currentTeam) {
+      return (
+        <>
+          <UiMenu.Item
+            icon={<UiCrownIcon />}
+            disabled={Boolean(existingCaptain)}
+            trailing={existingCaptain ? 'Занят' : undefined}
+            onSelect={() => onRole('captain')}
+          >
+            {viewerIsHost && !isSelf ? 'Назначить капитаном' : 'Стать капитаном'}
+          </UiMenu.Item>
+          <UiMenu.Item icon={<UiEyeIcon />} onSelect={() => onRole('spectator')}>В зрители</UiMenu.Item>
+          {oppositeTeam && (
+            <UiMenu.Item icon={<UiTeamDot team={oppositeTeam} />} onSelect={() => onTeam(oppositeTeam)}>
+              В {oppositeTeam === 'red' ? 'красные' : 'синие'}
+            </UiMenu.Item>
+          )}
+        </>
+      );
+    }
+
+    return (
+      <>
+        <UiMenu.Item icon={<UiTeamDot team="red" />} onSelect={() => onTeam('red')}>В красные</UiMenu.Item>
+        <UiMenu.Item icon={<UiTeamDot team="blue" />} onSelect={() => onTeam('blue')}>В синие</UiMenu.Item>
+      </>
+    );
+  })();
+
+  const playerActions = Boolean(onWatch) || canRename || showMute;
+  const content = view === 'rename' ? renameForm : confirmForm;
+
+  return (
+    <UiMenu
+      open
+      onClose={onClose}
+      anchor={point ?? anchor}
+      placement={placement}
+      ariaLabel={view === 'menu' ? `Участник ${member.name}` : `${confirm?.title ?? 'Сменить ник'}: ${member.name}`}
+      id="room-member-menu"
+      variant={view === 'menu' ? 'menu' : 'dialog'}
+      content={content ?? undefined}
+      className="ui-popover--member-menu"
+    >
+      <UiMenu.Header
+        title={member.name}
+        subtitle={`${roleLabel} · ${teamLabel(member.team)}`}
+        badge={member.isHost ? 'ХОСТ' : undefined}
+      />
+
+      {playerActions && (
+        <UiMenu.Group>
+          {onWatch && <UiMenu.Item icon={<UiEyeIcon />} onSelect={onWatch}>Смотреть от этого игрока</UiMenu.Item>}
+          {canRename && (
+            <UiMenu.Item icon={<UiPencilIcon />} closeOnSelect={false} onSelect={() => setView('rename')}>
+              Сменить ник
+            </UiMenu.Item>
+          )}
+          {showMute && (
+            <UiMenu.Item icon={muted ? <UiChatOffIcon /> : <UiChatIcon />} onSelect={() => onToggleMute?.()}>
+              {muted ? 'Разглушить в чате' : 'Заглушить в чате'}
+            </UiMenu.Item>
+          )}
+        </UiMenu.Group>
+      )}
+
+      {showRoleActions && (
+        <>
+          <UiMenu.Separator />
+          <UiMenu.Group>
+            {roleTransitions ?? (
+              <UiMenu.Item disabled>Слоты закрыты хостом</UiMenu.Item>
+            )}
+          </UiMenu.Group>
+        </>
+      )}
+
+      {showHostTools && onTransferHost && (
+        <>
+          <UiMenu.Separator />
+          <UiMenu.Group>
+            <UiMenu.Item
+              icon={<UiHostIcon />}
+              closeOnSelect={false}
+              onSelect={() => setView('confirm_transfer_host')}
+            >
+              Передать хоста
+            </UiMenu.Item>
+          </UiMenu.Group>
+        </>
+      )}
+
+      {showHostTools && (
+        <>
+          <UiMenu.Separator />
+          <UiMenu.Group>
+            <UiMenu.Item
+              icon={<UiLogOutIcon />}
+              tone="warn"
+              closeOnSelect={false}
+              onSelect={() => setView('confirm_kick')}
+            >
+              Исключить
+            </UiMenu.Item>
+            <UiMenu.Item
+              icon={<UiBanIcon />}
+              tone="danger"
+              closeOnSelect={false}
+              onSelect={() => setView('confirm_ban')}
+            >
+              Забанить
+            </UiMenu.Item>
+          </UiMenu.Group>
+        </>
+      )}
+    </UiMenu>
   );
 }

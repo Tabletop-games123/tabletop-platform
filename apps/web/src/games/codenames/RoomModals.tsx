@@ -341,12 +341,12 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
         className="demo-modal demo-rules-modal ui-surface"
         role="dialog"
         aria-modal="true"
-        aria-label="Правила Codenames"
+        aria-label="Правила игры «Кодик»"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="demo-modal__header demo-rules-header">
           <div>
-            <strong>Правила Codenames</strong>
+            <strong>Правила игры «Кодик»</strong>
             <span>Нажмите на любой пункт со стрелкой, чтобы открыть детали и примеры</span>
           </div>
           <div className="demo-rules-header__right">

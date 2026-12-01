@@ -60,7 +60,7 @@ describe('группировка чата', () => {
       senderId: 'p1',
       senderName: 'Аня',
       teamAtSend: 'red',
-      gameId: 'codenames',
+      gameId: 'cluekeys',
       matchId: 'match-1',
       turn: 1,
       items: [{ cardId: 'c1', word: 'КОСМОС' }],

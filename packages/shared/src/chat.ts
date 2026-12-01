@@ -33,7 +33,7 @@ export const ChatClaimItemSchema = z.object({
 
 export const ClaimChatMessageSchema = BaseChatMessageSchema.extend({
   kind: z.literal('claim'),
-  gameId: z.literal('codenames'),
+  gameId: z.literal('cluekeys'),
   matchId: z.string().min(1),
   /** Ход, на который загадан клейм: после его окончания клейм сворачивается. */
   turn: z.number().int().nonnegative(),

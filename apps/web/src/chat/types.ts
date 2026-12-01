@@ -34,7 +34,7 @@ export interface ChatClaimItem {
 
 export interface ChatClaimMessage extends BaseChatMessage {
   kind: 'claim';
-  gameId: 'codenames';
+  gameId: 'cluekeys';
   matchId: string;
   /** Ход, на который загадан клейм; после него клейм сворачивается. */
   turn: number;

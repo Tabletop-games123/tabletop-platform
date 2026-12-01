@@ -9,6 +9,49 @@ const codenamesCssFiles = [
   '../../../packages/games/codenames/src/react/paper.css',
 ];
 
+const CONTROL_TOKENS = [
+  '--ui-input-bg',
+  '--ui-input-border',
+  '--ui-input-border-hover',
+  '--ui-input-focus-border',
+  '--ui-input-focus-ring',
+  '--ui-input-text',
+  '--ui-input-placeholder',
+  '--ui-btn-primary-bg',
+  '--ui-btn-primary-bg-hover',
+  '--ui-btn-primary-text',
+  '--ui-btn-primary-border',
+  '--ui-btn-warn-bg',
+  '--ui-btn-warn-bg-hover',
+  '--ui-btn-warn-text',
+  '--ui-btn-warn-border',
+  '--ui-btn-danger-bg',
+  '--ui-btn-danger-bg-hover',
+  '--ui-btn-danger-text',
+  '--ui-btn-danger-border',
+  '--ui-btn-ghost-text',
+  '--ui-btn-ghost-hover-bg',
+  '--ui-btn-ghost-hover-text',
+] as const;
+
+const POPOVER_TOKENS = [
+  '--ui-popover-bg',
+  '--ui-popover-border',
+  '--ui-popover-shadow',
+  '--ui-popover-highlight',
+  '--ui-popover-radius',
+  '--ui-popover-padding',
+  '--ui-popover-backdrop',
+  '--ui-menu-item-radius',
+  '--ui-menu-item-hover',
+  '--ui-menu-item-active',
+  '--ui-menu-separator',
+  '--ui-menu-danger-text',
+  '--ui-menu-danger-hover',
+  '--ui-menu-warn-text',
+  '--ui-menu-warn-hover',
+] as const;
+
 const BOARD_LAYOUT_CLASSES = new Set([
   '.cn-arena',
   '.cn-center',
@@ -58,6 +101,24 @@ describe('UI kit contract', () => {
     const root = block(':root');
     for (const token of UI_KIT_CONTRACT) {
       expect(root, token).toContain(`${token}:`);
+    }
+  });
+
+  it('defines popover/menu tokens in every theme', () => {
+    for (const selector of [':root', ":root[data-theme='paper']", ":root[data-theme='felt']", ":root[data-theme='neon']"]) {
+      const theme = block(selector);
+      for (const token of POPOVER_TOKENS) {
+        expect(theme, `${selector}: ${token}`).toContain(`${token}:`);
+      }
+    }
+  });
+
+  it('defines input/button tokens in every theme', () => {
+    for (const selector of [':root', ":root[data-theme='paper']", ":root[data-theme='felt']", ":root[data-theme='neon']"]) {
+      const theme = block(selector);
+      for (const token of CONTROL_TOKENS) {
+        expect(theme, `${selector}: ${token}`).toContain(`${token}:`);
+      }
     }
   });
 

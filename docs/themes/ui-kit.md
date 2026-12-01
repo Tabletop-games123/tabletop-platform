@@ -13,10 +13,12 @@
 | Файл | Ответственность |
 | --- | --- |
 | `apps/web/src/styles/ui-kit-tokens.css` | контракт `--ui-*`: базовые значения `graphite` + переопределения `paper`, `felt`, `neon` |
-| `apps/web/src/styles/ui-kit.css` | эталонные стили восьми `.ui-*` примитивов для страницы `/ui-kit`; читает только токены |
+| `apps/web/src/styles/ui-kit.css` | эталонные стили восьми `.ui-*` примитивов и Popover/Menu для `/ui-kit`; читает только токены |
+| `apps/web/src/components/UiPopover.tsx`, `UiMenu.tsx` | portal-примитивы контекстных окон и меню |
+| `apps/web/src/ui/popoverPosition.ts`, `popoverManager.ts` | чистая математика позиционирования и координатор одного активного окна |
 | `apps/web/src/styles/ui-kit-contract.ts` | список обязательных токенов для теста и ревью |
 | `apps/web/tests/ui-kit.test.ts` | проверяет, что базовый слой определяет контракт, а `felt` задаёт свою морфологию |
-| `apps/web/src/app/UIKitPage.tsx` | живая галерея: вкладки «Общие», «Codenames», «Чат»; переключатель тем |
+| `apps/web/src/app/UIKitPage.tsx` | живая галерея: вкладки «Общие», «Кодик», «Чат»; переключатель тем |
 | `apps/web/src/styles/theme-felt.css`, `packages/games/codenames/src/react/felt.css` | фактические компоненты «Фетра»; значения берут из `--ui-*` |
 
 Граница: `ui-kit-tokens.css` не импортирует игру, игра не импортирует сайт. Игровые компоненты «Фетра» читают `--ui-*` из платформенного контекста: характерная тема — часть платформы, а не игры. Автономный пакет сохраняет базовые `--cn-*` темы и получает UI-токены от хоста, который включает `felt`.
@@ -42,32 +44,34 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Canvas | `--ui-canvas-bg`, `--ui-canvas-glow`, `--ui-canvas-noise`, `--ui-canvas-vignette` |
 | Surface | `--ui-surface-bg`, `--ui-surface-border`, `--ui-surface-radius`, `--ui-surface-shadow`, `--ui-surface-stitch-*` |
 | GameTile | `--ui-tile-bg`, `--ui-tile-radius`, `--ui-tile-shadow`, `--ui-tile-hover-lift`, `--ui-tile-press`, `--ui-tile-frame-*`, `--ui-tile-spent-*` |
-| ActionInput | `--ui-input-bg`, `--ui-input-border`, `--ui-input-radius`, `--ui-input-shadow`, `--ui-input-submit-*`, `--ui-input-focus-*` |
-| Button | `--ui-button-bg`, `--ui-button-radius`, `--ui-button-shadow`, `--ui-button-press`, `--ui-button-primary-*` |
+| Input / ActionInput | `--ui-input-bg`, `--ui-input-border`, `--ui-input-border-hover`, `--ui-input-focus-border`, `--ui-input-focus-ring`, `--ui-input-text`, `--ui-input-placeholder`, `--ui-input-radius`, `--ui-input-shadow`, `--ui-input-submit-*` |
+| Button | `--ui-button-bg`, `--ui-button-radius`, `--ui-button-shadow`, `--ui-button-press`, `--ui-btn-primary-*`, `--ui-btn-ghost-*`, `--ui-btn-warn-*`, `--ui-btn-danger-*` |
 | Chip / Badge | `--ui-chip-bg`, `--ui-chip-fg`, `--ui-chip-border`, `--ui-chip-shadow`, `--ui-chip-active-*` |
 | Metric | `--ui-metric-bg`, `--ui-metric-border`, `--ui-metric-shadow`, `--ui-metric-padding`, `--ui-metric-score-*` |
 | Divider / Focus | `--ui-divider-color`, `--ui-divider-style`, `--ui-focus-color`, `--ui-focus-width` |
+| Popover / Menu | `--ui-popover-*`, `--ui-menu-item-*`, `--ui-menu-separator`, `--ui-menu-danger-*`, `--ui-menu-warn-*` |
 | Движение / выбор | `--ui-motion-fast`, `--ui-motion-ease`, `--ui-selection-*` |
 | Прокрутка | `--scrollbar-size`, `--scrollbar-hover-size`, `--scrollbar-hit-size`, `--scrollbar-track`, `--scrollbar-thumb`, `--scrollbar-thumb-hover`, `--scrollbar-thumb-active`; overlay-менеджер `overlayScrollbars.ts` |
 
 Полный список и значения — в `ui-kit-tokens.css`; обязательный минимум — в `ui-kit-contract.ts`.
 
-## 4. Восемь примитивов и их состояния
+## 4. Примитивы и их состояния
 
 | Примитив | Анатомия | Обязательные состояния |
 | --- | --- | --- |
 | Canvas | фон приложения/стола, свет, шум, виньетка | default, `prefers-reduced-motion` |
 | Surface | панель/модалка/карточка: фон, рамка, радиус, тень, строчка | default, active, hover (для интерактивной карточки) |
-| GameTile | реальная карточка Codenames: `cn-card`, цвета ролей и состояния | default, hover, active/pressed, selected, disabled, played/spent |
+| GameTile | реальная карточка «Кодика»: `cn-card`, цвета ролей и состояния | default, hover, active/pressed, selected, disabled, played/spent |
 | ActionInput | поле + submit в формате игрового поля | default, focus-within, invalid, disabled; split-вариант для neon |
 | Button | действие/иконка: фон, рамка, кромка, нажатие | default, hover, focus-visible, active, disabled, primary |
 | Chip / Badge | компактный статус: код, режим, «ХОД» | default, active, muted |
 | Metric | таймер, счётчик: окно/типографика | default, warning, urgent; score |
 | Divider / Focus | разделитель и focus-ring | solid/dashed, focus-visible |
+| Popover / Menu | контекстное окно и меню действий | open, closing, hover, focus-visible, active, disabled, warn, danger, mobile sheet |
 
-### ActionInput = игровое поле Codenames
+### ActionInput = игровое поле «Кодик»
 
-Галерея намеренно повторяет формат поля Codenames, а не рисует отдельную «красивую» капсулу:
+Галерея намеренно повторяет формат поля «Кодика», а не рисует отдельную «красивую» капсулу:
 
 - высота контейнера 40 px;
 - радиус 16 px у `graphite`/`paper`, 14 px у `felt`, split-вариант у `neon`;
@@ -77,6 +81,71 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 - focus-ring принадлежит контейнеру, поле не рисует второй контур.
 
 Это устраняет расхождение, когда default-поле выглядело как прямоугольный браузерный input, а focus — как пилюля. Оба состояния используют одну геометрию и один набор токенов.
+
+### Input и Button
+
+`.ui-input` и `.ui-button` — самостоятельные примитивы, а не только стили внутри галереи.
+
+- `appearance: none` и `-webkit-appearance: none` убирают системный рендер Chromium/WebKit/Firefox; `font-family`, `box-sizing`, `border`, `background` и `color` задаются токенами.
+- `.ui-input` — высота `36px`, радиус `--ui-menu-item-radius`, фон `--ui-input-bg`, рамка `--ui-input-border`; hover — `--ui-input-border-hover`; focus — `--ui-input-focus-border` + мягкое кольцо `0 0 0 2px var(--ui-input-focus-ring)`; placeholder — `--ui-input-placeholder`.
+- `.ui-input--sm` — `34px`, padding `0 10px`, font-size `13px`; используется в компактных формах поповеров.
+- `.ui-button` — высота `34px`; `.ui-button--sm` — `30px` на десктопе и `38px` на touch/`<=640px`.
+- Варианты: `.ui-button--secondary` (спокойная поверхность), `.ui-button--primary` (`--ui-btn-primary-*`), `.ui-button--ghost` (`--ui-btn-ghost-*`), `.ui-button--warn` / `.ui-button--danger` (`--ui-btn-warn-*` / `--ui-btn-danger-*`, мягкий тинт + семантический текст).
+- `:disabled` — `opacity: 0.42`, `pointer-events: none`, без hover; `:focus-visible` — только мягкое кольцо, без внешнего outline.
+- В UI-ките секции **Input** и **Button** показывают default/focused/sm/disabled и secondary/primary/ghost/sm; в поповере B — компактную inline-форму с `input` и ghost/primary-кнопками.
+
+### Popover и Menu
+
+`UiPopover` — универсальный portal-контейнер. Он не обрезается `overflow: hidden` сайдбаров и чата, позиционируется от `HTMLElement` или точки `{ x, y }` (ПКМ), переворачивается (`flip`) и сдвигается (`shift`/`clamp`) внутри вьюпорта. `transform-origin` приходит из `popoverPosition.ts`, поэтому анимация раскрывается из триггера.
+
+`UiMenu` строится поверх `UiPopover` с `role="menu"`: декларативные `Header`, `Group`, `Item`, `Separator`, roving `tabIndex`, `ArrowUp/Down`, `Home/End`, `Enter/Space`, `Tab` и `Escape`. Открытие с клавиатуры ставит фокус на первый активный пункт, открытие мышью — на контейнер без визуального outline; `Escape` возвращает фокус на anchor.
+
+Правила:
+
+- одновременно открыт **один** `UiPopover`; `popoverManager` закрывает предыдущий, поэтому «Звук → Зрители» переключается одним кликом;
+- смена состояния содержимого (например, меню → смена ника) не пересоздаёт popover: `UiMenu` меняет `variant`/`content` внутри того же portal, контент плавно проявляется 140 мс, а внешняя анимация окна не перезапускается;
+- на десктопе нет полноэкранного backdrop: закрытие по внешнему `pointerdown`;
+- на ширине `<= 640px` или `(pointer: coarse)` при `mobileMode="sheet"` окно становится bottom sheet с backdrop, grabber, `max-height: min(82dvh, 560px)`, внутренним скроллом и safe-area отступом;
+- концентрические скругления: `R_item = R_container - padding`; по умолчанию `12px - 5px = 7px`, в «Фетре» `14px - 5px = 9px`, в «Неоне» `10px - 5px = 5px`;
+- строки: `34px` на десктопе, `44px` на touch; сетка `[16px icon] [1fr label] [auto trailing]`, `gap: 9px`;
+- если в группе нет ни одной иконки, пустая колонка не резервируется: текст начинается на `padding-inline: 10px`, как у `Header`/`Group`; если хотя бы один пункт группы имеет иконку, вся группа выравнивается по `16px + 9px`;
+- контейнер `.ui-popover`/`.ui-menu` не рисует focus-outline даже после `Win`/`Super`; focus-visible остаётся только на пунктах и контролах внутри;
+- `warn`/`danger` в покое меняют только цвет текста и иконки; мягкий тинт появляется на hover/focus-visible.
+
+| Токен | Назначение |
+| --- | --- |
+| `--ui-popover-bg`, `--ui-popover-border` | непрозрачная поверхность и рамка |
+| `--ui-popover-shadow`, `--ui-popover-highlight` | двухступенчатая тень + внутренний блик |
+| `--ui-popover-radius`, `--ui-popover-padding` | радиус контейнера и внутренний отступ |
+| `--ui-popover-backdrop` | backdrop мобильного sheet |
+| `--ui-menu-item-radius` | радиус пункта |
+| `--ui-menu-item-hover`, `--ui-menu-item-active` | hover и выбранное состояние |
+| `--ui-menu-separator` | разделитель |
+| `--ui-menu-danger-text`, `--ui-menu-danger-hover` | danger-текст и тинт |
+| `--ui-menu-warn-text`, `--ui-menu-warn-hover` | warn-текст и тинт |
+
+### Миниатюрные иконки
+
+Иконки меню живут в `apps/web/src/components/UiIcons.tsx` и используют единую сетку `viewBox="0 0 24 24"` с `fill="none"`, `stroke="currentColor"`, `round` caps/joins и без `vector-effect: non-scaling-stroke`.
+
+- Миниатюра рендерится в слоте `16×16 px`; `strokeWidth="2.05"` даёт фактическую толщину `2.05 × 16 / 24 ≈ 1.37 CSS px` — вровень с иконками TopBar и сайдбара.
+- Существующие глифы (корона, силуэт отгадывающего, глаз, щит, пузырь чата) переиспользуются геометрически; для них используется `transform: scale(...)` с компенсацией `strokeWidth`, поэтому визуальная толщина не меняется.
+- Рабочая зона — `3..21`; плотные силуэты компактнее, круги и открытые формы шире; параллельные линии не ближе `2.5` единиц.
+- Цветные точки команд — `8×8 px` в том же `16 px`-слоте, цвет из `--team-red-text` / `--team-blue-text`, тонкая обводка из `--ui-popover-border`.
+- В покое иконка `opacity: 0.68`, на hover/focus-visible — `0.95`; warn/danger — `0.85 → 1`. Цветные точки остаются полностью непрозрачными.
+
+### Инлайн-подтверждения
+
+`MemberMenu` использует одну машину состояний внутри одного `UiPopover`:
+
+```text
+menu → rename
+menu → confirm_transfer_host
+menu → confirm_kick
+menu → confirm_ban
+```
+
+Подтверждение — компактная форма с заголовком, пояснением и кнопками `Назад` (ghost) + `Передать` (primary) / `Исключить` (warn) / `Забанить` (danger). Фокус по умолчанию ставится на `Назад`. `Escape` на внутреннем экране возвращает в меню, повторный `Escape` закрывает поповер. Ширина `MemberMenu` фиксирована (`260px`; на mobile sheet — `100%`), длинные ники обрезаются ellipsis, пояснение переносится, а кнопки прижаты к правому краю с зазором `8px`.
 
 ### Как показаны состояния в галерее
 
@@ -91,7 +160,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 - `.is-invalid` — ошибка ActionInput;
 - `.is-filled`/empty — заполненное и пустое поле (submit disabled).
 
-Для игровых карточек и чата вкладки используют **реальные классы** Codenames и `tt-chat`, а не статические копии: так проверяется поведение темы на фактическом компоненте. В реальных компонентах состояния включаются псевдоклассами и `aria-*`, а не классами.
+Для игровых карточек и чата вкладки используют **реальные классы** «Кодика» и `tt-chat`, а не статические копии: так проверяется поведение темы на фактическом компоненте. В реальных компонентах состояния включаются псевдоклассами и `aria-*`, а не классами.
 
 ### Доступность
 
@@ -105,15 +174,15 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 
 В шапке `/ui-kit` три вкладки:
 
-- **Общие** — восемь примитивов; GameTile и ActionInput показаны на реальных Codenames-классах; внизу — секция Scrollbars и passport состояний;
-- **Codenames** — реальные карточки (капитан/полевой игрок, красные/синие/нейтральные/убийца, раскрытые, выбор/волна, недоступные) и таймер с интерактивной паузой;
+- **Общие** — восемь примитивов и Popover/Menu; GameTile и ActionInput показаны на реальных классах «Кодика»; внизу — секции Popover/Menu и Scrollbars с passport состояний;
+- **«Кодик»** — реальные карточки (капитан/полевой игрок, красные/синие/нейтральные/убийца, раскрытые, выбор/волна, недоступные) и таймер с интерактивной паузой;
 - **Чат** — реальные `tt-chat`-классы: системное сообщение, обычные сообщения, claim и композер.
 
-### Codenames
+### «Кодик»
 
-![Codenames, фетр](assets/ui-kit-codenames-felt.png)
+![«Кодик», фетр](assets/ui-kit-codenames-felt.png)
 
-![Codenames, пауза, фетр](assets/ui-kit-codenames-paused-felt.png)
+![«Кодик», пауза, фетр](assets/ui-kit-codenames-paused-felt.png)
 
 Карточки используют размеры и состояния игрового поля: `cn-card`, `cn-card--red/blue/neutral/assassin`, `is-spent`, `is-claim-selected`, `is-claim-wave`, `is-claim-hovered`, `is-claim-dimmed`, `is-disabled`. Таймер использует `cn-timer`, `cn-timer-pause`, `is-warning`, `is-urgent`, `is-paused`.
 
@@ -123,16 +192,29 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 
 ![Чат, фетр](assets/ui-kit-chat-felt.png)
 
-Модуль использует реальные `tt-chat`-классы и `chat.css`: системное сообщение, сообщения команд/себя, claim с чипами. В композере эмодзи и команды находятся **внутри поля**, приглушены как в мессенджере; порядок справа налево — `эмодзи ← слэш`, кнопка отправки остаётся снаружи. Focus принадлежит оболочке поля, а не рисует чёрный outline вокруг input. Иконки шапки (звук, закрытие) используют общий stroke 1.5 и нейтральные цвета; крестик больше не красный. Отправка — контурный paper-plane по референсу: 18 px по центру кнопки, stroke 2.2 и лёгкая заливка для объёма.
+Фон чата непрозрачный во всех темах, кроме «Неона»: цвет карт стола не просвечивает через сообщения. Модуль использует реальные `tt-chat`-классы и `chat.css`: системное сообщение, сообщения команд/себя, claim с чипами. В композере эмодзи и команды находятся **внутри поля**, приглушены как в мессенджере; порядок справа налево — `эмодзи ← слэш`, кнопка отправки остаётся снаружи. Focus принадлежит оболочке поля, а не рисует чёрный outline вокруг input. Иконки шапки (звук, закрытие) используют общий stroke 1.5 и нейтральные цвета; крестик больше не красный. Отправка — контурный paper-plane по референсу: 18 px по центру кнопки, stroke 2.2 и лёгкая заливка для объёма.
 
 ### Скриншоты по темам
 
-| Тема | Общие | Codenames | Чат |
+| Тема | Общие | «Кодик» | Чат |
 | --- | --- | --- | --- |
-| Графит | [общие](assets/ui-kit-graphite.png) | [Codenames](assets/ui-kit-codenames-graphite.png) | [чат](assets/ui-kit-chat-graphite.png) |
-| Бумага | [общие](assets/ui-kit-paper.png) | [Codenames](assets/ui-kit-codenames-paper.png) | [чат](assets/ui-kit-chat-paper.png) |
-| Фетр | [общие](assets/ui-kit-felt.png) | [Codenames](assets/ui-kit-codenames-felt.png) | [чат](assets/ui-kit-chat-felt.png) |
-| Неон | [общие](assets/ui-kit-neon.png) | [Codenames](assets/ui-kit-codenames-neon.png) | [чат](assets/ui-kit-chat-neon.png) |
+| Графит | [общие](assets/ui-kit-graphite.png) | [«Кодик»](assets/ui-kit-codenames-graphite.png) | [чат](assets/ui-kit-chat-graphite.png) |
+| Бумага | [общие](assets/ui-kit-paper.png) | [«Кодик»](assets/ui-kit-codenames-paper.png) | [чат](assets/ui-kit-chat-paper.png) |
+| Фетр | [общие](assets/ui-kit-felt.png) | [«Кодик»](assets/ui-kit-codenames-felt.png) | [чат](assets/ui-kit-chat-felt.png) |
+| Неон | [общие](assets/ui-kit-neon.png) | [«Кодик»](assets/ui-kit-codenames-neon.png) | [чат](assets/ui-kit-chat-neon.png) |
+
+### Popover / Menu
+
+![Popover/Menu, Фетр](assets/ui-kit-popovers-felt.png)
+
+![Popover/Menu, Бумага](assets/ui-kit-popovers-paper.png)
+
+| Тема | Popover / Menu |
+| --- | --- |
+| Графит | [Popover/Menu, Графит](assets/ui-kit-popovers-graphite.png) |
+| Бумага | [Popover/Menu, Бумага](assets/ui-kit-popovers-paper.png) |
+| Фетр | [Popover/Menu, Фетр](assets/ui-kit-popovers-felt.png) |
+| Неон | [Popover/Menu, Неон](assets/ui-kit-popovers-neon.png) |
 
 ### Графит
 
@@ -156,8 +238,8 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 2. Задать обязательные примитивы в `tokens.css` и `standalone.css` (игровой пакет).
 3. Переопределить UI-токены в `ui-kit-tokens.css` в блоке `:root[data-theme='<id>']`. Не писать новые правила для `.demo-*`/`.cn-*`.
 4. Проверить `pnpm --filter @tabletop/web test` — контракт UI-кита должен быть зелёным.
-5. Открыть `/ui-kit`, переключить тему и проверить все три вкладки: Общие, Codenames, Чат.
-6. Снять общий экран и экраны Codenames/чата, положить в `docs/themes/assets/`, добавить в `docs/themes/<id>.md`.
+5. Открыть `/ui-kit`, переключить тему и проверить все три вкладки: Общие, «Кодик», Чат.
+6. Снять общий экран и экраны «Кодика»/чата, положить в `docs/themes/assets/`, добавить в `docs/themes/<id>.md`.
 7. Прогнать `pnpm check`; для визуального изменения — desktop и мобильную ширину.
 
 ### Что не делать
@@ -174,7 +256,7 @@ pnpm --filter @tabletop/web test
 pnpm check
 ```
 
-В браузере: `http://localhost:5199/ui-kit` (dev) или `/ui-kit` на собранном фронте. Тема переключается кнопками в шапке галереи; вкладки переключают общий кит, игровые элементы Codenames и модуль чата. Текущая тема сохраняется в localStorage.
+В браузере: `http://localhost:5199/ui-kit` (dev) или `/ui-kit` на собранном фронте. Тема переключается кнопками в шапке галереи; вкладки переключают общий кит, игровые элементы «Кодика» и модуль чата. Текущая тема сохраняется в localStorage.
 
 ## Связанные документы
 
@@ -184,3 +266,5 @@ pnpm check
 - [Фетр](felt.md)
 - [Неон](neon.md)
 - [Паспорт полос прокрутки](scrollbars.md)
+- [Дизайн-система и доступность](../ux/DESIGN_SYSTEM.md)
+- [Мобильный UX](../ux/MOBILE_UX.md)

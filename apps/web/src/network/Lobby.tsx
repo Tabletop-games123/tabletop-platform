@@ -35,6 +35,8 @@ export interface LobbyProps {
   onApplyTimerConfig: (config: TimerConfig) => void;
   onReshuffleWords: () => void;
   onTransferHost: (memberId: string) => void;
+  mutedIds: readonly string[];
+  onToggleMute: (memberId: string) => void;
 }
 
 export function Lobby(props: LobbyProps) {
@@ -42,9 +44,12 @@ export function Lobby(props: LobbyProps) {
     code, members, youId, viewerIsHost, viewerIsCaptain, settings,
     onSeatRole, onSeatTeam, onFreeCaptain, onRename, onKick, onBan,
     onStart, onSettings, onChangeMode, onApplyTimerConfig, onReshuffleWords, onTransferHost,
+    mutedIds, onToggleMute,
   } = props;
 
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
 
@@ -55,7 +60,7 @@ export function Lobby(props: LobbyProps) {
     <div className="demo-room ui-canvas">
       <header className="demo-topbar">
         <div className="demo-topbar__left">
-          <strong className="demo-topbar__brand">CODENAMES</strong>
+          <strong className="demo-topbar__brand">КОДИК</strong>
           <button
             className={`demo-topbar__admin ui-button${rulesOpen ? ' is-active' : ''}`}
             type="button"
@@ -97,7 +102,17 @@ export function Lobby(props: LobbyProps) {
               <button
                 className="lobby__member ui-surface"
                 type="button"
-                onClick={() => setMenuMemberId(member.id)}
+                onClick={(event) => {
+                  setMenuMemberId(member.id);
+                  setMenuAnchor(event.currentTarget);
+                  setMenuPoint(null);
+                }}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setMenuMemberId(member.id);
+                  setMenuAnchor(event.currentTarget);
+                  setMenuPoint({ x: event.clientX, y: event.clientY });
+                }}
               >
                 <span className={`demo-spectator-dot${member.connected ? ' is-online' : ''}`} />
                 <span className="lobby__name">
@@ -122,12 +137,16 @@ export function Lobby(props: LobbyProps) {
           isSelf={menuMember.id === youId}
           viewerIsHost={viewerIsHost}
           rolesLocked={settings.rolesLocked}
+          anchor={menuAnchor}
+          point={menuPoint}
+          chatEnabled={settings.chatEnabled}
+          muted={mutedIds.includes(menuMember.id)}
+          onToggleMute={() => onToggleMute(menuMember.id)}
+          onTransferHost={() => { onTransferHost(menuMember.id); setMenuMemberId(null); }}
           onClose={() => setMenuMemberId(null)}
           onRole={(role) => { onSeatRole(menuMember.id, role); setMenuMemberId(null); }}
-          onFreeCaptain={onFreeCaptain}
           onTeam={(team) => { onSeatTeam(menuMember.id, team); setMenuMemberId(null); }}
           onRename={(name) => { onRename(menuMember.id, name); setMenuMemberId(null); }}
-          onWatch={() => undefined}
           onKick={() => { onKick(menuMember.id); setMenuMemberId(null); }}
           onBan={() => { onBan(menuMember.id); setMenuMemberId(null); }}
         />

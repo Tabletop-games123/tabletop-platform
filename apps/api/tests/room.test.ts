@@ -157,7 +157,7 @@ describe('RoomActor', () => {
     const input = {
       matchId,
       roomCode: 'ABC123',
-      gameId: 'codenames',
+      gameId: 'cluekeys',
       mode: 'casual',
       seed: 1,
       engineVersion: 1,

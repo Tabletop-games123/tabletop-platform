@@ -26,16 +26,14 @@
 
 ::-webkit-scrollbar-thumb {
   min-height: 28px;
-  border: 2px solid transparent;
+  border: 0;
   border-radius: var(--scrollbar-radius);
   background-color: var(--scrollbar-thumb);
-  background-clip: content-box;
 }
 
 /* На скруглённых контейнерах thumb не доходит до верхнего/нижнего угла. */
 :where(.demo-modal, .ui-kit__scroll-list--rounded, .tt-chat__messages)::-webkit-scrollbar-thumb {
-  border-block: 8px solid transparent;
-  border-inline: 2px solid transparent;
+  border: 0;
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -85,10 +83,9 @@
   position: absolute;
   right: 0;
   width: var(--scrollbar-size);
-  border: 2px solid transparent;
+  border: 0;
   border-radius: var(--scrollbar-radius);
   background-color: var(--scrollbar-thumb);
-  background-clip: content-box;
   cursor: default;
   pointer-events: auto;
   touch-action: none;

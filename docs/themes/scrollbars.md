@@ -12,9 +12,9 @@ Native scrollbar Chromium резервирует ширину и сдвигае�
 
 | Токен | Значение | Назначение |
 | --- | --- | --- |
-| `--scrollbar-size` | `8px` | ширина thumb в обычном состоянии |
-| `--scrollbar-hover-size` | `12px` | ширина thumb при hover/active |
-| `--scrollbar-hit-size` | `12px` | невидимая зона захвата/позиционирования overlay |
+| `--scrollbar-size` | `4px` | ширина thumb в обычном состоянии |
+| `--scrollbar-hover-size` | `8px` | ширина thumb при hover/active |
+| `--scrollbar-hit-size` | `8px` | невидимая зона захвата/позиционирования overlay |
 | `--scrollbar-track` | `transparent` | фон трека; не рисует прямоугольник поверх скруглений |
 | `--scrollbar-thumb` | `color-mix(in srgb, var(--accent-brand) 36%, transparent)` | обычный thumb |
 | `--scrollbar-thumb-hover` | `color-mix(... 58%, transparent)` | hover |
@@ -25,7 +25,7 @@ Native scrollbar Chromium резервирует ширину и сдвигае�
 
 ## 3. Как работает overlay
 
-- В обычном состоянии thumb **8 px** (видимая часть около 4 px), при наведении и перетаскивании расширяется до **12 px** — за него удобнее взяться.
+- В обычном состоянии thumb **4 px**, при наведении и перетаскивании расширяется до **8 px** — за него удобнее взяться.
 - Курсор над thumb остаётся стандартным (`default`), без `pointer`.
 - Полоса позиционируется `position: fixed` поверх контента, **не занимает место** и не сдвигает элементы при появлении.
 - Трек полностью прозрачный; видны только thumb и его состояния.

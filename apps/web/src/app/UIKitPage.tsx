@@ -228,7 +228,7 @@ function GeneralTab() {
           <p>Overlay-полосы: в покое тонкий thumb, при наведении шире и удобнее для захвата; прозрачный трек и inset под скругление.</p>
           <div className="ui-kit__scroll-demo">
             <div className="ui-kit__scroll-sample">
-              <span className="ui-kit__label">page-like · 8 px</span>
+              <span className="ui-kit__label">page-like · 4 px</span>
               <div className="ui-kit__scroll-list" tabIndex={0} aria-label="Пример прокручиваемого списка">
                 {Array.from({ length: 10 }, (_, index) => (
                   <div className="ui-kit__scroll-row" key={index}>Строка {String(index + 1).padStart(2, '0')} · акцентный thumb</div>

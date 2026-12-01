@@ -216,6 +216,7 @@ function UiMenuItem({
   const menu = useContext(MenuContext);
   const className = [
     'ui-menu__item',
+    icon ? 'has-icon' : '',
     active ? 'is-active' : '',
     tone !== 'default' ? `ui-menu__item--${tone}` : '',
   ].filter(Boolean).join(' ');

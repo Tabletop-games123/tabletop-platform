@@ -790,6 +790,13 @@
 
 
 /* === Popover / Menu === */
+.ui-popover:focus,
+.ui-popover:focus-visible,
+.ui-menu:focus,
+.ui-menu:focus-visible {
+  outline: none;
+}
+
 .ui-popover {
   position: fixed;
   z-index: 70;
@@ -948,7 +955,7 @@
 
 .ui-menu__item {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 34px;
   align-items: center;
@@ -986,12 +993,22 @@
   cursor: not-allowed;
 }
 
+.ui-menu__item.has-icon,
+.ui-menu__group:has(.ui-menu__item.has-icon) .ui-menu__item {
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+}
+
 .ui-menu__icon {
-  display: grid;
+  display: none;
   width: 16px;
   height: 16px;
   place-items: center;
   opacity: 0.72;
+}
+
+.ui-menu__item.has-icon .ui-menu__icon,
+.ui-menu__group:has(.ui-menu__item.has-icon) .ui-menu__icon {
+  display: grid;
 }
 
 .ui-menu__icon svg {

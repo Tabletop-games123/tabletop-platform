@@ -95,6 +95,8 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 - на ширине `<= 640px` или `(pointer: coarse)` при `mobileMode="sheet"` окно становится bottom sheet с backdrop, grabber, `max-height: min(82dvh, 560px)`, внутренним скроллом и safe-area отступом;
 - концентрические скругления: `R_item = R_container - padding`; по умолчанию `12px - 5px = 7px`, в «Фетре» `14px - 5px = 9px`, в «Неоне» `10px - 5px = 5px`;
 - строки: `34px` на десктопе, `44px` на touch; сетка `[16px icon] [1fr label] [auto trailing]`, `gap: 9px`;
+- если в группе нет ни одной иконки, пустая колонка не резервируется: текст начинается на `padding-inline: 10px`, как у `Header`/`Group`; если хотя бы один пункт группы имеет иконку, вся группа выравнивается по `16px + 9px`;
+- контейнер `.ui-popover`/`.ui-menu` не рисует focus-outline даже после `Win`/`Super`; focus-visible остаётся только на пунктах и контролах внутри;
 - `warn`/`danger` в покое меняют только цвет текста и иконки; мягкий тинт появляется на hover/focus-visible.
 
 | Токен | Назначение |

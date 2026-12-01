@@ -375,10 +375,12 @@ function ChatTab() {
             </article>
           </div>
 
-          <form className="tt-chat__form ui-action-input" onSubmit={(event) => event.preventDefault()}>
-            <button className="tt-chat__emoji-btn ui-button ui-button--icon" type="button" aria-label="Эмодзи">☺</button>
-            <button className="tt-chat__slash-btn ui-button ui-button--icon" type="button" aria-label="Команды">/</button>
-            <input className="ui-action-input__field" placeholder="Сообщение..." aria-label="Сообщение" />
+          <form className="tt-chat__form" onSubmit={(event) => event.preventDefault()}>
+            <div className="tt-chat__input-shell">
+              <input className="ui-action-input__field" placeholder="Сообщение..." aria-label="Сообщение" />
+              <button className="tt-chat__slash-btn tt-chat__composer-btn" type="button" aria-label="Команды">/</button>
+              <button className="tt-chat__emoji-btn tt-chat__composer-btn" type="button" aria-label="Эмодзи">☺</button>
+            </div>
             <button className="tt-chat__send-btn ui-button ui-action-input__submit" type="submit" aria-label="Отправить">➤</button>
           </form>
         </div>

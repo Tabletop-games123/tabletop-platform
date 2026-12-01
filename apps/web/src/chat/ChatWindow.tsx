@@ -1082,7 +1082,7 @@ export function ChatWindow({
             );
           })}
         </div>
-        <form className="tt-chat__form ui-action-input" ref={formRef} onSubmit={handleSubmit}>
+        <form className="tt-chat__form" ref={formRef} onSubmit={handleSubmit}>
           {activeCommand && activeCommand.argMode === 'ordered-tokens' && (
             <div className="tt-chat__claim-draft" aria-label="Черновик клейма">
               <span className="tt-chat__claim-draft-badge">/{activeCommand.name}</span>
@@ -1173,44 +1173,46 @@ export function ChatWindow({
               ))}
             </div>
           )}
-          <button
-            type="button"
-            className={`tt-chat__emoji-btn ui-button ui-button--icon${emojiOpen ? ' is-active' : ''}`}
-            aria-label={labels.emoji}
-            aria-expanded={emojiOpen}
-            onClick={() => {
-              setEmojiOpen((current) => !current);
-              if (activeCommand) {
-                setActiveCommand(null);
-                setTokens([]);
-                setDraft('');
-              }
-            }}
-          >
-            <EmojiFaceIcon />
-          </button>
-          <button
-            type="button"
-            className={`tt-chat__slash-btn ui-button ui-button--icon${menuOpen ? ' is-active' : ''}`}
-            aria-label={labels.commands}
-            aria-expanded={menuOpen}
-            onClick={openSlashMenu}
-          >
-            /
-          </button>
-          <input
-            ref={inputRef}
-            className="ui-action-input__field"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={handleInputKeyDown}
-            placeholder={activeCommand ? labels.claimPlaceholder : labels.placeholder}
-            maxLength={activeCommand ? 40 : CHAT_MESSAGE_MAX_LENGTH}
-            autoComplete="off"
-            aria-label={activeCommand ? labels.claimPlaceholder : labels.placeholder}
-            enterKeyHint={activeCommand ? 'search' : 'send'}
-            autoFocus
-          />
+          <div className="tt-chat__input-shell">
+            <input
+              ref={inputRef}
+              className="ui-action-input__field"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={handleInputKeyDown}
+              placeholder={activeCommand ? labels.claimPlaceholder : labels.placeholder}
+              maxLength={activeCommand ? 40 : CHAT_MESSAGE_MAX_LENGTH}
+              autoComplete="off"
+              aria-label={activeCommand ? labels.claimPlaceholder : labels.placeholder}
+              enterKeyHint={activeCommand ? 'search' : 'send'}
+              autoFocus
+            />
+            <button
+              type="button"
+              className={`tt-chat__slash-btn tt-chat__composer-btn${menuOpen ? ' is-active' : ''}`}
+              aria-label={labels.commands}
+              aria-expanded={menuOpen}
+              onClick={openSlashMenu}
+            >
+              /
+            </button>
+            <button
+              type="button"
+              className={`tt-chat__emoji-btn tt-chat__composer-btn${emojiOpen ? ' is-active' : ''}`}
+              aria-label={labels.emoji}
+              aria-expanded={emojiOpen}
+              onClick={() => {
+                setEmojiOpen((current) => !current);
+                if (activeCommand) {
+                  setActiveCommand(null);
+                  setTokens([]);
+                  setDraft('');
+                }
+              }}
+            >
+              <EmojiFaceIcon />
+            </button>
+          </div>
           <button
             type="submit"
             className="tt-chat__send-btn ui-button ui-action-input__submit"

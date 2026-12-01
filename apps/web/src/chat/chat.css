@@ -311,25 +311,84 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 8px;
   border-top: 1px solid var(--border-subtle);
 }
 
-.tt-chat__form input {
+.tt-chat__input-shell {
+  display: flex;
   flex: 1;
   min-width: 0;
-  height: 36px;
-  padding: 6px 12px;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 4px 0 12px;
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--bg-elevated);
+}
+
+.tt-chat__input-shell input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--text-primary);
   font-size: 12.5px;
 }
 
-.tt-chat__emoji-btn,
-.tt-chat__slash-btn,
+.tt-chat__input-shell:focus-within {
+  border-color: var(--border-strong);
+}
+
+/* Поле не рисует свой чёрный outline: focus-ring заменён рамкой оболочки. */
+.tt-chat__input-shell input:focus-visible {
+  outline: none;
+}
+
+.tt-chat__composer-btn {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.tt-chat__slash-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.tt-chat__emoji-btn svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.tt-chat__composer-btn:hover,
+.tt-chat__composer-btn.is-active {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
 .tt-chat__send-btn {
   position: relative;
   z-index: 3;
@@ -346,14 +405,6 @@
   cursor: pointer;
 }
 
-.tt-chat__slash-btn {
-  color: var(--text-secondary);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.tt-chat__emoji-btn svg,
 .tt-chat__send-btn svg {
   width: 20px;
   height: 20px;
@@ -364,10 +415,6 @@
   stroke-width: 1.5;
 }
 
-.tt-chat__emoji-btn:hover,
-.tt-chat__emoji-btn.is-active,
-.tt-chat__slash-btn:hover,
-.tt-chat__slash-btn.is-active,
 .tt-chat__send-btn:not(:disabled):hover {
   border-color: var(--border-strong);
   color: var(--text-primary);

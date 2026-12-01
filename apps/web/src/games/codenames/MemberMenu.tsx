@@ -6,6 +6,25 @@ import type { Team } from '@tabletop/game-codenames/core';
 import type { RoomMember, RoomRole } from './lobby';
 import type { PopoverPlacement } from '../../ui/popoverPosition';
 import { UiMenu } from '../../components/UiMenu';
+import {
+  UiBanIcon,
+  UiChatIcon,
+  UiChatOffIcon,
+  UiCrownIcon,
+  UiEyeIcon,
+  UiHostIcon,
+  UiLogOutIcon,
+  UiOperativeIcon,
+  UiPencilIcon,
+  UiTeamDot,
+} from '../../components/UiIcons';
+
+type MemberMenuView =
+  | 'menu'
+  | 'rename'
+  | 'confirm_transfer_host'
+  | 'confirm_kick'
+  | 'confirm_ban';
 
 interface MemberMenuProps {
   member: RoomMember;
@@ -53,8 +72,9 @@ export function MemberMenu({
   onBan,
 }: MemberMenuProps) {
   const [nameDraft, setNameDraft] = useState(member.name);
-  const [renaming, setRenaming] = useState(false);
+  const [view, setView] = useState<MemberMenuView>('menu');
   const renameInputRef = useRef<HTMLInputElement>(null);
+  const confirmBackRef = useRef<HTMLButtonElement>(null);
   const trimmedName = nameDraft.trim();
   const renameDisabled = !trimmedName || trimmedName === member.name;
   const canEditRoles = viewerIsHost || (isSelf && !rolesLocked);
@@ -79,13 +99,24 @@ export function MemberMenu({
         : 'bottom-end';
 
   useEffect(() => {
-    if (!renaming) return;
+    setView('menu');
+    setNameDraft(member.name);
+  }, [member.id, member.name]);
+
+  useEffect(() => {
+    if (view !== 'rename') return;
     const frame = window.requestAnimationFrame(() => {
       renameInputRef.current?.focus();
       renameInputRef.current?.select();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [renaming]);
+  }, [view]);
+
+  useEffect(() => {
+    if (!view.startsWith('confirm_')) return;
+    const frame = window.requestAnimationFrame(() => confirmBackRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [view]);
 
   const handleRenameSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -94,15 +125,15 @@ export function MemberMenu({
     }
   };
 
-  const handleRenameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const handleInnerKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
-    setRenaming(false);
+    setView('menu');
   };
 
   const renameForm = (
-    <form className="member-menu-rename" onSubmit={handleRenameSubmit}>
+    <form className="member-menu-rename" onSubmit={handleRenameSubmit} onKeyDown={handleInnerKeyDown}>
       <header className="member-menu-rename__header">
         <strong>Сменить ник</strong>
         <span aria-live="polite">{nameDraft.length}/20</span>
@@ -116,14 +147,74 @@ export function MemberMenu({
         placeholder="Новый никнейм"
         autoComplete="off"
         aria-label="Новый никнейм"
-        onKeyDown={handleRenameKeyDown}
       />
       <div className="member-menu-rename__actions">
-        <button className="ui-button ui-button--ghost ui-button--sm" type="button" onClick={() => setRenaming(false)}>Назад</button>
+        <button className="ui-button ui-button--ghost ui-button--sm" type="button" onClick={() => setView('menu')}>Назад</button>
         <button className="ui-button ui-button--primary ui-button--sm" type="submit" disabled={renameDisabled}>Сохранить</button>
       </div>
     </form>
   );
+
+  const confirmCopy = {
+    confirm_transfer_host: {
+      title: 'Передать хоста',
+      description: 'Вы передадите управление комнатой игроку и потеряете права хоста.',
+      action: 'Передать',
+      tone: 'primary',
+      onConfirm: onTransferHost,
+    },
+    confirm_kick: {
+      title: 'Исключить',
+      description: 'Игрок покинет комнату, но сможет вернуться по ссылке.',
+      action: 'Исключить',
+      tone: 'warn',
+      onConfirm: onKick,
+    },
+    confirm_ban: {
+      title: 'Забанить',
+      description: 'Игрок не сможет вернуться в комнату, пока вы не разбаните его в настройках.',
+      action: 'Забанить',
+      tone: 'danger',
+      onConfirm: onBan,
+    },
+  } as const;
+
+  const confirmView = view.startsWith('confirm_')
+    ? view as Exclude<MemberMenuView, 'menu' | 'rename'>
+    : null;
+  const confirm = confirmView ? confirmCopy[confirmView] : null;
+  const confirmForm = confirm ? (
+    <form
+      className="member-menu-confirm"
+      onKeyDown={handleInnerKeyDown}
+      onSubmit={(event) => {
+        event.preventDefault();
+        confirm.onConfirm?.();
+        onClose();
+      }}
+    >
+      <header className="member-menu-confirm__title" title={`${confirm.title}: ${member.name}`}>
+        {confirm.title} · {member.name}
+      </header>
+      <p className="member-menu-confirm__description">{confirm.description}</p>
+      <div className="member-menu-confirm__actions">
+        <button
+          ref={confirmBackRef}
+          className="ui-button ui-button--ghost ui-button--sm"
+          type="button"
+          onClick={() => setView('menu')}
+        >
+          Назад
+        </button>
+        <button
+          className={`ui-button ui-button--${confirm.tone} ui-button--sm`}
+          type="submit"
+        >
+          {confirm.action}
+        </button>
+      </div>
+    </form>
+  ) : null;
 
   const roleTransitions: ReactNode = (() => {
     if (!canEditRoles) return null;
@@ -131,10 +222,10 @@ export function MemberMenu({
     if (member.role === 'captain' && currentTeam) {
       return (
         <>
-          <UiMenu.Item onSelect={() => onRole('operative')}>В отгадывающие</UiMenu.Item>
-          <UiMenu.Item onSelect={() => onRole('spectator')}>В зрители</UiMenu.Item>
+          <UiMenu.Item icon={<UiOperativeIcon />} onSelect={() => onRole('operative')}>В отгадывающие</UiMenu.Item>
+          <UiMenu.Item icon={<UiEyeIcon />} onSelect={() => onRole('spectator')}>В зрители</UiMenu.Item>
           {oppositeTeam && (
-            <UiMenu.Item onSelect={() => onTeam(oppositeTeam)}>
+            <UiMenu.Item icon={<UiTeamDot team={oppositeTeam} />} onSelect={() => onTeam(oppositeTeam)}>
               В {oppositeTeam === 'red' ? 'красные' : 'синие'}
             </UiMenu.Item>
           )}
@@ -146,15 +237,16 @@ export function MemberMenu({
       return (
         <>
           <UiMenu.Item
+            icon={<UiCrownIcon />}
             disabled={Boolean(existingCaptain)}
             trailing={existingCaptain ? 'Занят' : undefined}
             onSelect={() => onRole('captain')}
           >
             {viewerIsHost && !isSelf ? 'Назначить капитаном' : 'Стать капитаном'}
           </UiMenu.Item>
-          <UiMenu.Item onSelect={() => onRole('spectator')}>В зрители</UiMenu.Item>
+          <UiMenu.Item icon={<UiEyeIcon />} onSelect={() => onRole('spectator')}>В зрители</UiMenu.Item>
           {oppositeTeam && (
-            <UiMenu.Item onSelect={() => onTeam(oppositeTeam)}>
+            <UiMenu.Item icon={<UiTeamDot team={oppositeTeam} />} onSelect={() => onTeam(oppositeTeam)}>
               В {oppositeTeam === 'red' ? 'красные' : 'синие'}
             </UiMenu.Item>
           )}
@@ -164,13 +256,14 @@ export function MemberMenu({
 
     return (
       <>
-        <UiMenu.Item onSelect={() => onTeam('red')}>В красные</UiMenu.Item>
-        <UiMenu.Item onSelect={() => onTeam('blue')}>В синие</UiMenu.Item>
+        <UiMenu.Item icon={<UiTeamDot team="red" />} onSelect={() => onTeam('red')}>В красные</UiMenu.Item>
+        <UiMenu.Item icon={<UiTeamDot team="blue" />} onSelect={() => onTeam('blue')}>В синие</UiMenu.Item>
       </>
     );
   })();
 
   const playerActions = Boolean(onWatch) || canRename || showMute;
+  const content = view === 'rename' ? renameForm : confirmForm;
 
   return (
     <UiMenu
@@ -178,11 +271,11 @@ export function MemberMenu({
       onClose={onClose}
       anchor={point ?? anchor}
       placement={placement}
-      ariaLabel={renaming ? `Сменить ник: ${member.name}` : `Участник ${member.name}`}
+      ariaLabel={view === 'menu' ? `Участник ${member.name}` : `${confirm?.title ?? 'Сменить ник'}: ${member.name}`}
       id="room-member-menu"
-      variant={renaming ? 'dialog' : 'menu'}
-      content={renaming ? renameForm : undefined}
-      className={renaming ? 'ui-popover--member-rename' : undefined}
+      variant={view === 'menu' ? 'menu' : 'dialog'}
+      content={content ?? undefined}
+      className="ui-popover--member-menu"
     >
       <UiMenu.Header
         title={member.name}
@@ -192,14 +285,14 @@ export function MemberMenu({
 
       {playerActions && (
         <UiMenu.Group>
-          {onWatch && <UiMenu.Item onSelect={onWatch}>Смотреть от этого игрока</UiMenu.Item>}
+          {onWatch && <UiMenu.Item icon={<UiEyeIcon />} onSelect={onWatch}>Смотреть от этого игрока</UiMenu.Item>}
           {canRename && (
-            <UiMenu.Item closeOnSelect={false} onSelect={() => setRenaming(true)}>
+            <UiMenu.Item icon={<UiPencilIcon />} closeOnSelect={false} onSelect={() => setView('rename')}>
               Сменить ник
             </UiMenu.Item>
           )}
           {showMute && (
-            <UiMenu.Item onSelect={() => onToggleMute?.()}>
+            <UiMenu.Item icon={muted ? <UiChatOffIcon /> : <UiChatIcon />} onSelect={() => onToggleMute?.()}>
               {muted ? 'Разглушить в чате' : 'Заглушить в чате'}
             </UiMenu.Item>
           )}
@@ -221,7 +314,13 @@ export function MemberMenu({
         <>
           <UiMenu.Separator />
           <UiMenu.Group>
-            <UiMenu.Item onSelect={onTransferHost}>Передать хоста</UiMenu.Item>
+            <UiMenu.Item
+              icon={<UiHostIcon />}
+              closeOnSelect={false}
+              onSelect={() => setView('confirm_transfer_host')}
+            >
+              Передать хоста
+            </UiMenu.Item>
           </UiMenu.Group>
         </>
       )}
@@ -230,8 +329,22 @@ export function MemberMenu({
         <>
           <UiMenu.Separator />
           <UiMenu.Group>
-            <UiMenu.Item tone="warn" onSelect={onKick}>Исключить из комнаты</UiMenu.Item>
-            <UiMenu.Item tone="danger" onSelect={onBan}>Забанить</UiMenu.Item>
+            <UiMenu.Item
+              icon={<UiLogOutIcon />}
+              tone="warn"
+              closeOnSelect={false}
+              onSelect={() => setView('confirm_kick')}
+            >
+              Исключить
+            </UiMenu.Item>
+            <UiMenu.Item
+              icon={<UiBanIcon />}
+              tone="danger"
+              closeOnSelect={false}
+              onSelect={() => setView('confirm_ban')}
+            >
+              Забанить
+            </UiMenu.Item>
           </UiMenu.Group>
         </>
       )}

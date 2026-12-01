@@ -1174,9 +1174,14 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           rolesLocked={settings.rolesLocked}
           anchor={menuAnchor}
           point={menuPoint}
+          chatEnabled={settings.chatEnabled}
+          muted={mutedIds.includes(menuMember.id)}
+          onToggleMute={() => (
+            mutedIds.includes(menuMember.id) ? handleUnmute(menuMember.id) : handleMute(menuMember.id)
+          )}
+          onTransferHost={() => handleTransferHost(menuMember.id)}
           onClose={() => setMenuMemberId(null)}
           onRole={(role) => handleRole(menuMember.id, role)}
-          onFreeCaptain={handleFreeCaptain}
           onTeam={(team) => handleTeam(menuMember.id, team)}
           onRename={(newName) => handleRenameMember(menuMember.id, newName)}
           onWatch={() => {

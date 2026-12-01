@@ -35,6 +35,8 @@ export interface LobbyProps {
   onApplyTimerConfig: (config: TimerConfig) => void;
   onReshuffleWords: () => void;
   onTransferHost: (memberId: string) => void;
+  mutedIds: readonly string[];
+  onToggleMute: (memberId: string) => void;
 }
 
 export function Lobby(props: LobbyProps) {
@@ -42,6 +44,7 @@ export function Lobby(props: LobbyProps) {
     code, members, youId, viewerIsHost, viewerIsCaptain, settings,
     onSeatRole, onSeatTeam, onFreeCaptain, onRename, onKick, onBan,
     onStart, onSettings, onChangeMode, onApplyTimerConfig, onReshuffleWords, onTransferHost,
+    mutedIds, onToggleMute,
   } = props;
 
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
@@ -136,12 +139,14 @@ export function Lobby(props: LobbyProps) {
           rolesLocked={settings.rolesLocked}
           anchor={menuAnchor}
           point={menuPoint}
+          chatEnabled={settings.chatEnabled}
+          muted={mutedIds.includes(menuMember.id)}
+          onToggleMute={() => onToggleMute(menuMember.id)}
+          onTransferHost={() => { onTransferHost(menuMember.id); setMenuMemberId(null); }}
           onClose={() => setMenuMemberId(null)}
           onRole={(role) => { onSeatRole(menuMember.id, role); setMenuMemberId(null); }}
-          onFreeCaptain={onFreeCaptain}
           onTeam={(team) => { onSeatTeam(menuMember.id, team); setMenuMemberId(null); }}
           onRename={(name) => { onRename(menuMember.id, name); setMenuMemberId(null); }}
-          onWatch={() => undefined}
           onKick={() => { onKick(menuMember.id); setMenuMemberId(null); }}
           onBan={() => { onBan(menuMember.id); setMenuMemberId(null); }}
         />

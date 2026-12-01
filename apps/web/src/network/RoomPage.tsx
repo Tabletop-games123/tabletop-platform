@@ -648,6 +648,12 @@ export function RoomInner({ code }: { code: string }) {
         onApplyTimerConfig={handleApplyTimerConfig}
         onReshuffleWords={() => room.sendHostAction({ action: 'reshuffle_words' })}
         onTransferHost={handleTransferHost}
+        mutedIds={mutedIds}
+        onToggleMute={(memberId) => setMutedIds((current) => (
+          current.includes(memberId)
+            ? current.filter((id) => id !== memberId)
+            : [...current, memberId]
+        ))}
       />
     );
   }
@@ -955,12 +961,18 @@ export function RoomInner({ code }: { code: string }) {
           rolesLocked={settings.rolesLocked}
           anchor={menuAnchor}
           point={menuPoint}
+          chatEnabled={settings.chatEnabled}
+          muted={mutedIds.includes(menuMember.id)}
+          onToggleMute={() => setMutedIds((current) => (
+            current.includes(menuMember.id)
+              ? current.filter((id) => id !== menuMember.id)
+              : [...current, menuMember.id]
+          ))}
+          onTransferHost={() => handleTransferHost(menuMember.id)}
           onClose={() => setMenuMemberId(null)}
           onRole={(role) => handleRole(menuMember.id, role)}
-          onFreeCaptain={handleFreeCaptain}
           onTeam={(team) => handleTeam(menuMember.id, team)}
           onRename={(name) => handleRename(menuMember.id, name)}
-          onWatch={() => undefined}
           onKick={() => handleKick(menuMember.id)}
           onBan={() => handleBan(menuMember.id)}
         />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent, KeyboardEvent } from 'react';
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 
 import type { Team } from '@tabletop/game-codenames/core';
 
@@ -16,14 +16,21 @@ interface MemberMenuProps {
   rolesLocked: boolean;
   anchor: HTMLElement | null;
   point?: { x: number; y: number } | null;
+  chatEnabled?: boolean;
+  muted?: boolean;
+  onToggleMute?: () => void;
+  onTransferHost?: () => void;
+  onWatch?: () => void;
   onClose: () => void;
   onRole: (role: RoomRole) => void;
-  onFreeCaptain: (team: Team) => void;
   onTeam: (team: Team) => void;
   onRename: (newName: string) => void;
-  onWatch: () => void;
   onKick: () => void;
   onBan: () => void;
+}
+
+function teamLabel(team: Team | null): string {
+  return team === 'red' ? 'Красные' : team === 'blue' ? 'Синие' : 'Без команды';
 }
 
 export function MemberMenu({
@@ -34,12 +41,15 @@ export function MemberMenu({
   rolesLocked,
   anchor,
   point,
+  chatEnabled = false,
+  muted = false,
+  onToggleMute,
+  onTransferHost,
+  onWatch,
   onClose,
   onRole,
-  onFreeCaptain,
   onTeam,
   onRename,
-  onWatch,
   onKick,
   onBan,
 }: MemberMenuProps) {
@@ -47,17 +57,22 @@ export function MemberMenu({
   const [renaming, setRenaming] = useState(false);
   const canEditRoles = viewerIsHost || (isSelf && !rolesLocked);
   const canRename = isSelf || viewerIsHost;
+  const showMute = Boolean(!isSelf && chatEnabled && onToggleMute);
+  const showRoleActions = isSelf ? (canEditRoles || rolesLocked) : viewerIsHost;
+  const showHostTools = viewerIsHost && !isSelf;
   const roleLabel = member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель';
-  const teamLabel = member.team === 'red' ? 'Красные' : member.team === 'blue' ? 'Синие' : 'Без команды';
-  const targetTeam = member.team ?? 'red';
-  const existingCaptain = members.find(
-    (candidate) => candidate.id !== member.id && candidate.team === targetTeam && candidate.role === 'captain',
-  );
+  const currentTeam = member.team;
+  const oppositeTeam: Team | null = currentTeam === 'red' ? 'blue' : currentTeam === 'blue' ? 'red' : null;
+  const existingCaptain = currentTeam
+    ? members.find((candidate) => (
+        candidate.id !== member.id && candidate.team === currentTeam && candidate.role === 'captain'
+      ))
+    : undefined;
   const placement: PopoverPlacement = point
     ? 'bottom-start'
-    : member.team === 'red'
+    : currentTeam === 'red'
       ? 'right-start'
-      : member.team === 'blue'
+      : currentTeam === 'blue'
         ? 'left-start'
         : 'bottom-end';
 
@@ -112,6 +127,53 @@ export function MemberMenu({
     );
   }
 
+  const roleTransitions: ReactNode = (() => {
+    if (!canEditRoles) return null;
+
+    if (member.role === 'captain' && currentTeam) {
+      return (
+        <>
+          <UiMenu.Item onSelect={() => onRole('operative')}>В отгадывающие</UiMenu.Item>
+          <UiMenu.Item onSelect={() => onRole('spectator')}>В зрители</UiMenu.Item>
+          {oppositeTeam && (
+            <UiMenu.Item onSelect={() => onTeam(oppositeTeam)}>
+              В {oppositeTeam === 'red' ? 'красные' : 'синие'}
+            </UiMenu.Item>
+          )}
+        </>
+      );
+    }
+
+    if (member.role === 'operative' && currentTeam) {
+      return (
+        <>
+          <UiMenu.Item
+            disabled={Boolean(existingCaptain)}
+            trailing={existingCaptain ? 'Занят' : undefined}
+            onSelect={() => onRole('captain')}
+          >
+            {viewerIsHost && !isSelf ? 'Назначить капитаном' : 'Стать капитаном'}
+          </UiMenu.Item>
+          <UiMenu.Item onSelect={() => onRole('spectator')}>В зрители</UiMenu.Item>
+          {oppositeTeam && (
+            <UiMenu.Item onSelect={() => onTeam(oppositeTeam)}>
+              В {oppositeTeam === 'red' ? 'красные' : 'синие'}
+            </UiMenu.Item>
+          )}
+        </>
+      );
+    }
+
+    return (
+      <>
+        <UiMenu.Item onSelect={() => onTeam('red')}>В красные</UiMenu.Item>
+        <UiMenu.Item onSelect={() => onTeam('blue')}>В синие</UiMenu.Item>
+      </>
+    );
+  })();
+
+  const playerActions = Boolean(onWatch) || canRename || showMute;
+
   return (
     <UiMenu
       open
@@ -123,64 +185,50 @@ export function MemberMenu({
     >
       <UiMenu.Header
         title={member.name}
-        subtitle={`${roleLabel} · ${teamLabel}${member.isHost ? ' · Хост' : ''}`}
-        badge={member.isHost ? 'HOST' : undefined}
+        subtitle={`${roleLabel} · ${teamLabel(member.team)}`}
+        badge={member.isHost ? 'ХОСТ' : undefined}
       />
 
-      <UiMenu.Group label="Игрок">
-        <UiMenu.Item onSelect={onWatch}>Смотреть от этого игрока</UiMenu.Item>
-        {canRename && (
-          <UiMenu.Item
-            closeOnSelect={false}
-            onSelect={() => setRenaming(true)}
-          >
-            Сменить ник
-          </UiMenu.Item>
-        )}
-      </UiMenu.Group>
+      {playerActions && (
+        <UiMenu.Group>
+          {onWatch && <UiMenu.Item onSelect={onWatch}>Смотреть от этого игрока</UiMenu.Item>}
+          {canRename && (
+            <UiMenu.Item closeOnSelect={false} onSelect={() => setRenaming(true)}>
+              Сменить ник
+            </UiMenu.Item>
+          )}
+          {showMute && (
+            <UiMenu.Item onSelect={() => onToggleMute?.()}>
+              {muted ? 'Разглушить в чате' : 'Заглушить в чате'}
+            </UiMenu.Item>
+          )}
+        </UiMenu.Group>
+      )}
 
-      <UiMenu.Separator />
-
-      <UiMenu.Group label="Роль и команда">
-        {canEditRoles ? (
-          <>
-            {member.role === 'captain' && member.team && (
-              <UiMenu.Item onSelect={() => onFreeCaptain(member.team as Team)}>
-                Освободить слот капитана
-              </UiMenu.Item>
-            )}
-            {member.role !== 'captain' && (
-              <UiMenu.Item
-                disabled={Boolean(existingCaptain)}
-                onSelect={() => onRole('captain')}
-              >
-                {existingCaptain ? `Слот капитана занят (${existingCaptain.name})` : 'Занять слот капитана'}
-              </UiMenu.Item>
-            )}
-            <UiMenu.Item active={member.role === 'operative'} onSelect={() => onRole('operative')}>
-              В отгадывающие
-            </UiMenu.Item>
-            <UiMenu.Item active={member.role === 'spectator'} onSelect={() => onRole('spectator')}>
-              В зрители
-            </UiMenu.Item>
-            <UiMenu.Item active={member.team === 'red'} onSelect={() => onTeam('red')}>
-              В красные
-            </UiMenu.Item>
-            <UiMenu.Item active={member.team === 'blue'} onSelect={() => onTeam('blue')}>
-              В синие
-            </UiMenu.Item>
-          </>
-        ) : isSelf && rolesLocked ? (
-          <UiMenu.Item disabled>Слоты закрыты хостом</UiMenu.Item>
-        ) : (
-          <UiMenu.Item disabled>Нет прав на смену роли</UiMenu.Item>
-        )}
-      </UiMenu.Group>
-
-      {viewerIsHost && !member.isHost && (
+      {showRoleActions && (
         <>
           <UiMenu.Separator />
-          <UiMenu.Group label="Управление хоста">
+          <UiMenu.Group>
+            {roleTransitions ?? (
+              <UiMenu.Item disabled>Слоты закрыты хостом</UiMenu.Item>
+            )}
+          </UiMenu.Group>
+        </>
+      )}
+
+      {showHostTools && onTransferHost && (
+        <>
+          <UiMenu.Separator />
+          <UiMenu.Group>
+            <UiMenu.Item onSelect={onTransferHost}>Передать хоста</UiMenu.Item>
+          </UiMenu.Group>
+        </>
+      )}
+
+      {showHostTools && (
+        <>
+          <UiMenu.Separator />
+          <UiMenu.Group>
             <UiMenu.Item tone="warn" onSelect={onKick}>Исключить из комнаты</UiMenu.Item>
             <UiMenu.Item tone="danger" onSelect={onBan}>Забанить</UiMenu.Item>
           </UiMenu.Group>

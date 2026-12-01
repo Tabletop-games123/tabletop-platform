@@ -215,11 +215,9 @@ export function formatCoreJournalEntry(entry: CodenamesJournalEntry): string {
   const p = entry.params;
   switch (entry.code) {
     case 'GAME_CREATED':
-      return `Новая партия (${p.mode === 'advanced' ? 'Advanced' : 'Casual'}). Начинает ${teamLabelRu(String(p.startingTeam))} команда (10 слов против 9). «Не тыкать наугад» включён.`;
+      return `Новая партия (${p.mode === 'advanced' ? 'Advanced' : 'Casual'}). Начинает ${teamLabelRu(String(p.startingTeam))} команда (10 слов против 9).`;
     case 'WORDS_RESHUFFLED':
-      return `Решафл слов (${p.mode === 'advanced' ? 'Advanced' : 'Casual'}). Начинает ${teamLabelRu(String(p.startingTeam))} команда; «Не тыкать наугад»: ${p.noRandomGuess ? 'ВКЛ' : 'ВЫКЛ'}.`;
-    case 'NO_RANDOM_TOGGLED':
-      return `${teamLabelRu(String(p.team))} капитан переключил «Не тыкать наугад»: ${p.enabled ? 'ВКЛ' : 'ВЫКЛ'}.`;
+      return `Решафл слов (${p.mode === 'advanced' ? 'Advanced' : 'Casual'}). Начинает ${teamLabelRu(String(p.startingTeam))} команда.`;
     case 'HOST_CLUE_EDITED':
       return `Хост исправил шифр (${teamLabelRu(String(p.team))}): «${p.oldWord} ${p.oldCount}» → «${p.newWord} ${p.newCount}»${p.withinGrace ? ' (в 10с окне)' : ''}.`;
     case 'DISPUTE_FILED':
@@ -234,10 +232,6 @@ export function formatCoreJournalEntry(entry: CodenamesJournalEntry): string {
       return `Срок давности по спору на шифр «${p.clueWord} ${p.clueCount}» истёк (прошёл полный круг).`;
     case 'BONUS_REVEALED':
       return `Бонусное слово (${teamLabelRu(String(p.team))}): «${p.word}» открыто.`;
-    case 'TIMER_PAUSED':
-      return 'Хост поставил таймер на паузу.';
-    case 'TIMER_RESUMED':
-      return 'Хост снял таймер с паузы.';
     case 'GAME_WON':
       return `Победа: ${teamLabelRu(String(p.winner))} команда (${p.reason === 'assassin' ? 'соперник открыл чёрное слово' : p.reason === 'bonus_card' ? 'бонусным словом открыты все агенты' : 'все слова открыты'}).`;
   }

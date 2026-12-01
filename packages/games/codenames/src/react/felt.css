@@ -239,6 +239,29 @@
   color: var(--cn-accent);
 }
 
+:root[data-theme='felt'] .cn-table-icon-btn.ui-button {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--ui-button-border);
+  background: var(--ui-button-bg);
+  color: var(--cn-text-secondary);
+}
+
+:root[data-theme='felt'] .cn-table-icon-btn.ui-button:not(:disabled):hover {
+  border-color: var(--ui-button-hover-border);
+  background: var(--ui-button-hover-bg);
+  color: var(--cn-text-primary);
+}
+
+:root[data-theme='felt'] .cn-table-icon-btn.ui-button.is-active {
+  border-color: rgba(207, 175, 114, 0.48);
+  background: rgba(207, 175, 114, 0.16);
+  color: var(--cn-accent);
+}
+
 :root[data-theme='felt'] .cn-timer.is-warning {
   color: var(--ui-metric-warning-fg);
 }

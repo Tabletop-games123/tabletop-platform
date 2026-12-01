@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, CSSProperties, FormEvent } from 'react';
+import type { ChangeEvent, CSSProperties, FormEvent, ReactNode } from 'react';
 
 import { KIND_LABELS, MAX_CLUE_LENGTH, OPPONENT_PING_COOLDOWN_MS, OTHER_TEAM, PICK_FILL_MS } from '../core/constants';
 import {
@@ -123,6 +123,8 @@ export interface CodenamesArenaProps {
   claimWave?: ClaimWaveState | null | undefined;
   /** Внешняя подсветка карты (например, наведение на клейм в чате). */
   externalHoveredCardId?: string | null | undefined;
+  hostActions?: ReactNode | undefined;
+  tableMetaActions?: ReactNode | undefined;
   labels?: Partial<CodenamesLabels> | undefined;
   className?: string | undefined;
 }
@@ -320,6 +322,24 @@ function PauseIcon() {
     <svg className="cn-timer-pause__icon" viewBox="0 0 16 16" aria-hidden="true">
       <rect x="3.5" y="3" width="3" height="10" rx="0.8" />
       <rect x="9.5" y="3" width="3" height="10" rx="0.8" />
+    </svg>
+  );
+}
+
+function TurnArrowIcon({ direction }: { direction: 'left' | 'right' }) {
+  return (
+    <svg viewBox="0 0 18 16" aria-hidden="true" focusable="false">
+      {direction === 'left' ? (
+        <>
+          <path d="M9.4 3.2 L4.6 8 L9.4 12.8" />
+          <path d="M14.2 3.2 L9.4 8 L14.2 12.8" />
+        </>
+      ) : (
+        <>
+          <path d="M3.8 3.2 L8.6 8 L3.8 12.8" />
+          <path d="M8.6 3.2 L13.4 8 L8.6 12.8" />
+        </>
+      )}
     </svg>
   );
 }
@@ -588,6 +608,8 @@ export function CodenamesArena({
   claimPick = null,
   claimWave = null,
   externalHoveredCardId = null,
+  hostActions,
+  tableMetaActions,
   labels: labelOverrides,
   className,
 }: CodenamesArenaProps) {
@@ -1154,9 +1176,27 @@ export function CodenamesArena({
 
       <div className="cn-center">
         <header className="cn-table-status" aria-label={`${teamLabel(view.activeTeam)}: ${phaseLabel}`}>
-          <div className="cn-status-spacer" aria-hidden="true" />
+          {hostActions ? (
+            <div className="cn-status-host">{hostActions}</div>
+          ) : (
+            <div className="cn-status-spacer" aria-hidden="true" />
+          )}
 
           <div className="cn-timer-wrap">
+            {view.phase !== 'finished' && view.activeTeam === 'red' && (
+              <span
+                className={[
+                  'cn-turn-arrow',
+                  'cn-turn-arrow--red',
+                  'cn-turn-arrow--left',
+                  !paused && view.timer.enabled ? 'is-pulsing' : 'is-static',
+                ].join(' ')}
+                aria-hidden="true"
+                title="Ход красных"
+              >
+                <TurnArrowIcon direction="left" />
+              </span>
+            )}
             <time
               className={[
                 'cn-timer',
@@ -1172,30 +1212,47 @@ export function CodenamesArena({
             >
               {timeLabel}
             </time>
-            {viewer.isHost && view.timer.enabled && view.phase !== 'finished' && (
-              <button
-                className={`cn-timer-pause ui-button ui-button--icon${view.timer.manualPaused ? ' is-paused' : ''}`}
-                type="button"
-                disabled={blockedByDispute}
-                aria-label={view.timer.manualPaused ? 'Снять таймер с паузы' : 'Поставить таймер на паузу'}
-                title={blockedByDispute ? 'Пауза спора' : view.timer.manualPaused ? 'Продолжить таймер (Хост)' : 'Пауза таймера (Хост)'}
-                onClick={() => onAction({ type: 'toggle_timer_pause' })}
+            {view.timer.enabled && view.phase !== 'finished' && (
+              viewer.isHost ? (
+                <button
+                  className={`cn-timer-pause ui-button ui-button--icon${view.timer.manualPaused ? ' is-paused' : ''}`}
+                  type="button"
+                  disabled={blockedByDispute}
+                  aria-label={view.timer.manualPaused ? 'Снять таймер с паузы' : 'Поставить таймер на паузу'}
+                  title={blockedByDispute ? 'Пауза спора' : view.timer.manualPaused ? 'Продолжить таймер (Хост)' : 'Пауза таймера (Хост)'}
+                  onClick={() => onAction({ type: 'toggle_timer_pause' })}
+                >
+                  {view.timer.manualPaused ? <PlayIcon /> : <PauseIcon />}
+                </button>
+              ) : paused ? (
+                <span
+                  className="cn-timer-pause cn-timer-pause--readonly ui-button ui-button--icon is-paused"
+                  role="status"
+                  aria-label={blockedByDispute ? 'Таймер на паузе (спор)' : 'Таймер на паузе (Хост)'}
+                  title={blockedByDispute ? 'Пауза спора' : 'Таймер на паузе (Хост)'}
+                >
+                  <PauseIcon />
+                </span>
+              ) : null
+            )}
+            {view.phase !== 'finished' && view.activeTeam === 'blue' && (
+              <span
+                className={[
+                  'cn-turn-arrow',
+                  'cn-turn-arrow--blue',
+                  'cn-turn-arrow--right',
+                  !paused && view.timer.enabled ? 'is-pulsing' : 'is-static',
+                ].join(' ')}
+                aria-hidden="true"
+                title="Ход синих"
               >
-                {view.timer.manualPaused ? <PlayIcon /> : <PauseIcon />}
-              </button>
+                <TurnArrowIcon direction="right" />
+              </span>
             )}
           </div>
 
           <div className="cn-status-meta">
-            {viewer.isHost && view.activeDispute && (
-              <button
-                className="cn-dispute-alert"
-                type="button"
-                onClick={() => onOpenDisputes?.()}
-              >
-                Спор · {disputeSecLeft}с
-              </button>
-            )}
+            {tableMetaActions}
           </div>
         </header>
 
@@ -1388,22 +1445,43 @@ export function CodenamesArena({
           {errorMessage && <div className="cn-error" role="alert">{errorMessage}</div>}
 
           {view.phase === 'finished' ? null : blockedByDispute ? (
-            <div className="cn-status-message">
-              <span>
-                {viewer.isHost
-                  ? `Игра на паузе: примите решение по спору (${disputeSecLeft}с)`
-                  : `Игра на паузе — Хост рассматривает спор (${disputeSecLeft}с)`}
-              </span>
-              {viewer.isHost && view.activeDispute && (
-                <button
-                  className="cn-secondary-button ui-button cn-secondary-button--warn"
-                  type="button"
-                  onClick={() => onOpenDisputes?.()}
-                >
-                  Решить спор ({disputeSecLeft}с)
-                </button>
-              )}
-            </div>
+            viewer.isHost && view.activeDispute ? (
+              <div className="cn-dispute-bar" role="region" aria-label="Разбор спора по шифру">
+                <div className="cn-dispute-bar__info">
+                  <span className={`cn-dispute-bar__dot cn-dispute-bar__dot--${view.activeDispute.clueTeam}`} aria-hidden="true" />
+                  <strong className="cn-dispute-bar__clue">
+                    «{view.activeDispute.clueWord.toUpperCase()} {view.activeDispute.clueCount}»
+                  </strong>
+                  <span className="cn-dispute-bar__meta" title={view.activeDispute.reason || undefined}>
+                    от {view.activeDispute.filedByLabel}
+                    {view.activeDispute.reason ? ` · ${view.activeDispute.reason}` : ''}
+                  </span>
+                </div>
+                <div className="cn-dispute-bar__actions">
+                  <span className="cn-dispute-bar__timer" aria-label={`Осталось ${disputeSecLeft} секунд`}>
+                    {disputeSecLeft}с
+                  </span>
+                  <button
+                    className="cn-secondary-button ui-button cn-dispute-bar__penalty"
+                    type="button"
+                    onClick={() => onAction({ type: 'resolve_dispute', disputeId: view.activeDispute!.id, uphold: true })}
+                  >
+                    Штраф
+                  </button>
+                  <button
+                    className="cn-secondary-button ui-button"
+                    type="button"
+                    onClick={() => onAction({ type: 'resolve_dispute', disputeId: view.activeDispute!.id, uphold: false })}
+                  >
+                    Отклонить
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="cn-status-message">
+                <span>Игра на паузе — Хост рассматривает спор ({disputeSecLeft}с)</span>
+              </div>
+            )
           ) : canGiveClue ? (
             <form
               className={[
@@ -1648,15 +1726,26 @@ export function CodenamesArena({
                 maxLength={200}
                 autoFocus
                 autoComplete="off"
-                placeholder="Причина (необязательно): однокоренное / сленг / нет 100к"
+                placeholder="Причина (необязательно): однокоренное / несуществующее"
               />
               <span className="cn-dialog__note">
-                Таймер поставится на паузу. Уведомление придёт только Хосту комнаты.
-                Если Хост подтвердит нарушение, {teamLabel(disputeTarget.team)} пропустят ход, а {teamLabel(OTHER_TEAM[disputeTarget.team])} получат 1 бонусное слово.
+                {viewer.isHost ? (
+                  <>
+                    Таймер поставится на паузу. Вы — Хост комнаты, поэтому панель решения откроется сразу под столом.
+                    При подтверждении нарушения {teamLabel(disputeTarget.team)} пропустят ход, а {teamLabel(OTHER_TEAM[disputeTarget.team])} получат 1 бонусное слово.
+                  </>
+                ) : (
+                  <>
+                    Таймер поставится на паузу. Уведомление придёт только Хосту комнаты.
+                    Если Хост подтвердит нарушение, {teamLabel(disputeTarget.team)} пропустят ход, а {teamLabel(OTHER_TEAM[disputeTarget.team])} получат 1 бонусное слово.
+                  </>
+                )}
               </span>
               <div className="cn-dialog__actions">
                 <button className="cn-secondary-button ui-button" type="button" onClick={() => setDisputeTarget(null)}>Отмена</button>
-                <button className="cn-primary-button ui-button ui-button--primary" type="submit">Отправить Хосту</button>
+                <button className="cn-primary-button ui-button ui-button--primary" type="submit">
+                  {viewer.isHost ? 'Открыть разбор' : 'Отправить Хосту'}
+                </button>
               </div>
             </form>
           </div>

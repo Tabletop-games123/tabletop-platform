@@ -5,7 +5,7 @@ import { CommandEnvelopeSchema } from '../src/protocol';
 import { NicknameSchema, normalizeUserText, TimerConfigSchema } from '../src/room';
 
 describe('GameActionSchema', () => {
-  it('принимает все 13 действий', () => {
+  it('принимает все 12 действий', () => {
     const actions: unknown[] = [
       { type: 'submit_clue', word: 'космос', count: 3 },
       { type: 'captain_edit_clue', clueId: 'c1', word: 'космос', count: 3 },
@@ -14,7 +14,6 @@ describe('GameActionSchema', () => {
       { type: 'ping_card', cardId: 'k1' },
       { type: 'reveal_card', cardId: 'k1' },
       { type: 'end_turn' },
-      { type: 'toggle_no_random_guess' },
       { type: 'toggle_timer_pause' },
       { type: 'file_dispute', clueId: 'c1', reason: 'нарушение' },
       { type: 'resolve_dispute', disputeId: 1, uphold: true },

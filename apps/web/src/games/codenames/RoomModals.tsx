@@ -4,7 +4,6 @@ import type { CodenamesDispute, GameMode } from '@tabletop/game-codenames/core';
 
 import { UiSwitch } from '../../components/UiSwitch';
 import { teamLabelRu } from './lobby';
-import type { RoomJournalItem } from './lobby';
 
 type RulesTabId = 'basics' | 'bans' | 'modes' | 'timers' | 'extras';
 type RuleBadgeTone = 'rule' | 'ban' | 'exception' | 'penalty';
@@ -640,53 +639,6 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
                 </>
               )}
             </>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-interface JournalModalProps {
-  entries: RoomJournalItem[];
-  onClose: () => void;
-}
-
-export function JournalModal({ entries, onClose }: JournalModalProps) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  return (
-    <div className="demo-modal-backdrop" onClick={onClose}>
-      <div
-        className="demo-modal demo-admin-panel ui-surface"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Журнал партии"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="demo-modal__header">
-          <div>
-            <strong>Журнал партии</strong>
-            <span>Только ключевые события, споры и действия хоста</span>
-          </div>
-          <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
-        </header>
-        <div className="demo-journal-list">
-          {entries.length === 0 ? (
-            <span className="demo-modal__hint">Событий пока нет.</span>
-          ) : (
-            entries.map((entry) => (
-              <div className="demo-journal-row" key={entry.id}>
-                <time>{new Date(entry.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
-                <span>{entry.text}</span>
-              </div>
-            ))
           )}
         </div>
       </div>

@@ -192,8 +192,39 @@
 }
 
 .home__room-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--text-secondary, #a0a0a8);
   font-size: 12px;
+}
+
+.home__room-mode {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.home__room-mode--casual {
+  border-color: var(--mode-casual-border);
+  background: var(--mode-casual-bg);
+  color: var(--mode-casual-fg);
+  box-shadow: var(--mode-casual-glow, none);
+}
+
+.home__room-mode--advanced {
+  border-color: var(--mode-advanced-border);
+  background: var(--mode-advanced-bg);
+  color: var(--mode-advanced-fg);
+  box-shadow: var(--mode-advanced-glow, none);
 }
 
 .net-conn {

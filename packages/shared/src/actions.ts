@@ -17,7 +17,7 @@ const cardId = z.string().min(1).max(16);
 const targetPlayerId = z.string().min(1).max(64);
 
 /**
- * 13 авторитетных игровых действий Codenames.
+ * 12 авторитетных игровых действий Codenames.
  * `filedByLabel` не принимается от клиента: сервер формирует его из
  * аутентифицированного участника (имя + команда).
  */
@@ -29,7 +29,6 @@ export const GameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ping_card'), cardId }),
   z.strictObject({ type: z.literal('reveal_card'), cardId }),
   z.strictObject({ type: z.literal('end_turn') }),
-  z.strictObject({ type: z.literal('toggle_no_random_guess') }),
   z.strictObject({ type: z.literal('toggle_timer_pause') }),
   z.strictObject({
     type: z.literal('file_dispute'),

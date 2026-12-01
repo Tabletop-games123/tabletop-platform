@@ -68,7 +68,6 @@ export function projectState(state: CodenamesState, viewer: CodenamesViewer): Co
     winner: state.winner,
     finishReason: state.finishReason,
     turn: state.turn,
-    noRandomGuess: state.noRandomGuess,
     timerConfig: state.timerConfig,
     timer: state.timer,
     remaining: getRemainingCounts(state.cards),

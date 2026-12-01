@@ -37,7 +37,7 @@ test('merged dictionary has >= 1400 unique HyphenatedText words including Ilya s
   assert.ok(rawSet.has('PlayStation 5'));
 });
 
-test('layout is 10 / 9 / 5 / 1, deterministic by seed, noRandomGuess ON by default', () => {
+test('layout is 10 / 9 / 5 / 1, deterministic by seed', () => {
   const g1 = createGame({ words: DEFAULT_WORDS, seed: 42, now: 1000, startingTeam: 'red' });
   const g2 = createGame({ words: DEFAULT_WORDS, seed: 42, now: 1000, startingTeam: 'red' });
   assert.deepEqual(g1, g2);
@@ -45,7 +45,6 @@ test('layout is 10 / 9 / 5 / 1, deterministic by seed, noRandomGuess ON by defau
   const counts = { red: 0, blue: 0, neutral: 0, assassin: 0 };
   for (const card of g1.cards) counts[card.role] += 1;
   assert.deepEqual(counts, { red: 10, blue: 9, neutral: 5, assassin: 1 });
-  assert.equal(g1.noRandomGuess, true);
   assert.equal(getRemainingTimerMs(g1.timer, 1000), 120_000);
 });
 
@@ -307,10 +306,7 @@ test('clean journal omits turn swaps, timeouts, and regular card reveals', () =>
 
   assert.deepEqual(state.journal.map((e) => e.code), ['GAME_CREATED']);
 
-  state = applyAction(state, blueCap, { type: 'toggle_no_random_guess' }, { now: 131_000 });
-  assert.equal(state.noRandomGuess, false);
   const reshuffled = reshuffleWords(state, { words: DEFAULT_WORDS, seed: 10, now: 132_000 });
-  assert.equal(reshuffled.noRandomGuess, false);
   assert.equal(reshuffled.journal[0].code, 'WORDS_RESHUFFLED');
 });
 

@@ -453,7 +453,6 @@ export function createGame(options: CreateGameOptions): CodenamesState {
   const random = mulberry32(options.seed);
   const startingTeam: Team = options.startingTeam ?? (random() < 0.5 ? 'red' : 'blue');
   const cards = buildCards(options.words, options.seed, startingTeam);
-  const noRandomGuess = options.noRandomGuess ?? true;
 
   const baseState: CodenamesState = {
     mode,
@@ -466,7 +465,6 @@ export function createGame(options: CreateGameOptions): CodenamesState {
     winner: null,
     finishReason: null,
     turn: 1,
-    noRandomGuess,
     timerConfig,
     timer: makeInitialTimer(options.now, timerConfig),
     pings: {},
@@ -523,7 +521,6 @@ export function reshuffleWords(state: CodenamesState, options: ReshuffleWordsOpt
     appendJournal(resetState, options.now, 'WORDS_RESHUFFLED', {
       mode: state.mode,
       startingTeam,
-      noRandomGuess: state.noRandomGuess,
     }),
     'game_reshuffled',
   );
@@ -1221,23 +1218,6 @@ function endTurn(state: CodenamesState, actor: CodenamesViewer, context: StepCon
   };
 }
 
-function toggleNoRandomGuess(state: CodenamesState, actor: CodenamesViewer, context: StepContext): CodenamesState {
-  if (state.phase === 'finished') {
-    throw new CodenamesRuleError('ERR_GAME_FINISHED');
-  }
-  if (actor.role !== 'captain' || !actor.team) {
-    throw new CodenamesRuleError('ERR_CAPTAIN_ONLY');
-  }
-
-  const nextValue = !state.noRandomGuess;
-  return appendJournal(
-    { ...state, noRandomGuess: nextValue },
-    context.now,
-    'NO_RANDOM_TOGGLED',
-    { team: actor.team, enabled: nextValue },
-  );
-}
-
 function toggleTimerPause(state: CodenamesState, actor: CodenamesViewer, context: StepContext): CodenamesState {
   if (!actor.isHost) {
     throw new CodenamesRuleError('ERR_HOST_ONLY');
@@ -1250,7 +1230,7 @@ function toggleTimerPause(state: CodenamesState, actor: CodenamesViewer, context
   }
 
   const nextManualPaused = !state.timer.manualPaused;
-  const synced = syncPauseState(
+  return syncPauseState(
     {
       ...state,
       timer: {
@@ -1259,12 +1239,6 @@ function toggleTimerPause(state: CodenamesState, actor: CodenamesViewer, context
       },
     },
     context.now,
-  );
-
-  return appendJournal(
-    synced,
-    context.now,
-    nextManualPaused ? 'TIMER_PAUSED' : 'TIMER_RESUMED',
   );
 }
 
@@ -1713,8 +1687,6 @@ export function applyAction(
       return revealCard(current, actor, action.cardId, context);
     case 'end_turn':
       return endTurn(current, actor, context);
-    case 'toggle_no_random_guess':
-      return toggleNoRandomGuess(current, actor, context);
     case 'toggle_timer_pause':
       return toggleTimerPause(current, actor, context);
     case 'file_dispute':

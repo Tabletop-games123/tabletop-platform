@@ -1,3 +1,27 @@
+export function BellOnIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M10 3.2 V4.7" />
+      <path d="M5.5 13.5 C5.5 13.5 6.5 12 6.5 8.5 A3.5 3.5 0 0 1 13.5 8.5 C13.5 12 14.5 13.5 14.5 13.5 H5.5 Z" />
+      <path d="M4 13.5 H16" />
+      <path d="M8.5 15.8 A1.6 1.6 0 0 0 11.5 15.8" />
+    </svg>
+  );
+}
+
+export function BellOffIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M10 3.2 V4.7" />
+      <path d="M5.5 13.5 C5.5 13.5 6.5 12 6.5 8.5 C6.5 7.4 6.9 6.5 7.5 5.9" />
+      <path d="M10.4 5 A3.5 3.5 0 0 1 13.5 8.5 C13.5 12 14.5 13.5 14.5 13.5 H5.5" />
+      <path d="M4 13.5 H16" />
+      <path d="M8.5 15.8 A1.6 1.6 0 0 0 11.5 15.8" />
+      <path d="M3.5 3.5 L16.5 16.5" />
+    </svg>
+  );
+}
+
 export function SpeakerIcon() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">

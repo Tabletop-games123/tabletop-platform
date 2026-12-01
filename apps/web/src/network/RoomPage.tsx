@@ -28,15 +28,12 @@ import type {
   SlashTokenSuggestion,
 } from '../chat/types';
 import { HostSettings } from '../games/codenames/HostSettings';
+import { ChatTableAction, HostTableActions } from '../games/codenames/HostTableActions';
 import { MemberMenu } from '../games/codenames/MemberMenu';
-import { DisputesModal, JournalModal, RulesModal } from '../games/codenames/RoomModals';
+import { RulesModal } from '../games/codenames/RoomModals';
 import {
-  ChatIcon,
   EnterSpectatorsIcon,
   EyeIcon,
-  JournalIcon,
-  NewGameDiceIcon,
-  ReshuffleCardsIcon,
   RulesIcon,
   SettingsIcon,
 } from '../games/codenames/icons';
@@ -122,10 +119,7 @@ export function RoomInner({ code }: { code: string }) {
   const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [journalOpen, setJournalOpen] = useState(false);
-  const [disputesOpen, setDisputesOpen] = useState(false);
   const [spectatorsOpen, setSpectatorsOpen] = useState(false);
-  const [disputeSecLeft, setDisputeSecLeft] = useState(0);
 
   const [chatOpen, setChatOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
@@ -148,9 +142,9 @@ export function RoomInner({ code }: { code: string }) {
 
   const lastPlayedCueSeq = useRef<number>(0);
   const lastUrgentSec = useRef<number>(-1);
-  const lastAutoOpenedDisputeId = useRef<number | null>(null);
   const seenChatCount = useRef(0);
   const spectatorsTriggerRef = useRef<HTMLButtonElement>(null);
+  const spectatorsRef = useRef<HTMLDivElement>(null);
   const claimWaveTimers = useRef<number[]>([]);
   const claimBridgeRef = useRef<ChatPickBridge | null>(null);
   claimBridgeRef.current = claimBridge;
@@ -424,32 +418,6 @@ export function RoomInner({ code }: { code: string }) {
     return () => window.clearInterval(interval);
   }, [view, soundMuted]);
 
-  // Автооткрытие диалога спора для хоста
-  useEffect(() => {
-    if (viewerIsHost && view?.activeDispute) {
-      if (lastAutoOpenedDisputeId.current !== view.activeDispute.id) {
-        lastAutoOpenedDisputeId.current = view.activeDispute.id;
-        setDisputesOpen(true);
-      }
-    } else if (!view?.activeDispute && disputesOpen) {
-      setDisputesOpen(false);
-    }
-  }, [viewerIsHost, view?.activeDispute, disputesOpen]);
-
-  // Таймер спора
-  useEffect(() => {
-    if (!view || view.disputeExpiresAt === null) {
-      setDisputeSecLeft(0);
-      return;
-    }
-    const update = () => {
-      setDisputeSecLeft(Math.max(0, Math.ceil(((view.disputeExpiresAt ?? 0) - Date.now()) / 1000)));
-    };
-    update();
-    const timer = window.setInterval(update, 250);
-    return () => window.clearInterval(timer);
-  }, [view?.disputeExpiresAt]);
-
   useEffect(() => {
     if (state && !state.room.chatEnabled && chatOpen) {
       setChatOpen(false);
@@ -510,7 +478,7 @@ export function RoomInner({ code }: { code: string }) {
       const typing = Boolean(target) && (
         target!.tagName === 'INPUT' || target!.tagName === 'TEXTAREA' || target!.isContentEditable
       );
-      const modalOpen = settingsOpen || menuMemberId !== null || rulesOpen || journalOpen || disputesOpen || spectatorsOpen;
+      const modalOpen = settingsOpen || menuMemberId !== null || rulesOpen || spectatorsOpen;
       const chatEnabled = state?.room.chatEnabled ?? false;
       if (event.key === 'Enter' && !chatOpen && chatEnabled && !typing && !modalOpen) {
         event.preventDefault();
@@ -525,7 +493,7 @@ export function RoomInner({ code }: { code: string }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [chatOpen, claimBridge, state?.room.chatEnabled, settingsOpen, menuMemberId, rulesOpen, journalOpen, disputesOpen, spectatorsOpen]);
+  }, [chatOpen, claimBridge, state?.room.chatEnabled, settingsOpen, menuMemberId, rulesOpen, spectatorsOpen]);
 
   if (room.removed) {
     return (
@@ -614,7 +582,6 @@ export function RoomInner({ code }: { code: string }) {
 
   const handleChangeMode = (mode: GameMode) => {
     room.sendSettings({ mode });
-    setSettingsOpen(false);
   };
 
   const handleApplyTimerConfig = (timerConfig: TimerConfig) => {
@@ -672,15 +639,6 @@ export function RoomInner({ code }: { code: string }) {
             <RulesIcon />
             <span>Правила</span>
           </button>
-          <button
-            className={`demo-topbar__admin ui-button${journalOpen ? ' is-active' : ''}`}
-            type="button"
-            onClick={() => setJournalOpen(true)}
-            aria-label="Журнал партии"
-          >
-            <JournalIcon />
-            <span>Журнал ({combinedJournal.length})</span>
-          </button>
         </div>
 
         <div className="demo-topbar__center">
@@ -702,16 +660,7 @@ export function RoomInner({ code }: { code: string }) {
         </div>
 
         <div className="demo-topbar__right">
-          {viewerIsHost && view.activeDispute && (
-            <button
-              className="demo-topbar__dispute-btn ui-button"
-              type="button"
-              onClick={() => setDisputesOpen(true)}
-            >
-              Спор · {disputeSecLeft}с
-            </button>
-          )}
-          <div className="demo-spectators-wrap">
+          <div className="demo-spectators-wrap" ref={spectatorsRef}>
             <button
               ref={spectatorsTriggerRef}
               className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active is-open' : ''}`}
@@ -817,44 +766,6 @@ export function RoomInner({ code }: { code: string }) {
               }
             }}
           />
-          <button
-            className={`demo-topbar__icon-button ui-button ui-button--icon${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
-            type="button"
-            disabled={!settings.chatEnabled}
-            aria-expanded={chatOpen && settings.chatEnabled}
-            aria-controls="room-chat"
-            aria-label={chatOpen ? 'Скрыть чат (Esc)' : 'Открыть чат (Enter)'}
-            onClick={() => setChatOpen((current) => !current)}
-          >
-            <ChatIcon />
-            {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
-              <span className="demo-topbar__badge ui-chip">
-                {unreadChatCount > 9 ? '9+' : unreadChatCount}
-              </span>
-            )}
-          </button>
-          {viewerIsHost && (
-            <>
-              <button
-                className="demo-topbar__icon-button ui-button ui-button--icon"
-                type="button"
-                onClick={() => room.sendHostAction({ action: 'reshuffle_words' })}
-                aria-label="Решафл слов на столе"
-                title="Решафл слов на столе (сохранить составы)"
-              >
-                <ReshuffleCardsIcon />
-              </button>
-              <button
-                className="demo-topbar__icon-button ui-button ui-button--icon"
-                type="button"
-                onClick={() => room.sendHostAction({ action: 'new_game' })}
-                aria-label="Новая партия (перемешать игроков и слова)"
-                title="Новая партия (перемешать игроков и слова)"
-              >
-                <NewGameDiceIcon />
-              </button>
-            </>
-          )}
         </div>
       </header>
 
@@ -869,10 +780,25 @@ export function RoomInner({ code }: { code: string }) {
               players={members}
               onPlayerClick={openMemberMenu}
               onPlayerColorChange={handleColorChange}
-              onOpenDisputes={() => setDisputesOpen(true)}
               errorCode={room.errorCode}
               serverTimeOffset={room.serverTimeOffset}
               rolesLocked={settings.rolesLocked}
+              hostActions={viewerIsHost ? (
+                <HostTableActions
+                  rolesLocked={settings.rolesLocked}
+                  onToggleLock={() => room.sendSettings({ rolesLocked: !settings.rolesLocked })}
+                  onReshuffleWords={() => room.sendHostAction({ action: 'reshuffle_words' })}
+                  onNewGame={() => room.sendHostAction({ action: 'new_game' })}
+                />
+              ) : undefined}
+              tableMetaActions={(
+                <ChatTableAction
+                  chatOpen={chatOpen}
+                  chatEnabled={settings.chatEnabled}
+                  unreadCount={unreadChatCount}
+                  onToggle={() => setChatOpen((current) => !current)}
+                />
+              )}
               onJoinSlot={(team, role) => {
                 room.sendSeat({ action: 'set_team', targetPlayerId: you.playerId, team });
                 room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role });
@@ -928,15 +854,13 @@ export function RoomInner({ code }: { code: string }) {
       {settingsOpen && (
         <HostSettings
           settings={settings}
-          noRandomGuess={view.noRandomGuess}
           viewerIsHost={viewerIsHost}
-          viewerIsCaptain={viewerIsCaptain}
           members={members}
           bannedMembers={[]}
+          journalEntries={viewerIsHost ? combinedJournal : []}
           currentPlayerId={you.playerId}
           onChangeSettings={(patch) => room.sendSettings(patch)}
           onChangeMode={handleChangeMode}
-          onToggleNoRandomGuess={() => room.sendGameAction({ type: 'toggle_no_random_guess' })}
           onApplyTimerConfig={handleApplyTimerConfig}
           onReshuffleWords={() => {
             room.sendHostAction({ action: 'reshuffle_words' });
@@ -979,15 +903,6 @@ export function RoomInner({ code }: { code: string }) {
       )}
 
       {rulesOpen && <RulesModal mode={view.mode} onClose={() => setRulesOpen(false)} />}
-      {journalOpen && <JournalModal entries={combinedJournal} onClose={() => setJournalOpen(false)} />}
-      {disputesOpen && viewerIsHost && (
-        <DisputesModal
-          activeDispute={view.activeDispute}
-          disputes={view.disputes}
-          onResolve={(disputeId, uphold) => room.sendGameAction({ type: 'resolve_dispute', disputeId, uphold })}
-          onClose={() => setDisputesOpen(false)}
-        />
-      )}
     </div>
   );
 }

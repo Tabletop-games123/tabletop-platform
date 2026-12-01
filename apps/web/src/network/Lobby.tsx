@@ -155,15 +155,12 @@ export function Lobby(props: LobbyProps) {
       {settingsOpen && (
         <HostSettings
           settings={settings}
-          noRandomGuess={false}
           viewerIsHost={viewerIsHost}
-          viewerIsCaptain={viewerIsCaptain}
           members={members}
           bannedMembers={[]}
           currentPlayerId={youId}
           onChangeSettings={onSettings}
           onChangeMode={onChangeMode}
-          onToggleNoRandomGuess={() => undefined}
           onApplyTimerConfig={onApplyTimerConfig}
           onReshuffleWords={() => { onReshuffleWords(); setSettingsOpen(false); }}
           onNewGame={() => { onStart(); setSettingsOpen(false); }}

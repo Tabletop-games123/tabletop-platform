@@ -67,7 +67,6 @@ export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesVi
       now: options.now,
       mode: options.mode,
       timerConfig: toEngineTimerConfig(options.timerConfig),
-      noRandomGuess: true,
     });
   }
 

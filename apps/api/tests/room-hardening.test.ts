@@ -238,6 +238,18 @@ describe('пинги', () => {
   });
 });
 
+describe('совместимость старых снапшотов', () => {
+  it('нормализует старый gameId комнаты при восстановлении', () => {
+    const { actor, deps } = makeActor();
+    const snapshot = actor.toSnapshot();
+    const restored = new RoomActor({
+      ...snapshot,
+      meta: { ...snapshot.meta, gameId: 'codenames' },
+    }, deps);
+    expect(restored.roomMeta.gameId).toBe('cluekeys');
+  });
+});
+
 describe('чат и slash-команды', () => {
   it('поднимает старые сообщения Redis в новую модель', () => {
     const [message] = normalizeChatHistory([{
@@ -279,6 +291,7 @@ describe('чат и slash-команды', () => {
     }
     expect(message.items).toHaveLength(3);
     expect(message.teamAtSend).toBe(activeTeam);
+    expect(message.gameId).toBe('cluekeys');
     expect(message).not.toHaveProperty('role');
     expect(message).not.toHaveProperty('color');
     expect(message.items[0]?.word).toBe(cards[0]?.text.raw);
@@ -571,6 +584,23 @@ describe('чат и slash-команды', () => {
 
     await expect(actor.updateMember('p2', { action: 'rename', targetPlayerId: 'p2', name: '   ' }))
       .rejects.toMatchObject({ code: 'ERR_INVALID_PAYLOAD' });
+  });
+
+  it('нормализует старый gameId клейма при чтении истории', () => {
+    const [message] = normalizeChatHistory([{
+      kind: 'claim',
+      id: 'old-claim',
+      seq: 1,
+      ts: 123,
+      senderId: 'p1',
+      senderName: 'Аня',
+      teamAtSend: 'red',
+      gameId: 'codenames',
+      matchId: 'match-1',
+      turn: 1,
+      items: [{ cardId: 'card-1', word: 'слово' }],
+    }]);
+    expect(message).toMatchObject({ kind: 'claim', gameId: 'cluekeys' });
   });
 
   it('хост очищает чат, остаётся системное сообщение', async () => {

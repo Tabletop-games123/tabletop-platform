@@ -697,7 +697,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           senderId: currentPlayerId,
           senderName: currentMember?.name ?? 'Вы',
           teamAtSend: currentMember?.team ?? 'spectator',
-          gameId: 'codenames',
+          gameId: 'cluekeys',
           matchId: demoMatchId,
           turn: state.turn,
           items,
@@ -878,7 +878,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     <div className="demo-room ui-canvas">
       <header className="demo-topbar">
         <div className="demo-topbar__left">
-          <strong className="demo-topbar__brand">CODENAMES</strong>
+          <strong className="demo-topbar__brand">КОДИК</strong>
           <button
             className={`demo-topbar__admin ui-button${rulesOpen ? ' is-active' : ''}`}
             type="button"

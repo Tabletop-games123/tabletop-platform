@@ -18,7 +18,7 @@
 | `apps/web/src/ui/popoverPosition.ts`, `popoverManager.ts` | чистая математика позиционирования и координатор одного активного окна |
 | `apps/web/src/styles/ui-kit-contract.ts` | список обязательных токенов для теста и ревью |
 | `apps/web/tests/ui-kit.test.ts` | проверяет, что базовый слой определяет контракт, а `felt` задаёт свою морфологию |
-| `apps/web/src/app/UIKitPage.tsx` | живая галерея: вкладки «Общие», «Codenames», «Чат»; переключатель тем |
+| `apps/web/src/app/UIKitPage.tsx` | живая галерея: вкладки «Общие», «Кодик», «Чат»; переключатель тем |
 | `apps/web/src/styles/theme-felt.css`, `packages/games/codenames/src/react/felt.css` | фактические компоненты «Фетра»; значения берут из `--ui-*` |
 
 Граница: `ui-kit-tokens.css` не импортирует игру, игра не импортирует сайт. Игровые компоненты «Фетра» читают `--ui-*` из платформенного контекста: характерная тема — часть платформы, а не игры. Автономный пакет сохраняет базовые `--cn-*` темы и получает UI-токены от хоста, который включает `felt`.
@@ -61,7 +61,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | --- | --- | --- |
 | Canvas | фон приложения/стола, свет, шум, виньетка | default, `prefers-reduced-motion` |
 | Surface | панель/модалка/карточка: фон, рамка, радиус, тень, строчка | default, active, hover (для интерактивной карточки) |
-| GameTile | реальная карточка Codenames: `cn-card`, цвета ролей и состояния | default, hover, active/pressed, selected, disabled, played/spent |
+| GameTile | реальная карточка «Кодика»: `cn-card`, цвета ролей и состояния | default, hover, active/pressed, selected, disabled, played/spent |
 | ActionInput | поле + submit в формате игрового поля | default, focus-within, invalid, disabled; split-вариант для neon |
 | Button | действие/иконка: фон, рамка, кромка, нажатие | default, hover, focus-visible, active, disabled, primary |
 | Chip / Badge | компактный статус: код, режим, «ХОД» | default, active, muted |
@@ -69,9 +69,9 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Divider / Focus | разделитель и focus-ring | solid/dashed, focus-visible |
 | Popover / Menu | контекстное окно и меню действий | open, closing, hover, focus-visible, active, disabled, warn, danger, mobile sheet |
 
-### ActionInput = игровое поле Codenames
+### ActionInput = игровое поле «Кодик»
 
-Галерея намеренно повторяет формат поля Codenames, а не рисует отдельную «красивую» капсулу:
+Галерея намеренно повторяет формат поля «Кодика», а не рисует отдельную «красивую» капсулу:
 
 - высота контейнера 40 px;
 - радиус 16 px у `graphite`/`paper`, 14 px у `felt`, split-вариант у `neon`;
@@ -145,7 +145,7 @@ menu → confirm_kick
 menu → confirm_ban
 ```
 
-Подтверждение — компактная форма с заголовком, пояснением и кнопками `Назад` (ghost) + `Передать` (primary) / `Исключить` (warn) / `Забанить` (danger). Фокус по умолчанию ставится на `Назад`. `Escape` на внутреннем экране возвращает в меню, повторный `Escape` закрывает поповер. Ширина `MemberMenu` фиксирована (`248px`; на mobile sheet — `100%`), длинные ники обрезаются ellipsis.
+Подтверждение — компактная форма с заголовком, пояснением и кнопками `Назад` (ghost) + `Передать` (primary) / `Исключить` (warn) / `Забанить` (danger). Фокус по умолчанию ставится на `Назад`. `Escape` на внутреннем экране возвращает в меню, повторный `Escape` закрывает поповер. Ширина `MemberMenu` фиксирована (`260px`; на mobile sheet — `100%`), длинные ники обрезаются ellipsis, пояснение переносится, а кнопки прижаты к правому краю с зазором `8px`.
 
 ### Как показаны состояния в галерее
 
@@ -160,7 +160,7 @@ menu → confirm_ban
 - `.is-invalid` — ошибка ActionInput;
 - `.is-filled`/empty — заполненное и пустое поле (submit disabled).
 
-Для игровых карточек и чата вкладки используют **реальные классы** Codenames и `tt-chat`, а не статические копии: так проверяется поведение темы на фактическом компоненте. В реальных компонентах состояния включаются псевдоклассами и `aria-*`, а не классами.
+Для игровых карточек и чата вкладки используют **реальные классы** «Кодика» и `tt-chat`, а не статические копии: так проверяется поведение темы на фактическом компоненте. В реальных компонентах состояния включаются псевдоклассами и `aria-*`, а не классами.
 
 ### Доступность
 
@@ -174,15 +174,15 @@ menu → confirm_ban
 
 В шапке `/ui-kit` три вкладки:
 
-- **Общие** — восемь примитивов и Popover/Menu; GameTile и ActionInput показаны на реальных Codenames-классах; внизу — секции Popover/Menu и Scrollbars с passport состояний;
-- **Codenames** — реальные карточки (капитан/полевой игрок, красные/синие/нейтральные/убийца, раскрытые, выбор/волна, недоступные) и таймер с интерактивной паузой;
+- **Общие** — восемь примитивов и Popover/Menu; GameTile и ActionInput показаны на реальных классах «Кодика»; внизу — секции Popover/Menu и Scrollbars с passport состояний;
+- **«Кодик»** — реальные карточки (капитан/полевой игрок, красные/синие/нейтральные/убийца, раскрытые, выбор/волна, недоступные) и таймер с интерактивной паузой;
 - **Чат** — реальные `tt-chat`-классы: системное сообщение, обычные сообщения, claim и композер.
 
-### Codenames
+### «Кодик»
 
-![Codenames, фетр](assets/ui-kit-codenames-felt.png)
+![«Кодик», фетр](assets/ui-kit-codenames-felt.png)
 
-![Codenames, пауза, фетр](assets/ui-kit-codenames-paused-felt.png)
+![«Кодик», пауза, фетр](assets/ui-kit-codenames-paused-felt.png)
 
 Карточки используют размеры и состояния игрового поля: `cn-card`, `cn-card--red/blue/neutral/assassin`, `is-spent`, `is-claim-selected`, `is-claim-wave`, `is-claim-hovered`, `is-claim-dimmed`, `is-disabled`. Таймер использует `cn-timer`, `cn-timer-pause`, `is-warning`, `is-urgent`, `is-paused`.
 
@@ -196,12 +196,12 @@ menu → confirm_ban
 
 ### Скриншоты по темам
 
-| Тема | Общие | Codenames | Чат |
+| Тема | Общие | «Кодик» | Чат |
 | --- | --- | --- | --- |
-| Графит | [общие](assets/ui-kit-graphite.png) | [Codenames](assets/ui-kit-codenames-graphite.png) | [чат](assets/ui-kit-chat-graphite.png) |
-| Бумага | [общие](assets/ui-kit-paper.png) | [Codenames](assets/ui-kit-codenames-paper.png) | [чат](assets/ui-kit-chat-paper.png) |
-| Фетр | [общие](assets/ui-kit-felt.png) | [Codenames](assets/ui-kit-codenames-felt.png) | [чат](assets/ui-kit-chat-felt.png) |
-| Неон | [общие](assets/ui-kit-neon.png) | [Codenames](assets/ui-kit-codenames-neon.png) | [чат](assets/ui-kit-chat-neon.png) |
+| Графит | [общие](assets/ui-kit-graphite.png) | [«Кодик»](assets/ui-kit-codenames-graphite.png) | [чат](assets/ui-kit-chat-graphite.png) |
+| Бумага | [общие](assets/ui-kit-paper.png) | [«Кодик»](assets/ui-kit-codenames-paper.png) | [чат](assets/ui-kit-chat-paper.png) |
+| Фетр | [общие](assets/ui-kit-felt.png) | [«Кодик»](assets/ui-kit-codenames-felt.png) | [чат](assets/ui-kit-chat-felt.png) |
+| Неон | [общие](assets/ui-kit-neon.png) | [«Кодик»](assets/ui-kit-codenames-neon.png) | [чат](assets/ui-kit-chat-neon.png) |
 
 ### Popover / Menu
 
@@ -238,8 +238,8 @@ menu → confirm_ban
 2. Задать обязательные примитивы в `tokens.css` и `standalone.css` (игровой пакет).
 3. Переопределить UI-токены в `ui-kit-tokens.css` в блоке `:root[data-theme='<id>']`. Не писать новые правила для `.demo-*`/`.cn-*`.
 4. Проверить `pnpm --filter @tabletop/web test` — контракт UI-кита должен быть зелёным.
-5. Открыть `/ui-kit`, переключить тему и проверить все три вкладки: Общие, Codenames, Чат.
-6. Снять общий экран и экраны Codenames/чата, положить в `docs/themes/assets/`, добавить в `docs/themes/<id>.md`.
+5. Открыть `/ui-kit`, переключить тему и проверить все три вкладки: Общие, «Кодик», Чат.
+6. Снять общий экран и экраны «Кодика»/чата, положить в `docs/themes/assets/`, добавить в `docs/themes/<id>.md`.
 7. Прогнать `pnpm check`; для визуального изменения — desktop и мобильную ширину.
 
 ### Что не делать
@@ -256,7 +256,7 @@ pnpm --filter @tabletop/web test
 pnpm check
 ```
 
-В браузере: `http://localhost:5199/ui-kit` (dev) или `/ui-kit` на собранном фронте. Тема переключается кнопками в шапке галереи; вкладки переключают общий кит, игровые элементы Codenames и модуль чата. Текущая тема сохраняется в localStorage.
+В браузере: `http://localhost:5199/ui-kit` (dev) или `/ui-kit` на собранном фронте. Тема переключается кнопками в шапке галереи; вкладки переключают общий кит, игровые элементы «Кодика» и модуль чата. Текущая тема сохраняется в localStorage.
 
 ## Связанные документы
 

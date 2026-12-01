@@ -105,7 +105,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       return;
     }
     const input = CreateRoomSchema.parse(request.body ?? {});
-    if (input.gameId !== 'codenames') {
+    if (input.gameId !== 'cluekeys') {
       throw new AppError('ERR_GAME_NOT_FOUND', 'Эта игра ещё не подключена', 404);
     }
     const actor = await deps.service.createRoom(

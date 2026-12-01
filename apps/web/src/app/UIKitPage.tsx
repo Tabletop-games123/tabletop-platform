@@ -27,7 +27,7 @@ type CardState = 'default' | 'selected' | 'wave' | 'hovered' | 'dimmed' | 'spent
 
 const TABS: Array<{ id: KitTab; label: string }> = [
   { id: 'general', label: 'Общие' },
-  { id: 'codenames', label: 'Codenames' },
+  { id: 'codenames', label: 'Кодик' },
   { id: 'chat', label: 'Чат' },
 ];
 
@@ -158,7 +158,7 @@ function GeneralTab() {
 
         <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-tile">
           <h2 id="ui-kit-tile">GameTile</h2>
-          <p>Реальные карточки Codenames: закрытая, красная, синяя, сыгранная, выбранная и недоступная. Полный набор перспектив — на вкладке Codenames.</p>
+          <p>Реальные карточки «Кодика»: закрытая, красная, синяя, сыгранная, выбранная и недоступная. Полный набор перспектив — на вкладке «Кодик».</p>
           <div className="cn-arena ui-kit__cn-arena">
             <div className="ui-kit__cn-cards">
               <div className="ui-kit__cn-card-item"><GameCard tone="closed" word="СЛОВО" /><span className="ui-kit__label">closed</span></div>
@@ -173,7 +173,7 @@ function GeneralTab() {
 
         <section className="ui-kit__section" aria-labelledby="ui-kit-input">
           <h2 id="ui-kit-input">ActionInput</h2>
-          <p>Повторяет формат игрового поля Codenames: поле, фокус, ошибка, disabled.</p>
+          <p>Повторяет формат игрового поля «Кодика»: поле, фокус, ошибка, disabled.</p>
           <div className="ui-kit__column">
             <div className="ui-kit__sample"><div className="ui-action-input">
               <input className="ui-action-input__field" defaultValue="космос 3" aria-label="Пример подсказки" />
@@ -526,7 +526,7 @@ function CodenamesTab() {
     <div className="ui-kit__layout">
       <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-cn-timer">
         <h2 id="ui-kit-cn-timer">Таймер и пауза</h2>
-        <p>Реальные классы Codenames: рабочее состояние, пауза, предупреждение и критическое время. Кнопка паузы интерактивна.</p>
+        <p>Реальные классы «Кодика»: рабочее состояние, пауза, предупреждение и критическое время. Кнопка паузы интерактивна.</p>
         <div className="cn-arena ui-kit__cn-arena">
           <TimerPreview />
         </div>
@@ -563,7 +563,7 @@ function CodenamesTab() {
       </section>
 
       <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-cn-cards">
-        <h2 id="ui-kit-cn-cards">Карты Codenames</h2>
+        <h2 id="ui-kit-cn-cards">Карты «Кодик»</h2>
         <p>Цвета ролей и перспективы: капитан, полевой игрок, раскрытые, выбор/волна, недоступные.</p>
         <div className="cn-arena ui-kit__cn-arena">
           <div className="ui-kit__cn-group">

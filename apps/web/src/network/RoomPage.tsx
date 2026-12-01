@@ -531,7 +531,7 @@ export function RoomInner({ code }: { code: string }) {
     return (
       <div className="home ui-canvas">
         <header className="home__header">
-          <strong className="home__brand">CODENAMES</strong>
+          <strong className="home__brand">КОДИК</strong>
         </header>
         <div className="home__card ui-surface">
           <p className="home__subtitle">
@@ -662,7 +662,7 @@ export function RoomInner({ code }: { code: string }) {
     <div className="demo-room ui-canvas">
       <header className="demo-topbar">
         <div className="demo-topbar__left">
-          <strong className="demo-topbar__brand">CODENAMES</strong>
+          <strong className="demo-topbar__brand">КОДИК</strong>
           <button
             className={`demo-topbar__admin ui-button${rulesOpen ? ' is-active' : ''}`}
             type="button"
@@ -1009,7 +1009,7 @@ export function RoomPage({ code }: { code: string }) {
     return (
       <div className="home ui-canvas">
         <header className="home__header">
-          <strong className="home__brand">CODENAMES</strong>
+          <strong className="home__brand">КОДИК</strong>
           <span className="home__subtitle">Введите ник, чтобы войти в комнату</span>
         </header>
         <form

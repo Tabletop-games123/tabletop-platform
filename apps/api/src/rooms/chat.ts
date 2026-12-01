@@ -13,10 +13,18 @@ interface LegacyChatMessage {
  * Приводит историю чата к новой модели (seq/kind). Старые записи в Redis
  * создавались до появления seq и kind — их нельзя терять при деплое.
  */
+function normalizeLegacyGameId(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw;
+  const message = raw as Record<string, unknown>;
+  if (message.kind !== 'claim') return raw;
+  if (message.gameId !== 'codenames' && message.gameId !== undefined) return raw;
+  return { ...message, gameId: 'cluekeys' };
+}
+
 export function normalizeChatHistory(raws: readonly unknown[]): ChatMessageDTO[] {
   const messages: ChatMessageDTO[] = [];
   for (const raw of raws) {
-    const parsed = ChatMessageSchema.safeParse(raw);
+    const parsed = ChatMessageSchema.safeParse(normalizeLegacyGameId(raw));
     if (parsed.success) {
       messages.push(parsed.data);
       continue;

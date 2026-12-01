@@ -55,7 +55,7 @@ function toEngineTimerConfig(config: GameCreateOptions['timerConfig']): TimerCon
 
 /** Тонкий адаптер чистого движка Codenames под GameRuntime. */
 export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesView> {
-  readonly id = 'codenames';
+  readonly id = 'cluekeys';
   readonly engineVersion = 1;
   readonly minPlayers = 1;
   readonly maxPlayers = 8;

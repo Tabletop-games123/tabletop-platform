@@ -797,7 +797,7 @@ export class RoomActor {
         senderId: playerId,
         senderName: member.nickname,
         teamAtSend: member.team,
-        gameId: 'codenames',
+        gameId: 'cluekeys',
         matchId,
         turn: currentTurn,
         items,
@@ -1342,7 +1342,9 @@ export class RoomActor {
   }
 
   private hydrate(snapshot: RoomSnapshot): void {
-    this.meta = snapshot.meta;
+    this.meta = snapshot.meta.gameId === 'codenames'
+      ? { ...snapshot.meta, gameId: this.deps.runtime.id }
+      : snapshot.meta;
     this.members = new Map(snapshot.members.map((member) => [member.playerId, member]));
     this.bannedIds = new Set(snapshot.bannedIds);
     this.lobbyJournal = snapshot.lobbyJournal ?? [];

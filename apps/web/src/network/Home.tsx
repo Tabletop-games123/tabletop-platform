@@ -79,8 +79,8 @@ export function Home() {
   return (
     <div className="home ui-canvas">
       <header className="home__header">
-        <strong className="home__brand">CODENAMES</strong>
-        <span className="home__subtitle">Сетевые кодовые слова</span>
+        <strong className="home__brand">КОДИК</strong>
+        <span className="home__subtitle">Командные ассоциации 5×5</span>
       </header>
 
       {!sessionReady && (

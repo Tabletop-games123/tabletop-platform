@@ -44,8 +44,8 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Canvas | `--ui-canvas-bg`, `--ui-canvas-glow`, `--ui-canvas-noise`, `--ui-canvas-vignette` |
 | Surface | `--ui-surface-bg`, `--ui-surface-border`, `--ui-surface-radius`, `--ui-surface-shadow`, `--ui-surface-stitch-*` |
 | GameTile | `--ui-tile-bg`, `--ui-tile-radius`, `--ui-tile-shadow`, `--ui-tile-hover-lift`, `--ui-tile-press`, `--ui-tile-frame-*`, `--ui-tile-spent-*` |
-| ActionInput | `--ui-input-bg`, `--ui-input-border`, `--ui-input-radius`, `--ui-input-shadow`, `--ui-input-submit-*`, `--ui-input-focus-*` |
-| Button | `--ui-button-bg`, `--ui-button-radius`, `--ui-button-shadow`, `--ui-button-press`, `--ui-button-primary-*` |
+| Input / ActionInput | `--ui-input-bg`, `--ui-input-border`, `--ui-input-border-hover`, `--ui-input-focus-border`, `--ui-input-focus-ring`, `--ui-input-text`, `--ui-input-placeholder`, `--ui-input-radius`, `--ui-input-shadow`, `--ui-input-submit-*` |
+| Button | `--ui-button-bg`, `--ui-button-radius`, `--ui-button-shadow`, `--ui-button-press`, `--ui-btn-primary-*`, `--ui-btn-ghost-*` |
 | Chip / Badge | `--ui-chip-bg`, `--ui-chip-fg`, `--ui-chip-border`, `--ui-chip-shadow`, `--ui-chip-active-*` |
 | Metric | `--ui-metric-bg`, `--ui-metric-border`, `--ui-metric-shadow`, `--ui-metric-padding`, `--ui-metric-score-*` |
 | Divider / Focus | `--ui-divider-color`, `--ui-divider-style`, `--ui-focus-color`, `--ui-focus-width` |
@@ -81,6 +81,18 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 - focus-ring принадлежит контейнеру, поле не рисует второй контур.
 
 Это устраняет расхождение, когда default-поле выглядело как прямоугольный браузерный input, а focus — как пилюля. Оба состояния используют одну геометрию и один набор токенов.
+
+### Input и Button
+
+`.ui-input` и `.ui-button` — самостоятельные примитивы, а не только стили внутри галереи.
+
+- `appearance: none` и `-webkit-appearance: none` убирают системный рендер Chromium/WebKit/Firefox; `font-family`, `box-sizing`, `border`, `background` и `color` задаются токенами.
+- `.ui-input` — высота `36px`, радиус `--ui-menu-item-radius`, фон `--ui-input-bg`, рамка `--ui-input-border`; hover — `--ui-input-border-hover`; focus — `--ui-input-focus-border` + мягкое кольцо `0 0 0 2px var(--ui-input-focus-ring)`; placeholder — `--ui-input-placeholder`.
+- `.ui-input--sm` — `34px`, padding `0 10px`, font-size `13px`; используется в компактных формах поповеров.
+- `.ui-button` — высота `34px`; `.ui-button--sm` — `30px` на десктопе и `38px` на touch/`<=640px`.
+- Варианты: `.ui-button--secondary` (спокойная поверхность), `.ui-button--primary` (`--ui-btn-primary-*`), `.ui-button--ghost` (`--ui-btn-ghost-*`, прозрачный фон).
+- `:disabled` — `opacity: 0.42`, `pointer-events: none`, без hover; `:focus-visible` — только мягкое кольцо, без внешнего outline.
+- В UI-ките секции **Input** и **Button** показывают default/focused/sm/disabled и secondary/primary/ghost/sm; в поповере B — компактную inline-форму с `input` и ghost/primary-кнопками.
 
 ### Popover и Menu
 

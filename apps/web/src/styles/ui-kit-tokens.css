@@ -46,8 +46,12 @@
   --ui-tile-done-bg: rgba(0, 0, 0, 0.24);
   --ui-tile-done-fg: rgba(255, 255, 255, 0.9);
 
-  --ui-input-bg: var(--bg-elevated);
-  --ui-input-border: var(--border-subtle);
+  --ui-input-bg: #121216;
+  --ui-input-border: rgba(255, 255, 255, 0.12);
+  --ui-input-border-hover: rgba(255, 255, 255, 0.22);
+  --ui-input-focus-ring: rgba(242, 242, 244, 0.18);
+  --ui-input-text: var(--text-primary);
+  --ui-input-placeholder: var(--text-muted);
   --ui-input-radius: 16px;
   --ui-input-height: 40px;
   --ui-input-display: flex;
@@ -69,7 +73,7 @@
   --ui-input-submit-disabled-fg: rgba(255, 255, 255, 0.32);
   --ui-input-submit-disabled-opacity: 1;
   --ui-input-focus-bg: #202026;
-  --ui-input-focus-border: rgba(255, 255, 255, 0.2);
+  --ui-input-focus-border: var(--accent-brand);
   --ui-input-padding: 4px 5px 4px 16px;
   --ui-input-invalid-border: var(--team-red-text);
   --ui-input-chat-field-bg: transparent;
@@ -89,6 +93,14 @@
   --ui-button-primary-shadow: none;
   --ui-button-press: 0;
   --ui-button-icon-radius: 8px;
+
+  --ui-btn-primary-bg: #ededef;
+  --ui-btn-primary-bg-hover: #ffffff;
+  --ui-btn-primary-text: #111113;
+  --ui-btn-primary-border: transparent;
+  --ui-btn-ghost-text: var(--text-secondary);
+  --ui-btn-ghost-hover-bg: var(--ui-menu-item-hover);
+  --ui-btn-ghost-hover-text: var(--text-primary);
 
   --ui-motion-fast: 170ms;
   --ui-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -180,6 +192,20 @@
   --ui-menu-danger-hover: rgba(155, 70, 58, 0.1);
   --ui-menu-warn-text: #7a5a22;
   --ui-menu-warn-hover: rgba(122, 90, 34, 0.1);
+  --ui-input-bg: #f7f2e7;
+  --ui-input-border: rgba(52, 46, 38, 0.18);
+  --ui-input-border-hover: rgba(52, 46, 38, 0.34);
+  --ui-input-focus-border: #7a5a22;
+  --ui-input-focus-ring: rgba(122, 90, 34, 0.18);
+  --ui-input-text: var(--text-primary);
+  --ui-input-placeholder: var(--text-muted);
+  --ui-btn-primary-bg: #2b2822;
+  --ui-btn-primary-bg-hover: #3a362e;
+  --ui-btn-primary-text: #faf8f3;
+  --ui-btn-primary-border: transparent;
+  --ui-btn-ghost-text: var(--text-secondary);
+  --ui-btn-ghost-hover-bg: var(--ui-menu-item-hover);
+  --ui-btn-ghost-hover-text: var(--text-primary);
   --ui-switch-shadow: inset 0 1px 3px rgba(60, 50, 40, 0.1);
   --ui-switch-thumb-shadow: 0 1px 3px rgba(60, 50, 40, 0.18);
 }
@@ -235,6 +261,20 @@
   --ui-menu-danger-hover: rgba(227, 170, 163, 0.12);
   --ui-menu-warn-text: #e8c98d;
   --ui-menu-warn-hover: rgba(232, 201, 141, 0.12);
+  --ui-input-bg: #11161a;
+  --ui-input-border: rgba(180, 160, 255, 0.22);
+  --ui-input-border-hover: rgba(180, 160, 255, 0.4);
+  --ui-input-focus-border: #b4a0ff;
+  --ui-input-focus-ring: rgba(180, 160, 255, 0.18);
+  --ui-input-text: var(--text-primary);
+  --ui-input-placeholder: var(--text-muted);
+  --ui-btn-primary-bg: #b4a0ff;
+  --ui-btn-primary-bg-hover: #c5b5ff;
+  --ui-btn-primary-text: #14161a;
+  --ui-btn-primary-border: rgba(180, 160, 255, 0.4);
+  --ui-btn-ghost-text: var(--text-secondary);
+  --ui-btn-ghost-hover-bg: var(--ui-menu-item-hover);
+  --ui-btn-ghost-hover-text: var(--text-primary);
   --ui-switch-thumb-bg: rgba(180, 160, 255, 0.16);
   --ui-switch-thumb-border: var(--accent-brand);
   --ui-switch-thumb-shadow: 0 0 12px rgba(180, 160, 255, 0.2);
@@ -318,6 +358,14 @@
   --ui-button-press: 1px;
   --ui-button-icon-radius: 8px;
 
+  --ui-btn-primary-bg: #ededef;
+  --ui-btn-primary-bg-hover: #ffffff;
+  --ui-btn-primary-text: #111113;
+  --ui-btn-primary-border: transparent;
+  --ui-btn-ghost-text: var(--text-secondary);
+  --ui-btn-ghost-hover-bg: var(--ui-menu-item-hover);
+  --ui-btn-ghost-hover-text: var(--text-primary);
+
   --ui-motion-fast: 170ms;
   --ui-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -361,6 +409,20 @@
   --ui-menu-danger-hover: rgba(217, 155, 142, 0.12);
   --ui-menu-warn-text: #e8c98d;
   --ui-menu-warn-hover: rgba(232, 201, 141, 0.12);
+  --ui-input-bg: #131a16;
+  --ui-input-border: rgba(207, 199, 178, 0.14);
+  --ui-input-border-hover: rgba(207, 199, 178, 0.28);
+  --ui-input-focus-border: #cfaf72;
+  --ui-input-focus-ring: rgba(207, 175, 114, 0.18);
+  --ui-input-text: var(--text-primary);
+  --ui-input-placeholder: var(--text-muted);
+  --ui-btn-primary-bg: #cfaf72;
+  --ui-btn-primary-bg-hover: #d9bc85;
+  --ui-btn-primary-text: #17140f;
+  --ui-btn-primary-border: rgba(0, 0, 0, 0.18);
+  --ui-btn-ghost-text: var(--text-secondary);
+  --ui-btn-ghost-hover-bg: var(--ui-menu-item-hover);
+  --ui-btn-ghost-hover-text: var(--text-primary);
   --ui-switch-bg: linear-gradient(180deg, #121915 0%, #16201B 100%);
   --ui-switch-border: var(--border-subtle);
   --ui-switch-radius: 11px;

@@ -9,6 +9,23 @@ const codenamesCssFiles = [
   '../../../packages/games/codenames/src/react/paper.css',
 ];
 
+const CONTROL_TOKENS = [
+  '--ui-input-bg',
+  '--ui-input-border',
+  '--ui-input-border-hover',
+  '--ui-input-focus-border',
+  '--ui-input-focus-ring',
+  '--ui-input-text',
+  '--ui-input-placeholder',
+  '--ui-btn-primary-bg',
+  '--ui-btn-primary-bg-hover',
+  '--ui-btn-primary-text',
+  '--ui-btn-primary-border',
+  '--ui-btn-ghost-text',
+  '--ui-btn-ghost-hover-bg',
+  '--ui-btn-ghost-hover-text',
+] as const;
+
 const POPOVER_TOKENS = [
   '--ui-popover-bg',
   '--ui-popover-border',
@@ -83,6 +100,15 @@ describe('UI kit contract', () => {
     for (const selector of [':root', ":root[data-theme='paper']", ":root[data-theme='felt']", ":root[data-theme='neon']"]) {
       const theme = block(selector);
       for (const token of POPOVER_TOKENS) {
+        expect(theme, `${selector}: ${token}`).toContain(`${token}:`);
+      }
+    }
+  });
+
+  it('defines input/button tokens in every theme', () => {
+    for (const selector of [':root', ":root[data-theme='paper']", ":root[data-theme='felt']", ":root[data-theme='neon']"]) {
+      const theme = block(selector);
+      for (const token of CONTROL_TOKENS) {
         expect(theme, `${selector}: ${token}`).toContain(`${token}:`);
       }
     }

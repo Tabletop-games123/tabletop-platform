@@ -187,6 +187,17 @@ function GeneralTab() {
           </div>
         </section>
 
+        <section className="ui-kit__section" aria-labelledby="ui-kit-input-field">
+          <h2 id="ui-kit-input-field">Input</h2>
+          <p>Стандартное поле: углублённый фон, спокойная рамка, мягкое фокусное кольцо и компактный размер для поповеров.</p>
+          <div className="ui-kit__column ui-kit__input-demo">
+            <div className="ui-kit__sample"><input className="ui-input" defaultValue="Видимый текст" aria-label="Обычное поле" /><span className="ui-kit__label">default</span></div>
+            <div className="ui-kit__sample"><input className="ui-input is-focused" defaultValue="Фокус" aria-label="Поле в фокусе" /><span className="ui-kit__label">focused</span></div>
+            <div className="ui-kit__sample"><input className="ui-input ui-input--sm" defaultValue="Компактное поле" aria-label="Компактное поле" /><span className="ui-kit__label">sm</span></div>
+            <div className="ui-kit__sample"><input className="ui-input" defaultValue="Недоступно" aria-label="Недоступное поле" disabled /><span className="ui-kit__label">disabled</span></div>
+          </div>
+        </section>
+
         <section className="ui-kit__section" aria-labelledby="ui-kit-button">
           <h2 id="ui-kit-button">Button</h2>
           <p>Действия, иконочные кнопки и состояния.</p>
@@ -194,8 +205,12 @@ function GeneralTab() {
             <div className="ui-kit__sample"><button className="ui-button" type="button">Обычная</button><span className="ui-kit__label">default</span></div>
             <div className="ui-kit__sample"><button className="ui-button is-hover" type="button">Hover</button><span className="ui-kit__label">hover</span></div>
             <div className="ui-kit__sample"><button className="ui-button is-pressed" type="button">Pressed</button><span className="ui-kit__label">active</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--secondary" type="button">Secondary</button><span className="ui-kit__label">secondary</span></div>
             <div className="ui-kit__sample"><button className="ui-button ui-button--primary" type="button">Primary</button><span className="ui-kit__label">primary</span></div>
-            <div className="ui-kit__sample"><button className="ui-button" type="button" disabled>Disabled</button><span className="ui-kit__label">disabled</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--ghost" type="button">Ghost</button><span className="ui-kit__label">ghost</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--sm" type="button">Small</button><span className="ui-kit__label">sm</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--primary ui-button--sm" type="button">Primary sm</button><span className="ui-kit__label">primary sm</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--primary" type="button" disabled>Disabled</button><span className="ui-kit__label">disabled</span></div>
           </div>
         </section>
 
@@ -404,7 +419,14 @@ function PopoverSection() {
           >
             <div className="ui-kit__popover-body">
               <strong>Поповер B</strong>
-              <span>Позиционирование, flip и shift работают и здесь.</span>
+              <label className="ui-kit__popover-field">
+                <span className="ui-kit__label">Ник</span>
+                <input className="ui-input ui-input--sm" defaultValue="Аня" aria-label="Ник в компактной форме" />
+              </label>
+              <div className="ui-kit__popover-actions">
+                <button className="ui-button ui-button--ghost ui-button--sm" type="button">Назад</button>
+                <button className="ui-button ui-button--primary ui-button--sm" type="button">Сохранить</button>
+              </div>
             </div>
           </UiPopover>
         </div>

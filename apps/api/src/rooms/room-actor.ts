@@ -309,12 +309,11 @@ export class RoomActor {
 
   async updateMember(playerId: string, update: MemberUpdate): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
-      const actor = this.requireMember(playerId);
+      this.requireMember(playerId);
       const selfTarget = update.targetPlayerId === playerId;
-      const isHost = actor.playerId === this.meta.hostPlayerId;
-      // Ник и цвет меняет сам игрок; хост дополнительно может менять ник другим.
-      if (!selfTarget && !(isHost && update.action === 'rename')) {
-        throw new AppError('ERR_FORBIDDEN', 'Менять данные другого игрока может только хост');
+      // Ник и цвет меняет только сам игрок, даже если он хост.
+      if (!selfTarget) {
+        throw new AppError('ERR_FORBIDDEN', 'Менять ник и цвет можно только у себя');
       }
       const target = this.members.get(update.targetPlayerId);
       if (!target) {

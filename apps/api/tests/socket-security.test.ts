@@ -188,10 +188,16 @@ describe('WebSocket-граница', () => {
       commandId: randomUUID(),
       payload: { action: 'kick', targetPlayerId: host.playerId },
     });
+    const hostRenameAck = await emitAck<{ status: string; errorCode?: string }>(hostSocket, 'room:member_update', {
+      ...base,
+      commandId: randomUUID(),
+      payload: { action: 'rename', targetPlayerId: guest.playerId, name: 'Чужой' },
+    });
 
     expect(seatAck).toMatchObject({ status: 'rejected', errorCode: 'ERR_FORBIDDEN' });
     expect(renameAck).toMatchObject({ status: 'rejected', errorCode: 'ERR_FORBIDDEN' });
     expect(hostAck).toMatchObject({ status: 'rejected', errorCode: 'ERR_FORBIDDEN' });
+    expect(hostRenameAck).toMatchObject({ status: 'rejected', errorCode: 'ERR_FORBIDDEN' });
   });
 
   it('не позволяет отправить команду в чужую комнату', async () => {

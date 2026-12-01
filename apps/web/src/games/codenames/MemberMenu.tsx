@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 
 import type { Team } from '@tabletop/game-codenames/core';
@@ -55,8 +55,11 @@ export function MemberMenu({
 }: MemberMenuProps) {
   const [nameDraft, setNameDraft] = useState(member.name);
   const [renaming, setRenaming] = useState(false);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+  const trimmedName = nameDraft.trim();
+  const renameDisabled = !trimmedName || trimmedName === member.name;
   const canEditRoles = viewerIsHost || (isSelf && !rolesLocked);
-  const canRename = isSelf || viewerIsHost;
+  const canRename = isSelf;
   const showMute = Boolean(!isSelf && chatEnabled && onToggleMute);
   const showRoleActions = isSelf ? (canEditRoles || rolesLocked) : viewerIsHost;
   const showHostTools = viewerIsHost && !isSelf;
@@ -76,10 +79,19 @@ export function MemberMenu({
         ? 'left-start'
         : 'bottom-end';
 
+  useEffect(() => {
+    if (!renaming) return;
+    const frame = window.requestAnimationFrame(() => {
+      renameInputRef.current?.focus();
+      renameInputRef.current?.select();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [renaming]);
+
   const handleRenameSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (nameDraft.trim()) {
-      onRename(nameDraft);
+    if (!renameDisabled) {
+      onRename(trimmedName);
     }
   };
 
@@ -102,25 +114,24 @@ export function MemberMenu({
         className="ui-popover--member-rename"
       >
         <form className="member-menu-rename" onSubmit={handleRenameSubmit}>
-          <header className="ui-menu__header">
-            <div className="ui-menu__header-text">
-              <strong>Сменить ник</strong>
-              <span title={member.name}>{member.name}</span>
-            </div>
+          <header className="member-menu-rename__header">
+            <strong>Сменить ник</strong>
+            <span aria-live="polite">{nameDraft.length}/20</span>
           </header>
           <input
-            className="member-menu-rename__input"
+            ref={renameInputRef}
+            className="ui-input ui-input--sm"
             value={nameDraft}
             onChange={(event) => setNameDraft(event.target.value)}
             maxLength={20}
             placeholder="Новый никнейм"
             autoComplete="off"
-            autoFocus
+            aria-label="Новый никнейм"
             onKeyDown={handleRenameKeyDown}
           />
           <div className="member-menu-rename__actions">
-            <button className="ui-button" type="button" onClick={() => setRenaming(false)}>Назад</button>
-            <button className="ui-button ui-button--primary" type="submit" disabled={!nameDraft.trim()}>Сохранить</button>
+            <button className="ui-button ui-button--ghost ui-button--sm" type="button" onClick={() => setRenaming(false)}>Назад</button>
+            <button className="ui-button ui-button--primary ui-button--sm" type="submit" disabled={renameDisabled}>Сохранить</button>
           </div>
         </form>
       </UiPopover>

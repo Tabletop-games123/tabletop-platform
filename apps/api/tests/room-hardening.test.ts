@@ -558,12 +558,15 @@ describe('чат и slash-команды', () => {
       .toMatchObject({ role: 'operative', team: 'red' });
   });
 
-  it('разрешает хосту переименовать другого игрока, но не пустой ник', async () => {
+  it('разрешает переименовать только себя, даже хосту чужой ник запрещён', async () => {
     const { actor } = makeActor();
     await seatFullLobby(actor);
 
-    await actor.updateMember('p1', { action: 'rename', targetPlayerId: 'p2', name: '  Новое имя  ' });
-    expect(actor.snapshotFor('p1').members.find((member) => member.playerId === 'p2')?.nickname)
+    await expect(actor.updateMember('p1', { action: 'rename', targetPlayerId: 'p2', name: 'Чужое имя' }))
+      .rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+
+    await actor.updateMember('p2', { action: 'rename', targetPlayerId: 'p2', name: '  Новое имя  ' });
+    expect(actor.snapshotFor('p2').members.find((member) => member.playerId === 'p2')?.nickname)
       .toBe('Новое имя');
 
     await expect(actor.updateMember('p2', { action: 'rename', targetPlayerId: 'p2', name: '   ' }))

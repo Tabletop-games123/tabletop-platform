@@ -390,13 +390,14 @@
   color: var(--text-primary);
 }
 
-.tt-chat__send-btn {
+.tt-chat .tt-chat__send-btn {
   position: relative;
   z-index: 3;
   display: grid;
-  flex: 0 0 auto;
+  flex: 0 0 36px;
   width: 36px;
   height: 36px;
+  min-height: 36px;
   padding: 0;
   place-items: center;
   border: 1px solid var(--border-subtle);
@@ -406,8 +407,9 @@
   cursor: pointer;
 }
 
-.tt-chat__send-btn svg {
+.tt-chat .tt-chat__send-btn svg {
   display: block;
+  flex: 0 0 auto;
   width: 18px;
   height: 18px;
   margin: 0 auto;
@@ -418,17 +420,17 @@
   stroke-width: 2.2;
 }
 
-.tt-chat__send-btn svg path:first-child {
+.tt-chat .tt-chat__send-btn svg path:first-child {
   fill: currentColor;
   fill-opacity: 0.18;
 }
 
-.tt-chat__send-btn:not(:disabled):hover {
+.tt-chat .tt-chat__send-btn:not(:disabled):hover {
   border-color: var(--border-strong);
   color: var(--text-primary);
 }
 
-.tt-chat__send-btn:disabled {
+.tt-chat .tt-chat__send-btn:disabled {
   cursor: not-allowed;
   opacity: 0.4;
 }

@@ -129,16 +129,6 @@
   background: rgba(43, 40, 34, 0.035);
 }
 
-:root[data-theme='paper'] .tt-chat__header-btn--close {
-  color: #a24f43;
-}
-
-:root[data-theme='paper'] .tt-chat__header-btn--close:hover {
-  border-color: rgba(155, 70, 58, 0.28);
-  background: rgba(155, 70, 58, 0.1);
-  color: #7a2f26;
-}
-
 :root[data-theme='paper'] .tt-chat__message--claim {
   border-color: rgba(43, 40, 34, 0.12);
   background: rgba(43, 40, 34, 0.04);

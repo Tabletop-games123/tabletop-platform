@@ -1,0 +1,148 @@
+/*
+ * Единые полосы прокрутки платформы.
+ * Цвет берётся из акцентного токена темы; фон трека прозрачный,
+ * чтобы не рисовать прямоугольник поверх скруглённых контейнеров.
+ */
+/* Firefox: стандартные свойства; Chromium использует WebKit-псевдоэлементы. */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+}
+
+::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+  background: transparent;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-track-piece {
+  border-radius: var(--scrollbar-radius);
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  min-height: 28px;
+  border: 0;
+  border-radius: var(--scrollbar-radius);
+  background-color: var(--scrollbar-thumb);
+}
+
+/* На скруглённых контейнерах thumb не доходит до верхнего/нижнего угла. */
+:where(.demo-modal, .ui-kit__scroll-list--rounded, .tt-chat__messages)::-webkit-scrollbar-thumb {
+  border: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active);
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Немного отступа, чтобы скруглённый контейнер не «съедал» верх/низ трека. */
+::-webkit-scrollbar-track {
+  margin-block: 4px;
+}
+
+
+/* Кастомный overlay-scrollbar: не занимает место и не зависит от движка. */
+.overlay-scroll-host {
+  scrollbar-width: none;
+}
+
+.overlay-scroll-host::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.overlay-scrollbar {
+  position: fixed;
+  z-index: 90;
+  width: var(--scrollbar-hit-size);
+  height: 0;
+  pointer-events: none;
+}
+
+.overlay-scrollbar__thumb {
+  position: absolute;
+  right: 0;
+  width: var(--scrollbar-hit-size);
+  border: 0;
+  background: transparent;
+  cursor: default;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* Невидимая зона захвата 6px, визуально — 3px; на hover/active — 6px. */
+.overlay-scrollbar__thumb::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--scrollbar-size);
+  border-radius: var(--scrollbar-radius);
+  background-color: var(--scrollbar-thumb);
+  transition: width 120ms ease, background-color 120ms ease;
+}
+
+.overlay-scrollbar__thumb:hover::after {
+  width: var(--scrollbar-hover-size);
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+.overlay-scrollbar__thumb:active::after {
+  width: var(--scrollbar-hover-size);
+  background-color: var(--scrollbar-thumb-active);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay-scrollbar__thumb::after {
+    transition: none;
+  }
+}
+
+.overlay-scrollbar--horizontal {
+  width: 0;
+  height: var(--scrollbar-hit-size);
+}
+
+.overlay-scrollbar--horizontal .overlay-scrollbar__thumb {
+  top: auto;
+  right: auto;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: var(--scrollbar-hit-size);
+}
+
+.overlay-scrollbar--horizontal .overlay-scrollbar__thumb::after {
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  height: var(--scrollbar-size);
+}
+
+.overlay-scrollbar--horizontal .overlay-scrollbar__thumb:hover::after,
+.overlay-scrollbar--horizontal .overlay-scrollbar__thumb:active::after {
+  height: var(--scrollbar-hover-size);
+}

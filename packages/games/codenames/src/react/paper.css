@@ -245,6 +245,10 @@
   background: #fffdf8;
 }
 
+:root[data-theme='paper'] .cn-clue-form.is-invalid {
+  border-color: rgba(168, 52, 36, 0.55);
+}
+
 :root[data-theme='paper'] .cn-clue-form .cn-primary-button:disabled {
   background: rgba(43, 40, 34, 0.08);
   color: rgba(43, 40, 34, 0.38);

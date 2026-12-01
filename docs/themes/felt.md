@@ -95,7 +95,9 @@
 
 ![UI-кит, фетр](assets/ui-kit-felt.png)
 
-Все восемь примитивов читают `--ui-*` и показывают одинаковые состояния на игровом столе и в галерее: Surface со строчкой, GameTile с 3D-кромкой и spent-состоянием, ActionInput с утопленным лотком, Button с нажатием, Chip с латунным active, Metric с таймером в окне. Счётчики при этом сохраняют цвет команды.
+Все восемь примитивов читают `--ui-*` и показывают одинаковые состояния на игровом столе и в галерее: Surface со строчкой, GameTile с 3D-кромкой и spent-состоянием, ActionInput с утопленным лотком (40 px, радиус 14, submit 30 px), Button с нажатием, Chip с латунным active, Metric с таймером в окне. Счётчики при этом сохраняют цвет команды.
+
+Игровые элементы: [Codenames](assets/ui-kit-codenames-felt.png) · [таймер на паузе](assets/ui-kit-codenames-paused-felt.png) · [чат](assets/ui-kit-chat-felt.png).
 
 ![Фетр: игровой стол](assets/felt-arena.png)
 

@@ -157,6 +157,10 @@
   background: var(--ui-input-focus-bg);
 }
 
+:root[data-theme='felt'] .cn-clue-form.is-invalid {
+  border-color: var(--cn-red-line);
+}
+
 :root[data-theme='felt'] .cn-clue-form .ui-action-input__field {
   background: transparent;
 }

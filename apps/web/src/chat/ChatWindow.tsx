@@ -23,6 +23,7 @@ import type {
   SlashTokenSuggestion,
 } from './types';
 import './chat.css';
+import { CloseIcon, EmojiIcon, SendIcon, SpeakerIcon, SpeakerOffIcon } from './icons';
 
 const CHAT_EMOJIS = ['👍', '👎', '🔥', '😂', '🤔', '👀', '❤️', '🎉', '💀', '🤯', '👏', '🙏'] as const;
 
@@ -222,56 +223,6 @@ function saveLayout(storageKey: string, layout: ChatLayout) {
   } catch {
     return;
   }
-}
-
-function MuteIcon() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M2.5 6.5 H5 L8 4 V12 L5 9.5 H2.5 Z" />
-      <path d="M11 6 L14 10 M14 6 L11 10" />
-    </svg>
-  );
-}
-
-function BellOnIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M5.5 13.5 C5.5 13.5 6.5 12 6.5 8.5 A3.5 3.5 0 0 1 13.5 8.5 C13.5 12 14.5 13.5 14.5 13.5 H5.5 Z" />
-      <path d="M4 13.5 H16" />
-      <path d="M8.5 15.8 A1.6 1.6 0 0 0 11.5 15.8" />
-    </svg>
-  );
-}
-
-function BellOffIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M5.5 13.5 C5.5 13.5 6.5 12 6.5 8.5 C6.5 7.4 6.9 6.5 7.5 5.9" />
-      <path d="M10.4 5 A3.5 3.5 0 0 1 13.5 8.5 C13.5 12 14.5 13.5 14.5 13.5 H5.5" />
-      <path d="M4 13.5 H16" />
-      <path d="M8.5 15.8 A1.6 1.6 0 0 0 11.5 15.8" />
-      <path d="M3.5 3.5 L16.5 16.5" />
-    </svg>
-  );
-}
-
-function EmojiFaceIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="7.5" />
-      <circle cx="7.4" cy="8.2" r="0.85" fill="currentColor" stroke="none" />
-      <circle cx="12.6" cy="8.2" r="0.85" fill="currentColor" stroke="none" />
-      <path d="M6.8 11.8 C7.7 13.4 9 14 10 14 C11 14 12.3 13.4 13.2 11.8" />
-    </svg>
-  );
-}
-
-function SendPlaneIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M17.5 3.2 L2.5 9.6 L7.9 11.9 L15.2 5.7 L9.8 12.9 L10.2 17 L13.1 13.7 L15.8 15.2 Z" />
-    </svg>
-  );
 }
 
 export function ChatWindow({
@@ -917,7 +868,7 @@ export function ChatWindow({
                 aria-label={soundMuted ? labels.unmuteSound : labels.muteSound}
                 title={soundMuted ? labels.unmuteSound : labels.muteSound}
               >
-                {soundMuted ? <BellOffIcon /> : <BellOnIcon />}
+                {soundMuted ? <SpeakerOffIcon /> : <SpeakerIcon />}
               </button>
             )}
             <button
@@ -926,7 +877,7 @@ export function ChatWindow({
               onClick={onClose}
               aria-label={labels.close}
               title={labels.close}
-            >×</button>
+            ><CloseIcon /></button>
           </div>
         </header>
         {mutedIds.length > 0 && (
@@ -1069,7 +1020,7 @@ export function ChatWindow({
                         aria-label={labels.muteMember(group.senderName)}
                         onClick={() => onMute?.(group.senderId)}
                       >
-                        <MuteIcon />
+                        <SpeakerOffIcon />
                       </button>
                     )}
                   </span>
@@ -1082,7 +1033,7 @@ export function ChatWindow({
             );
           })}
         </div>
-        <form className="tt-chat__form ui-action-input" ref={formRef} onSubmit={handleSubmit}>
+        <form className="tt-chat__form" ref={formRef} onSubmit={handleSubmit}>
           {activeCommand && activeCommand.argMode === 'ordered-tokens' && (
             <div className="tt-chat__claim-draft" aria-label="Черновик клейма">
               <span className="tt-chat__claim-draft-badge">/{activeCommand.name}</span>
@@ -1173,44 +1124,46 @@ export function ChatWindow({
               ))}
             </div>
           )}
-          <button
-            type="button"
-            className={`tt-chat__emoji-btn ui-button ui-button--icon${emojiOpen ? ' is-active' : ''}`}
-            aria-label={labels.emoji}
-            aria-expanded={emojiOpen}
-            onClick={() => {
-              setEmojiOpen((current) => !current);
-              if (activeCommand) {
-                setActiveCommand(null);
-                setTokens([]);
-                setDraft('');
-              }
-            }}
-          >
-            <EmojiFaceIcon />
-          </button>
-          <button
-            type="button"
-            className={`tt-chat__slash-btn ui-button ui-button--icon${menuOpen ? ' is-active' : ''}`}
-            aria-label={labels.commands}
-            aria-expanded={menuOpen}
-            onClick={openSlashMenu}
-          >
-            /
-          </button>
-          <input
-            ref={inputRef}
-            className="ui-action-input__field"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={handleInputKeyDown}
-            placeholder={activeCommand ? labels.claimPlaceholder : labels.placeholder}
-            maxLength={activeCommand ? 40 : CHAT_MESSAGE_MAX_LENGTH}
-            autoComplete="off"
-            aria-label={activeCommand ? labels.claimPlaceholder : labels.placeholder}
-            enterKeyHint={activeCommand ? 'search' : 'send'}
-            autoFocus
-          />
+          <div className="tt-chat__input-shell">
+            <input
+              ref={inputRef}
+              className="ui-action-input__field"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={handleInputKeyDown}
+              placeholder={activeCommand ? labels.claimPlaceholder : labels.placeholder}
+              maxLength={activeCommand ? 40 : CHAT_MESSAGE_MAX_LENGTH}
+              autoComplete="off"
+              aria-label={activeCommand ? labels.claimPlaceholder : labels.placeholder}
+              enterKeyHint={activeCommand ? 'search' : 'send'}
+              autoFocus
+            />
+            <button
+              type="button"
+              className={`tt-chat__slash-btn tt-chat__composer-btn${menuOpen ? ' is-active' : ''}`}
+              aria-label={labels.commands}
+              aria-expanded={menuOpen}
+              onClick={openSlashMenu}
+            >
+              /
+            </button>
+            <button
+              type="button"
+              className={`tt-chat__emoji-btn tt-chat__composer-btn${emojiOpen ? ' is-active' : ''}`}
+              aria-label={labels.emoji}
+              aria-expanded={emojiOpen}
+              onClick={() => {
+                setEmojiOpen((current) => !current);
+                if (activeCommand) {
+                  setActiveCommand(null);
+                  setTokens([]);
+                  setDraft('');
+                }
+              }}
+            >
+              <EmojiIcon />
+            </button>
+          </div>
           <button
             type="submit"
             className="tt-chat__send-btn ui-button ui-action-input__submit"
@@ -1223,7 +1176,7 @@ export function ChatWindow({
             }
             aria-label={activeCommand ? 'Добавить слово' : labels.send}
           >
-            <SendPlaneIcon />
+            <SendIcon />
           </button>
         </form>
         {!mobile && (['nw', 'ne', 'sw', 'se'] as const).map((corner) => (

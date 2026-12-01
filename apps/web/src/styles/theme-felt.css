@@ -193,18 +193,25 @@
   min-height: 36px;
 }
 
-:root[data-theme='felt'] .tt-chat__form.ui-action-input {
-  border-top-style: solid;
-  border-top-color: var(--ui-input-border);
-  border-radius: 0 0 var(--ui-input-radius) var(--ui-input-radius);
+:root[data-theme='felt'] .tt-chat__input-shell {
+  border-color: var(--ui-input-border);
+  border-radius: 12px;
   background: var(--ui-input-bg);
   box-shadow: var(--ui-input-shadow);
 }
 
-:root[data-theme='felt'] .tt-chat__form input.ui-action-input__field {
+:root[data-theme='felt'] .tt-chat__input-shell input {
   border-color: transparent;
-  background: var(--ui-input-chat-field-bg);
-  box-shadow: var(--ui-input-chat-field-shadow);
+  background: transparent;
+  box-shadow: none;
+}
+
+:root[data-theme='felt'] .tt-chat__input-shell:focus-within {
+  border-color: var(--ui-input-focus-border);
+}
+
+:root[data-theme='felt'] .tt-chat__composer-btn {
+  color: var(--text-muted);
 }
 
 :root[data-theme='felt'] .tt-chat__send-btn.ui-button {

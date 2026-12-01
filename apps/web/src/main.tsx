@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import { App } from './app/App';
 import { initUiTheme } from './styles/theme';
+import { initOverlayScrollbars } from './ui/overlayScrollbars';
 import './styles/tokens.css';
 import './styles/ui-kit-tokens.css';
 import './styles/ui-kit.css';
@@ -10,6 +11,7 @@ import './styles/global.css';
 import './app/demo.css';
 import './styles/theme-paper.css';
 import './styles/theme-felt.css';
+import './styles/scrollbars.css';
 
 initUiTheme();
 
@@ -24,3 +26,5 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 );
+
+initOverlayScrollbars();

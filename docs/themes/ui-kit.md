@@ -16,7 +16,7 @@
 | `apps/web/src/styles/ui-kit.css` | эталонные стили восьми `.ui-*` примитивов для страницы `/ui-kit`; читает только токены |
 | `apps/web/src/styles/ui-kit-contract.ts` | список обязательных токенов для теста и ревью |
 | `apps/web/tests/ui-kit.test.ts` | проверяет, что базовый слой определяет контракт, а `felt` задаёт свою морфологию |
-| `apps/web/src/app/UIKitPage.tsx` | живая галерея состояний; переключатель тем |
+| `apps/web/src/app/UIKitPage.tsx` | живая галерея: вкладки «Общие», «Codenames», «Чат»; переключатель тем |
 | `apps/web/src/styles/theme-felt.css`, `packages/games/codenames/src/react/felt.css` | фактические компоненты «Фетра»; значения берут из `--ui-*` |
 
 Граница: `ui-kit-tokens.css` не импортирует игру, игра не импортирует сайт. Игровые компоненты «Фетра» читают `--ui-*` из платформенного контекста: характерная тема — часть платформы, а не игры. Автономный пакет сохраняет базовые `--cn-*` темы и получает UI-токены от хоста, который включает `felt`.
@@ -48,6 +48,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Metric | `--ui-metric-bg`, `--ui-metric-border`, `--ui-metric-shadow`, `--ui-metric-padding`, `--ui-metric-score-*` |
 | Divider / Focus | `--ui-divider-color`, `--ui-divider-style`, `--ui-focus-color`, `--ui-focus-width` |
 | Движение / выбор | `--ui-motion-fast`, `--ui-motion-ease`, `--ui-selection-*` |
+| Прокрутка | `--scrollbar-size`, `--scrollbar-hover-size`, `--scrollbar-hit-size`, `--scrollbar-track`, `--scrollbar-thumb`, `--scrollbar-thumb-hover`, `--scrollbar-thumb-active`; overlay-менеджер `overlayScrollbars.ts` |
 
 Полный список и значения — в `ui-kit-tokens.css`; обязательный минимум — в `ui-kit-contract.ts`.
 
@@ -57,12 +58,25 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | --- | --- | --- |
 | Canvas | фон приложения/стола, свет, шум, виньетка | default, `prefers-reduced-motion` |
 | Surface | панель/модалка/карточка: фон, рамка, радиус, тень, строчка | default, active, hover (для интерактивной карточки) |
-| GameTile | плитка слова/игры: фон, рамка, кромка, внутренняя рамка | default, hover, active/pressed, selected, disabled, played/spent |
-| ActionInput | лоток/капсула: поле + submit | default, focus-within, disabled, error |
+| GameTile | реальная карточка Codenames: `cn-card`, цвета ролей и состояния | default, hover, active/pressed, selected, disabled, played/spent |
+| ActionInput | поле + submit в формате игрового поля | default, focus-within, invalid, disabled; split-вариант для neon |
 | Button | действие/иконка: фон, рамка, кромка, нажатие | default, hover, focus-visible, active, disabled, primary |
 | Chip / Badge | компактный статус: код, режим, «ХОД» | default, active, muted |
 | Metric | таймер, счётчик: окно/типографика | default, warning, urgent; score |
 | Divider / Focus | разделитель и focus-ring | solid/dashed, focus-visible |
+
+### ActionInput = игровое поле Codenames
+
+Галерея намеренно повторяет формат поля Codenames, а не рисует отдельную «красивую» капсулу:
+
+- высота контейнера 40 px;
+- радиус 16 px у `graphite`/`paper`, 14 px у `felt`, split-вариант у `neon`;
+- паддинг `4px 5px 4px 16px`;
+- submit 30 px высотой и радиусом 12 px (в `felt` — 10 px, в `neon` — отдельный блок 40 px);
+- default / focus-within / invalid / disabled;
+- focus-ring принадлежит контейнеру, поле не рисует второй контур.
+
+Это устраняет расхождение, когда default-поле выглядело как прямоугольный браузерный input, а focus — как пилюля. Оба состояния используют одну геометрию и один набор токенов.
 
 ### Как показаны состояния в галерее
 
@@ -73,9 +87,11 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 - `.is-focused` — focus-visible/focus-within;
 - `.is-played` — spent/played;
 - `.is-disabled` — disabled;
-- `.is-active` — выбранный surface/chip или primary-тема.
+- `.is-active` — выбранный surface/chip/тема;
+- `.is-invalid` — ошибка ActionInput;
+- `.is-filled`/empty — заполненное и пустое поле (submit disabled).
 
-В реальных компонентах эти состояния включаются псевдоклассами и `aria-*`, а не классами.
+Для игровых карточек и чата вкладки используют **реальные классы** Codenames и `tt-chat`, а не статические копии: так проверяется поведение темы на фактическом компоненте. В реальных компонентах состояния включаются псевдоклассами и `aria-*`, а не классами.
 
 ### Доступность
 
@@ -85,9 +101,38 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 - `prefers-reduced-motion: reduce` убирает подъём/вдавливание и необязательные переходы.
 - Все кнопки в галерее имеют доступное имя; иконки — `aria-label`.
 
-## 5. Скриншоты
+## 5. Вкладки галереи и скриншоты
 
-Галерея снята в четырёх темах; на каждом снимке видны default/hover/active/played/disabled и focus-состояния.
+В шапке `/ui-kit` три вкладки:
+
+- **Общие** — восемь примитивов; GameTile и ActionInput показаны на реальных Codenames-классах; внизу — секция Scrollbars и passport состояний;
+- **Codenames** — реальные карточки (капитан/полевой игрок, красные/синие/нейтральные/убийца, раскрытые, выбор/волна, недоступные) и таймер с интерактивной паузой;
+- **Чат** — реальные `tt-chat`-классы: системное сообщение, обычные сообщения, claim и композер.
+
+### Codenames
+
+![Codenames, фетр](assets/ui-kit-codenames-felt.png)
+
+![Codenames, пауза, фетр](assets/ui-kit-codenames-paused-felt.png)
+
+Карточки используют размеры и состояния игрового поля: `cn-card`, `cn-card--red/blue/neutral/assassin`, `is-spent`, `is-claim-selected`, `is-claim-wave`, `is-claim-hovered`, `is-claim-dimmed`, `is-disabled`. Таймер использует `cn-timer`, `cn-timer-pause`, `is-warning`, `is-urgent`, `is-paused`.
+
+Поле подсказки использует **реальный** `cn-clue-form`: 40 px, радиус 16 (felt — 14), submit 30 px, состояния empty/filled/invalid. Это тот же компонент, что в комнате, поэтому скругления и подсветка совпадают с сайтом.
+
+### Чат
+
+![Чат, фетр](assets/ui-kit-chat-felt.png)
+
+Модуль использует реальные `tt-chat`-классы и `chat.css`: системное сообщение, сообщения команд/себя, claim с чипами. В композере эмодзи и команды находятся **внутри поля**, приглушены как в мессенджере; порядок справа налево — `эмодзи ← слэш`, кнопка отправки остаётся снаружи. Focus принадлежит оболочке поля, а не рисует чёрный outline вокруг input. Иконки шапки (звук, закрытие) используют общий stroke 1.5 и нейтральные цвета; крестик больше не красный. Отправка — контурный paper-plane по референсу: 18 px по центру кнопки, stroke 2.2 и лёгкая заливка для объёма.
+
+### Скриншоты по темам
+
+| Тема | Общие | Codenames | Чат |
+| --- | --- | --- | --- |
+| Графит | [общие](assets/ui-kit-graphite.png) | [Codenames](assets/ui-kit-codenames-graphite.png) | [чат](assets/ui-kit-chat-graphite.png) |
+| Бумага | [общие](assets/ui-kit-paper.png) | [Codenames](assets/ui-kit-codenames-paper.png) | [чат](assets/ui-kit-chat-paper.png) |
+| Фетр | [общие](assets/ui-kit-felt.png) | [Codenames](assets/ui-kit-codenames-felt.png) | [чат](assets/ui-kit-chat-felt.png) |
+| Неон | [общие](assets/ui-kit-neon.png) | [Codenames](assets/ui-kit-codenames-neon.png) | [чат](assets/ui-kit-chat-neon.png) |
 
 ### Графит
 
@@ -111,8 +156,8 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 2. Задать обязательные примитивы в `tokens.css` и `standalone.css` (игровой пакет).
 3. Переопределить UI-токены в `ui-kit-tokens.css` в блоке `:root[data-theme='<id>']`. Не писать новые правила для `.demo-*`/`.cn-*`.
 4. Проверить `pnpm --filter @tabletop/web test` — контракт UI-кита должен быть зелёным.
-5. Открыть `/ui-kit`, переключить тему и проверить все состояния.
-6. Снять четыре скриншота (по темам) или один для новой темы, положить в `docs/themes/assets/`, добавить в `docs/themes/<id>.md`.
+5. Открыть `/ui-kit`, переключить тему и проверить все три вкладки: Общие, Codenames, Чат.
+6. Снять общий экран и экраны Codenames/чата, положить в `docs/themes/assets/`, добавить в `docs/themes/<id>.md`.
 7. Прогнать `pnpm check`; для визуального изменения — desktop и мобильную ширину.
 
 ### Что не делать
@@ -129,7 +174,7 @@ pnpm --filter @tabletop/web test
 pnpm check
 ```
 
-В браузере: `http://localhost:5199/ui-kit` (dev) или `/ui-kit` на собранном фронте. Тема переключается кнопками в шапке галереи; текущая тема сохраняется в localStorage.
+В браузере: `http://localhost:5199/ui-kit` (dev) или `/ui-kit` на собранном фронте. Тема переключается кнопками в шапке галереи; вкладки переключают общий кит, игровые элементы Codenames и модуль чата. Текущая тема сохраняется в localStorage.
 
 ## Связанные документы
 
@@ -138,3 +183,4 @@ pnpm check
 - [Бумага](paper.md)
 - [Фетр](felt.md)
 - [Неон](neon.md)
+- [Паспорт полос прокрутки](scrollbars.md)

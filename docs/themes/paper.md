@@ -82,7 +82,9 @@
 
 ![UI-кит, бумага](assets/ui-kit-paper.png)
 
-Галерея показывает light-состояния: Surface, GameTile, ActionInput, Button, Chip, Metric. Геометрия и состояния совпадают с `graphite`; отличаются только цвета и тени. Командные пилюли используют глубокий цвет команды и светлый текст.
+Галерея показывает light-состояния: Surface, GameTile, ActionInput, Button, Chip, Metric. Геометрия и состояния совпадают с `graphite`; отличаются только цвета и тени. ActionInput повторяет формат игрового поля Codenames: 40 px, радиус 16, submit 30 px. Командные пилюли используют глубокий цвет команды и светлый текст.
+
+Игровые элементы: [Codenames](assets/ui-kit-codenames-paper.png) · [чат](assets/ui-kit-chat-paper.png).
 
 ![Бумага: командные пилюли](assets/paper-pills.png)
 

@@ -10,18 +10,6 @@
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
 
-  /* Firefox не скругляет native scrollbar: подрезаем его вместе с модалкой. */
-  .demo-modal {
-    clip-path: inset(0 round var(--scroll-clip-radius, 12px));
-  }
-
-  :root[data-theme='felt'] .demo-modal {
-    --scroll-clip-radius: 16px;
-  }
-
-  .ui-kit__scroll-list--rounded {
-    clip-path: inset(0 round 18px);
-  }
 }
 
 ::-webkit-scrollbar {
@@ -71,4 +59,45 @@
 /* Немного отступа, чтобы скруглённый контейнер не «съедал» верх/низ трека. */
 ::-webkit-scrollbar-track {
   margin-block: 4px;
+}
+
+
+/* Кастомный overlay-scrollbar: не занимает место и не зависит от движка. */
+.overlay-scroll-host {
+  scrollbar-width: none;
+}
+
+.overlay-scroll-host::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.overlay-scrollbar {
+  position: fixed;
+  z-index: 90;
+  width: var(--scrollbar-size);
+  height: 0;
+  pointer-events: none;
+}
+
+.overlay-scrollbar__thumb {
+  position: absolute;
+  left: 0;
+  width: var(--scrollbar-size);
+  border: 2px solid transparent;
+  border-radius: var(--scrollbar-radius);
+  background-color: var(--scrollbar-thumb);
+  background-clip: content-box;
+  cursor: default;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.overlay-scrollbar__thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+.overlay-scrollbar__thumb:active {
+  background-color: var(--scrollbar-thumb-active);
 }

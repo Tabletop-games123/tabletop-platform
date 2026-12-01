@@ -31,7 +31,7 @@
 | Модуль «Фетра» | `apps/web/src/styles/theme-felt.css`, `packages/games/codenames/src/react/felt.css` | фактура, свет, тактильность, морфология 8 примитивов |
 | Контракт UI-кита | `apps/web/src/styles/ui-kit-tokens.css`, `ui-kit-contract.ts` | `--ui-*` токены, обязательные для всех тем |
 | Эталон UI-кита | `apps/web/src/styles/ui-kit.css`, `apps/web/src/app/UIKitPage.tsx` | состояния 8 примитивов, вкладки Codenames и Чат, живая галерея `/ui-kit` |
-| Полосы прокрутки | `apps/web/src/styles/scrollbars.css` | единый тонкий акцентный scrollbar с прозрачным треком |
+| Полосы прокрутки | `apps/web/src/styles/scrollbars.css`, `apps/web/src/ui/overlayScrollbars.ts` | единый overlay-scrollbar без резервирования места, с inset под скругление |
 | Легаси-оверрайды `neon` | секции `[data-theme="neon"]` в компонентных CSS | сохраняют исходный вид; новый код туда не добавляется |
 | Переключатель | `apps/web/src/styles/theme.ts` | ID, подписи, превью, localStorage и миграция старых ID |
 

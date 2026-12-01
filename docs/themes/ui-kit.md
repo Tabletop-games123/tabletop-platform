@@ -48,7 +48,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Metric | `--ui-metric-bg`, `--ui-metric-border`, `--ui-metric-shadow`, `--ui-metric-padding`, `--ui-metric-score-*` |
 | Divider / Focus | `--ui-divider-color`, `--ui-divider-style`, `--ui-focus-color`, `--ui-focus-width` |
 | Движение / выбор | `--ui-motion-fast`, `--ui-motion-ease`, `--ui-selection-*` |
-| Прокрутка | `--scrollbar-size`, `--scrollbar-track`, `--scrollbar-thumb`, `--scrollbar-thumb-hover`, `--scrollbar-thumb-active` |
+| Прокрутка | `--scrollbar-size`, `--scrollbar-track`, `--scrollbar-thumb`, `--scrollbar-thumb-hover`, `--scrollbar-thumb-active`; overlay-менеджер `overlayScrollbars.ts` |
 
 Полный список и значения — в `ui-kit-tokens.css`; обязательный минимум — в `ui-kit-contract.ts`.
 

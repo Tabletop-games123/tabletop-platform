@@ -604,7 +604,6 @@
   background: var(--ui-surface-bg);
   color: var(--text-secondary);
   font-size: 12px;
-  scrollbar-gutter: stable;
 }
 
 .ui-kit__scroll-list--rounded {

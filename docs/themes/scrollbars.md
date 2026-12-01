@@ -25,8 +25,8 @@
 - Трек полностью прозрачный; углы и фон скруглённой панели не перекрываются.
 - Thumb скруглён, имеет минимальную высоту и плавно меняет прозрачность на hover/active.
 - Кнопки-стрелки скрыты, угол `::-webkit-scrollbar-corner` прозрачный.
-- Для Firefox: `scrollbar-width: thin` и `scrollbar-color`.
-- Для Chromium/WebKit: `::-webkit-scrollbar`, `::-webkit-scrollbar-track`, `::-webkit-scrollbar-thumb`.
+- Для Chromium/WebKit: `::-webkit-scrollbar`, `::-webkit-scrollbar-track`, `::-webkit-scrollbar-thumb`. Стандартные `scrollbar-width`/`scrollbar-color` в Chromium не задаются: они отключают WebKit-псевдоэлементы.
+- Для Firefox: `scrollbar-width: thin` и `scrollbar-color` подключаются через `@supports (-moz-appearance: none)`. Firefox не скругляет native scrollbar, поэтому модалка и демо-панель дополнительно подрезаются `clip-path` по радиусу.
 - На странице и во вложенных блоках используется один и тот же слой; отдельные компоненты не переопределяют прокрутку.
 
 ## 4. Скруглённые контейнеры

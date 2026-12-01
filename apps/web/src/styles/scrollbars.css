@@ -3,9 +3,25 @@
  * Цвет берётся из акцентного токена темы; фон трека прозрачный,
  * чтобы не рисовать прямоугольник поверх скруглённых контейнеров.
  */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+/* Firefox: стандартные свойства; Chromium использует WebKit-псевдоэлементы. */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  /* Firefox не скругляет native scrollbar: подрезаем его вместе с модалкой. */
+  .demo-modal {
+    clip-path: inset(0 round var(--scroll-clip-radius, 12px));
+  }
+
+  :root[data-theme='felt'] .demo-modal {
+    --scroll-clip-radius: 16px;
+  }
+
+  .ui-kit__scroll-list--rounded {
+    clip-path: inset(0 round 18px);
+  }
 }
 
 ::-webkit-scrollbar {

@@ -82,28 +82,39 @@
 .overlay-scrollbar__thumb {
   position: absolute;
   right: 0;
-  width: var(--scrollbar-size);
+  width: var(--scrollbar-hit-size);
   border: 0;
-  border-radius: var(--scrollbar-radius);
-  background-color: var(--scrollbar-thumb);
+  background: transparent;
   cursor: default;
   pointer-events: auto;
   touch-action: none;
+}
+
+/* Невидимая зона захвата 6px, визуально — 3px; на hover/active — 6px. */
+.overlay-scrollbar__thumb::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--scrollbar-size);
+  border-radius: var(--scrollbar-radius);
+  background-color: var(--scrollbar-thumb);
   transition: width 120ms ease, background-color 120ms ease;
 }
 
-.overlay-scrollbar__thumb:hover {
+.overlay-scrollbar__thumb:hover::after {
   width: var(--scrollbar-hover-size);
   background-color: var(--scrollbar-thumb-hover);
 }
 
-.overlay-scrollbar__thumb:active {
+.overlay-scrollbar__thumb:active::after {
   width: var(--scrollbar-hover-size);
   background-color: var(--scrollbar-thumb-active);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .overlay-scrollbar__thumb {
+  .overlay-scrollbar__thumb::after {
     transition: none;
   }
 }

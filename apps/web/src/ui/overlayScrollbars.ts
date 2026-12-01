@@ -30,7 +30,7 @@ function scrollbarHitSize(): number {
   const value = Number.parseFloat(
     getComputedStyle(document.documentElement).getPropertyValue('--scrollbar-hit-size'),
   );
-  return Number.isFinite(value) && value > 0 ? value : 8;
+  return Number.isFinite(value) && value > 0 ? value : 6;
 }
 
 function isScrollableY(el: HTMLElement): boolean {

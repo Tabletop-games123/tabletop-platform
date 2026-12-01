@@ -649,7 +649,7 @@
 
 .ui-kit__scroll-passport-track {
   display: flex;
-  width: 8px;
+  width: 6px;
   height: 120px;
   align-items: flex-start;
   justify-content: flex-end;
@@ -659,21 +659,31 @@
 }
 
 .ui-kit__scroll-passport-thumb {
+  position: relative;
   display: block;
-  width: 4px;
+  width: 6px;
   height: 56px;
-  border: 0;
+  background: transparent;
+}
+
+.ui-kit__scroll-passport-thumb::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--scrollbar-size);
   border-radius: 999px;
   background-color: var(--scrollbar-thumb);
   transition: width 120ms ease, background-color 120ms ease;
 }
 
-.ui-kit__scroll-passport-thumb.is-hover {
-  width: 8px;
+.ui-kit__scroll-passport-thumb.is-hover::after {
+  width: var(--scrollbar-hover-size);
   background-color: var(--scrollbar-thumb-hover);
 }
 
-.ui-kit__scroll-passport-thumb.is-active {
-  width: 8px;
+.ui-kit__scroll-passport-thumb.is-active::after {
+  width: var(--scrollbar-hover-size);
   background-color: var(--scrollbar-thumb-active);
 }

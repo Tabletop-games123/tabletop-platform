@@ -22,11 +22,12 @@
 ## 3. Геометрия и поведение
 
 - Полоса **8 px**, thumb с прозрачной рамкой 2 px и `background-clip: content-box` — видимая часть около 4 px.
+- У скруглённых контейнеров thumb дополнительно получает прозрачные поля 8 px сверху и снизу, поэтому в крайних положениях не залезает в скругление.
 - Трек полностью прозрачный; углы и фон скруглённой панели не перекрываются.
 - Thumb скруглён, имеет минимальную высоту и плавно меняет прозрачность на hover/active.
 - Кнопки-стрелки скрыты, угол `::-webkit-scrollbar-corner` прозрачный.
 - Для Chromium/WebKit: `::-webkit-scrollbar`, `::-webkit-scrollbar-track`, `::-webkit-scrollbar-thumb`. Стандартные `scrollbar-width`/`scrollbar-color` в Chromium не задаются: они отключают WebKit-псевдоэлементы.
-- Для Firefox: `scrollbar-width: thin` и `scrollbar-color` подключаются через `@supports (-moz-appearance: none)`. Firefox не скругляет native scrollbar, поэтому модалка и демо-панель дополнительно подрезаются `clip-path` по радиусу.
+- Для Firefox: `scrollbar-width: auto` и `scrollbar-color` подключаются через `@supports (-moz-appearance: none)`, чтобы полоса была чуть шире и ближе к Chromium. Firefox не скругляет native scrollbar, поэтому модалка и демо-панель дополнительно подрезаются `clip-path` по радиусу.
 - На странице и во вложенных блоках используется один и тот же слой; отдельные компоненты не переопределяют прокрутку.
 
 ## 4. Скруглённые контейнеры

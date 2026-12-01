@@ -6,7 +6,7 @@
 /* Firefox: стандартные свойства; Chromium использует WebKit-псевдоэлементы. */
 @supports (-moz-appearance: none) {
   * {
-    scrollbar-width: thin;
+    scrollbar-width: auto;
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
 
@@ -42,6 +42,12 @@
   border-radius: var(--scrollbar-radius);
   background-color: var(--scrollbar-thumb);
   background-clip: content-box;
+}
+
+/* На скруглённых контейнерах thumb не доходит до верхнего/нижнего угла. */
+:where(.demo-modal, .ui-kit__scroll-list--rounded, .tt-chat__messages)::-webkit-scrollbar-thumb {
+  border-block: 8px solid transparent;
+  border-inline: 2px solid transparent;
 }
 
 ::-webkit-scrollbar-thumb:hover {

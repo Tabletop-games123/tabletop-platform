@@ -328,6 +328,12 @@
   font-weight: 600;
 }
 
+:root[data-theme] .ui-kit__general .ui-action-input .ui-action-input__submit:disabled {
+  background: var(--ui-input-submit-disabled-bg);
+  color: var(--ui-input-submit-disabled-fg);
+  opacity: var(--ui-input-submit-disabled-opacity);
+}
+
 :root[data-theme] .ui-kit__general .ui-action-input.is-disabled {
   opacity: 0.5;
   pointer-events: none;
@@ -415,7 +421,9 @@
 }
 
 :root[data-theme] .ui-kit__general .ui-metric--timer {
-  font-size: 28px;
+  height: 32px;
+  min-width: 72px;
+  font-size: 24px;
   font-weight: 600;
 }
 
@@ -485,6 +493,17 @@
 
 .ui-kit__cn-card-item .ui-kit__label {
   margin: 0;
+}
+
+.ui-kit__cn-forms {
+  display: grid;
+  max-width: 560px;
+  margin: 0 auto;
+  gap: 10px;
+}
+
+.ui-kit__cn-forms .ui-kit__sample {
+  gap: 4px;
 }
 
 .ui-kit__cn-cards {

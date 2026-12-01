@@ -2182,6 +2182,10 @@
   background: #202026;
 }
 
+:root[data-theme='graphite'] .cn-clue-form.is-invalid {
+  border-color: rgba(227, 170, 163, 0.55);
+}
+
 :root[data-theme='neon'] .cn-clue-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

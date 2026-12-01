@@ -57,7 +57,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | --- | --- | --- |
 | Canvas | фон приложения/стола, свет, шум, виньетка | default, `prefers-reduced-motion` |
 | Surface | панель/модалка/карточка: фон, рамка, радиус, тень, строчка | default, active, hover (для интерактивной карточки) |
-| GameTile | плитка слова/игры: фон, рамка, кромка, внутренняя рамка | default, hover, active/pressed, selected, disabled, played/spent |
+| GameTile | реальная карточка Codenames: `cn-card`, цвета ролей и состояния | default, hover, active/pressed, selected, disabled, played/spent |
 | ActionInput | поле + submit в формате игрового поля | default, focus-within, invalid, disabled; split-вариант для neon |
 | Button | действие/иконка: фон, рамка, кромка, нажатие | default, hover, focus-visible, active, disabled, primary |
 | Chip / Badge | компактный статус: код, режим, «ХОД» | default, active, muted |
@@ -87,7 +87,8 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 - `.is-played` — spent/played;
 - `.is-disabled` — disabled;
 - `.is-active` — выбранный surface/chip/тема;
-- `.is-invalid` — ошибка ActionInput.
+- `.is-invalid` — ошибка ActionInput;
+- `.is-filled`/empty — заполненное и пустое поле (submit disabled).
 
 Для игровых карточек и чата вкладки используют **реальные классы** Codenames и `tt-chat`, а не статические копии: так проверяется поведение темы на фактическом компоненте. В реальных компонентах состояния включаются псевдоклассами и `aria-*`, а не классами.
 
@@ -103,7 +104,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 
 В шапке `/ui-kit` три вкладки:
 
-- **Общие** — восемь примитивов и их состояния;
+- **Общие** — восемь примитивов; GameTile и ActionInput показаны на реальных Codenames-классах;
 - **Codenames** — реальные карточки (капитан/полевой игрок, красные/синие/нейтральные/убийца, раскрытые, выбор/волна, недоступные) и таймер с интерактивной паузой;
 - **Чат** — реальные `tt-chat`-классы: системное сообщение, обычные сообщения, claim и композер.
 
@@ -114,6 +115,8 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 ![Codenames, пауза, фетр](assets/ui-kit-codenames-paused-felt.png)
 
 Карточки используют размеры и состояния игрового поля: `cn-card`, `cn-card--red/blue/neutral/assassin`, `is-spent`, `is-claim-selected`, `is-claim-wave`, `is-claim-hovered`, `is-claim-dimmed`, `is-disabled`. Таймер использует `cn-timer`, `cn-timer-pause`, `is-warning`, `is-urgent`, `is-paused`.
+
+Поле подсказки использует **реальный** `cn-clue-form`: 40 px, радиус 16 (felt — 14), submit 30 px, состояния empty/filled/invalid. Это тот же компонент, что в комнате, поэтому скругления и подсветка совпадают с сайтом.
 
 ### Чат
 

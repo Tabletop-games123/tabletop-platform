@@ -144,13 +144,16 @@ function GeneralTab() {
 
         <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-tile">
           <h2 id="ui-kit-tile">GameTile</h2>
-          <p>Плитки слов и карточки игр: default, hover, pressed, played, disabled.</p>
-          <div className="ui-kit__row">
-            <div className="ui-kit__sample"><div className="ui-game-tile">Слово</div><span className="ui-kit__label">default</span></div>
-            <div className="ui-kit__sample"><div className="ui-game-tile is-hover">Слово</div><span className="ui-kit__label">hover</span></div>
-            <div className="ui-kit__sample"><div className="ui-game-tile is-pressed">Слово</div><span className="ui-kit__label">pressed</span></div>
-            <div className="ui-kit__sample"><div className="ui-game-tile is-played">Слово</div><span className="ui-kit__label">played</span></div>
-            <div className="ui-kit__sample"><div className="ui-game-tile is-disabled">Слово</div><span className="ui-kit__label">disabled</span></div>
+          <p>Реальные карточки Codenames: закрытая, красная, синяя, сыгранная, выбранная и недоступная. Полный набор перспектив — на вкладке Codenames.</p>
+          <div className="cn-arena ui-kit__cn-arena">
+            <div className="ui-kit__cn-cards">
+              <div className="ui-kit__cn-card-item"><GameCard tone="closed" word="СЛОВО" /><span className="ui-kit__label">closed</span></div>
+              <div className="ui-kit__cn-card-item"><GameCard tone="red" word="СЛОВО" /><span className="ui-kit__label">red</span></div>
+              <div className="ui-kit__cn-card-item"><GameCard tone="blue" word="СЛОВО" /><span className="ui-kit__label">blue</span></div>
+              <div className="ui-kit__cn-card-item"><GameCard tone="red" word="СЛОВО" state="spent" /><span className="ui-kit__label">spent</span></div>
+              <div className="ui-kit__cn-card-item"><GameCard tone="closed" word="СЛОВО" state="selected" claimIndex={1} /><span className="ui-kit__label">selected</span></div>
+              <div className="ui-kit__cn-card-item"><GameCard tone="closed" word="СЛОВО" state="disabled" /><span className="ui-kit__label">disabled</span></div>
+            </div>
           </div>
         </section>
 
@@ -159,9 +162,13 @@ function GeneralTab() {
           <p>Повторяет формат игрового поля Codenames: поле, фокус, ошибка, disabled.</p>
           <div className="ui-kit__column">
             <div className="ui-kit__sample"><div className="ui-action-input">
-              <input className="ui-action-input__field" defaultValue="Подсказка и число" aria-label="Пример подсказки" />
+              <input className="ui-action-input__field" defaultValue="космос 3" aria-label="Пример подсказки" />
               <button className="ui-button ui-button--primary ui-action-input__submit" type="button">Передать</button>
-            </div><span className="ui-kit__label">default</span></div>
+            </div><span className="ui-kit__label">filled</span></div>
+            <div className="ui-kit__sample"><div className="ui-action-input">
+              <input className="ui-action-input__field" placeholder="Подсказка и число, например: космос 3" aria-label="Пустое поле подсказки" />
+              <button className="ui-button ui-button--primary ui-action-input__submit" type="button" disabled>Передать</button>
+            </div><span className="ui-kit__label">empty / disabled submit</span></div>
             <div className="ui-kit__sample"><div className="ui-action-input is-focused">
               <input className="ui-action-input__field" defaultValue="Фокус" aria-label="Фокус" />
               <button className="ui-button ui-button--primary ui-action-input__submit" type="button">Передать</button>
@@ -227,6 +234,36 @@ function CodenamesTab() {
         <p>Реальные классы Codenames: рабочее состояние, пауза, предупреждение и критическое время. Кнопка паузы интерактивна.</p>
         <div className="cn-arena ui-kit__cn-arena">
           <TimerPreview />
+        </div>
+      </section>
+
+      <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-cn-input">
+        <h2 id="ui-kit-cn-input">Поле подсказки</h2>
+        <p>Реальный <code>cn-clue-form</code>: пустое, заполненное и ошибочное состояние. Скругление, высота и submit — как в игре.</p>
+        <div className="cn-arena ui-kit__cn-arena">
+          <div className="ui-kit__cn-forms">
+            <div className="ui-kit__sample">
+              <form className="cn-clue-form ui-action-input" onSubmit={(event) => event.preventDefault()}>
+                <input className="ui-action-input__field" placeholder="Подсказка и число, например: космос 3" aria-label="Пустая подсказка" />
+                <button className="cn-primary-button ui-button ui-button--primary ui-action-input__submit" type="submit" disabled>Передать</button>
+              </form>
+              <span className="ui-kit__label">empty</span>
+            </div>
+            <div className="ui-kit__sample">
+              <form className="cn-clue-form ui-action-input" onSubmit={(event) => event.preventDefault()}>
+                <input className="ui-action-input__field" defaultValue="космос 3" aria-label="Заполненная подсказка" />
+                <button className="cn-primary-button ui-button ui-button--primary ui-action-input__submit" type="submit">Передать</button>
+              </form>
+              <span className="ui-kit__label">filled</span>
+            </div>
+            <div className="ui-kit__sample">
+              <form className="cn-clue-form ui-action-input is-invalid" onSubmit={(event) => event.preventDefault()}>
+                <input className="ui-action-input__field" defaultValue="космос" aria-label="Ошибочная подсказка" aria-invalid="true" />
+                <button className="cn-primary-button ui-button ui-button--primary ui-action-input__submit" type="submit">Передать</button>
+              </form>
+              <span className="ui-kit__label">invalid</span>
+            </div>
+          </div>
         </div>
       </section>
 

@@ -81,7 +81,9 @@
 
 ![UI-кит, графит](assets/ui-kit-graphite.png)
 
-Эталон базовой морфологии: плоские Surface и GameTile, капсульный ActionInput, плоские Button/Chip, таймер без коробки. Все значения приходят из `--ui-*`; геометрия совпадает с `paper`.
+Эталон базовой морфологии: плоские Surface и GameTile, ActionInput в формате игрового поля Codenames, плоские Button/Chip, таймер без коробки. Все значения приходят из `--ui-*`; геометрия совпадает с `paper`.
+
+Игровые элементы: [Codenames](assets/ui-kit-codenames-graphite.png) · [чат](assets/ui-kit-chat-graphite.png).
 
 ## 7. Табу темы
 

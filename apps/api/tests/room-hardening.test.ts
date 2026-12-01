@@ -477,6 +477,99 @@ describe('чат и slash-команды', () => {
       .rejects.toMatchObject({ code: 'ERR_CLAIM_CARD_ALREADY_REVEALED' });
   });
 
+  it('отклоняет чужие роли, команды и ники от не-хоста', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    await expect(actor.seat('p2', { action: 'set_role', targetPlayerId: 'p1', role: 'operative' }))
+      .rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+    await expect(actor.seat('p2', { action: 'set_team', targetPlayerId: 'p3', team: 'red' }))
+      .rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+    await expect(actor.updateMember('p2', { action: 'rename', targetPlayerId: 'p1', name: 'Чужой' }))
+      .rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+  });
+
+  it('закрывает собственную смену роли и команды при rolesLocked', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.updateSettings('p1', { rolesLocked: true });
+
+    await expect(actor.seat('p2', { action: 'set_role', targetPlayerId: 'p2', role: 'operative' }))
+      .rejects.toMatchObject({ code: 'ERR_ROLES_LOCKED' });
+    await expect(actor.seat('p2', { action: 'set_team', targetPlayerId: 'p2', team: 'blue' }))
+      .rejects.toMatchObject({ code: 'ERR_ROLES_LOCKED' });
+  });
+
+  it('разрешает free_captain только хосту или капитану своей команды', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    await expect(actor.seat('p2', { action: 'free_captain', team: 'red' }))
+      .rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+
+    await actor.seat('p1', { action: 'set_role', targetPlayerId: 'p1', role: 'operative' });
+    await actor.seat('p2', { action: 'set_role', targetPlayerId: 'p2', role: 'captain' });
+    await actor.seat('p2', { action: 'free_captain', team: 'red' });
+    expect(actor.snapshotFor('p1').members.find((member) => member.playerId === 'p2')?.role)
+      .toBe('operative');
+
+    await actor.updateSettings('p1', { rolesLocked: true });
+    await actor.seat('p1', { action: 'set_role', targetPlayerId: 'p1', role: 'captain' });
+    await expect(actor.seat('p2', { action: 'free_captain', team: 'red' }))
+      .rejects.toMatchObject({ code: 'ERR_ROLES_LOCKED' });
+  });
+
+  it('не-хост не получает host-действия', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    for (const action of [
+      { action: 'kick' as const, targetPlayerId: 'p3' },
+      { action: 'ban' as const, targetPlayerId: 'p3' },
+      { action: 'unban' as const, targetPlayerId: 'p3' },
+      { action: 'transfer_host' as const, targetPlayerId: 'p3' },
+    ]) {
+      await expect(actor.hostAction('p2', action)).rejects.toMatchObject({ code: 'ERR_FORBIDDEN' });
+    }
+    await expect(actor.hostAction('p1', { action: 'transfer_host', targetPlayerId: 'p1' }))
+      .rejects.toMatchObject({ code: 'ERR_INVALID_ACTION' });
+  });
+
+  it('переводит капитана в operative при смене команды и не создаёт второго капитана', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    await actor.seat('p1', { action: 'set_team', targetPlayerId: 'p1', team: 'blue' });
+    const members = actor.snapshotFor('p1').members;
+    const moved = members.find((member) => member.playerId === 'p1');
+    const blueCaptains = members.filter((member) => member.team === 'blue' && member.role === 'captain');
+    expect(moved).toMatchObject({ role: 'operative', team: 'blue' });
+    expect(blueCaptains).toHaveLength(1);
+    expect(blueCaptains[0]?.playerId).toBe('p3');
+  });
+
+  it('переводит зрителя в operative при выборе команды', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    await actor.seat('p4', { action: 'set_role', targetPlayerId: 'p4', role: 'spectator' });
+    await actor.seat('p4', { action: 'set_team', targetPlayerId: 'p4', team: 'red' });
+    expect(actor.snapshotFor('p4').members.find((member) => member.playerId === 'p4'))
+      .toMatchObject({ role: 'operative', team: 'red' });
+  });
+
+  it('разрешает хосту переименовать другого игрока, но не пустой ник', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+
+    await actor.updateMember('p1', { action: 'rename', targetPlayerId: 'p2', name: '  Новое имя  ' });
+    expect(actor.snapshotFor('p1').members.find((member) => member.playerId === 'p2')?.nickname)
+      .toBe('Новое имя');
+
+    await expect(actor.updateMember('p2', { action: 'rename', targetPlayerId: 'p2', name: '   ' }))
+      .rejects.toMatchObject({ code: 'ERR_INVALID_PAYLOAD' });
+  });
+
   it('хост очищает чат, остаётся системное сообщение', async () => {
     const { actor, chatMessages } = makeActor();
     await seatFullLobby(actor);

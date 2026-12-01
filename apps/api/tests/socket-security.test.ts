@@ -157,6 +157,43 @@ describe('WebSocket-граница', () => {
     expect(leaked).toHaveLength(0);
   });
 
+  it('не пропускает чужие member/host-действия через WS', async () => {
+    const host = await harness.session('Хост', '10.0.0.1');
+    const guest = await harness.session('Гость', '10.0.0.2');
+    const actor = await harness.service.createRoom(
+      { playerId: host.playerId, nickname: 'Хост' },
+      { mode: 'casual', timerConfig: DEFAULT_TIMER_CONFIG, privacy: 'unlisted' },
+    );
+    const hostSocket = await harness.connect(host.token, '10.0.0.1');
+    const guestSocket = await harness.connect(guest.token, '10.0.0.2');
+    await emitAck(hostSocket, 'room:join', { code: actor.code });
+    await emitAck(guestSocket, 'room:join', { code: actor.code });
+
+    const base = {
+      protocolVersion: 1,
+      roomCode: actor.code,
+    };
+    const seatAck = await emitAck<{ status: string; errorCode?: string }>(guestSocket, 'room:seat_change', {
+      ...base,
+      commandId: randomUUID(),
+      payload: { action: 'set_role', targetPlayerId: host.playerId, role: 'operative' },
+    });
+    const renameAck = await emitAck<{ status: string; errorCode?: string }>(guestSocket, 'room:member_update', {
+      ...base,
+      commandId: randomUUID(),
+      payload: { action: 'rename', targetPlayerId: host.playerId, name: 'Чужой' },
+    });
+    const hostAck = await emitAck<{ status: string; errorCode?: string }>(guestSocket, 'room:host_action', {
+      ...base,
+      commandId: randomUUID(),
+      payload: { action: 'kick', targetPlayerId: host.playerId },
+    });
+
+    expect(seatAck).toMatchObject({ status: 'rejected', errorCode: 'ERR_FORBIDDEN' });
+    expect(renameAck).toMatchObject({ status: 'rejected', errorCode: 'ERR_FORBIDDEN' });
+    expect(hostAck).toMatchObject({ status: 'rejected', errorCode: 'ERR_FORBIDDEN' });
+  });
+
   it('не позволяет отправить команду в чужую комнату', async () => {
     const host = await harness.session('Хост', '10.0.0.1');
     const actor = await harness.service.createRoom(

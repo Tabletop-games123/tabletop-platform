@@ -16,7 +16,7 @@ import type {
   TimerConfigDTO,
   UpdateSettings,
 } from '@tabletop/shared';
-import { DEFAULT_ROOM_SETTINGS, PlayerColorSchema } from '@tabletop/shared';
+import { DEFAULT_ROOM_SETTINGS, NicknameSchema, PlayerColorSchema } from '@tabletop/shared';
 
 import { AppError } from '../errors';
 import type { GameActor, GameRuntime, GameStepContext } from '../games/types';
@@ -277,11 +277,13 @@ export class RoomActor {
       const selfTarget = change.action !== 'free_captain' && change.targetPlayerId === playerId;
 
       if (change.action === 'free_captain') {
-        if (!isHost && this.meta.rolesLocked) {
-          throw new AppError('ERR_ROLES_LOCKED', 'Слоты закрыты, роли меняет только хост');
-        }
         if (!isHost) {
-          throw new AppError('ERR_HOST_ONLY', 'Освобождать слот капитана может только хост');
+          if (this.meta.rolesLocked) {
+            throw new AppError('ERR_ROLES_LOCKED', 'Слоты закрыты, роли меняет только хост');
+          }
+          if (actor.role !== 'captain' || actor.team !== change.team) {
+            throw new AppError('ERR_FORBIDDEN', 'Освобождать слот может только хост или капитан');
+          }
         }
         return this.freeCaptain(change.team);
       }
@@ -292,7 +294,7 @@ export class RoomActor {
       }
 
       if (!isHost && !selfTarget) {
-        throw new AppError('ERR_HOST_ONLY', 'Менять роль другого игрока может только хост');
+        throw new AppError('ERR_FORBIDDEN', 'Менять роль другого игрока может только хост');
       }
       if (!isHost && this.meta.rolesLocked) {
         throw new AppError('ERR_ROLES_LOCKED', 'Слоты закрыты, роли меняет только хост');
@@ -307,11 +309,12 @@ export class RoomActor {
 
   async updateMember(playerId: string, update: MemberUpdate): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
-      this.requireMember(playerId);
+      const actor = this.requireMember(playerId);
       const selfTarget = update.targetPlayerId === playerId;
-      // Ник и цвет меняет только сам игрок — хост тоже не может менять чужое.
-      if (!selfTarget) {
-        throw new AppError('ERR_HOST_ONLY', 'Менять ник и цвет можно только у себя');
+      const isHost = actor.playerId === this.meta.hostPlayerId;
+      // Ник и цвет меняет сам игрок; хост дополнительно может менять ник другим.
+      if (!selfTarget && !(isHost && update.action === 'rename')) {
+        throw new AppError('ERR_FORBIDDEN', 'Менять данные другого игрока может только хост');
       }
       const target = this.members.get(update.targetPlayerId);
       if (!target) {
@@ -323,10 +326,11 @@ export class RoomActor {
       let lobbyJournal = this.lobbyJournal;
 
       if (update.action === 'rename') {
-        const clean = update.name.trim().slice(0, 20);
-        if (!clean) {
+        const parsed = NicknameSchema.safeParse(update.name);
+        if (!parsed.success) {
           throw new AppError('ERR_INVALID_PAYLOAD', 'Никнейм не может быть пустым');
         }
+        const clean = parsed.data;
         const oldName = target.nickname;
         members = members.map((entry) => (
           entry.playerId === update.targetPlayerId ? { ...entry, nickname: clean } : entry
@@ -419,11 +423,19 @@ export class RoomActor {
 
   async hostAction(playerId: string, action: HostAction): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
-      this.requireHost(playerId);
+      const actor = this.requireMember(playerId);
+      if (actor.playerId !== this.meta.hostPlayerId) {
+        throw new AppError('ERR_FORBIDDEN', 'Это действие доступно только хосту');
+      }
       const now = clock(this.deps);
-      const self = this.members.get(playerId);
 
       if (action.action === 'transfer_host') {
+        if (action.targetPlayerId === playerId) {
+          throw new AppError('ERR_INVALID_ACTION', 'Хост не может передать права сам себе');
+        }
+        if (this.bannedIds.has(action.targetPlayerId)) {
+          throw new AppError('ERR_FORBIDDEN', 'Нельзя передать хоста забаненному игроку');
+        }
         return this.transferHostTo(action.targetPlayerId, 'HOST_TRANSFERRED');
       }
 
@@ -1171,19 +1183,17 @@ export class RoomActor {
     if (!target) {
       throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
     }
-    const otherCaptain = this.memberList.find(
-      (entry) => entry.playerId !== targetId && entry.team === team && entry.role === 'captain',
-    );
     const members = this.memberList.map((member) => {
       if (member.playerId !== targetId) {
         return member;
       }
+      const changesTeam = member.team !== team;
       return {
         ...member,
         team,
         role: member.role === 'spectator'
           ? 'operative'
-          : member.role === 'captain' && otherCaptain
+          : member.role === 'captain' && changesTeam
             ? 'operative'
             : member.role,
       };

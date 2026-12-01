@@ -409,7 +409,7 @@
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.5;
+  stroke-width: 2.4;
 }
 
 .tt-chat__send-btn:not(:disabled):hover {

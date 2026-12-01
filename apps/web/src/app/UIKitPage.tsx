@@ -5,6 +5,7 @@ import '../../../../packages/games/codenames/src/react/styles.css';
 import '../../../../packages/games/codenames/src/react/paper.css';
 import '../../../../packages/games/codenames/src/react/felt.css';
 import '../chat/chat.css';
+import { CloseIcon, EmojiIcon, SendIcon, SpeakerIcon } from '../chat/icons';
 import { UI_THEME_OPTIONS, useUiTheme } from '../styles/theme';
 
 type KitTab = 'general' | 'codenames' | 'chat';
@@ -335,8 +336,8 @@ function ChatTab() {
               <span>Комната · DEMO</span>
             </div>
             <div className="tt-chat__header-actions">
-              <button className="tt-chat__header-btn" type="button" aria-label="Звук уведомлений">♪</button>
-              <button className="tt-chat__header-btn" type="button" aria-label="Закрыть чат">×</button>
+              <button className="tt-chat__header-btn tt-chat__header-btn--sound" type="button" aria-label="Звук уведомлений"><SpeakerIcon /></button>
+              <button className="tt-chat__header-btn tt-chat__header-btn--close" type="button" aria-label="Закрыть чат"><CloseIcon /></button>
             </div>
           </div>
 
@@ -379,9 +380,9 @@ function ChatTab() {
             <div className="tt-chat__input-shell">
               <input className="ui-action-input__field" placeholder="Сообщение..." aria-label="Сообщение" />
               <button className="tt-chat__slash-btn tt-chat__composer-btn" type="button" aria-label="Команды">/</button>
-              <button className="tt-chat__emoji-btn tt-chat__composer-btn" type="button" aria-label="Эмодзи">☺</button>
+              <button className="tt-chat__emoji-btn tt-chat__composer-btn" type="button" aria-label="Эмодзи"><EmojiIcon /></button>
             </div>
-            <button className="tt-chat__send-btn ui-button ui-action-input__submit" type="submit" aria-label="Отправить">➤</button>
+            <button className="tt-chat__send-btn ui-button ui-action-input__submit" type="submit" aria-label="Отправить"><SendIcon /></button>
           </form>
         </div>
       </section>

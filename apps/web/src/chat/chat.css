@@ -82,6 +82,7 @@
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
+  color: var(--text-secondary);
   cursor: pointer;
   font-size: 17px;
   line-height: 1;
@@ -107,42 +108,28 @@
   transform: scale(0.94);
 }
 
-/* Звук: приглушённый янтарный, чтобы кнопка читалась, но не спорила с контентом. */
-.tt-chat__header-btn--sound {
-  color: rgba(246, 193, 119, 0.62);
-}
-
-.tt-chat__header-btn--sound:hover {
-  border-color: rgba(246, 193, 119, 0.26);
-  background: rgba(246, 193, 119, 0.12);
-  color: rgba(246, 193, 119, 0.95);
-}
-
-.tt-chat__header-btn--sound:active {
-  background: rgba(246, 193, 119, 0.18);
+.tt-chat__header-btn--sound,
+.tt-chat__header-btn--close {
+  color: var(--text-secondary);
 }
 
 .tt-chat__header-btn--sound.is-muted {
-  opacity: 0.5;
+  color: var(--text-muted);
+  opacity: 0.72;
 }
 
-.tt-chat__header-btn--sound.is-muted:hover {
-  opacity: 0.9;
-}
-
-/* Закрытие: приглушённый красный той же плотности. */
-.tt-chat__header-btn--close {
-  color: rgba(240, 138, 134, 0.62);
-}
-
+.tt-chat__header-btn:hover,
+.tt-chat__header-btn--sound:hover,
 .tt-chat__header-btn--close:hover {
-  border-color: rgba(229, 72, 77, 0.28);
-  background: rgba(229, 72, 77, 0.12);
-  color: rgba(255, 176, 171, 0.95);
+  border-color: var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
 }
 
+.tt-chat__header-btn:active,
+.tt-chat__header-btn--sound:active,
 .tt-chat__header-btn--close:active {
-  background: rgba(229, 72, 77, 0.18);
+  background: var(--bg-active);
 }
 
 .tt-chat__muted-bar {
@@ -275,6 +262,16 @@
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
+}
+
+.tt-chat__mute svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 
 .tt-chat__mute:hover {

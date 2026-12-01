@@ -13,7 +13,9 @@
 | Файл | Ответственность |
 | --- | --- |
 | `apps/web/src/styles/ui-kit-tokens.css` | контракт `--ui-*`: базовые значения `graphite` + переопределения `paper`, `felt`, `neon` |
-| `apps/web/src/styles/ui-kit.css` | эталонные стили восьми `.ui-*` примитивов для страницы `/ui-kit`; читает только токены |
+| `apps/web/src/styles/ui-kit.css` | эталонные стили восьми `.ui-*` примитивов и Popover/Menu для `/ui-kit`; читает только токены |
+| `apps/web/src/components/UiPopover.tsx`, `UiMenu.tsx` | portal-примитивы контекстных окон и меню |
+| `apps/web/src/ui/popoverPosition.ts`, `popoverManager.ts` | чистая математика позиционирования и координатор одного активного окна |
 | `apps/web/src/styles/ui-kit-contract.ts` | список обязательных токенов для теста и ревью |
 | `apps/web/tests/ui-kit.test.ts` | проверяет, что базовый слой определяет контракт, а `felt` задаёт свою морфологию |
 | `apps/web/src/app/UIKitPage.tsx` | живая галерея: вкладки «Общие», «Codenames», «Чат»; переключатель тем |
@@ -47,12 +49,13 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Chip / Badge | `--ui-chip-bg`, `--ui-chip-fg`, `--ui-chip-border`, `--ui-chip-shadow`, `--ui-chip-active-*` |
 | Metric | `--ui-metric-bg`, `--ui-metric-border`, `--ui-metric-shadow`, `--ui-metric-padding`, `--ui-metric-score-*` |
 | Divider / Focus | `--ui-divider-color`, `--ui-divider-style`, `--ui-focus-color`, `--ui-focus-width` |
+| Popover / Menu | `--ui-popover-*`, `--ui-menu-item-*`, `--ui-menu-separator`, `--ui-menu-danger-*`, `--ui-menu-warn-*` |
 | Движение / выбор | `--ui-motion-fast`, `--ui-motion-ease`, `--ui-selection-*` |
 | Прокрутка | `--scrollbar-size`, `--scrollbar-hover-size`, `--scrollbar-hit-size`, `--scrollbar-track`, `--scrollbar-thumb`, `--scrollbar-thumb-hover`, `--scrollbar-thumb-active`; overlay-менеджер `overlayScrollbars.ts` |
 
 Полный список и значения — в `ui-kit-tokens.css`; обязательный минимум — в `ui-kit-contract.ts`.
 
-## 4. Восемь примитивов и их состояния
+## 4. Примитивы и их состояния
 
 | Примитив | Анатомия | Обязательные состояния |
 | --- | --- | --- |
@@ -64,6 +67,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Chip / Badge | компактный статус: код, режим, «ХОД» | default, active, muted |
 | Metric | таймер, счётчик: окно/типографика | default, warning, urgent; score |
 | Divider / Focus | разделитель и focus-ring | solid/dashed, focus-visible |
+| Popover / Menu | контекстное окно и меню действий | open, closing, hover, focus-visible, active, disabled, warn, danger, mobile sheet |
 
 ### ActionInput = игровое поле Codenames
 
@@ -77,6 +81,33 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 - focus-ring принадлежит контейнеру, поле не рисует второй контур.
 
 Это устраняет расхождение, когда default-поле выглядело как прямоугольный браузерный input, а focus — как пилюля. Оба состояния используют одну геометрию и один набор токенов.
+
+### Popover и Menu
+
+`UiPopover` — универсальный portal-контейнер. Он не обрезается `overflow: hidden` сайдбаров и чата, позиционируется от `HTMLElement` или точки `{ x, y }` (ПКМ), переворачивается (`flip`) и сдвигается (`shift`/`clamp`) внутри вьюпорта. `transform-origin` приходит из `popoverPosition.ts`, поэтому анимация раскрывается из триггера.
+
+`UiMenu` строится поверх `UiPopover` с `role="menu"`: декларативные `Header`, `Group`, `Item`, `Separator`, roving `tabIndex`, `ArrowUp/Down`, `Home/End`, `Enter/Space`, `Tab` и `Escape`. Открытие с клавиатуры ставит фокус на первый активный пункт, открытие мышью — на контейнер без визуального outline; `Escape` возвращает фокус на anchor.
+
+Правила:
+
+- одновременно открыт **один** `UiPopover`; `popoverManager` закрывает предыдущий, поэтому «Звук → Зрители» переключается одним кликом;
+- на десктопе нет полноэкранного backdrop: закрытие по внешнему `pointerdown`;
+- на ширине `<= 640px` или `(pointer: coarse)` при `mobileMode="sheet"` окно становится bottom sheet с backdrop, grabber, `max-height: min(82dvh, 560px)`, внутренним скроллом и safe-area отступом;
+- концентрические скругления: `R_item = R_container - padding`; по умолчанию `12px - 5px = 7px`, в «Фетре» `14px - 5px = 9px`, в «Неоне» `10px - 5px = 5px`;
+- строки: `34px` на десктопе, `44px` на touch; сетка `[16px icon] [1fr label] [auto trailing]`, `gap: 9px`;
+- `warn`/`danger` в покое меняют только цвет текста и иконки; мягкий тинт появляется на hover/focus-visible.
+
+| Токен | Назначение |
+| --- | --- |
+| `--ui-popover-bg`, `--ui-popover-border` | непрозрачная поверхность и рамка |
+| `--ui-popover-shadow`, `--ui-popover-highlight` | двухступенчатая тень + внутренний блик |
+| `--ui-popover-radius`, `--ui-popover-padding` | радиус контейнера и внутренний отступ |
+| `--ui-popover-backdrop` | backdrop мобильного sheet |
+| `--ui-menu-item-radius` | радиус пункта |
+| `--ui-menu-item-hover`, `--ui-menu-item-active` | hover и выбранное состояние |
+| `--ui-menu-separator` | разделитель |
+| `--ui-menu-danger-text`, `--ui-menu-danger-hover` | danger-текст и тинт |
+| `--ui-menu-warn-text`, `--ui-menu-warn-hover` | warn-текст и тинт |
 
 ### Как показаны состояния в галерее
 
@@ -105,7 +136,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 
 В шапке `/ui-kit` три вкладки:
 
-- **Общие** — восемь примитивов; GameTile и ActionInput показаны на реальных Codenames-классах; внизу — секция Scrollbars и passport состояний;
+- **Общие** — восемь примитивов и Popover/Menu; GameTile и ActionInput показаны на реальных Codenames-классах; внизу — секции Popover/Menu и Scrollbars с passport состояний;
 - **Codenames** — реальные карточки (капитан/полевой игрок, красные/синие/нейтральные/убийца, раскрытые, выбор/волна, недоступные) и таймер с интерактивной паузой;
 - **Чат** — реальные `tt-chat`-классы: системное сообщение, обычные сообщения, claim и композер.
 
@@ -133,6 +164,19 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Бумага | [общие](assets/ui-kit-paper.png) | [Codenames](assets/ui-kit-codenames-paper.png) | [чат](assets/ui-kit-chat-paper.png) |
 | Фетр | [общие](assets/ui-kit-felt.png) | [Codenames](assets/ui-kit-codenames-felt.png) | [чат](assets/ui-kit-chat-felt.png) |
 | Неон | [общие](assets/ui-kit-neon.png) | [Codenames](assets/ui-kit-codenames-neon.png) | [чат](assets/ui-kit-chat-neon.png) |
+
+### Popover / Menu
+
+![Popover/Menu, Фетр](assets/ui-kit-popovers-felt.png)
+
+![Popover/Menu, Бумага](assets/ui-kit-popovers-paper.png)
+
+| Тема | Popover / Menu |
+| --- | --- |
+| Графит | [Popover/Menu, Графит](assets/ui-kit-popovers-graphite.png) |
+| Бумага | [Popover/Menu, Бумага](assets/ui-kit-popovers-paper.png) |
+| Фетр | [Popover/Menu, Фетр](assets/ui-kit-popovers-felt.png) |
+| Неон | [Popover/Menu, Неон](assets/ui-kit-popovers-neon.png) |
 
 ### Графит
 
@@ -184,3 +228,5 @@ pnpm check
 - [Фетр](felt.md)
 - [Неон](neon.md)
 - [Паспорт полос прокрутки](scrollbars.md)
+- [Дизайн-система и доступность](../ux/DESIGN_SYSTEM.md)
+- [Мобильный UX](../ux/MOBILE_UX.md)

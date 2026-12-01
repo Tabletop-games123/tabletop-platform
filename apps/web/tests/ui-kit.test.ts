@@ -9,6 +9,24 @@ const codenamesCssFiles = [
   '../../../packages/games/codenames/src/react/paper.css',
 ];
 
+const POPOVER_TOKENS = [
+  '--ui-popover-bg',
+  '--ui-popover-border',
+  '--ui-popover-shadow',
+  '--ui-popover-highlight',
+  '--ui-popover-radius',
+  '--ui-popover-padding',
+  '--ui-popover-backdrop',
+  '--ui-menu-item-radius',
+  '--ui-menu-item-hover',
+  '--ui-menu-item-active',
+  '--ui-menu-separator',
+  '--ui-menu-danger-text',
+  '--ui-menu-danger-hover',
+  '--ui-menu-warn-text',
+  '--ui-menu-warn-hover',
+] as const;
+
 const BOARD_LAYOUT_CLASSES = new Set([
   '.cn-arena',
   '.cn-center',
@@ -58,6 +76,15 @@ describe('UI kit contract', () => {
     const root = block(':root');
     for (const token of UI_KIT_CONTRACT) {
       expect(root, token).toContain(`${token}:`);
+    }
+  });
+
+  it('defines popover/menu tokens in every theme', () => {
+    for (const selector of [':root', ":root[data-theme='paper']", ":root[data-theme='felt']", ":root[data-theme='neon']"]) {
+      const theme = block(selector);
+      for (const token of POPOVER_TOKENS) {
+        expect(theme, `${selector}: ${token}`).toContain(`${token}:`);
+      }
     }
   });
 

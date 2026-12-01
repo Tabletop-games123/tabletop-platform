@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import '../../../../packages/games/codenames/src/react/fonts.css';
 import '../../../../packages/games/codenames/src/react/standalone.css';
 import '../../../../packages/games/codenames/src/react/styles.css';
@@ -6,6 +6,8 @@ import '../../../../packages/games/codenames/src/react/paper.css';
 import '../../../../packages/games/codenames/src/react/felt.css';
 import '../chat/chat.css';
 import { CloseIcon, EmojiIcon, SendIcon, SpeakerIcon } from '../chat/icons';
+import { UiMenu } from '../components/UiMenu';
+import { UiPopover } from '../components/UiPopover';
 import { UI_THEME_OPTIONS, useUiTheme } from '../styles/theme';
 
 type KitTab = 'general' | 'codenames' | 'chat';
@@ -261,8 +263,153 @@ function GeneralTab() {
             </div>
           </div>
         </section>
+
+        <PopoverSection />
       </div>
     </div>
+  );
+}
+
+function PopoverSection() {
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const popoverARef = useRef<HTMLButtonElement>(null);
+  const popoverBRef = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [contextAnchor, setContextAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [openPopover, setOpenPopover] = useState<'a' | 'b' | null>(null);
+
+  return (
+    <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-popovers">
+      <h2 id="ui-kit-popovers">Контекстные окна и меню</h2>
+      <p><code>UiPopover</code> и <code>UiMenu</code>: позиционирование от кнопки или точки ПКМ, один активный поповер, мобильный bottom sheet.</p>
+      <div className="ui-kit__popover-demo">
+        <div className="ui-kit__popover-example">
+          <span className="ui-kit__label">UiMenu · триггер</span>
+          <button
+            ref={menuTriggerRef}
+            className={`ui-button${menuOpen ? ' is-active is-open' : ''}`}
+            type="button"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((current) => !current)}
+          >
+            Действия игрока
+          </button>
+          <UiMenu
+            open={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            anchor={menuTriggerRef.current}
+            placement="bottom-start"
+            ariaLabel="Демонстрационное меню игрока"
+            id="ui-kit-player-menu"
+          >
+            <UiMenu.Header title="Аня" subtitle="Отгадывающий · Красные" badge="HOST" />
+            <UiMenu.Group label="Игрок">
+              <UiMenu.Item icon={<EmojiIcon />} trailing="Сейчас" onSelect={() => undefined}>Смотреть от игрока</UiMenu.Item>
+              <UiMenu.Item icon={<CloseIcon />} onSelect={() => undefined}>Сменить ник</UiMenu.Item>
+            </UiMenu.Group>
+            <UiMenu.Separator />
+            <UiMenu.Group label="Роль и команда">
+              <UiMenu.Item active onSelect={() => undefined}>Отгадывающий</UiMenu.Item>
+              <UiMenu.Item disabled onSelect={() => undefined}>Слот капитана занят</UiMenu.Item>
+              <UiMenu.Item onSelect={() => undefined}>В зрители</UiMenu.Item>
+              <UiMenu.Item trailing="сейчас" onSelect={() => undefined}>В красные</UiMenu.Item>
+              <UiMenu.Item onSelect={() => undefined}>В синие</UiMenu.Item>
+            </UiMenu.Group>
+            <UiMenu.Separator />
+            <UiMenu.Group label="Управление хоста">
+              <UiMenu.Item tone="warn" onSelect={() => undefined}>Исключить из комнаты</UiMenu.Item>
+              <UiMenu.Item tone="danger" onSelect={() => undefined}>Забанить</UiMenu.Item>
+            </UiMenu.Group>
+          </UiMenu>
+        </div>
+
+        <div className="ui-kit__popover-example">
+          <span className="ui-kit__label">виртуальный якорь · ПКМ</span>
+          <div
+            className="ui-kit__context-zone"
+            tabIndex={0}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setContextAnchor({ x: event.clientX, y: event.clientY });
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+                event.preventDefault();
+                const rect = event.currentTarget.getBoundingClientRect();
+                setContextAnchor({ x: rect.left + 24, y: rect.top + 24 });
+              }
+            }}
+          >
+            <span>Правый клик по зоне</span>
+            <span className="ui-kit__label">точка {contextAnchor ? `${Math.round(contextAnchor.x)}, ${Math.round(contextAnchor.y)}` : '—'}</span>
+          </div>
+          <UiMenu
+            open={contextAnchor !== null}
+            onClose={() => setContextAnchor(null)}
+            anchor={contextAnchor}
+            placement="bottom-start"
+            ariaLabel="Контекстное меню карточки"
+            id="ui-kit-context-menu"
+          >
+            <UiMenu.Header title="Карточка" subtitle="Виртуальный якорь" />
+            <UiMenu.Group>
+              <UiMenu.Item onSelect={() => undefined}>Открыть карточку</UiMenu.Item>
+              <UiMenu.Item onSelect={() => undefined}>Скопировать слово</UiMenu.Item>
+            </UiMenu.Group>
+          </UiMenu>
+        </div>
+
+        <div className="ui-kit__popover-example">
+          <span className="ui-kit__label">1-click · два popover</span>
+          <div className="ui-kit__popover-trigger-row">
+            <button
+              ref={popoverARef}
+              type="button"
+              className={`ui-button${openPopover === 'a' ? ' is-active is-open' : ''}`}
+              aria-expanded={openPopover === 'a'}
+              onClick={() => setOpenPopover((current) => (current === 'a' ? null : 'a'))}
+            >
+              Поповер A
+            </button>
+            <button
+              ref={popoverBRef}
+              type="button"
+              className={`ui-button${openPopover === 'b' ? ' is-active is-open' : ''}`}
+              aria-expanded={openPopover === 'b'}
+              onClick={() => setOpenPopover((current) => (current === 'b' ? null : 'b'))}
+            >
+              Поповер B
+            </button>
+          </div>
+          <UiPopover
+            open={openPopover === 'a'}
+            onClose={() => setOpenPopover(null)}
+            anchor={popoverARef.current}
+            placement="bottom-start"
+            ariaLabel="Поповер A"
+            id="ui-kit-popover-a"
+          >
+            <div className="ui-kit__popover-body">
+              <strong>Поповер A</strong>
+              <span>Открыт над кнопкой A. Клик по B закроет его и откроет B.</span>
+            </div>
+          </UiPopover>
+          <UiPopover
+            open={openPopover === 'b'}
+            onClose={() => setOpenPopover(null)}
+            anchor={popoverBRef.current}
+            placement="bottom-start"
+            ariaLabel="Поповер B"
+            id="ui-kit-popover-b"
+          >
+            <div className="ui-kit__popover-body">
+              <strong>Поповер B</strong>
+              <span>Позиционирование, flip и shift работают и здесь.</span>
+            </div>
+          </UiPopover>
+        </div>
+      </div>
+    </section>
   );
 }
 

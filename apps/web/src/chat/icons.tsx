@@ -28,7 +28,8 @@ export function CloseIcon() {
 export function SendIcon() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <path d="M10 17 V4 M4.5 9.5 L10 4 L15.5 9.5" />
+      <path d="M2.4 4.6 L17.8 10 L2.4 15.4 L4.4 10 Z" />
+      <path d="M4.4 10 H17.8" />
     </svg>
   );
 }

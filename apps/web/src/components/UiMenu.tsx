@@ -11,9 +11,11 @@ interface UiMenuProps {
   anchor: UiPopoverAnchor | null;
   placement?: PopoverPlacement;
   ariaLabel: string;
-  className?: string;
+  className?: string | undefined;
   id?: string | undefined;
   mobileMode?: 'sheet' | 'popover';
+  variant?: 'menu' | 'dialog' | undefined;
+  content?: ReactNode;
   children: ReactNode;
 }
 
@@ -44,13 +46,15 @@ function UiMenuRoot({
   className,
   id,
   mobileMode = 'sheet',
+  variant = 'menu',
+  content,
   children,
 }: UiMenuProps) {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const activeItemRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || variant !== 'menu' || content !== undefined) return;
     activeItemRef.current = null;
     const frame = window.requestAnimationFrame(() => {
       const menu = menuRef.current;
@@ -68,12 +72,12 @@ function UiMenuRoot({
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [open]);
+  }, [content, open, variant]);
 
   // Позиция popover обновляется после layout, React сбрасывает tabIndex
   // обратно в -1. Возвращаем roving-состояние после каждого рендера.
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || variant !== 'menu' || content !== undefined) return;
     const menu = menuRef.current;
     if (!menu) return;
     const items = enabledItems(menu);
@@ -133,27 +137,31 @@ function UiMenuRoot({
         onClose={onClose}
         anchor={anchor}
         placement={placement}
-        role="menu"
+        role={variant === 'dialog' ? 'dialog' : 'menu'}
         ariaLabel={ariaLabel}
         mobileMode={mobileMode}
         id={id}
         className={`ui-popover--menu${className ? ` ${className}` : ''}`}
       >
-        <div
-          ref={menuRef}
-          className="ui-menu"
-          tabIndex={-1}
-          onKeyDown={handleKeyDown}
-          onFocus={(event) => {
-            const menu = menuRef.current;
-            const target = event.target as HTMLElement;
-            if (menu && target.matches(ITEM_SELECTOR)) {
-              activeItemRef.current = target;
-              setRoving(menu, target);
-            }
-          }}
-        >
-          {children}
+        <div className="ui-menu-view" key={variant}>
+          {content ?? (
+            <div
+              ref={menuRef}
+              className="ui-menu"
+              tabIndex={-1}
+              onKeyDown={handleKeyDown}
+              onFocus={(event) => {
+                const menu = menuRef.current;
+                const target = event.target as HTMLElement;
+                if (menu && target.matches(ITEM_SELECTOR)) {
+                  activeItemRef.current = target;
+                  setRoving(menu, target);
+                }
+              }}
+            >
+              {children}
+            </div>
+          )}
         </div>
       </UiPopover>
     </MenuContext.Provider>

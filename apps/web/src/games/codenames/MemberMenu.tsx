@@ -6,7 +6,6 @@ import type { Team } from '@tabletop/game-codenames/core';
 import type { RoomMember, RoomRole } from './lobby';
 import type { PopoverPlacement } from '../../ui/popoverPosition';
 import { UiMenu } from '../../components/UiMenu';
-import { UiPopover } from '../../components/UiPopover';
 
 interface MemberMenuProps {
   member: RoomMember;
@@ -102,41 +101,29 @@ export function MemberMenu({
     setRenaming(false);
   };
 
-  if (renaming) {
-    return (
-      <UiPopover
-        open
-        onClose={onClose}
-        anchor={point ?? anchor}
-        placement={placement}
-        ariaLabel={`Сменить ник: ${member.name}`}
-        id="room-member-menu"
-        className="ui-popover--member-rename"
-      >
-        <form className="member-menu-rename" onSubmit={handleRenameSubmit}>
-          <header className="member-menu-rename__header">
-            <strong>Сменить ник</strong>
-            <span aria-live="polite">{nameDraft.length}/20</span>
-          </header>
-          <input
-            ref={renameInputRef}
-            className="ui-input ui-input--sm"
-            value={nameDraft}
-            onChange={(event) => setNameDraft(event.target.value)}
-            maxLength={20}
-            placeholder="Новый никнейм"
-            autoComplete="off"
-            aria-label="Новый никнейм"
-            onKeyDown={handleRenameKeyDown}
-          />
-          <div className="member-menu-rename__actions">
-            <button className="ui-button ui-button--ghost ui-button--sm" type="button" onClick={() => setRenaming(false)}>Назад</button>
-            <button className="ui-button ui-button--primary ui-button--sm" type="submit" disabled={renameDisabled}>Сохранить</button>
-          </div>
-        </form>
-      </UiPopover>
-    );
-  }
+  const renameForm = (
+    <form className="member-menu-rename" onSubmit={handleRenameSubmit}>
+      <header className="member-menu-rename__header">
+        <strong>Сменить ник</strong>
+        <span aria-live="polite">{nameDraft.length}/20</span>
+      </header>
+      <input
+        ref={renameInputRef}
+        className="ui-input ui-input--sm"
+        value={nameDraft}
+        onChange={(event) => setNameDraft(event.target.value)}
+        maxLength={20}
+        placeholder="Новый никнейм"
+        autoComplete="off"
+        aria-label="Новый никнейм"
+        onKeyDown={handleRenameKeyDown}
+      />
+      <div className="member-menu-rename__actions">
+        <button className="ui-button ui-button--ghost ui-button--sm" type="button" onClick={() => setRenaming(false)}>Назад</button>
+        <button className="ui-button ui-button--primary ui-button--sm" type="submit" disabled={renameDisabled}>Сохранить</button>
+      </div>
+    </form>
+  );
 
   const roleTransitions: ReactNode = (() => {
     if (!canEditRoles) return null;
@@ -191,8 +178,11 @@ export function MemberMenu({
       onClose={onClose}
       anchor={point ?? anchor}
       placement={placement}
-      ariaLabel={`Участник ${member.name}`}
+      ariaLabel={renaming ? `Сменить ник: ${member.name}` : `Участник ${member.name}`}
       id="room-member-menu"
+      variant={renaming ? 'dialog' : 'menu'}
+      content={renaming ? renameForm : undefined}
+      className={renaming ? 'ui-popover--member-rename' : undefined}
     >
       <UiMenu.Header
         title={member.name}

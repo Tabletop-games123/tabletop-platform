@@ -45,7 +45,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Surface | `--ui-surface-bg`, `--ui-surface-border`, `--ui-surface-radius`, `--ui-surface-shadow`, `--ui-surface-stitch-*` |
 | GameTile | `--ui-tile-bg`, `--ui-tile-radius`, `--ui-tile-shadow`, `--ui-tile-hover-lift`, `--ui-tile-press`, `--ui-tile-frame-*`, `--ui-tile-spent-*` |
 | Input / ActionInput | `--ui-input-bg`, `--ui-input-border`, `--ui-input-border-hover`, `--ui-input-focus-border`, `--ui-input-focus-ring`, `--ui-input-text`, `--ui-input-placeholder`, `--ui-input-radius`, `--ui-input-shadow`, `--ui-input-submit-*` |
-| Button | `--ui-button-bg`, `--ui-button-radius`, `--ui-button-shadow`, `--ui-button-press`, `--ui-btn-primary-*`, `--ui-btn-ghost-*` |
+| Button | `--ui-button-bg`, `--ui-button-radius`, `--ui-button-shadow`, `--ui-button-press`, `--ui-btn-primary-*`, `--ui-btn-ghost-*`, `--ui-btn-warn-*`, `--ui-btn-danger-*` |
 | Chip / Badge | `--ui-chip-bg`, `--ui-chip-fg`, `--ui-chip-border`, `--ui-chip-shadow`, `--ui-chip-active-*` |
 | Metric | `--ui-metric-bg`, `--ui-metric-border`, `--ui-metric-shadow`, `--ui-metric-padding`, `--ui-metric-score-*` |
 | Divider / Focus | `--ui-divider-color`, `--ui-divider-style`, `--ui-focus-color`, `--ui-focus-width` |
@@ -90,7 +90,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 - `.ui-input` — высота `36px`, радиус `--ui-menu-item-radius`, фон `--ui-input-bg`, рамка `--ui-input-border`; hover — `--ui-input-border-hover`; focus — `--ui-input-focus-border` + мягкое кольцо `0 0 0 2px var(--ui-input-focus-ring)`; placeholder — `--ui-input-placeholder`.
 - `.ui-input--sm` — `34px`, padding `0 10px`, font-size `13px`; используется в компактных формах поповеров.
 - `.ui-button` — высота `34px`; `.ui-button--sm` — `30px` на десктопе и `38px` на touch/`<=640px`.
-- Варианты: `.ui-button--secondary` (спокойная поверхность), `.ui-button--primary` (`--ui-btn-primary-*`), `.ui-button--ghost` (`--ui-btn-ghost-*`, прозрачный фон).
+- Варианты: `.ui-button--secondary` (спокойная поверхность), `.ui-button--primary` (`--ui-btn-primary-*`), `.ui-button--ghost` (`--ui-btn-ghost-*`), `.ui-button--warn` / `.ui-button--danger` (`--ui-btn-warn-*` / `--ui-btn-danger-*`, мягкий тинт + семантический текст).
 - `:disabled` — `opacity: 0.42`, `pointer-events: none`, без hover; `:focus-visible` — только мягкое кольцо, без внешнего outline.
 - В UI-ките секции **Input** и **Button** показывают default/focused/sm/disabled и secondary/primary/ghost/sm; в поповере B — компактную inline-форму с `input` и ghost/primary-кнопками.
 
@@ -123,6 +123,29 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | `--ui-menu-separator` | разделитель |
 | `--ui-menu-danger-text`, `--ui-menu-danger-hover` | danger-текст и тинт |
 | `--ui-menu-warn-text`, `--ui-menu-warn-hover` | warn-текст и тинт |
+
+### Миниатюрные иконки
+
+Иконки меню живут в `apps/web/src/components/UiIcons.tsx` и используют единую сетку `viewBox="0 0 24 24"` с `fill="none"`, `stroke="currentColor"`, `round` caps/joins и без `vector-effect: non-scaling-stroke`.
+
+- Миниатюра рендерится в слоте `16×16 px`; `strokeWidth="2.05"` даёт фактическую толщину `2.05 × 16 / 24 ≈ 1.37 CSS px` — вровень с иконками TopBar и сайдбара.
+- Существующие глифы (корона, силуэт отгадывающего, глаз, щит, пузырь чата) переиспользуются геометрически; для них используется `transform: scale(...)` с компенсацией `strokeWidth`, поэтому визуальная толщина не меняется.
+- Рабочая зона — `3..21`; плотные силуэты компактнее, круги и открытые формы шире; параллельные линии не ближе `2.5` единиц.
+- Цветные точки команд — `8×8 px` в том же `16 px`-слоте, цвет из `--team-red-text` / `--team-blue-text`, тонкая обводка из `--ui-popover-border`.
+- В покое иконка `opacity: 0.68`, на hover/focus-visible — `0.95`; warn/danger — `0.85 → 1`. Цветные точки остаются полностью непрозрачными.
+
+### Инлайн-подтверждения
+
+`MemberMenu` использует одну машину состояний внутри одного `UiPopover`:
+
+```text
+menu → rename
+menu → confirm_transfer_host
+menu → confirm_kick
+menu → confirm_ban
+```
+
+Подтверждение — компактная форма с заголовком, пояснением и кнопками `Назад` (ghost) + `Передать` (primary) / `Исключить` (warn) / `Забанить` (danger). Фокус по умолчанию ставится на `Назад`. `Escape` на внутреннем экране возвращает в меню, повторный `Escape` закрывает поповер. Ширина `MemberMenu` фиксирована (`248px`; на mobile sheet — `100%`), длинные ники обрезаются ellipsis.
 
 ### Как показаны состояния в галерее
 

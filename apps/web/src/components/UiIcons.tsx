@@ -1,0 +1,128 @@
+import type { ReactNode } from 'react';
+
+import type { Team } from '@tabletop/game-codenames/core';
+
+function IconFrame({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      className="ui-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.05}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Карандаш: два простых штриха, живёт в безопасной зоне 3..21. */
+export function UiPencilIcon() {
+  return (
+    <IconFrame>
+      <path d="M4.4 19.6 L5.2 15.6 L16 4.8 C16.7 4.1 17.8 4.1 18.5 4.8 L19.2 5.5 C19.9 6.2 19.9 7.3 19.2 8 L8.4 18.8 Z" />
+      <path d="M14.4 6.4 L18.2 10.2" />
+    </IconFrame>
+  );
+}
+
+/** Пузырь чата из chat/icons.tsx, отмасштабированный в сетку 24. */
+export function UiChatIcon() {
+  return (
+    <IconFrame>
+      <g transform="scale(1.2)" strokeWidth={1.71}>
+        <path d="M4 4.5 H16 C17.1 4.5 18 5.4 18 6.5 V12.5 C18 13.6 17.1 14.5 16 14.5 H10 L5.5 17.5 V14.5 H4 C2.9 14.5 2 13.6 2 12.5 V6.5 C2 5.4 2.9 4.5 4 4.5 Z" />
+        <path d="M6.5 8 H13.5 M6.5 11 H11" />
+      </g>
+    </IconFrame>
+  );
+}
+
+/** Перечёркнутый пузырь чата: тот же глиф + один диагональный штрих. */
+export function UiChatOffIcon() {
+  return (
+    <IconFrame>
+      <g transform="scale(1.2)" strokeWidth={1.71}>
+        <path d="M4 4.5 H16 C17.1 4.5 18 5.4 18 6.5 V12.5 C18 13.6 17.1 14.5 16 14.5 H10 L5.5 17.5 V14.5 H4 C2.9 14.5 2 13.6 2 12.5 V6.5 C2 5.4 2.9 4.5 4 4.5 Z" />
+      </g>
+      <path d="M5 19 L19 5" />
+    </IconFrame>
+  );
+}
+
+/** Корона капитана из CodenamesArena (viewBox 16) в сетке 24. */
+export function UiCrownIcon() {
+  return (
+    <IconFrame>
+      <g transform="scale(1.5)" strokeWidth={1.37}>
+        <path d="M2.5 10.8 L1.9 4.6 L5.4 6.9 L8 3.3 L10.6 6.9 L14.1 4.6 L13.5 10.8 Z" />
+        <path d="M3.2 13.2 H12.8" />
+      </g>
+    </IconFrame>
+  );
+}
+
+/** Силуэт отгадывающего из CodenamesArena в сетке 24. */
+export function UiOperativeIcon() {
+  return (
+    <IconFrame>
+      <g transform="scale(1.5)" strokeWidth={1.37}>
+        <circle cx="8" cy="5.4" r="2.6" />
+        <path d="M3.2 13.4 C4 10.6 5.8 9.4 8 9.4 C10.2 9.4 12 10.6 12.8 13.4" />
+      </g>
+    </IconFrame>
+  );
+}
+
+/** Глаз зрителя из icons.tsx в сетке 24. */
+export function UiEyeIcon() {
+  return (
+    <IconFrame>
+      <g transform="scale(1.2)" strokeWidth={1.71}>
+        <path d="M2.2 10 C4.3 6.3 7 4.7 10 4.7 C13 4.7 15.7 6.3 17.8 10 C15.7 13.7 13 15.3 10 15.3 C7 15.3 4.3 13.7 2.2 10 Z" />
+        <circle cx="10" cy="10" r="2.4" />
+      </g>
+    </IconFrame>
+  );
+}
+
+/** Щит хоста из CodenamesArena в сетке 24. */
+export function UiHostIcon() {
+  return (
+    <IconFrame>
+      <g transform="scale(1.5)" strokeWidth={1.37}>
+        <path d="M8 1.8 L13.4 4 V7.9 C13.4 11.2 11.1 13.5 8 14.5 C4.9 13.5 2.6 11.2 2.6 7.9 V4 Z" />
+        <path d="M8 5.2 L8.8 6.9 L10.7 7.1 L9.3 8.4 L9.7 10.2 L8 9.3 L6.3 10.2 L6.7 8.4 L5.3 7.1 L7.2 6.9 Z" />
+      </g>
+    </IconFrame>
+  );
+}
+
+/** Выход из комнаты: дверь + стрелка наружу. */
+export function UiLogOutIcon() {
+  return (
+    <IconFrame>
+      <path d="M10.5 4.5 H5.5 C4.4 4.5 3.5 5.4 3.5 6.5 V17.5 C3.5 18.6 4.4 19.5 5.5 19.5 H10.5" />
+      <path d="M13.5 8 L17.5 12 L13.5 16 M17.5 12 H8.5" />
+    </IconFrame>
+  );
+}
+
+/** Запрет: тонкий круг и одна диагональ. */
+export function UiBanIcon() {
+  return (
+    <IconFrame>
+      <circle cx="12" cy="12" r="8.2" />
+      <path d="M6.2 17.8 L17.8 6.2" />
+    </IconFrame>
+  );
+}
+
+/** Цветная точка команды в том же 16px-слоте, что и SVG. */
+export function UiTeamDot({ team }: { team: Team }) {
+  return <span className={`ui-team-dot ui-team-dot--${team}`} aria-hidden="true" />;
+}

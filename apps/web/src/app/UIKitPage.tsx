@@ -8,6 +8,17 @@ import '../chat/chat.css';
 import { CloseIcon, EmojiIcon, SendIcon, SpeakerIcon } from '../chat/icons';
 import { UiMenu } from '../components/UiMenu';
 import { UiPopover } from '../components/UiPopover';
+import {
+  UiBanIcon,
+  UiChatOffIcon,
+  UiCrownIcon,
+  UiEyeIcon,
+  UiHostIcon,
+  UiLogOutIcon,
+  UiOperativeIcon,
+  UiPencilIcon,
+  UiTeamDot,
+} from '../components/UiIcons';
 import { UI_THEME_OPTIONS, useUiTheme } from '../styles/theme';
 
 type KitTab = 'general' | 'codenames' | 'chat';
@@ -210,7 +221,9 @@ function GeneralTab() {
             <div className="ui-kit__sample"><button className="ui-button ui-button--ghost" type="button">Ghost</button><span className="ui-kit__label">ghost</span></div>
             <div className="ui-kit__sample"><button className="ui-button ui-button--sm" type="button">Small</button><span className="ui-kit__label">sm</span></div>
             <div className="ui-kit__sample"><button className="ui-button ui-button--primary ui-button--sm" type="button">Primary sm</button><span className="ui-kit__label">primary sm</span></div>
-            <div className="ui-kit__sample"><button className="ui-button ui-button--primary" type="button" disabled>Disabled</button><span className="ui-kit__label">disabled</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--warn" type="button">Warn</button><span className="ui-kit__label">warn</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--danger" type="button">Danger</button><span className="ui-kit__label">danger</span></div>
+            <div className="ui-kit__sample"><button className="ui-button ui-button--primary" type="button" disabled>Disabled</button><span className="ui-kit__label">primary disabled</span></div>
           </div>
         </section>
 
@@ -289,9 +302,38 @@ function PopoverSection() {
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const popoverARef = useRef<HTMLButtonElement>(null);
   const popoverBRef = useRef<HTMLButtonElement>(null);
+  const confirmTriggerRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [contextAnchor, setContextAnchor] = useState<{ x: number; y: number } | null>(null);
   const [openPopover, setOpenPopover] = useState<'a' | 'b' | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmView, setConfirmView] = useState<'menu' | 'confirm'>('menu');
+  const closeConfirm = () => {
+    setConfirmOpen(false);
+    setConfirmView('menu');
+  };
+  const confirmContent = (
+    <form
+      className="member-menu-confirm"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        setConfirmView('menu');
+      }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        closeConfirm();
+      }}
+    >
+      <header className="member-menu-confirm__title">Забанить · Аня</header>
+      <p className="member-menu-confirm__description">Игрок не сможет вернуться в комнату, пока вы не разбаните его в настройках.</p>
+      <div className="member-menu-confirm__actions">
+        <button className="ui-button ui-button--ghost ui-button--sm" type="button" autoFocus onClick={() => setConfirmView('menu')}>Назад</button>
+        <button className="ui-button ui-button--danger ui-button--sm" type="submit">Забанить</button>
+      </div>
+    </form>
+  );
 
   return (
     <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-popovers">
@@ -319,21 +361,23 @@ function PopoverSection() {
           >
             <UiMenu.Header title="Аня" subtitle="Отгадывающий · Красные" badge="HOST" />
             <UiMenu.Group label="Игрок">
-              <UiMenu.Item icon={<EmojiIcon />} trailing="Сейчас" onSelect={() => undefined}>Смотреть от игрока</UiMenu.Item>
-              <UiMenu.Item icon={<CloseIcon />} onSelect={() => undefined}>Сменить ник</UiMenu.Item>
+              <UiMenu.Item icon={<UiEyeIcon />} trailing="Сейчас" onSelect={() => undefined}>Смотреть от игрока</UiMenu.Item>
+              <UiMenu.Item icon={<UiPencilIcon />} onSelect={() => undefined}>Сменить ник</UiMenu.Item>
+              <UiMenu.Item icon={<UiChatOffIcon />} onSelect={() => undefined}>Заглушить в чате</UiMenu.Item>
             </UiMenu.Group>
             <UiMenu.Separator />
             <UiMenu.Group label="Роль и команда">
-              <UiMenu.Item active onSelect={() => undefined}>Отгадывающий</UiMenu.Item>
-              <UiMenu.Item disabled onSelect={() => undefined}>Слот капитана занят</UiMenu.Item>
-              <UiMenu.Item onSelect={() => undefined}>В зрители</UiMenu.Item>
-              <UiMenu.Item trailing="сейчас" onSelect={() => undefined}>В красные</UiMenu.Item>
-              <UiMenu.Item onSelect={() => undefined}>В синие</UiMenu.Item>
+              <UiMenu.Item icon={<UiOperativeIcon />} active onSelect={() => undefined}>Отгадывающий</UiMenu.Item>
+              <UiMenu.Item icon={<UiCrownIcon />} disabled onSelect={() => undefined}>Слот капитана занят</UiMenu.Item>
+              <UiMenu.Item icon={<UiEyeIcon />} onSelect={() => undefined}>В зрители</UiMenu.Item>
+              <UiMenu.Item icon={<UiTeamDot team="red" />} trailing="сейчас" onSelect={() => undefined}>В красные</UiMenu.Item>
+              <UiMenu.Item icon={<UiTeamDot team="blue" />} onSelect={() => undefined}>В синие</UiMenu.Item>
             </UiMenu.Group>
             <UiMenu.Separator />
             <UiMenu.Group label="Управление хоста">
-              <UiMenu.Item tone="warn" onSelect={() => undefined}>Исключить из комнаты</UiMenu.Item>
-              <UiMenu.Item tone="danger" onSelect={() => undefined}>Забанить</UiMenu.Item>
+              <UiMenu.Item icon={<UiHostIcon />} onSelect={() => undefined}>Передать хоста</UiMenu.Item>
+              <UiMenu.Item icon={<UiLogOutIcon />} tone="warn" onSelect={() => undefined}>Исключить</UiMenu.Item>
+              <UiMenu.Item icon={<UiBanIcon />} tone="danger" onSelect={() => undefined}>Забанить</UiMenu.Item>
             </UiMenu.Group>
           </UiMenu>
         </div>
@@ -429,6 +473,48 @@ function PopoverSection() {
               </div>
             </div>
           </UiPopover>
+        </div>
+
+        <div className="ui-kit__popover-example">
+          <span className="ui-kit__label">inline confirm · UiMenu</span>
+          <button
+            ref={confirmTriggerRef}
+            type="button"
+            className={`ui-button${confirmOpen ? ' is-active is-open' : ''}`}
+            aria-expanded={confirmOpen}
+            onClick={() => {
+              if (confirmOpen) closeConfirm();
+              else {
+                setConfirmView('menu');
+                setConfirmOpen(true);
+              }
+            }}
+          >
+            Забанить игрока
+          </button>
+          <UiMenu
+            open={confirmOpen}
+            onClose={closeConfirm}
+            anchor={confirmTriggerRef.current}
+            placement="bottom-start"
+            ariaLabel="Подтверждение действия"
+            id="ui-kit-confirm-menu"
+            className="ui-popover--member-menu"
+            variant={confirmView === 'confirm' ? 'dialog' : 'menu'}
+            content={confirmView === 'confirm' ? confirmContent : undefined}
+          >
+            <UiMenu.Header title="Аня" subtitle="Отгадывающий · Красные" />
+            <UiMenu.Group>
+              <UiMenu.Item
+                icon={<UiBanIcon />}
+                tone="danger"
+                closeOnSelect={false}
+                onSelect={() => setConfirmView('confirm')}
+              >
+                Забанить
+              </UiMenu.Item>
+            </UiMenu.Group>
+          </UiMenu>
         </div>
       </div>
     </section>

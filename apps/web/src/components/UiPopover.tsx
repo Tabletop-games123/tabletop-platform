@@ -81,6 +81,7 @@ export function UiPopover({
     window.matchMedia(SHEET_QUERY).matches
   ));
   const [position, setPosition] = useState<PopoverPositionResult | null>(null);
+  const positionAnchorRef = useRef<UiPopoverAnchor | null>(null);
 
   onCloseRef.current = onClose;
 
@@ -128,6 +129,7 @@ export function UiPopover({
       viewport: { width: window.innerWidth, height: window.innerHeight },
       floating: { width: node.offsetWidth, height: node.offsetHeight },
     });
+    positionAnchorRef.current = anchor;
     setPosition(next);
   }, [anchor, isSheet, offset, placement]);
 
@@ -201,15 +203,17 @@ export function UiPopover({
 
   if (!anchor || (!open && !rendered)) return null;
 
+  const visiblePosition = positionAnchorRef.current === anchor ? position : null;
+  const awaitingPosition = !isSheet && !visiblePosition;
   const sheetClass = isSheet ? ' ui-popover--sheet' : '';
   const stateClass = closing ? ' is-closing' : '';
   const style: CSSProperties | undefined = isSheet
     ? undefined
     : {
-        left: position?.left ?? 0,
-        top: position?.top ?? 0,
-        maxHeight: position?.maxHeight,
-        transformOrigin: position?.transformOrigin,
+        left: visiblePosition?.left ?? 0,
+        top: visiblePosition?.top ?? 0,
+        maxHeight: visiblePosition?.maxHeight,
+        transformOrigin: visiblePosition?.transformOrigin,
       };
 
   return createPortal(
@@ -227,8 +231,8 @@ export function UiPopover({
         aria-label={ariaLabel}
         aria-modal={isSheet && role === 'dialog' ? true : undefined}
         tabIndex={-1}
-        className={`ui-popover${sheetClass}${stateClass}${className ? ` ${className}` : ''}`}
-        data-placement={position?.resolvedPlacement ?? placement}
+        className={`ui-popover${sheetClass}${stateClass}${awaitingPosition ? ' is-awaiting-position' : ''}${className ? ` ${className}` : ''}`}
+        data-placement={visiblePosition?.resolvedPlacement ?? placement}
         data-state={closing ? 'closing' : 'open'}
         style={style}
       >

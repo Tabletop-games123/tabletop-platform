@@ -806,6 +806,12 @@
   transform-origin: top right;
 }
 
+.ui-popover.is-awaiting-position {
+  opacity: 0;
+  animation: none;
+  pointer-events: none;
+}
+
 .ui-popover[data-placement^='bottom'] {
   --ui-popover-enter-x: 0;
   --ui-popover-enter-y: -4px;

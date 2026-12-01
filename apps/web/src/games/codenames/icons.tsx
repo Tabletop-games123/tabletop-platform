@@ -117,3 +117,17 @@ export function NewGameDiceIcon() {
     </svg>
   );
 }
+
+export function LockSlotsIcon({ locked }: { locked: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect x="5" y="10.5" width="14" height="10" rx="2.4" />
+      {locked ? (
+        <path d="M8.2 10.5 V7.8 C8.2 5.4 9.9 3.6 12 3.6 C14.1 3.6 15.8 5.4 15.8 7.8 V10.5" />
+      ) : (
+        <path d="M8.2 10.5 V7.8 C8.2 5.4 9.9 3.6 12 3.6 C13.9 3.6 15.4 4.9 15.7 6.8" />
+      )}
+      <circle cx="12" cy="15.5" r="1.15" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}

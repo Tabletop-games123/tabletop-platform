@@ -149,7 +149,6 @@ export interface EndTurnTimer {
 export type JournalEntryCode =
   | 'GAME_CREATED'
   | 'WORDS_RESHUFFLED'
-  | 'NO_RANDOM_TOGGLED'
   | 'HOST_CLUE_EDITED'
   | 'DISPUTE_FILED'
   | 'DISPUTE_UPHELD'
@@ -157,8 +156,6 @@ export type JournalEntryCode =
   | 'DISPUTE_AUTO_REJECTED'
   | 'DISPUTE_EXPIRED'
   | 'BONUS_REVEALED'
-  | 'TIMER_PAUSED'
-  | 'TIMER_RESUMED'
   | 'GAME_WON';
 
 export interface CodenamesJournalEntry {
@@ -180,7 +177,6 @@ export interface CodenamesState {
   winner: Team | null;
   finishReason: FinishReason;
   turn: number;
-  noRandomGuess: boolean;
   timerConfig: TimerConfig;
   timer: CodenamesTimer;
   pings: Record<string, PingMark>;
@@ -217,7 +213,6 @@ export interface CodenamesView {
   winner: Team | null;
   finishReason: FinishReason;
   turn: number;
-  noRandomGuess: boolean;
   timerConfig: TimerConfig;
   timer: CodenamesTimer;
   remaining: Record<Team, number>;
@@ -246,7 +241,6 @@ export type CodenamesAction =
   | { type: 'ping_card'; cardId: string }
   | { type: 'reveal_card'; cardId: string }
   | { type: 'end_turn' }
-  | { type: 'toggle_no_random_guess' }
   | { type: 'toggle_timer_pause' }
   | { type: 'file_dispute'; clueId: string; reason: string; filedByLabel?: string }
   | { type: 'resolve_dispute'; disputeId: number; uphold: boolean }
@@ -260,7 +254,6 @@ export interface CreateGameOptions {
   mode?: GameMode;
   startingTeam?: Team;
   timerConfig?: Partial<TimerConfig>;
-  noRandomGuess?: boolean;
 }
 
 export interface ReshuffleWordsOptions {

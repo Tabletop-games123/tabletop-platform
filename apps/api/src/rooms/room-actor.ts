@@ -227,15 +227,10 @@ export class RoomActor {
         }];
       }
 
-      let lobbyJournal = this.lobbyJournal;
-      if (!existing) {
-        lobbyJournal = this.appendJournal(lobbyJournal, 'MEMBER_JOINED', { nickname }, now);
-      }
-
       const snapshot = this.buildSnapshot({
         meta: { ...this.meta, updatedAt: now },
         members,
-        lobbyJournal,
+        lobbyJournal: this.lobbyJournal,
         revision: this.revision + 1,
       });
       await this.commit(snapshot, 'join');
@@ -578,7 +573,7 @@ export class RoomActor {
           effectiveRole = 'operative';
         }
         if (member.role === 'operative' && !teamHasCaptain
-          && ['submit_clue', 'captain_edit_clue', 'toggle_no_random_guess', 'select_bonus_card', 'confirm_bonus_reveal'].includes(actionType)) {
+          && ['submit_clue', 'captain_edit_clue', 'select_bonus_card', 'confirm_bonus_reveal'].includes(actionType)) {
           effectiveRole = 'captain';
         }
       }

@@ -38,16 +38,13 @@ import type {
 import { ClaimDotsLazy } from './ClaimDotsLazy';
 import { canEditClaimWindow, canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from './claim';
 import { HostSettings } from './HostSettings';
+import { ChatTableAction, HostTableActions } from './HostTableActions';
 import { MemberMenu } from './MemberMenu';
-import { DisputesModal, JournalModal, RulesModal } from './RoomModals';
+import { RulesModal } from './RoomModals';
 import {
-  ChatIcon,
   DemoIcon,
   EnterSpectatorsIcon,
   EyeIcon,
-  JournalIcon,
-  NewGameDiceIcon,
-  ReshuffleCardsIcon,
   RulesIcon,
   SettingsIcon,
 } from './icons';
@@ -113,7 +110,6 @@ function createDemoGame(seed: number, words: readonly HyphenatedText[], mode: Ga
     now: Date.now(),
     mode,
     timerConfig,
-    noRandomGuess: true,
   });
 }
 
@@ -135,10 +131,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [journalOpen, setJournalOpen] = useState(false);
-  const [disputesOpen, setDisputesOpen] = useState(false);
   const [spectatorsOpen, setSpectatorsOpen] = useState(false);
-  const [disputeSecLeft, setDisputeSecLeft] = useState(0);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [claimBridge, setClaimBridge] = useState<ChatPickBridge | null>(null);
@@ -169,7 +162,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const demoMatchId = String(matchSeed);
   const lastPlayedCueSeq = useRef<number>(0);
   const lastUrgentSec = useRef<number>(-1);
-  const lastAutoOpenedDisputeId = useRef<number | null>(null);
   const seenPingIdsRef = useRef<Set<string>>(new Set());
   const prevEndTurnVotesRef = useRef<string[]>([]);
   const prevMessageCountRef = useRef<number>(0);
@@ -305,31 +297,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     }
   }, [settings.chatEnabled, chatOpen]);
 
-  // Auto-open dispute dialog for Host when a dispute appears; close when resolved or auto-rejected (30s)
-  useEffect(() => {
-    if (viewer.isHost && view.activeDispute) {
-      if (lastAutoOpenedDisputeId.current !== view.activeDispute.id) {
-        lastAutoOpenedDisputeId.current = view.activeDispute.id;
-        setDisputesOpen(true);
-      }
-    } else if (!view.activeDispute && disputesOpen) {
-      setDisputesOpen(false);
-    }
-  }, [viewer.isHost, view.activeDispute, disputesOpen]);
-
-  useEffect(() => {
-    if (view.disputeExpiresAt === null) {
-      setDisputeSecLeft(0);
-      return;
-    }
-    const update = () => {
-      setDisputeSecLeft(Math.max(0, Math.ceil(((view.disputeExpiresAt ?? 0) - Date.now()) / 1000)));
-    };
-    update();
-    const timer = window.setInterval(update, 250);
-    return () => window.clearInterval(timer);
-  }, [view.disputeExpiresAt]);
-
   useEffect(() => {
     if (!spectatorsOpen) {
       return;
@@ -388,7 +355,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     setMessages((current) => current.filter((message) => message.kind !== 'claim'));
     setEditClaim(null);
     setErrorCode(null);
-    setDisputesOpen(false);
     playCueSound('game_reshuffled', soundMuted);
   };
 
@@ -525,7 +491,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const handleChangeMode = (mode: GameMode) => {
     setSettings((curr) => ({ ...curr, mode }));
     handleNewGame(mode, settings.timerConfig);
-    setSettingsOpen(false);
   };
 
   const handleApplyTimerConfig = (timerConfig: TimerConfig) => {
@@ -901,15 +866,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             <span>Правила</span>
           </button>
           <button
-            className={`demo-topbar__admin ui-button${journalOpen ? ' is-active' : ''}`}
-            type="button"
-            onClick={() => setJournalOpen(true)}
-            aria-label="Журнал партии"
-          >
-            <JournalIcon />
-            <span>Журнал ({combinedJournal.length})</span>
-          </button>
-          <button
             className={`demo-topbar__admin ui-button${adminOpen ? ' is-active' : ''}`}
             type="button"
             aria-expanded={adminOpen}
@@ -939,15 +895,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         </div>
 
         <div className="demo-topbar__right">
-          {viewerIsHost && view.activeDispute && (
-            <button
-              className="demo-topbar__dispute-btn ui-button"
-              type="button"
-              onClick={() => setDisputesOpen(true)}
-            >
-              Спор · {disputeSecLeft}с
-            </button>
-          )}
           <div className="demo-spectators-wrap" ref={spectatorsRef}>
             <button
               className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active' : ''}`}
@@ -1020,51 +967,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             onToggleMute={handleToggleSound}
             onVolumeChange={handleVolumeChange}
           />
-          <button
-            className={`demo-topbar__icon-button ui-button ui-button--icon${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
-            type="button"
-            disabled={!settings.chatEnabled}
-            aria-expanded={chatOpen && settings.chatEnabled}
-            aria-controls="room-chat"
-            aria-label={
-              !settings.chatEnabled
-                ? 'Чат отключён хостом'
-                : chatOpen
-                  ? 'Скрыть чат'
-                  : 'Открыть чат'
-            }
-            title={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}
-            onClick={() => setChatOpen((current) => !current)}
-          >
-            <ChatIcon />
-            {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
-              <span className="demo-topbar__badge ui-chip" aria-label={`Непрочитанных сообщений: ${unreadChatCount}`}>
-                {unreadChatCount > 9 ? '9+' : unreadChatCount}
-              </span>
-            )}
-          </button>
-          {viewerIsHost && (
-            <>
-              <button
-                className="demo-topbar__icon-button ui-button ui-button--icon"
-                type="button"
-                onClick={handleReshuffleWords}
-                aria-label="Решафл слов на столе"
-                title="Решафл слов на столе (сохранить составы)"
-              >
-                <ReshuffleCardsIcon />
-              </button>
-              <button
-                className="demo-topbar__icon-button ui-button ui-button--icon"
-                type="button"
-                onClick={() => handleNewGame()}
-                aria-label="Новая партия (перемешать игроков и слова)"
-                title="Новая партия (перемешать игроков и слова)"
-              >
-                <NewGameDiceIcon />
-              </button>
-            </>
-          )}
         </div>
       </header>
 
@@ -1079,9 +981,24 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               players={members}
               onPlayerClick={setMenuMemberId}
               onPlayerColorChange={handlePlayerColorChange}
-              onOpenDisputes={() => setDisputesOpen(true)}
               errorCode={errorCode}
               rolesLocked={settings.rolesLocked}
+              hostActions={viewerIsHost ? (
+                <HostTableActions
+                  rolesLocked={settings.rolesLocked}
+                  onToggleLock={() => handleUpdateSettings({ rolesLocked: !settings.rolesLocked })}
+                  onReshuffleWords={handleReshuffleWords}
+                  onNewGame={() => handleNewGame()}
+                />
+              ) : undefined}
+              tableMetaActions={(
+                <ChatTableAction
+                  chatOpen={chatOpen}
+                  chatEnabled={settings.chatEnabled}
+                  unreadCount={unreadChatCount}
+                  onToggle={() => setChatOpen((current) => !current)}
+                />
+              )}
               onJoinSlot={(team, role) => {
                 setMembers((curr) => assignRole(
                   assignTeam(curr, currentPlayerId, team).members,
@@ -1148,15 +1065,13 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       {settingsOpen && (
         <HostSettings
           settings={settings}
-          noRandomGuess={view.noRandomGuess}
           viewerIsHost={viewerIsHost}
-          viewerIsCaptain={viewerIsCaptain}
           members={members}
           bannedMembers={bannedMembers}
+          journalEntries={viewerIsHost ? combinedJournal : []}
           currentPlayerId={currentPlayerId}
           onChangeSettings={handleUpdateSettings}
           onChangeMode={handleChangeMode}
-          onToggleNoRandomGuess={() => handleAction({ type: 'toggle_no_random_guess' })}
           onApplyTimerConfig={handleApplyTimerConfig}
           onReshuffleWords={handleReshuffleWords}
           onNewGame={() => {
@@ -1191,15 +1106,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       )}
 
       {rulesOpen && <RulesModal mode={view.mode} onClose={() => setRulesOpen(false)} />}
-      {journalOpen && <JournalModal entries={combinedJournal} onClose={() => setJournalOpen(false)} />}
-      {disputesOpen && viewerIsHost && (
-        <DisputesModal
-          activeDispute={view.activeDispute}
-          disputes={view.disputes}
-          onResolve={(disputeId, uphold) => handleAction({ type: 'resolve_dispute', disputeId, uphold })}
-          onClose={() => setDisputesOpen(false)}
-        />
-      )}
     </div>
   );
 }

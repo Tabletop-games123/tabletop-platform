@@ -23,7 +23,7 @@ import type {
   SlashTokenSuggestion,
 } from './types';
 import './chat.css';
-import { CloseIcon, EmojiIcon, SendIcon, SpeakerIcon, SpeakerOffIcon } from './icons';
+import { BellOffIcon, BellOnIcon, CloseIcon, EmojiIcon, SendIcon, SpeakerOffIcon } from './icons';
 
 const CHAT_EMOJIS = ['👍', '👎', '🔥', '😂', '🤔', '👀', '❤️', '🎉', '💀', '🤯', '👏', '🙏'] as const;
 
@@ -197,7 +197,7 @@ function createDefaultLayout(minWidth: number): ChatLayout {
     width: 340,
     height: 380,
     x: window.innerWidth - 356,
-    y: 62,
+    y: 96,
   }, minWidth);
 }
 
@@ -868,7 +868,7 @@ export function ChatWindow({
                 aria-label={soundMuted ? labels.unmuteSound : labels.muteSound}
                 title={soundMuted ? labels.unmuteSound : labels.muteSound}
               >
-                {soundMuted ? <SpeakerOffIcon /> : <SpeakerIcon />}
+                {soundMuted ? <BellOffIcon /> : <BellOnIcon />}
               </button>
             )}
             <button

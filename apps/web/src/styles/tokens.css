@@ -20,9 +20,17 @@
   --topbar-bg: #141417;
   --pill-bg: #1d1d21;
   --pill-border: rgba(255, 255, 255, 0.07);
-  --pill-mode-casual: #e4e4e7;
-  --pill-mode-advanced: #c9bdf7;
+  --pill-mode-casual: #b7dcc3;
+  --pill-mode-advanced: #d4c8ff;
   --pill-muted: #8e8e96;
+  --mode-casual-bg: rgba(141, 185, 155, 0.12);
+  --mode-casual-border: rgba(141, 185, 155, 0.30);
+  --mode-casual-fg: #b7dcc3;
+  --mode-casual-glow: none;
+  --mode-advanced-bg: rgba(180, 160, 255, 0.13);
+  --mode-advanced-border: rgba(180, 160, 255, 0.34);
+  --mode-advanced-fg: #d4c8ff;
+  --mode-advanced-glow: none;
 
   --chat-bg: rgba(20, 20, 23, 0.84);
   --chat-mobile-bg: rgba(20, 20, 23, 0.96);
@@ -75,9 +83,17 @@
   --topbar-bg: #17201B;
   --pill-bg: #1F2A24;
   --pill-border: rgba(207, 199, 178, 0.12);
-  --pill-mode-casual: #ECE8DE;
-  --pill-mode-advanced: #CFAF72;
+  --pill-mode-casual: #c2e0cb;
+  --pill-mode-advanced: #e4c992;
   --pill-muted: #A7A18F;
+  --mode-casual-bg: rgba(130, 178, 146, 0.13);
+  --mode-casual-border: rgba(130, 178, 146, 0.30);
+  --mode-casual-fg: #c2e0cb;
+  --mode-casual-glow: none;
+  --mode-advanced-bg: rgba(207, 175, 114, 0.15);
+  --mode-advanced-border: rgba(207, 175, 114, 0.42);
+  --mode-advanced-fg: #e4c992;
+  --mode-advanced-glow: none;
 
   --chat-bg: rgba(22, 31, 26, 0.90);
   --chat-mobile-bg: rgba(22, 31, 26, 0.97);
@@ -132,9 +148,17 @@
   --topbar-bg: #f4f2ec;
   --pill-bg: #e6e2da;
   --pill-border: rgba(52, 46, 38, 0.12);
-  --pill-mode-casual: #2b2822;
-  --pill-mode-advanced: #7a5a22;
+  --pill-mode-casual: #275c3c;
+  --pill-mode-advanced: #734c14;
   --pill-muted: #665e51;
+  --mode-casual-bg: rgba(52, 118, 78, 0.10);
+  --mode-casual-border: rgba(52, 118, 78, 0.28);
+  --mode-casual-fg: #275c3c;
+  --mode-casual-glow: none;
+  --mode-advanced-bg: rgba(154, 108, 34, 0.12);
+  --mode-advanced-border: rgba(154, 108, 34, 0.34);
+  --mode-advanced-fg: #734c14;
+  --mode-advanced-glow: none;
 
   --chat-bg: rgba(244, 241, 234, 0.92);
   --chat-mobile-bg: rgba(244, 241, 234, 0.98);
@@ -190,6 +214,14 @@
   --pill-mode-casual: #a8d5b6;
   --pill-mode-advanced: #c5b5ff;
   --pill-muted: #a2a8ad;
+  --mode-casual-bg: rgba(141, 185, 155, 0.15);
+  --mode-casual-border: rgba(141, 185, 155, 0.50);
+  --mode-casual-fg: #a8d5b6;
+  --mode-casual-glow: 0 0 12px rgba(141, 185, 155, 0.14);
+  --mode-advanced-bg: rgba(180, 160, 255, 0.15);
+  --mode-advanced-border: rgba(180, 160, 255, 0.52);
+  --mode-advanced-fg: #c5b5ff;
+  --mode-advanced-glow: 0 0 12px rgba(180, 160, 255, 0.16);
 
   --chat-bg: rgba(14, 16, 21, 0.52);
   --chat-mobile-bg: rgba(14, 16, 21, 0.94);

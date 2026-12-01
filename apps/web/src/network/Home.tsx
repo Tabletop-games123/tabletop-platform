@@ -147,7 +147,10 @@ export function Home() {
                 >
                   <span className="home__room-code">{room.code}</span>
                   <span className="home__room-meta">
-                    {room.mode === 'advanced' ? 'Advanced' : 'Casual'} · {room.activeCount}/{room.memberCount} игроков
+                    <span className={`home__room-mode home__room-mode--${room.mode === 'advanced' ? 'advanced' : 'casual'}`}>
+                      {room.mode === 'advanced' ? 'Advanced' : 'Casual'}
+                    </span>
+                    <span>{room.activeCount}/{room.memberCount} игроков</span>
                   </span>
                 </button>
               </li>

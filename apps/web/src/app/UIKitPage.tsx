@@ -222,6 +222,37 @@ function GeneralTab() {
           <hr className="ui-divider" />
           <button className="ui-kit__focus" type="button">Focus ring</button>
         </section>
+
+        <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-scrollbars">
+          <h2 id="ui-kit-scrollbars">Scrollbars</h2>
+          <p>Тонкие акцентные полосы: прозрачный трек, скруглённый thumb, одинаковое поведение на странице и в скруглённых панелях.</p>
+          <div className="ui-kit__scroll-demo">
+            <div className="ui-kit__scroll-sample">
+              <span className="ui-kit__label">page-like · 8 px</span>
+              <div className="ui-kit__scroll-list" tabIndex={0} aria-label="Пример прокручиваемого списка">
+                {Array.from({ length: 10 }, (_, index) => (
+                  <div className="ui-kit__scroll-row" key={index}>Строка {String(index + 1).padStart(2, '0')} · акцентный thumb</div>
+                ))}
+              </div>
+            </div>
+            <div className="ui-kit__scroll-sample">
+              <span className="ui-kit__label">rounded surface · прозрачный track</span>
+              <div className="ui-kit__scroll-list ui-kit__scroll-list--rounded" tabIndex={0} aria-label="Пример скруглённой панели с прокруткой">
+                {Array.from({ length: 10 }, (_, index) => (
+                  <div className="ui-kit__scroll-row" key={index}>Строка {String(index + 1).padStart(2, '0')} · без фона трека</div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="ui-kit__scroll-passport" aria-hidden="true">
+            <span className="ui-kit__label">passport · состояния thumb</span>
+            <div className="ui-kit__scroll-passport-states">
+              <div className="ui-kit__scroll-passport-state"><div className="ui-kit__scroll-passport-track"><span className="ui-kit__scroll-passport-thumb" /></div><span className="ui-kit__label">default</span></div>
+              <div className="ui-kit__scroll-passport-state"><div className="ui-kit__scroll-passport-track"><span className="ui-kit__scroll-passport-thumb is-hover" /></div><span className="ui-kit__label">hover</span></div>
+              <div className="ui-kit__scroll-passport-state"><div className="ui-kit__scroll-passport-track"><span className="ui-kit__scroll-passport-thumb is-active" /></div><span className="ui-kit__label">active</span></div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );

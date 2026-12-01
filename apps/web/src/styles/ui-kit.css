@@ -580,3 +580,98 @@
     animation: none;
   }
 }
+
+/* === Scrollbars: демонстрация страницы и скруглённой панели === */
+.ui-kit__scroll-demo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ui-kit__scroll-sample {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.ui-kit__scroll-list {
+  height: 200px;
+  min-width: 0;
+  padding: 8px 8px 8px 12px;
+  overflow-y: scroll;
+  border: 1px solid var(--ui-surface-border);
+  border-radius: 8px;
+  background: var(--ui-surface-bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+  scrollbar-gutter: stable;
+}
+
+.ui-kit__scroll-list--rounded {
+  border-radius: 18px;
+}
+
+.ui-kit__scroll-row {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--ui-surface-border);
+}
+
+.ui-kit__scroll-row:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 820px) {
+  .ui-kit__scroll-demo {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ui-kit__scroll-passport {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--ui-surface-border);
+  border-radius: 16px;
+  background: var(--ui-surface-bg);
+}
+
+.ui-kit__scroll-passport-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.ui-kit__scroll-passport-state {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+
+.ui-kit__scroll-passport-track {
+  display: flex;
+  width: 8px;
+  height: 120px;
+  align-items: flex-start;
+  padding: 4px 0;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.ui-kit__scroll-passport-thumb {
+  display: block;
+  width: 8px;
+  height: 56px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-color: var(--scrollbar-thumb);
+  background-clip: content-box;
+}
+
+.ui-kit__scroll-passport-thumb.is-hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+.ui-kit__scroll-passport-thumb.is-active {
+  background-color: var(--scrollbar-thumb-active);
+}

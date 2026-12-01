@@ -440,10 +440,10 @@
   grid-template-columns: repeat(auto-fit, minmax(34px, 1fr));
   gap: 5px;
   padding: 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--bg-surface, #161619);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.56);
+  border: 1px solid var(--ui-popover-border);
+  border-radius: var(--ui-popover-radius);
+  background: var(--ui-popover-bg);
+  box-shadow: var(--ui-popover-shadow), var(--ui-popover-highlight);
 }
 
 .tt-chat__emoji-item {
@@ -642,10 +642,10 @@
   flex-direction: column;
   overflow-y: auto;
   padding: 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  background: var(--bg-surface, #161619);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.56);
+  border: 1px solid var(--ui-popover-border);
+  border-radius: var(--ui-popover-radius);
+  background: var(--ui-popover-bg);
+  box-shadow: var(--ui-popover-shadow), var(--ui-popover-highlight);
 }
 
 .tt-chat__slash-item {

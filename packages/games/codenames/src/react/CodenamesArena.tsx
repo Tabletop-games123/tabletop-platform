@@ -111,7 +111,7 @@ export interface CodenamesArenaProps {
   onRestart?: (() => void) | undefined;
   gameId?: string | number | undefined;
   players?: readonly CodenamesTablePlayer[] | undefined;
-  onPlayerClick?: ((playerId: string) => void) | undefined;
+  onPlayerClick?: ((playerId: string, anchor: HTMLElement, point?: { x: number; y: number }) => void) | undefined;
   onPlayerColorChange?: ((playerId: string, color: string) => void) | undefined;
   onOpenDisputes?: (() => void) | undefined;
   errorCode?: string | null | undefined;
@@ -373,7 +373,7 @@ interface TeamPanelProps {
   viewer: CodenamesViewer;
   currentTime: number;
   players: readonly CodenamesTablePlayer[];
-  onPlayerClick: ((playerId: string) => void) | undefined;
+  onPlayerClick: ((playerId: string, anchor: HTMLElement, point?: { x: number; y: number }) => void) | undefined;
   onOpenColorPicker: (playerId: string, anchor: HTMLElement) => void;
   onStartEditClue: (record: ClueDTO, mode: 'captain' | 'host') => void;
   editingClue?: { clueId: string; by: 'captain' | 'host' } | null;
@@ -444,7 +444,12 @@ function TeamPanel({
           className="cn-player__select"
           type="button"
           disabled={!onPlayerClick}
-          onClick={() => onPlayerClick?.(member.id)}
+          onClick={(event) => onPlayerClick?.(member.id, event.currentTarget)}
+          onContextMenu={(event) => {
+            if (!onPlayerClick) return;
+            event.preventDefault();
+            onPlayerClick(member.id, event.currentTarget, { x: event.clientX, y: event.clientY });
+          }}
         >
           <span className="cn-player__name">{member.name}</span>
           {member.isHost && (

@@ -45,6 +45,8 @@ export function Lobby(props: LobbyProps) {
   } = props;
 
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
 
@@ -97,7 +99,17 @@ export function Lobby(props: LobbyProps) {
               <button
                 className="lobby__member ui-surface"
                 type="button"
-                onClick={() => setMenuMemberId(member.id)}
+                onClick={(event) => {
+                  setMenuMemberId(member.id);
+                  setMenuAnchor(event.currentTarget);
+                  setMenuPoint(null);
+                }}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setMenuMemberId(member.id);
+                  setMenuAnchor(event.currentTarget);
+                  setMenuPoint({ x: event.clientX, y: event.clientY });
+                }}
               >
                 <span className={`demo-spectator-dot${member.connected ? ' is-online' : ''}`} />
                 <span className="lobby__name">
@@ -122,6 +134,8 @@ export function Lobby(props: LobbyProps) {
           isSelf={menuMember.id === youId}
           viewerIsHost={viewerIsHost}
           rolesLocked={settings.rolesLocked}
+          anchor={menuAnchor}
+          point={menuPoint}
           onClose={() => setMenuMemberId(null)}
           onRole={(role) => { onSeatRole(menuMember.id, role); setMenuMemberId(null); }}
           onFreeCaptain={onFreeCaptain}

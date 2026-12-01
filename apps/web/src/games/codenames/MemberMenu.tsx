@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
 
 import type { Team } from '@tabletop/game-codenames/core';
 
 import type { RoomMember, RoomRole } from './lobby';
+import type { PopoverPlacement } from '../../ui/popoverPosition';
+import { UiMenu } from '../../components/UiMenu';
+import { UiPopover } from '../../components/UiPopover';
 
 interface MemberMenuProps {
   member: RoomMember;
@@ -11,6 +14,8 @@ interface MemberMenuProps {
   isSelf: boolean;
   viewerIsHost: boolean;
   rolesLocked: boolean;
+  anchor: HTMLElement | null;
+  point?: { x: number; y: number } | null;
   onClose: () => void;
   onRole: (role: RoomRole) => void;
   onFreeCaptain: (team: Team) => void;
@@ -27,6 +32,8 @@ export function MemberMenu({
   isSelf,
   viewerIsHost,
   rolesLocked,
+  anchor,
+  point,
   onClose,
   onRole,
   onFreeCaptain,
@@ -37,6 +44,7 @@ export function MemberMenu({
   onBan,
 }: MemberMenuProps) {
   const [nameDraft, setNameDraft] = useState(member.name);
+  const [renaming, setRenaming] = useState(false);
   const canEditRoles = viewerIsHost || (isSelf && !rolesLocked);
   const canRename = isSelf || viewerIsHost;
   const roleLabel = member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель';
@@ -45,6 +53,13 @@ export function MemberMenu({
   const existingCaptain = members.find(
     (candidate) => candidate.id !== member.id && candidate.team === targetTeam && candidate.role === 'captain',
   );
+  const placement: PopoverPlacement = point
+    ? 'bottom-start'
+    : member.team === 'red'
+      ? 'right-start'
+      : member.team === 'blue'
+        ? 'left-start'
+        : 'bottom-end';
 
   const handleRenameSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -53,88 +68,124 @@ export function MemberMenu({
     }
   };
 
-  return (
-    <div className="demo-modal-backdrop" onClick={onClose}>
-      <div className="demo-modal ui-surface" role="dialog" aria-label={`Участник ${member.name}`} onClick={(event) => event.stopPropagation()}>
-        <header className="demo-modal__header">
-          <div>
-            <strong>{member.name}</strong>
-            <span>{roleLabel} · {teamLabel}{member.isHost ? ' · Хост' : ''}</span>
-          </div>
-          <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть">×</button>
-        </header>
+  const handleRenameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    setRenaming(false);
+  };
 
-        <div className="demo-modal__section ui-divider">
-          <button className="demo-modal__action ui-button" type="button" onClick={onWatch}>Смотреть от этого игрока</button>
-        </div>
-
-        {canRename && (
-          <form className="demo-modal__section ui-divider" onSubmit={handleRenameSubmit}>
-            <span className="demo-modal__caption">Никнейм</span>
-            <div className="demo-inline-form">
-              <input
-                value={nameDraft}
-                onChange={(event) => setNameDraft(event.target.value)}
-                maxLength={20}
-                placeholder="Новый никнейм"
-                autoComplete="off"
-              />
-              <button className="demo-modal__action ui-button" type="submit" disabled={!nameDraft.trim()}>
-                Сохранить
-              </button>
+  if (renaming) {
+    return (
+      <UiPopover
+        open
+        onClose={onClose}
+        anchor={point ?? anchor}
+        placement={placement}
+        ariaLabel={`Сменить ник: ${member.name}`}
+        id="room-member-menu"
+        className="ui-popover--member-rename"
+      >
+        <form className="member-menu-rename" onSubmit={handleRenameSubmit}>
+          <header className="ui-menu__header">
+            <div className="ui-menu__header-text">
+              <strong>Сменить ник</strong>
+              <span title={member.name}>{member.name}</span>
             </div>
-          </form>
-        )}
+          </header>
+          <input
+            className="member-menu-rename__input"
+            value={nameDraft}
+            onChange={(event) => setNameDraft(event.target.value)}
+            maxLength={20}
+            placeholder="Новый никнейм"
+            autoComplete="off"
+            autoFocus
+            onKeyDown={handleRenameKeyDown}
+          />
+          <div className="member-menu-rename__actions">
+            <button className="ui-button" type="button" onClick={() => setRenaming(false)}>Назад</button>
+            <button className="ui-button ui-button--primary" type="submit" disabled={!nameDraft.trim()}>Сохранить</button>
+          </div>
+        </form>
+      </UiPopover>
+    );
+  }
 
+  return (
+    <UiMenu
+      open
+      onClose={onClose}
+      anchor={point ?? anchor}
+      placement={placement}
+      ariaLabel={`Участник ${member.name}`}
+      id="room-member-menu"
+    >
+      <UiMenu.Header
+        title={member.name}
+        subtitle={`${roleLabel} · ${teamLabel}${member.isHost ? ' · Хост' : ''}`}
+        badge={member.isHost ? 'HOST' : undefined}
+      />
+
+      <UiMenu.Group label="Игрок">
+        <UiMenu.Item onSelect={onWatch}>Смотреть от этого игрока</UiMenu.Item>
+        {canRename && (
+          <UiMenu.Item
+            closeOnSelect={false}
+            onSelect={() => setRenaming(true)}
+          >
+            Сменить ник
+          </UiMenu.Item>
+        )}
+      </UiMenu.Group>
+
+      <UiMenu.Separator />
+
+      <UiMenu.Group label="Роль и команда">
         {canEditRoles ? (
-          <div className="demo-modal__section ui-divider">
-            <span className="demo-modal__caption">Роль и команда</span>
+          <>
             {member.role === 'captain' && member.team && (
-              <button className="demo-modal__action ui-button" type="button" onClick={() => onFreeCaptain(member.team as Team)}>
+              <UiMenu.Item onSelect={() => onFreeCaptain(member.team as Team)}>
                 Освободить слот капитана
-              </button>
+              </UiMenu.Item>
             )}
             {member.role !== 'captain' && (
-              <button
-                className="demo-modal__action ui-button"
-                type="button"
+              <UiMenu.Item
                 disabled={Boolean(existingCaptain)}
-                onClick={() => onRole('captain')}
+                onSelect={() => onRole('captain')}
               >
-                {existingCaptain
-                  ? `Слот капитана занят (${existingCaptain.name})`
-                  : 'Занять слот капитана'}
-              </button>
+                {existingCaptain ? `Слот капитана занят (${existingCaptain.name})` : 'Занять слот капитана'}
+              </UiMenu.Item>
             )}
-            {member.role !== 'operative' && (
-              <button className="demo-modal__action ui-button" type="button" onClick={() => onRole('operative')}>В отгадывающие</button>
-            )}
-            {member.role !== 'spectator' && (
-              <button className="demo-modal__action ui-button" type="button" onClick={() => onRole('spectator')}>В зрители</button>
-            )}
-            {member.team !== 'red' && (
-              <button className="demo-modal__action ui-button" type="button" onClick={() => onTeam('red')}>В красные</button>
-            )}
-            {member.team !== 'blue' && (
-              <button className="demo-modal__action ui-button" type="button" onClick={() => onTeam('blue')}>В синие</button>
-            )}
-          </div>
+            <UiMenu.Item active={member.role === 'operative'} onSelect={() => onRole('operative')}>
+              В отгадывающие
+            </UiMenu.Item>
+            <UiMenu.Item active={member.role === 'spectator'} onSelect={() => onRole('spectator')}>
+              В зрители
+            </UiMenu.Item>
+            <UiMenu.Item active={member.team === 'red'} onSelect={() => onTeam('red')}>
+              В красные
+            </UiMenu.Item>
+            <UiMenu.Item active={member.team === 'blue'} onSelect={() => onTeam('blue')}>
+              В синие
+            </UiMenu.Item>
+          </>
+        ) : isSelf && rolesLocked ? (
+          <UiMenu.Item disabled>Слоты закрыты хостом</UiMenu.Item>
         ) : (
-          isSelf && rolesLocked && (
-            <div className="demo-modal__section ui-divider">
-              <span className="demo-modal__hint">Слоты закрыты хостом — менять команду и роль сейчас нельзя.</span>
-            </div>
-          )
+          <UiMenu.Item disabled>Нет прав на смену роли</UiMenu.Item>
         )}
+      </UiMenu.Group>
 
-        {viewerIsHost && !member.isHost && (
-          <div className="demo-modal__section ui-divider">
-            <span className="demo-modal__caption">Управление хоста</span>
-            <button className="demo-modal__action demo-modal__action--warn" type="button" onClick={onKick}>Исключить из комнаты</button>
-            <button className="demo-modal__action demo-modal__action--danger" type="button" onClick={onBan}>Забанить</button>
-          </div>
-        )}
-      </div>
-    </div>
+      {viewerIsHost && !member.isHost && (
+        <>
+          <UiMenu.Separator />
+          <UiMenu.Group label="Управление хоста">
+            <UiMenu.Item tone="warn" onSelect={onKick}>Исключить из комнаты</UiMenu.Item>
+            <UiMenu.Item tone="danger" onSelect={onBan}>Забанить</UiMenu.Item>
+          </UiMenu.Group>
+        </>
+      )}
+    </UiMenu>
   );
 }

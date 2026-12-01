@@ -757,6 +757,7 @@
   position: fixed;
   z-index: 70;
   max-width: min(420px, calc(100vw - 20px));
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--ui-popover-border);
@@ -1173,24 +1174,37 @@
   }
 }
 
+
 .ui-popover--member-menu {
-  width: 248px;
+  width: 260px;
   max-width: calc(100vw - 20px);
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .ui-popover--member-menu .ui-menu,
 .ui-popover--member-menu .ui-menu-view {
   width: 100%;
+  max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
 }
 
-.member-menu-confirm {
+.member-menu-confirm,
+.member-menu-rename {
   display: grid;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   gap: 8px;
   padding: 10px 10px 8px;
 }
 
 .member-menu-confirm__title {
+  display: block;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
   color: var(--text-primary);
@@ -1201,26 +1215,42 @@
 }
 
 .member-menu-confirm__description {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin: 0;
+  overflow-wrap: break-word;
   color: var(--text-secondary);
   font-size: 12px;
-  line-height: 1.35;
+  line-height: 1.45;
+  white-space: normal;
+  word-break: normal;
 }
 
 .member-menu-confirm__actions,
-.ui-popover--member-rename {
-  width: min(280px, calc(100vw - 20px));
-  padding: var(--ui-popover-padding);
+.member-menu-rename__actions {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  box-sizing: border-box;
+  margin-top: 12px;
 }
 
-.member-menu-rename {
-  display: grid;
-  gap: 8px;
-  padding: 10px 10px 8px;
+.member-menu-confirm__actions .ui-button,
+.member-menu-rename__actions .ui-button {
+  flex: 0 0 auto;
+  max-width: 100%;
 }
 
 .member-menu-rename__header {
   display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
@@ -1241,46 +1271,22 @@
 
 .member-menu-rename .ui-input {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ui-popover--member-rename {
+  width: 260px;
+  max-width: calc(100vw - 20px);
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 @media (max-width: 640px), (pointer: coarse) {
-  .ui-popover--member-menu {
-  width: 248px;
-  max-width: calc(100vw - 20px);
-}
-
-.ui-popover--member-menu .ui-menu,
-.ui-popover--member-menu .ui-menu-view {
-  width: 100%;
-  min-width: 0;
-}
-
-.member-menu-confirm {
-  display: grid;
-  gap: 8px;
-  padding: 10px 10px 8px;
-}
-
-.member-menu-confirm__title {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.member-menu-confirm__description {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.35;
-}
-
-.member-menu-confirm__actions,
-.ui-popover--member-rename {
+  .ui-popover--member-menu,
+  .ui-popover--member-rename {
     width: 100%;
+    max-width: none;
   }
 
   .member-menu-rename .ui-input {

@@ -403,8 +403,10 @@
 }
 
 .tt-chat__send-btn svg {
-  width: 30px;
-  height: 30px;
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: 0 auto;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;

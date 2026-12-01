@@ -116,6 +116,8 @@
   --ui-focus-width: 1px;
 
   --scrollbar-size: 8px;
+  --scrollbar-hover-size: 12px;
+  --scrollbar-hit-size: 12px;
   --scrollbar-radius: 999px;
   --scrollbar-track: transparent;
   --scrollbar-thumb: color-mix(in srgb, var(--accent-brand) 36%, transparent);

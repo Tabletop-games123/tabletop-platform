@@ -76,14 +76,14 @@
 .overlay-scrollbar {
   position: fixed;
   z-index: 90;
-  width: var(--scrollbar-size);
+  width: var(--scrollbar-hit-size);
   height: 0;
   pointer-events: none;
 }
 
 .overlay-scrollbar__thumb {
   position: absolute;
-  left: 0;
+  right: 0;
   width: var(--scrollbar-size);
   border: 2px solid transparent;
   border-radius: var(--scrollbar-radius);
@@ -92,12 +92,21 @@
   cursor: default;
   pointer-events: auto;
   touch-action: none;
+  transition: width 120ms ease, background-color 120ms ease;
 }
 
 .overlay-scrollbar__thumb:hover {
+  width: var(--scrollbar-hover-size);
   background-color: var(--scrollbar-thumb-hover);
 }
 
 .overlay-scrollbar__thumb:active {
+  width: var(--scrollbar-hover-size);
   background-color: var(--scrollbar-thumb-active);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay-scrollbar__thumb {
+    transition: none;
+  }
 }

@@ -649,9 +649,10 @@
 
 .ui-kit__scroll-passport-track {
   display: flex;
-  width: 8px;
+  width: 12px;
   height: 120px;
   align-items: flex-start;
+  justify-content: flex-end;
   padding: 4px 0;
   border-radius: 999px;
   background: transparent;
@@ -665,12 +666,15 @@
   border-radius: 999px;
   background-color: var(--scrollbar-thumb);
   background-clip: content-box;
+  transition: width 120ms ease, background-color 120ms ease;
 }
 
 .ui-kit__scroll-passport-thumb.is-hover {
+  width: 12px;
   background-color: var(--scrollbar-thumb-hover);
 }
 
 .ui-kit__scroll-passport-thumb.is-active {
+  width: 12px;
   background-color: var(--scrollbar-thumb-active);
 }

@@ -225,7 +225,7 @@ function GeneralTab() {
 
         <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-scrollbars">
           <h2 id="ui-kit-scrollbars">Scrollbars</h2>
-          <p>Тонкие акцентные полосы: прозрачный трек, скруглённый thumb, одинаковое поведение на странице и в скруглённых панелях.</p>
+          <p>Overlay-полосы: в покое тонкий thumb, при наведении шире и удобнее для захвата; прозрачный трек и inset под скругление.</p>
           <div className="ui-kit__scroll-demo">
             <div className="ui-kit__scroll-sample">
               <span className="ui-kit__label">page-like · 8 px</span>

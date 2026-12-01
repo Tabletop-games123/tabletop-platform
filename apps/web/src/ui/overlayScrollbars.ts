@@ -26,11 +26,11 @@ let updateFrame = 0;
 let scanTimer: number | undefined;
 let observer: MutationObserver | null = null;
 
-function scrollbarSize(): number {
+function scrollbarHitSize(): number {
   const value = Number.parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue('--scrollbar-size'),
+    getComputedStyle(document.documentElement).getPropertyValue('--scrollbar-hit-size'),
   );
-  return Number.isFinite(value) && value > 0 ? value : 8;
+  return Number.isFinite(value) && value > 0 ? value : 12;
 }
 
 function isScrollableY(el: HTMLElement): boolean {
@@ -114,7 +114,7 @@ function updateEntry(entry: Entry): void {
     return;
   }
 
-  const size = scrollbarSize();
+  const size = scrollbarHitSize();
   const insetX = 2;
   const insetY = radiusInset(el, rect);
   const trackHeight = Math.max(1, rect.height - insetY * 2);

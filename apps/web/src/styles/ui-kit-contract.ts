@@ -46,6 +46,8 @@ export const UI_KIT_CONTRACT = [
   '--ui-divider-style',
   '--ui-focus-color',
   '--scrollbar-size',
+  '--scrollbar-hover-size',
+  '--scrollbar-hit-size',
   '--scrollbar-track',
   '--scrollbar-thumb',
   '--scrollbar-thumb-hover',

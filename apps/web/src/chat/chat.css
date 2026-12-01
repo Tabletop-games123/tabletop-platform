@@ -403,13 +403,18 @@
 }
 
 .tt-chat__send-btn svg {
-  width: 20px;
-  height: 20px;
+  width: 30px;
+  height: 30px;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 2.2;
+  stroke-width: 2.4;
+}
+
+.tt-chat__send-btn svg path:first-child {
+  fill: currentColor;
+  fill-opacity: 0.18;
 }
 
 .tt-chat__send-btn:not(:disabled):hover {

@@ -1266,7 +1266,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  flex: 0 0 36px;
+  flex: 0 0 32px;
   gap: 8px;
   min-width: 0;
   padding: 0 2px;
@@ -1311,8 +1311,12 @@
 }
 
 .cn-timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   justify-self: center;
   min-width: 72px;
+  height: 32px;
   padding: 0 6px;
   border: 0;
   background: transparent;
@@ -1323,7 +1327,7 @@
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   letter-spacing: -0.02em;
-  line-height: 1.1;
+  line-height: 1;
   text-align: center;
   transition: color 180ms ease, opacity 180ms ease;
 }
@@ -1339,23 +1343,25 @@
 }
 
 .cn-timer-pause {
-  display: grid;
-  width: 28px;
-  height: 28px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  place-items: center;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--cn-text-muted);
+  color: var(--cn-text-secondary);
   cursor: pointer;
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
 .cn-timer-pause__icon {
   display: block;
-  width: 14px;
-  height: 14px;
+  width: 21px;
+  height: 21px;
   fill: currentColor;
 }
 
@@ -1446,18 +1452,14 @@
   animation: cn-timer-urgent 1s ease-in-out infinite;
 }
 
-:root[data-theme='neon'] .cn-table-status {
-  flex: 0 0 32px;
-}
-
 :root[data-theme='neon'] .cn-timer {
   min-width: 82px;
-  padding: 3px 12px;
+  padding: 0 12px;
   border: 1px solid var(--cn-border-subtle);
   border-radius: 8px;
   font-size: 20px;
   letter-spacing: 0;
-  line-height: 1.2;
+  line-height: 1;
 }
 
 :root[data-theme='neon'] .cn-timer.is-paused {
@@ -1986,11 +1988,11 @@
 .cn-control-zone {
   position: relative;
   display: flex;
-  flex: 0 0 46px;
+  flex: 0 0 42px;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: 2px 6px;
+  padding: 1px 6px;
   overflow: visible;
 }
 
@@ -2101,7 +2103,7 @@
   gap: 8px;
   width: 100%;
   max-width: 560px;
-  height: 42px;
+  height: 40px;
   min-width: 0;
   margin: 0 auto;
   padding: 4px 5px 4px 16px;
@@ -2144,8 +2146,8 @@
 
 .cn-clue-form .cn-primary-button {
   align-self: center;
-  height: 32px;
-  min-height: 32px;
+  height: 30px;
+  min-height: 30px;
   padding: 0 16px;
   border: 0;
   border-radius: 12px;
@@ -2178,11 +2180,6 @@
 :root[data-theme='graphite'] .cn-clue-form:focus-within {
   border-color: rgba(255, 255, 255, 0.2);
   background: #202026;
-}
-
-:root[data-theme='neon'] .cn-control-zone {
-  flex: 0 0 42px;
-  padding: 1px 6px;
 }
 
 :root[data-theme='neon'] .cn-clue-form {
@@ -2772,7 +2769,7 @@
 
   .cn-table-status {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    flex-basis: 36px;
+    flex-basis: 32px;
     gap: 6px;
   }
 
@@ -2820,7 +2817,7 @@
   }
 
   .cn-table-status {
-    flex-basis: 36px;
+    flex-basis: 32px;
   }
 
   .cn-phase > span {

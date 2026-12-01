@@ -106,7 +106,7 @@
 
 :root[data-theme='felt'] .cn-card.ui-game-tile.is-spent {
   transform: none;
-  border-color: var(--ui-tile-border);
+  border-color: transparent;
   box-shadow: var(--ui-tile-spent-shadow);
 }
 
@@ -130,7 +130,9 @@
 }
 
 :root[data-theme='felt'] .cn-card--assassin.is-spent {
+  border-color: rgba(236, 232, 222, 0.34);
   background-color: var(--cn-assassin-spent-bg);
+  background-image: var(--ui-tile-surface-image);
   color: var(--cn-assassin-spent-text);
 }
 
@@ -210,12 +212,27 @@
 }
 
 :root[data-theme='felt'] .cn-timer.ui-metric--timer {
-  padding: var(--ui-metric-padding);
+  height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--ui-metric-border);
   border-radius: var(--ui-metric-radius);
   background: var(--ui-metric-bg);
   box-shadow: var(--ui-metric-shadow);
   color: var(--ui-metric-fg);
+}
+
+:root[data-theme='felt'] .cn-timer-pause.ui-button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ui-button-border);
+  background: var(--ui-button-bg);
+  color: var(--cn-text-secondary);
+}
+
+:root[data-theme='felt'] .cn-timer-pause.ui-button.is-paused {
+  border-color: rgba(207, 175, 114, 0.45);
+  background: rgba(207, 175, 114, 0.14);
+  color: var(--cn-accent);
 }
 
 :root[data-theme='felt'] .cn-timer.is-warning {

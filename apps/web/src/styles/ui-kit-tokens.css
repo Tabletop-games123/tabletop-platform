@@ -100,7 +100,7 @@
   --ui-divider-style: solid;
   --ui-focus-color: var(--accent-brand);
   --ui-focus-width: 1px;
-  --ui-input-padding-clue: 5px 5px 5px 16px;
+  --ui-input-padding-clue: 4px 5px 4px 16px;
 }
 
 :root[data-theme='paper'] {
@@ -165,12 +165,12 @@
   --ui-tile-surface-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.03));
   --ui-tile-hover-filter: brightness(1.02);
   --ui-tile-active-filter: brightness(0.98);
-  --ui-tile-spent-bg: #3A3B36;
-  --ui-tile-spent-fg: #EDE2D2;
+  --ui-tile-spent-bg: #635f55;
+  --ui-tile-spent-fg: #211f1b;
   --ui-tile-spent-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.46), 0 1px 0 rgba(0, 0, 0, 0.26);
-  --ui-tile-spent-opacity: 0.92;
-  --ui-tile-done-bg: rgba(0, 0, 0, 0.28);
-  --ui-tile-done-fg: rgba(237, 226, 210, 0.82);
+  --ui-tile-spent-opacity: 0.78;
+  --ui-tile-done-bg: rgba(0, 0, 0, 0.24);
+  --ui-tile-done-fg: rgba(236, 232, 222, 0.48);
 
   --ui-input-bg: var(--bg-surface);
   --ui-input-border: var(--border-subtle);
@@ -228,5 +228,5 @@
   --ui-divider-style: dashed;
   --ui-focus-color: var(--accent-brand);
   --ui-focus-width: 1px;
-  --ui-input-padding-clue: 5px 5px 5px 16px;
+  --ui-input-padding-clue: 4px 5px 4px 16px;
 }

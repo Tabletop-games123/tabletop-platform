@@ -444,10 +444,12 @@
   gap: 6px;
 }
 
-.demo-theme-option {
+.demo-theme-option.ui-button {
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: 10px;
+  text-align: left;
 }
 
 .demo-theme-option__swatches {

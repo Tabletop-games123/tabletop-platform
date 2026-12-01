@@ -1190,7 +1190,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         />
       )}
 
-      {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
+      {rulesOpen && <RulesModal mode={view.mode} onClose={() => setRulesOpen(false)} />}
       {journalOpen && <JournalModal entries={combinedJournal} onClose={() => setJournalOpen(false)} />}
       {disputesOpen && viewerIsHost && (
         <DisputesModal

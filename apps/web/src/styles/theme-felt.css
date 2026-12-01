@@ -63,6 +63,7 @@
 
 :root[data-theme='felt'] .tt-chat.ui-surface {
   border-radius: var(--ui-surface-radius);
+  background: var(--chat-bg);
 }
 
 :root[data-theme='felt'] .demo-modal-backdrop {

@@ -20,6 +20,10 @@
   animation: tt-chat-in 160ms ease-out;
 }
 
+:root:not([data-theme='neon']) .tt-chat {
+  backdrop-filter: none;
+}
+
 @keyframes tt-chat-in {
   from {
     opacity: 0;

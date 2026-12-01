@@ -424,8 +424,40 @@ export function initOverlayScrollbars(root: ScrollRoot = document): () => void {
 
   doc.addEventListener('scroll', state.scrollHandler, true);
   win.addEventListener('resize', state.resizeHandler);
-  state.observer = new MutationObserver(() => scheduleScan(state));
-  state.observer.observe(container, { childList: true, subtree: true });
+  state.observer = new MutationObserver((records) => {
+    let needScan = false;
+    let needUpdate = false;
+
+    for (const record of records) {
+      if (record.type === 'attributes') {
+        const target = record.target as Element;
+        if (target.closest?.('.overlay-scrollbar')) continue;
+        if (record.attributeName === 'class') needScan = true;
+        else needUpdate = true;
+        continue;
+      }
+
+      // Собственные overlay-элементы не должны запускать пересканирование.
+      const changed = [...record.addedNodes, ...record.removedNodes];
+      for (const node of changed) {
+        if (node.nodeType === 1) {
+          const element = node as Element;
+          if (element.matches('.overlay-scrollbar') || element.closest('.overlay-scrollbar')) continue;
+        }
+        needScan = true;
+        break;
+      }
+    }
+
+    if (needScan) scheduleScan(state);
+    else if (needUpdate) scheduleUpdate(state);
+  });
+  state.observer.observe(container, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['style', 'class'],
+  });
 
   state.cleanup = () => {
     state.observer?.disconnect();

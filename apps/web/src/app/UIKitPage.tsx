@@ -225,7 +225,7 @@ function GeneralTab() {
 
         <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-scrollbars">
           <h2 id="ui-kit-scrollbars">Scrollbars</h2>
-          <p>Overlay-полосы: в покое тонкий thumb, при наведении шире и удобнее для захвата; прозрачный трек и inset под скругление.</p>
+          <p>Overlay-полосы: в покое тонкий thumb, при наведении шире и удобнее для захвата; прозрачный трек, inset под скругление и обе оси.</p>
           <div className="ui-kit__scroll-demo">
             <div className="ui-kit__scroll-sample">
               <span className="ui-kit__label">page-like · 3 px</span>
@@ -240,6 +240,14 @@ function GeneralTab() {
               <div className="ui-kit__scroll-list ui-kit__scroll-list--rounded" tabIndex={0} aria-label="Пример скруглённой панели с прокруткой">
                 {Array.from({ length: 10 }, (_, index) => (
                   <div className="ui-kit__scroll-row" key={index}>Строка {String(index + 1).padStart(2, '0')} · без фона трека</div>
+                ))}
+              </div>
+            </div>
+            <div className="ui-kit__scroll-sample ui-kit__scroll-sample--wide">
+              <span className="ui-kit__label">horizontal · 3/6 px</span>
+              <div className="ui-kit__scroll-x" tabIndex={0} aria-label="Пример горизонтальной прокрутки">
+                {Array.from({ length: 16 }, (_, index) => (
+                  <span className="ui-kit__scroll-x-item" key={index}>Карточка {String(index + 1).padStart(2, '0')}</span>
                 ))}
               </div>
             </div>

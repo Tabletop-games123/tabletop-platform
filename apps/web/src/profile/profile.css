@@ -369,6 +369,20 @@
   height: 16px;
 }
 
+.profile-friend-mark {
+  display: inline-grid;
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  color: var(--ui-status-online);
+}
+
+.profile-friend-mark svg {
+  width: 15px;
+  height: 15px;
+}
+
 .profile-title {
   color: var(--text-secondary);
   font-size: 11px;
@@ -697,7 +711,7 @@
   height: 24px;
   min-width: 24px;
   min-height: 24px;
-  border-color: transparent;
+  border: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
@@ -705,6 +719,7 @@
 
 .profile-comment__delete.ui-button:not(:disabled):hover,
 .profile-comment__delete.ui-button:not(:disabled):focus-visible {
+  border: 0;
   background: var(--ui-menu-item-hover);
   color: var(--ui-btn-danger-text);
 }

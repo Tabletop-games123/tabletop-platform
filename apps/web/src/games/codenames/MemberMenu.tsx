@@ -19,17 +19,21 @@ import {
   UiOperativeIcon,
   UiPencilIcon,
   UiTeamDot,
+  UiUserMinusIcon,
   UiUserIcon,
 } from '../../components/UiIcons';
 import { GuestMenuHeader, ProfileMenuHeader } from '../../profile/ProfileUI';
-import { FriendButton, FriendMenuItems } from '../../social/FriendButton';
+import { FriendMenuItems } from '../../social/FriendButton';
+import { useSocial } from '../../social/SocialProvider';
+import { removeFriend } from '../../network/api';
 
 type MemberMenuView =
   | 'menu'
   | 'rename'
   | 'confirm_transfer_host'
   | 'confirm_kick'
-  | 'confirm_ban';
+  | 'confirm_ban'
+  | 'confirm_remove_friend';
 
 interface MemberMenuProps {
   member: RoomMember;
@@ -78,6 +82,7 @@ export function MemberMenu({
   onKick,
   onBan,
 }: MemberMenuProps) {
+  const { friends, refreshFriends } = useSocial();
   const [nameDraft, setNameDraft] = useState(member.name);
   const [view, setView] = useState<MemberMenuView>('menu');
   const renameInputRef = useRef<HTMLInputElement>(null);
@@ -89,6 +94,10 @@ export function MemberMenu({
   const showMute = Boolean(!isSelf && chatEnabled && onToggleMute);
   const showRoleActions = isSelf ? (canEditRoles || rolesLocked) : viewerIsHost;
   const showHostTools = viewerIsHost && !isSelf;
+  const isFriend = Boolean(
+    member.profile
+    && friends?.friends.some((entry) => entry.user.id === member.profile!.id),
+  );
   const roleLabel = member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель';
   const currentTeam = member.team;
   const oppositeTeam: Team | null = currentTeam === 'red' ? 'blue' : currentTeam === 'blue' ? 'red' : null;
@@ -183,6 +192,17 @@ export function MemberMenu({
       action: 'Забанить',
       tone: 'danger',
       onConfirm: onBan,
+    },
+    confirm_remove_friend: {
+      title: 'Удалить из друзей',
+      description: 'Игрок останется в комнате, но больше не будет в вашем списке друзей.',
+      action: 'Удалить',
+      tone: 'danger',
+      onConfirm: () => {
+        if (member.profile) {
+          void removeFriend(member.profile.id).then(refreshFriends);
+        }
+      },
     },
   } as const;
 
@@ -293,6 +313,7 @@ export function MemberMenu({
         <ProfileMenuHeader
           profile={member.profile}
           badge={member.isHost ? 'ХОСТ' : undefined}
+          friendMark={isFriend}
           onOpen={() => onOpenProfile?.(member.profile!)}
         />
       ) : (
@@ -301,15 +322,6 @@ export function MemberMenu({
           seed={member.id}
           avatarUrl={member.avatarUrl}
           badge={member.isHost ? 'ХОСТ' : 'ГОСТЬ'}
-        />
-      )}
-
-      {member.profile && !isSelf && (
-        <FriendButton
-          targetUserId={member.profile.id}
-          showRemove
-          friendsOnly
-          className="member-menu-friend"
         />
       )}
 
@@ -354,6 +366,22 @@ export function MemberMenu({
               onSelect={() => setView('confirm_transfer_host')}
             >
               Передать хоста
+            </UiMenu.Item>
+          </UiMenu.Group>
+        </>
+      )}
+
+      {isFriend && member.profile && !isSelf && (
+        <>
+          <UiMenu.Separator />
+          <UiMenu.Group>
+            <UiMenu.Item
+              icon={<UiUserMinusIcon />}
+              tone="danger"
+              closeOnSelect={false}
+              onSelect={() => setView('confirm_remove_friend')}
+            >
+              Удалить из друзей
             </UiMenu.Item>
           </UiMenu.Group>
         </>

@@ -132,6 +132,28 @@ export function UiCheckIcon() {
   );
 }
 
+/** Пользователь уже в друзьях. */
+export function UiUserCheckIcon() {
+  return (
+    <IconFrame>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3.5 19 C4.4 15.9 6.5 14.1 9.2 14.1 C10.6 14.1 11.8 14.5 12.8 15.4" />
+      <path d="M14.5 17.8 L16.6 19.8 L20.5 14.8" />
+    </IconFrame>
+  );
+}
+
+/** Удалить пользователя из друзей. */
+export function UiUserMinusIcon() {
+  return (
+    <IconFrame>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3.5 19 C4.4 15.9 6.5 14.1 9.2 14.1 C10.6 14.1 11.8 14.5 12.8 15.4" />
+      <path d="M14.5 17 H21" />
+    </IconFrame>
+  );
+}
+
 /** Друзья: два силуэта. */
 export function UiFriendsIcon() {
   return (

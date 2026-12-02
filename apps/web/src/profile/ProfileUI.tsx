@@ -29,6 +29,7 @@ import {
   UiPencilIcon,
   UiSettingsIcon,
   UiTrashIcon,
+  UiUserCheckIcon,
   UiUserIcon,
 } from '../components/UiIcons';
 import { useUiTheme, UI_THEME_OPTIONS } from '../styles/theme';
@@ -217,10 +218,12 @@ export function ProfileMenuHeader({
   profile,
   onOpen,
   badge,
+  friendMark = false,
 }: {
   profile: PublicProfile;
   onOpen: () => void;
   badge?: string | undefined;
+  friendMark?: boolean;
 }) {
   const badgesRef = useRef<HTMLDivElement | null>(null);
   const [badgeOverflow, setBadgeOverflow] = useState({ left: false, right: false });
@@ -262,6 +265,13 @@ export function ProfileMenuHeader({
           <strong>
             {profile.displayName}
             {hasDiscord(profile) && <DiscordMark />}
+            {friendMark && (
+              <Tooltip content="В друзьях">
+                <span className="profile-friend-mark" aria-label="В друзьях">
+                  <UiUserCheckIcon />
+                </span>
+              </Tooltip>
+            )}
           </strong>
           <span>{profileTitle(profile) || profileHandle(profile)}</span>
         </span>

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import { UiButton, UiChip, UiIconButton } from '../components/ui';
 import { UiMenu } from '../components/UiMenu';
-import { UiTrashIcon, UiUserPlusIcon } from '../components/UiIcons';
+import { UiCheckIcon, UiCloseIcon, UiTrashIcon, UiUserPlusIcon } from '../components/UiIcons';
 import { acceptFriend, removeFriend, requestFriend } from '../network/api';
 import { useSocial } from './SocialProvider';
 
@@ -39,7 +39,7 @@ export function RemoveFriendButton({
             disabled={busy}
             onClick={remove}
           >
-            ✓
+            <UiCheckIcon />
           </UiIconButton>
           <UiIconButton
             variant="compact"
@@ -49,7 +49,7 @@ export function RemoveFriendButton({
             disabled={busy}
             onClick={() => setConfirming(false)}
           >
-            ×
+            <UiCloseIcon />
           </UiIconButton>
         </span>
       );

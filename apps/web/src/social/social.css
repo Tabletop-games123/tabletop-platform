@@ -156,17 +156,31 @@
 }
 
 .friend-remove-confirm-icon.ui-button {
+  border: 0;
+  background: transparent;
   color: var(--text-muted);
 }
 
 .friend-remove-confirm-icon.ui-button.is-confirm {
-  color: var(--ui-btn-danger-text);
+  color: var(--ui-status-online);
 }
 
 .friend-remove-confirm-icon.ui-button:not(:disabled):hover,
 .friend-remove-confirm-icon.ui-button:not(:disabled):focus-visible {
+  border: 0;
   background: var(--ui-menu-item-hover);
   color: var(--ui-btn-danger-text);
+}
+
+.friend-remove-confirm-icon.ui-button.is-confirm:not(:disabled):hover,
+.friend-remove-confirm-icon.ui-button.is-confirm:not(:disabled):focus-visible {
+  color: var(--ui-status-online);
+}
+
+.friend-remove-confirm-icon svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
 }
 
 .friend-request-accept.ui-button,

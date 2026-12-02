@@ -21,6 +21,7 @@
 | Комнаты, сессии, реконнект | `architecture/OVERVIEW.md`; `architecture/NETWORK_PROTOCOL.md`; `architecture/SECURITY.md`; `architecture/DATA_MODEL.md` |
 | WebSocket или API | `architecture/NETWORK_PROTOCOL.md`; `architecture/SECURITY.md`; `architecture/DATA_MODEL.md` |
 | БД, Redis, реплеи | `architecture/DATA_MODEL.md`; `architecture/OVERVIEW.md`; `architecture/SECURITY.md` |
+| Инфраструктура, постоянные сессии, логи | `architecture/OPERATIONS.md`; `architecture/DATA_MODEL.md`; `architecture/PROFILES_DISCORD.md` |
 | UI, мобильная версия, звук | `ux/DESIGN_SYSTEM.md`; `ux/MOBILE_UX.md`; спецификация игры |
 | Паки, чат, локализация | `content/PACKS_AND_I18N.md`; `architecture/SECURITY.md`; `architecture/DATA_MODEL.md` |
 | Discord, рейтинг, монетизация | `product/ROADMAP.md`; профильный раздел `architecture/SECURITY.md`; новый ADR до реализации |
@@ -42,6 +43,7 @@
 - [Модель данных и хранение](architecture/DATA_MODEL.md).
 - [Безопасность, приватность и анти-абуз](architecture/SECURITY.md).
 - [Стек бэкенда](architecture/BACKEND_STACK.md).
+- [Эксплуатация: хранение, сессии и логи](architecture/OPERATIONS.md).
 - [Каталог ADR](decisions/README.md).
 
 ### UX и контент

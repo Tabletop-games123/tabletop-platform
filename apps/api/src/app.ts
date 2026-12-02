@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { Writable } from 'node:stream';
 
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
@@ -28,42 +29,70 @@ export interface AppDeps {
   persistence: Persistence;
 }
 
+function loggerOptions(config: AppConfig) {
+  if (config.nodeEnv === 'test') {
+    return false;
+  }
+  const options = {
+    level: config.logLevel,
+    serializers: {
+      // Не пишем сырой IP клиента в логи: для лимитов/банов используется
+      // только HMAC-хеш, а reverse-proxy решает задачу эксплуатации.
+      req: (request: { method: string; url: string; hostname: string; id: string }) => ({
+        method: request.method,
+        url: request.url,
+        hostname: request.hostname,
+        requestId: request.id,
+      }),
+      res: (reply: { statusCode: number }) => ({ statusCode: reply.statusCode }),
+    },
+    redact: {
+      paths: [
+        'req.headers.cookie',
+        '*.password',
+        '*.passwordHash',
+        '*.token',
+        '*.matchSeed',
+        '*.cards',
+        '*.ipHash',
+        '*.avatarUrl',
+        'req.headers.authorization',
+        "res.headers['set-cookie']",
+      ],
+      censor: '[redacted]',
+    },
+  };
+  if (!config.logFile) {
+    return options;
+  }
+  const logFile = path.resolve(process.cwd(), config.logFile);
+  mkdirSync(path.dirname(logFile), { recursive: true });
+  const file = createWriteStream(logFile, { flags: 'a' });
+  file.on('error', (error) => {
+    // Логирование не должно ронять игровой сервер из-за диска или прав.
+    process.stderr.write(`[log] file sink failed: ${error.message}\n`);
+  });
+  // Пишем одновременно в stdout/journal и в файл: journal удобен для
+  // эксплуатации, файл — для быстрого разбора без journalctl.
+  const stream = new Writable({
+    write(chunk, _encoding, callback) {
+      process.stdout.write(chunk);
+      file.write(chunk, () => callback());
+    },
+  });
+  return {
+    ...options,
+    stream,
+  };
+}
+
 export async function createBaseApp(config: AppConfig): Promise<FastifyInstance> {
   const app = Fastify({
     // По умолчанию не доверяем X-Forwarded-For: приложение работает напрямую,
     // а подмена заголовка ломала бы IP-лимиты и анти-обход бана.
     trustProxy: fastifyTrustProxy(config.security.trustProxy),
     bodyLimit: config.bodyLimitBytes,
-    logger: config.nodeEnv === 'test'
-      ? false
-      : {
-          level: config.nodeEnv === 'production' ? 'info' : 'debug',
-          serializers: {
-            // Не пишем сырой IP клиента в логи: для лимитов/банов используется
-            // только HMAC-хеш, а reverse-proxy решает задачу эксплуатации.
-            req: (request) => ({
-              method: request.method,
-              url: request.url,
-              hostname: request.hostname,
-              requestId: request.id,
-            }),
-            res: (reply) => ({ statusCode: reply.statusCode }),
-          },
-          redact: {
-            paths: [
-              'req.headers.cookie',
-              '*.password',
-              '*.passwordHash',
-              '*.token',
-              '*.matchSeed',
-              '*.cards',
-              '*.ipHash',
-              'req.headers.authorization',
-              "res.headers['set-cookie']",
-            ],
-            censor: '[redacted]',
-          },
-        },
+    logger: loggerOptions(config),
   });
 
   await app.register(cookie);

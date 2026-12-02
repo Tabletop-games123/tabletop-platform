@@ -3,11 +3,12 @@ import { eq } from 'drizzle-orm';
 import {
   DEFAULT_COSMETICS,
   EMPTY_USER_STATS,
+  normalizeUserStats,
   type UserCosmetics,
   type UserStats,
 } from '@tabletop/shared';
 
-import type { DiscordUserInput, ProfilePatch, UserRecord, UserStore } from '../users/types';
+import type { DiscordUserInput, ProfilePatch, StatsIncrement, UserRecord, UserStore } from '../users/types';
 import { addStats, mergeCosmetics } from '../users/types';
 import type { Database } from './client';
 import { users } from './schema';
@@ -24,7 +25,7 @@ function toRecord(row: typeof users.$inferSelect): UserRecord {
     displayName: row.displayName,
     avatarUrl: row.avatarUrl,
     cosmetics: row.cosmetics as UserCosmetics,
-    stats: row.stats as UserStats,
+    stats: normalizeUserStats(row.stats as UserStats),
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
   };
@@ -61,7 +62,10 @@ export class PostgresUserStore implements UserStore {
       displayName: input.displayName,
       avatarUrl: input.avatarUrl,
       cosmetics: DEFAULT_COSMETICS,
-      stats: EMPTY_USER_STATS,
+      stats: {
+        ...EMPTY_USER_STATS,
+        byGame: {},
+      },
       updatedAt: now,
     }).returning();
     if (!row) throw new Error('Failed to create user');
@@ -81,10 +85,7 @@ export class PostgresUserStore implements UserStore {
     return row ? toRecord(row) : null;
   }
 
-  async incrementStats(
-    id: string,
-    input: { gamesPlayed: number; wins: number; captainGames: number; guesserGames: number },
-  ): Promise<void> {
+  async incrementStats(id: string, input: StatsIncrement): Promise<void> {
     const current = await this.getById(id);
     if (!current) return;
     await this.db.update(users).set({

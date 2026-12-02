@@ -5,7 +5,7 @@ import {
   EMPTY_USER_STATS,
 } from '@tabletop/shared';
 
-import type { DiscordUserInput, ProfilePatch, UserRecord, UserStore } from './types';
+import type { DiscordUserInput, ProfilePatch, StatsIncrement, UserRecord, UserStore } from './types';
 import { addStats, mergeCosmetics } from './types';
 
 export class MemoryUserStore implements UserStore {
@@ -39,7 +39,7 @@ export class MemoryUserStore implements UserStore {
       displayName: input.displayName,
       avatarUrl: input.avatarUrl,
       cosmetics: { ...DEFAULT_COSMETICS, badgeIds: [...DEFAULT_COSMETICS.badgeIds] },
-      stats: { ...EMPTY_USER_STATS },
+      stats: { ...EMPTY_USER_STATS, byGame: {} },
       createdAt: now,
       updatedAt: now,
     };
@@ -61,10 +61,7 @@ export class MemoryUserStore implements UserStore {
     return updated;
   }
 
-  async incrementStats(
-    id: string,
-    input: { gamesPlayed: number; wins: number; captainGames: number; guesserGames: number },
-  ): Promise<void> {
+  async incrementStats(id: string, input: StatsIncrement): Promise<void> {
     const current = this.users.get(id);
     if (!current) return;
     this.users.set(id, {

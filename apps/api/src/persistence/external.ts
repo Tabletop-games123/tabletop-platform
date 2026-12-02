@@ -31,6 +31,13 @@ export async function externalPersistence(
     publicRooms: store,
     sessions: new RedisSessionStore(redis, config.sessionTtlSeconds),
     users: new PostgresUserStore(createDb(pool)),
+    async health() {
+      const [redisOk, postgresOk] = await Promise.all([
+        redis.ping().then(() => true).catch(() => false),
+        pool.query('SELECT 1').then(() => true).catch(() => false),
+      ]);
+      return { ok: redisOk && postgresOk, redis: redisOk, postgres: postgresOk };
+    },
     async close() {
       await Promise.all([
         store.close().catch(() => undefined),

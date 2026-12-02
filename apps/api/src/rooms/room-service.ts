@@ -78,7 +78,12 @@ export class RoomService {
   }
 
   async createRoom(
-    host: { playerId: string; nickname: string; profile?: import('@tabletop/shared').PublicProfile | null },
+    host: {
+      playerId: string;
+      nickname: string;
+      profile?: import('@tabletop/shared').PublicProfile | null;
+      avatarUrl?: string | null;
+    },
     settings: {
       mode: 'casual' | 'advanced';
       packSlugs?: readonly string[];
@@ -99,7 +104,13 @@ export class RoomService {
         this.actorDeps(),
       );
       this.actors.set(code, actor);
-      await actor.join(host.playerId, host.nickname);
+      await actor.join(
+        host.playerId,
+        host.nickname,
+        undefined,
+        host.profile ?? null,
+        host.avatarUrl ?? null,
+      );
       await this.syncPublicRoom(actor);
       return actor;
     }
@@ -180,6 +191,7 @@ export class RoomService {
     socket: GameSocket,
     ipHash?: string,
     profile?: import('@tabletop/shared').PublicProfile | null,
+    avatarUrl?: string | null,
   ): Promise<{ state: RoomStateMessage; chat: ChatMessageDTO[] }> {
     const actor = await this.getRoom(code);
     if (socket.data.roomCode && socket.data.roomCode !== actor.code) {
@@ -190,7 +202,7 @@ export class RoomService {
     }
     // Сначала проверяем членство/бан в акторе: забаненный или лишний сокет
     // не должен попасть в Socket.IO-комнату и получать её broadcast.
-    const state = await actor.join(playerId, nickname, ipHash, profile ?? null);
+    const state = await actor.join(playerId, nickname, ipHash, profile ?? null, avatarUrl);
     socket.data.roomCode = actor.code;
     this.registerSocket(playerId, socket);
     this.cancelUnload(actor.code);
@@ -334,7 +346,6 @@ export class RoomService {
       actions: persistence.actions,
       broadcast: (code, reason) => this.sendState(code, reason),
       chat: persistence.chat,
-      users: persistence.users,
       onChatMessage: (roomCode, message) => {
         this.options.io.to(`room:${roomCode}`).emit('chat:message', message as never);
       },

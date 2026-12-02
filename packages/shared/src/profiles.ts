@@ -7,11 +7,19 @@ export interface UserCosmetics {
   badgeIds: string[];
 }
 
+/** Статистика конкретной игры: матчи, победы и реально отыгранное время. */
+export interface GameUserStats {
+  gamesPlayed: number;
+  wins: number;
+  secondsPlayed: number;
+}
+
 export interface UserStats {
   gamesPlayed: number;
   wins: number;
   captainGames: number;
   guesserGames: number;
+  byGame: Record<string, GameUserStats>;
 }
 
 export interface PublicProfile {
@@ -96,7 +104,51 @@ export const EMPTY_USER_STATS: UserStats = {
   wins: 0,
   captainGames: 0,
   guesserGames: 0,
+  byGame: {},
 };
+
+const GAME_TITLES: Readonly<Record<string, string>> = {
+  cluekeys: 'Кодик',
+};
+
+export function gameTitle(gameId: string): string {
+  return GAME_TITLES[gameId] ?? gameId;
+}
+
+function nonNegativeInt(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.floor(value)
+    : 0;
+}
+
+/**
+ * Приводит JSONB-статистику к актуальной форме. Старые профили не содержали
+ * `byGame`, поэтому чтение не должно падать и не должно терять суммы.
+ */
+export function normalizeUserStats(value: Partial<UserStats> | null | undefined): UserStats {
+  const raw = (value ?? {}) as Partial<UserStats> & { byGame?: unknown };
+  const byGame: Record<string, GameUserStats> = {};
+  if (raw.byGame && typeof raw.byGame === 'object' && !Array.isArray(raw.byGame)) {
+    for (const [gameId, stats] of Object.entries(raw.byGame as Record<string, unknown>)) {
+      if (!gameId || gameId.length > 40 || !stats || typeof stats !== 'object' || Array.isArray(stats)) {
+        continue;
+      }
+      const entry = stats as Partial<GameUserStats>;
+      byGame[gameId] = {
+        gamesPlayed: nonNegativeInt(entry.gamesPlayed),
+        wins: nonNegativeInt(entry.wins),
+        secondsPlayed: nonNegativeInt(entry.secondsPlayed),
+      };
+    }
+  }
+  return {
+    gamesPlayed: nonNegativeInt(raw.gamesPlayed),
+    wins: nonNegativeInt(raw.wins),
+    captainGames: nonNegativeInt(raw.captainGames),
+    guesserGames: nonNegativeInt(raw.guesserGames),
+    byGame,
+  };
+}
 
 const displayNameSchema = z
   .string()

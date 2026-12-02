@@ -6,7 +6,7 @@ PostgreSQL хранит долгоживущие профили, контент 
 
 | Таблица | Назначение и основные поля | Фаза |
 | --- | --- | --- |
-| `users` | `id uuid`, `display_name`, `avatar_url`, `role`, `cosmetics jsonb`, `created_at`, `banned_until` | 1B |
+| `users` | `id uuid`, `discord_id`, `display_name`, `avatar_url`, `cosmetics jsonb`, `stats jsonb`, timestamps | 1B |
 | `user_oauth_accounts` | `provider`, `provider_account_id`, `user_id`; уникальная связка провайдера и внешнего ID | 1B |
 | `content_packs` | `id`, `game_id`, `author_id`, `title`, `language`, `status`, `tags text[]`, `likes_count`, `payload jsonb`, `created_at` | 1A seed / 1B |
 | `pack_likes` | Лайки пользователей; уникальность `(user_id, pack_id)` | 1B |
@@ -22,11 +22,15 @@ PostgreSQL хранит долгоживущие профили, контент 
 
 `match_summaries.participants` хранит снимок имён/ролей на момент завершения, чтобы смена ника не переписывала историю. Связь с `userId` добавляется только для авторизованных участников; гостевые ID не выдаются за устойчивые аккаунты.
 
+`users.stats` содержит суммарные `gamesPlayed`, `wins`, `captainGames`, `guesserGames` и
+`byGame` с `secondsPlayed` по каждой игре. `match_facts` — постоянный журнал игровых событий;
+`match_replays` содержит действия для replay и живёт 30 дней.
+
 ## Redis
 
 | Ключ | TTL | Содержимое |
 | --- | --- | --- |
-| `session:{sessionId}` | 30 дней, скользящий | `playerId`, `authType`, `userId?`, `displayName` |
+| `session:{sessionId}` | 30 дней, скользящий | `playerId`, `authType`, `userId?`, `displayName`, `avatarUrl?` |
 | `room:{code}:snapshot` | 12 часов | Комната, версии, gameState, настройки, auditBuffer |
 | `rooms:public` | Нет общего TTL | Индекс публичных комнат |
 | `rl:{scope}:{key}` | 1–60 сек | Счётчики ограничений |
@@ -51,6 +55,10 @@ Replay предназначен для разбора на том же комм�
 ## Сессии и приватные данные
 
 Redis — не долговременный профиль. Гостевая сессия исчезает по TTL; привязка к Discord в Фазе 1B создаёт/обновляет постоянный профиль и переносит разрешённые данные.
+
+В рабочем режиме Redis использует AOF (`appendfsync everysec`) и named volume. Это сохраняет
+сессии и активные комнаты при перезапуске контейнера; PostgreSQL остаётся источником истины для
+профилей и завершённых матчей.
 
 Пароль комнаты не сохраняется открытым в снапшоте. **Предложение:** хранить только криптографический хеш с солью и параметрами алгоритма; сравнение выполняет сервер. В проекцию уходит лишь признак наличия пароля.
 

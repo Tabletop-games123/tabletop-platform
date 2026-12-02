@@ -21,7 +21,6 @@ import { DEFAULT_ROOM_SETTINGS, NicknameSchema, PlayerColorSchema } from '@table
 import { AppError } from '../errors';
 import type { GameActor, GameRuntime, GameStepContext } from '../games/types';
 import type { PublicProfile } from '@tabletop/shared';
-import type { UserStore } from '../users/types';
 import type {
   ActionsStore,
   ChatStore,
@@ -52,7 +51,6 @@ export interface RoomActorDeps {
   broadcast(code: string, reason: RoomStateReason): void;
   onMemberRemoved?: (playerId: string, reason: 'kicked' | 'banned') => void;
   chat: ChatStore;
-  users?: UserStore;
   onChatMessage?: (code: string, message: ChatMessageDTO) => void;
   onChatCleared?: (code: string, event: ChatClearedEvent) => void;
   onClaimsRemoved?: (code: string, ids: string[]) => void;
@@ -65,7 +63,12 @@ export interface RoomActorDeps {
 
 export interface RoomCreateOptions {
   code: string;
-  host: { playerId: string; nickname: string; profile?: PublicProfile | null };
+  host: {
+    playerId: string;
+    nickname: string;
+    profile?: PublicProfile | null;
+    avatarUrl?: string | null;
+  };
   mode: 'casual' | 'advanced';
   packSlugs?: readonly string[];
   timerConfig: TimerConfigDTO;
@@ -149,6 +152,7 @@ export class RoomActor {
         joinedAt: now,
         isAuthenticated: Boolean(options.host.profile),
         ...(options.host.profile ? { profile: options.host.profile } : {}),
+        ...(options.host.avatarUrl ? { avatarUrl: options.host.avatarUrl } : {}),
       }],
       bannedIds: [],
       lobbyJournal: [],
@@ -188,7 +192,13 @@ export class RoomActor {
 
   // ── Мутации ─────────────────────────────────────────────────────────────
 
-  async join(playerId: string, nickname: string, ipHash?: string, profile?: PublicProfile | null): Promise<RoomStateMessage> {
+  async join(
+    playerId: string,
+    nickname: string,
+    ipHash?: string,
+    profile?: PublicProfile | null,
+    avatarUrl?: string | null,
+  ): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       const now = clock(this.deps);
       this.pruneIpBans(now);
@@ -220,6 +230,7 @@ export class RoomActor {
                 connected: true,
                 isAuthenticated: Boolean(profile),
                 profile: profile ?? null,
+                ...(avatarUrl ? { avatarUrl } : {}),
               }
             : member
         ));
@@ -239,6 +250,7 @@ export class RoomActor {
           joinedAt: now,
           isAuthenticated: Boolean(profile),
           ...(profile ? { profile } : {}),
+          ...(avatarUrl ? { avatarUrl } : {}),
         }];
       }
 
@@ -1468,6 +1480,8 @@ export class RoomActor {
         nickname: member.nickname,
         role: member.role,
         team: member.team,
+        userId: member.profile?.id ?? null,
+        avatarUrl: member.profile?.avatarUrl ?? member.avatarUrl ?? null,
       })),
       facts: this.deps.runtime.facts(this.gameState),
       initialSnapshot,
@@ -1477,18 +1491,6 @@ export class RoomActor {
     };
     try {
       await this.deps.matches.persistMatchFinish(input);
-      if (this.deps.users) {
-        const winner = result?.winner ?? null;
-        for (const member of this.memberList) {
-          if (member.role === 'spectator' || !member.team || !member.profile) continue;
-          await this.deps.users.incrementStats(member.profile.id, {
-            gamesPlayed: 1,
-            wins: winner === member.team ? 1 : 0,
-            captainGames: member.role === 'captain' ? 1 : 0,
-            guesserGames: member.role === 'operative' ? 1 : 0,
-          }).catch(() => undefined);
-        }
-      }
       await this.deps.actions.clearActions(this.code);
     } catch (error) {
       try {

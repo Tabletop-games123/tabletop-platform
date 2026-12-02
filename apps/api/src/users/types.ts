@@ -1,4 +1,9 @@
-import type { PublicProfile, UserCosmetics, UserStats } from '@tabletop/shared';
+import {
+  normalizeUserStats,
+  type PublicProfile,
+  type UserCosmetics,
+  type UserStats,
+} from '@tabletop/shared';
 
 export interface UserRecord extends PublicProfile {
   discordId: string;
@@ -21,12 +26,21 @@ export interface ProfilePatch {
   titleId?: string | null | undefined;
 }
 
+export interface StatsIncrement {
+  gameId: string;
+  playedSeconds: number;
+  gamesPlayed: number;
+  wins: number;
+  captainGames: number;
+  guesserGames: number;
+}
+
 export interface UserStore {
   getById(id: string): Promise<UserRecord | null>;
   getByDiscordId(discordId: string): Promise<UserRecord | null>;
   upsertDiscord(input: DiscordUserInput): Promise<UserRecord>;
   updateProfile(id: string, patch: ProfilePatch): Promise<UserRecord | null>;
-  incrementStats(id: string, input: { gamesPlayed: number; wins: number; captainGames: number; guesserGames: number }): Promise<void>;
+  incrementStats(id: string, input: StatsIncrement): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -36,7 +50,7 @@ export function publicProfile(user: UserRecord): PublicProfile {
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
     cosmetics: user.cosmetics,
-    stats: user.stats,
+    stats: normalizeUserStats(user.stats),
     createdAt: user.createdAt,
   };
 }
@@ -53,11 +67,25 @@ export function mergeCosmetics(
   };
 }
 
-export function addStats(current: UserStats, input: { gamesPlayed: number; wins: number; captainGames: number; guesserGames: number }): UserStats {
+export function addStats(current: UserStats, input: StatsIncrement): UserStats {
+  const stats = normalizeUserStats(current);
+  const game = stats.byGame[input.gameId] ?? {
+    gamesPlayed: 0,
+    wins: 0,
+    secondsPlayed: 0,
+  };
   return {
-    gamesPlayed: current.gamesPlayed + input.gamesPlayed,
-    wins: current.wins + input.wins,
-    captainGames: current.captainGames + input.captainGames,
-    guesserGames: current.guesserGames + input.guesserGames,
+    gamesPlayed: stats.gamesPlayed + input.gamesPlayed,
+    wins: stats.wins + input.wins,
+    captainGames: stats.captainGames + input.captainGames,
+    guesserGames: stats.guesserGames + input.guesserGames,
+    byGame: {
+      ...stats.byGame,
+      [input.gameId]: {
+        gamesPlayed: game.gamesPlayed + input.gamesPlayed,
+        wins: game.wins + input.wins,
+        secondsPlayed: game.secondsPlayed + Math.max(0, Math.round(input.playedSeconds)),
+      },
+    },
   };
 }

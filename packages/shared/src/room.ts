@@ -124,6 +124,8 @@ export interface RoomMemberDTO {
   joinedAt: number;
   isAuthenticated?: boolean;
   profile?: PublicProfile | null;
+  /** Аватар гостя, вычисленный сервером по хэшу IP. */
+  avatarUrl?: string | null;
 }
 
 export interface RoomMetaDTO {
@@ -146,6 +148,8 @@ export interface SessionDTO {
   playerId: string;
   nickname: string;
   userId?: string | null;
+  /** Готовая ссылка на аватар гостя; у аккаунта аватар приходит из профиля. */
+  avatarUrl?: string | null;
 }
 
 export interface RoomSummaryDTO {

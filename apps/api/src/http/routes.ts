@@ -14,6 +14,7 @@ import {
 } from '@tabletop/shared';
 
 import type { AppConfig } from '../config';
+import { guestAvatarSeed, guestAvatarUrl, sessionAvatarUrl } from '../auth/avatar';
 import type { StoredSession, SessionStore } from '../auth/session';
 import { sessionCookieOptions } from '../auth/session';
 import {
@@ -39,6 +40,15 @@ interface RouteDeps {
   config: AppConfig;
   service: RoomService;
   persistence: Persistence;
+}
+
+function sessionView(session: StoredSession, config: AppConfig) {
+  const avatarUrl = sessionAvatarUrl(session, config.sessionSecret);
+  return {
+    playerId: session.playerId,
+    nickname: session.nickname,
+    ...(avatarUrl ? { avatarUrl } : {}),
+  };
 }
 
 function unauthorized(reply: FastifyReply): void {
@@ -84,12 +94,19 @@ function oauthStateCookieOptions(deps: RouteDeps) {
 }
 
 export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void {
-  app.get('/api/health', { config: { rateLimit: false } }, async () => ({
-    ok: true,
-    protocolVersion: PROTOCOL_VERSION,
-    persistence: deps.persistence.mode,
-    now: Date.now(),
-  }));
+  app.get('/api/health', { config: { rateLimit: false } }, async (_request, reply) => {
+    const storage = await deps.persistence.health();
+    if (!storage.ok) {
+      void reply.code(503);
+    }
+    return {
+      ok: storage.ok,
+      protocolVersion: PROTOCOL_VERSION,
+      persistence: deps.persistence.mode,
+      storage,
+      now: Date.now(),
+    };
+  });
 
   app.get<{ Params: { seed: string } }>('/api/avatars/guest/:seed.svg', async (request, reply) => {
     let seed = request.params.seed;
@@ -115,9 +132,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const token = request.cookies[deps.config.sessionCookie];
     const session = token ? await deps.persistence.sessions.get(token) : null;
     return {
-      session: session
-        ? { playerId: session.playerId, nickname: session.nickname }
-        : null,
+      session: session ? sessionView(session, deps.config) : null,
     };
   });
 
@@ -224,10 +239,11 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
   }, async (request, reply) => {
     const input = CreateSessionSchema.parse(request.body);
     const ipHash = hashIp(request.ip, deps.config.security.ipHashSecret);
-    const { token, session } = await deps.persistence.sessions.create(input.nickname, ipHash);
+    const avatarUrl = guestAvatarUrl(guestAvatarSeed(ipHash, deps.config.sessionSecret, input.nickname));
+    const { token, session } = await deps.persistence.sessions.create(input.nickname, ipHash, avatarUrl);
     reply.setCookie(deps.config.sessionCookie, token, sessionCookieOptions(deps.config));
     return {
-      session: { playerId: session.playerId, nickname: session.nickname },
+      session: sessionView(session, deps.config),
     };
   });
 
@@ -259,11 +275,13 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const hostUser = current.session.userId
       ? await deps.persistence.users.getById(current.session.userId)
       : null;
+    const hostView = sessionView(current.session, deps.config);
     const actor = await deps.service.createRoom(
       {
         playerId: current.session.playerId,
         nickname: current.session.nickname,
         profile: hostUser ? publicProfile(hostUser) : null,
+        ...(hostView.avatarUrl ? { avatarUrl: hostView.avatarUrl } : {}),
       },
       {
         mode: input.mode ?? 'casual',

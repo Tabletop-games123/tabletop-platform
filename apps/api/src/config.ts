@@ -63,6 +63,8 @@ export interface AppConfig {
   webDist: string | undefined;
   nodeEnv: 'development' | 'test' | 'production';
   bodyLimitBytes: number;
+  logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
+  logFile: string | undefined;
   security: SecurityConfig;
 }
 
@@ -101,6 +103,18 @@ function trustProxy(value: string | undefined): boolean | number {
   }
   const hops = Number(value);
   return Number.isInteger(hops) && hops > 0 ? hops : false;
+}
+
+function logLevel(value: string | undefined, fallback: AppConfig['logLevel']): AppConfig['logLevel'] {
+  return value === 'fatal'
+    || value === 'error'
+    || value === 'warn'
+    || value === 'info'
+    || value === 'debug'
+    || value === 'trace'
+    || value === 'silent'
+    ? value
+    : fallback;
 }
 
 function origins(webOrigin: string, extra: string | undefined, nodeEnv: AppConfig['nodeEnv']): string[] {
@@ -158,6 +172,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webDist: env.WEB_DIST,
     nodeEnv,
     bodyLimitBytes: int(env.BODY_LIMIT_BYTES, 64 * 1024),
+    logLevel: logLevel(env.LOG_LEVEL, nodeEnv === 'production' ? 'info' : 'debug'),
+    logFile: env.LOG_FILE?.trim() || undefined,
     security: {
       trustProxy: trustProxy(env.TRUST_PROXY),
       allowedOrigins: origins(webOrigin, env.EXTRA_ORIGINS, nodeEnv),

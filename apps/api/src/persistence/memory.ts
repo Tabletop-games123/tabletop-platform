@@ -25,6 +25,7 @@ export interface Persistence {
   publicRooms: PublicRoomsStore;
   sessions: SessionStore;
   users: UserStore;
+  health(): Promise<{ ok: boolean; redis?: boolean; postgres?: boolean }>;
   close(): Promise<void>;
 }
 
@@ -127,16 +128,20 @@ class MemoryPublicRoomsStore implements PublicRoomsStore {
 }
 
 export function memoryPersistence(config: { sessionTtlSeconds: number }): Persistence {
+  const users = new MemoryUserStore();
   return {
     mode: 'memory',
     snapshots: new MemorySnapshotStore(),
-    matches: new MemoryMatchRepository(),
+    matches: new MemoryMatchRepository(users),
     chat: new MemoryChatStore(),
     actions: new MemoryActionsStore(),
     outbox: new MemoryOutboxStore(),
     publicRooms: new MemoryPublicRoomsStore(),
     sessions: new MemorySessionStore(config.sessionTtlSeconds),
-    users: new MemoryUserStore(),
+    users,
+    async health() {
+      return { ok: true };
+    },
     async close() {
       return undefined;
     },

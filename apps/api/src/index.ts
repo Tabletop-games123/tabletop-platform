@@ -16,6 +16,14 @@ async function main(): Promise<void> {
   const persistence = await createPersistence(config);
   const app = await createBaseApp(config);
 
+  process.on('unhandledRejection', (reason) => {
+    app.log.error({ err: reason }, 'unhandled rejection');
+  });
+  process.on('uncaughtException', (error) => {
+    app.log.fatal({ err: error }, 'uncaught exception');
+    process.exit(1);
+  });
+
   const io = new Server(app.server, {
     path: '/socket.io',
     serveClient: false,
@@ -55,7 +63,12 @@ async function main(): Promise<void> {
 
   await app.listen({ host: config.host, port: config.port });
   app.log.info(
-    { port: config.port, persistence: persistence.mode, webOrigin: config.webOrigin },
+    {
+      port: config.port,
+      persistence: persistence.mode,
+      webOrigin: config.webOrigin,
+      logFile: config.logFile ?? null,
+    },
     'tabletop api ready',
   );
 }

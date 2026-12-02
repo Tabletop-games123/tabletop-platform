@@ -124,7 +124,8 @@
   height: 38px;
   padding: 0;
   border: 0;
-  outline: 0;
+  outline: none;
+  box-shadow: none;
   background: transparent;
   color: var(--ui-input-text);
   font: inherit;
@@ -136,6 +137,14 @@
 .ui-stepper--sm .ui-stepper__input {
   height: 32px;
   font-size: 12px;
+}
+
+.ui-stepper__input:focus,
+.ui-stepper__input:focus-visible,
+.ui-stepper__input:active {
+  outline: none;
+  border: 0;
+  box-shadow: none;
 }
 
 .ui-stepper__input::selection {
@@ -213,11 +222,16 @@
   border-color: var(--ui-input-border-hover);
 }
 
-.ui-select:focus-visible,
+.ui-select:focus,
+.ui-select:active,
 .ui-select.is-open {
   outline: none;
+}
+
+.ui-select:focus-visible,
+.ui-select.is-open {
   border-color: var(--ui-input-focus-border);
-  box-shadow: 0 0 0 2px var(--ui-input-focus-ring);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-input-focus-border) 14%, transparent);
 }
 
 .ui-select:disabled {

@@ -226,7 +226,7 @@ export function HostSettings({
 
                   {timerDraft.enabled && (
                     <div className="demo-timer-grid">
-                      <label className="demo-timer-field">
+                      <div className="demo-timer-field">
                         <span>Первый ход</span>
                         <Stepper
                           value={timerDraft.firstCaptainSeconds}
@@ -239,8 +239,8 @@ export function HostSettings({
                           size="sm"
                           ariaLabel="Первый ход"
                         />
-                      </label>
-                      <label className="demo-timer-field">
+                      </div>
+                      <div className="demo-timer-field">
                         <span>Капитан</span>
                         <Stepper
                           value={timerDraft.captainSeconds}
@@ -253,8 +253,8 @@ export function HostSettings({
                           size="sm"
                           ariaLabel="Время капитана"
                         />
-                      </label>
-                      <label className="demo-timer-field">
+                      </div>
+                      <div className="demo-timer-field">
                         <span>Команда</span>
                         <Stepper
                           value={timerDraft.guessSeconds}
@@ -267,8 +267,8 @@ export function HostSettings({
                           size="sm"
                           ariaLabel="Время команды"
                         />
-                      </label>
-                      <label className="demo-timer-field">
+                      </div>
+                      <div className="demo-timer-field">
                         <span>Бонус</span>
                         <Stepper
                           value={timerDraft.correctBonusSeconds}
@@ -281,7 +281,7 @@ export function HostSettings({
                           size="sm"
                           ariaLabel="Бонусное время"
                         />
-                      </label>
+                      </div>
                     </div>
                   )}
 

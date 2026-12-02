@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { UiButton, UiChip, UiIconButton } from '../components/ui';
+import { Tooltip, UiButton, UiChip, UiIconButton } from '../components/ui';
 import { UiMenu } from '../components/UiMenu';
-import { UiCheckIcon, UiCloseIcon, UiTrashIcon, UiUserPlusIcon } from '../components/UiIcons';
+import {
+  UiCheckIcon,
+  UiCloseIcon,
+  UiTrashIcon,
+  UiUserMinusIcon,
+  UiUserPlusIcon,
+} from '../components/UiIcons';
 import { acceptFriend, removeFriend, requestFriend } from '../network/api';
 import { useSocial } from './SocialProvider';
 
@@ -11,11 +17,15 @@ export function RemoveFriendButton({
   targetUserId,
   displayName,
   iconOnly = false,
+  icon = 'trash',
+  tooltip,
   className,
 }: {
   targetUserId: string;
   displayName?: string;
   iconOnly?: boolean;
+  icon?: 'trash' | 'minus';
+  tooltip?: string;
   className?: string;
 }) {
   const { refreshFriends } = useSocial();
@@ -73,6 +83,7 @@ export function RemoveFriendButton({
 
   if (iconOnly) {
     return (
+      <Tooltip content={tooltip ?? label}>
       <UiIconButton
         variant="compact"
         size="sm"
@@ -80,8 +91,9 @@ export function RemoveFriendButton({
         aria-label={label}
         onClick={() => setConfirming(true)}
       >
-        <UiTrashIcon />
+        {icon === 'minus' ? <UiUserMinusIcon /> : <UiTrashIcon />}
       </UiIconButton>
+      </Tooltip>
     );
   }
 

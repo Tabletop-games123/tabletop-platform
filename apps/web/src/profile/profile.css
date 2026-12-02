@@ -355,6 +355,12 @@
   margin-left: auto;
 }
 
+.profile-friend-remove.ui-button,
+.profile-hero__details > .friend-remove-confirm {
+  align-self: center;
+  margin-left: auto;
+}
+
 .profile-discord-mark {
   display: inline-grid;
   flex: 0 0 16px;
@@ -371,16 +377,16 @@
 
 .profile-friend-mark {
   display: inline-grid;
-  flex: 0 0 15px;
-  width: 15px;
-  height: 15px;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
   place-items: center;
   color: var(--ui-status-online);
 }
 
 .profile-friend-mark svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 .profile-title {

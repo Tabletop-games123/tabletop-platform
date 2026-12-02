@@ -195,7 +195,7 @@ export function MemberMenu({
     },
     confirm_remove_friend: {
       title: 'Удалить из друзей',
-      description: 'Игрок останется в комнате, но больше не будет в вашем списке друзей.',
+      description: 'Игрок будет удалён из вашего списка друзей.',
       action: 'Удалить',
       tone: 'danger',
       onConfirm: () => {
@@ -227,7 +227,7 @@ export function MemberMenu({
       <div className="member-menu-confirm__actions">
         <UiButton
           ref={confirmBackRef}
-          variant="ghost"
+          variant="secondary"
           size="sm"
           onClick={() => setView('menu')}
         >

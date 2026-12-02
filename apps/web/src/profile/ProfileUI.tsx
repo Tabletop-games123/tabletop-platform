@@ -47,7 +47,8 @@ import {
 } from '../network/api';
 import type { SessionInfo } from '../network/api';
 import type { ProfileCommentDTO } from '@tabletop/shared';
-import { FriendButton } from '../social/FriendButton';
+import { FriendButton, RemoveFriendButton } from '../social/FriendButton';
+import { useSocial } from '../social/SocialProvider';
 
 const BADGE_ICONS: Record<string, string> = {
   discord: '◉',
@@ -166,8 +167,10 @@ function ProfileHeader({
   onEditAvatar?: () => void;
   onOpenAvatar?: () => void;
 }) {
+  const { friends } = useSocial();
   const title = profileTitle(profile);
   const hasBadges = profile.cosmetics.badgeIds.some((id) => id !== 'discord');
+  const isFriend = !isOwn && Boolean(friends?.friends.some((entry) => entry.user.id === profile.id));
   return (
     <div className="profile-hero">
       <div className={`profile-hero__banner ${bannerClass(profile.cosmetics.bannerId)}`} />
@@ -193,10 +196,27 @@ function ProfileHeader({
             <div className="profile-hero__name-line">
               <h2>{profile.displayName}</h2>
               {hasDiscord(profile) && <DiscordMark />}
+              {isFriend && (
+                <Tooltip content="В друзьях">
+                  <span className="profile-friend-mark" aria-label="В друзьях">
+                    <UiUserCheckIcon />
+                  </span>
+                </Tooltip>
+              )}
             </div>
             {title && <span className="profile-title">{title}</span>}
           </div>
-          {!isOwn && <FriendButton targetUserId={profile.id} className="profile-friend-btn" showRemove />}
+          {!isOwn && (isFriend ? (
+            <RemoveFriendButton
+              targetUserId={profile.id}
+              iconOnly
+              icon="minus"
+              tooltip="Удалить из друзей"
+              className="profile-friend-remove"
+            />
+          ) : (
+            <FriendButton targetUserId={profile.id} className="profile-friend-btn" />
+          ))}
           {isOwn && !editing && (
             <UiButton variant="secondary" size="sm" className="profile-edit-btn" onClick={onEdit}>
               <UiPencilIcon />

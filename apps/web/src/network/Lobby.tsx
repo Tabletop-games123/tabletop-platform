@@ -91,6 +91,7 @@ export function Lobby(props: LobbyProps) {
           >
             <SettingsIcon />
           </button>
+          <span className="demo-topbar__account-divider" aria-hidden="true" />
           <AccountMenu />
         </div>
       </header>

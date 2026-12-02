@@ -1000,13 +1000,14 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           >
             <SettingsIcon />
           </button>
-          <AccountMenu />
           <SoundPopover
             muted={soundMuted}
             volume={soundVolume}
             onToggleMute={handleToggleSound}
             onVolumeChange={handleVolumeChange}
           />
+          <span className="demo-topbar__account-divider" aria-hidden="true" />
+          <AccountMenu />
         </div>
       </header>
 

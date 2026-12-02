@@ -112,6 +112,16 @@ export function UiUserIcon() {
   );
 }
 
+/** Настройки: упрощённая шестерёнка под 16 px. */
+export function UiSettingsIcon() {
+  return (
+    <IconFrame>
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M12 3 L13.2 5.1 L15.6 4.5 L16.8 6.7 L15.4 8.6 L16.8 10.5 L16.8 13.5 L15.4 15.4 L16.8 17.3 L15.6 19.5 L13.2 18.9 L12 21 L10.8 18.9 L8.4 19.5 L7.2 17.3 L8.6 15.4 L7.2 13.5 L7.2 10.5 L8.6 8.6 L7.2 6.7 L8.4 4.5 L10.8 5.1 Z" />
+    </IconFrame>
+  );
+}
+
 /** Выход из комнаты: дверь + стрелка наружу. */
 export function UiLogOutIcon() {
   return (

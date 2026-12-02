@@ -12,10 +12,21 @@ import {
 } from '@tabletop/shared';
 
 import { UiPopover } from '../components/UiPopover';
-import { UiUserIcon } from '../components/UiIcons';
+import {
+  UiLogOutIcon,
+  UiPencilIcon,
+  UiSettingsIcon,
+  UiUserIcon,
+} from '../components/UiIcons';
 import { useUiTheme, UI_THEME_OPTIONS } from '../styles/theme';
 import { discordLoginUrl, getAuthUser, getSession, logoutAccount, patchProfile } from '../network/api';
 import type { SessionInfo } from '../network/api';
+
+const BADGE_ICONS: Record<string, string> = {
+  discord: '◉',
+  early_player: '✦',
+  ten_wins: '★',
+};
 
 function bannerClass(id: string): string {
   return BANNER_CATALOG.find((item) => item.id === id)?.className ?? 'profile-banner--default';
@@ -25,9 +36,25 @@ function frameClass(id: string): string {
   return `profile-avatar--frame-${id}`;
 }
 
-function Avatar({ profile, size = 'md' }: { profile: PublicProfile; size?: 'sm' | 'md' | 'lg' }) {
+function profileTitle(profile: PublicProfile): string {
+  return TITLE_CATALOG.find((item) => item.id === profile.cosmetics.titleId)?.label ?? '';
+}
+
+function profileHandle(profile: PublicProfile): string {
+  return `@${profile.displayName.replace(/\s+/g, '').toLocaleLowerCase('ru-RU')}`;
+}
+
+function Avatar({
+  profile,
+  size = 'md',
+  frameId = profile.cosmetics.frameId,
+}: {
+  profile: PublicProfile;
+  size?: 'sm' | 'md' | 'lg';
+  frameId?: string;
+}) {
   return (
-    <span className={`profile-avatar profile-avatar--${size} ${frameClass(profile.cosmetics.frameId)}`}>
+    <span className={`profile-avatar profile-avatar--${size} ${frameClass(frameId)}`}>
       {profile.avatarUrl
         ? <img src={profile.avatarUrl} alt="" />
         : <span aria-hidden="true">{profile.displayName.slice(0, 1).toUpperCase()}</span>}
@@ -40,23 +67,46 @@ function BadgeRow({ ids }: { ids: readonly string[] }) {
   if (badges.length === 0) return null;
   return (
     <div className="profile-badges">
-      {badges.map((badge) => <span key={badge.id} className="profile-badge" title={badge.description}>{badge.label}</span>)}
+      {badges.map((badge) => (
+        <span key={badge.id} className={`profile-badge profile-badge--${badge.id}`} title={badge.description}>
+          <span className="profile-badge__icon" aria-hidden="true">{BADGE_ICONS[badge.id] ?? '•'}</span>
+          {badge.label}
+        </span>
+      ))}
     </div>
   );
 }
 
-function ProfileHeader({ profile }: { profile: PublicProfile }) {
-  const title = TITLE_CATALOG.find((item) => item.id === profile.cosmetics.titleId)?.label;
+function ProfileHeader({
+  profile,
+  isOwn,
+  editing,
+  onEdit,
+}: {
+  profile: PublicProfile;
+  isOwn: boolean;
+  editing: boolean;
+  onEdit: () => void;
+}) {
+  const title = profileTitle(profile);
   return (
     <div className="profile-hero">
       <div className={`profile-hero__banner ${bannerClass(profile.cosmetics.bannerId)}`} />
       <div className="profile-hero__body">
         <Avatar profile={profile} size="lg" />
-        <div className="profile-hero__name">
-          <h2>{profile.displayName}</h2>
-          {title && <span className="profile-title">{title}</span>}
-          <BadgeRow ids={profile.cosmetics.badgeIds} />
+        <div className="profile-hero__details">
+          <div className="profile-hero__name">
+            <h2>{profile.displayName}</h2>
+            {title && <span className="profile-title">{title}</span>}
+          </div>
+          {isOwn && !editing && (
+            <button type="button" className="ui-button ui-button--secondary ui-button--sm profile-edit-btn" onClick={onEdit}>
+              <UiPencilIcon />
+              Редактировать
+            </button>
+          )}
         </div>
+        <BadgeRow ids={profile.cosmetics.badgeIds} />
       </div>
     </div>
   );
@@ -71,18 +121,68 @@ export function ProfileMenuHeader({
   onOpen: () => void;
   badge?: string | undefined;
 }) {
-  const title = TITLE_CATALOG.find((item) => item.id === profile.cosmetics.titleId)?.label;
   return (
     <button type="button" className="member-profile-head" onClick={onOpen}>
       <span className={`member-profile-head__banner ${bannerClass(profile.cosmetics.bannerId)}`} aria-hidden="true" />
       <Avatar profile={profile} size="md" />
       <span className="member-profile-head__text">
         <strong>{profile.displayName}</strong>
-        <span>{title ?? 'Открыть профиль'}</span>
+        <span>{profileTitle(profile) || profileHandle(profile)}</span>
         <BadgeRow ids={profile.cosmetics.badgeIds} />
       </span>
-      {badge && <span className="ui-menu__header-badge">{badge}</span>}
+      {badge && <span className="ui-menu__header-badge member-profile-head__badge">{badge}</span>}
     </button>
+  );
+}
+
+function FramePicker({
+  profile,
+  selected,
+  onSelect,
+}: {
+  profile: PublicProfile;
+  selected: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div className="profile-picker">
+      <span>Рамка аватарки</span>
+      <div className="profile-frame-picker">
+        {FRAME_CATALOG.map((frame) => (
+          <button
+            key={frame.id}
+            type="button"
+            className={`profile-frame-choice${selected === frame.id ? ' is-selected' : ''}`}
+            aria-pressed={selected === frame.id}
+            title={frame.label}
+            onClick={() => onSelect(frame.id)}
+          >
+            <Avatar profile={profile} size="md" frameId={frame.id} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TitlePicker({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null) => void }) {
+  return (
+    <div className="profile-picker">
+      <span>Титул</span>
+      <div className="profile-title-picker">
+        {TITLE_CATALOG.map((title) => (
+          <button
+            key={title.id ?? 'none'}
+            type="button"
+            className={`profile-title-pill${selected === title.id ? ' is-selected' : ''}`}
+            aria-pressed={selected === title.id}
+            onClick={() => onSelect(title.id)}
+          >
+            {title.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -97,7 +197,6 @@ export function ProfileModal({
   onClose: () => void;
   onSaved?: (profile: PublicProfile) => void;
 }) {
-  const [tab, setTab] = useState<'overview' | 'appearance'>('overview');
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.displayName);
   const [draftCosmetics, setDraftCosmetics] = useState<UserCosmetics>(profile.cosmetics);
@@ -128,7 +227,6 @@ export function ProfileModal({
     setDraftCosmetics(profile.cosmetics);
     setEditing(false);
     setError(null);
-    setTab('overview');
   };
 
   const save = async () => {
@@ -143,7 +241,6 @@ export function ProfileModal({
       });
       onSaved?.(updated);
       setEditing(false);
-      setTab('overview');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось сохранить профиль');
     } finally {
@@ -160,21 +257,10 @@ export function ProfileModal({
         aria-label={`Профиль ${profile.displayName}`}
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="profile-modal__header">
-          <strong>{isOwn ? 'Мой профиль' : 'Профиль игрока'}</strong>
-          <button type="button" className="demo-modal__close" onClick={onClose} aria-label="Закрыть">×</button>
-        </header>
+        <button type="button" className="profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">×</button>
+        <ProfileHeader profile={preview} isOwn={isOwn} editing={editing} onEdit={() => setEditing(true)} />
 
-        <ProfileHeader profile={preview} />
-
-        {isOwn && editing && (
-          <div className="profile-tabs" role="tablist" aria-label="Разделы профиля">
-            <button type="button" role="tab" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>Обзор</button>
-            <button type="button" role="tab" aria-selected={tab === 'appearance'} onClick={() => setTab('appearance')}>Оформление</button>
-          </div>
-        )}
-
-        {!isOwn || !editing || tab === 'overview' ? (
+        {!editing ? (
           <div className="profile-overview">
             <div className="profile-stats">
               <div><strong>{profile.stats.gamesPlayed}</strong><span>сыграно</span></div>
@@ -182,51 +268,33 @@ export function ProfileModal({
               <div><strong>{profile.stats.captainGames}</strong><span>капитаном</span></div>
               <div><strong>{profile.stats.guesserGames}</strong><span>отгадывающим</span></div>
             </div>
-            {isOwn && !editing && (
-              <button type="button" className="ui-button ui-button--primary" onClick={() => setEditing(true)}>
-                Редактировать профиль
-              </button>
-            )}
           </div>
         ) : (
-          <div className="profile-editor">
-            <label className="profile-field">
-              <span>Никнейм</span>
-              <input className="ui-input" value={draftName} maxLength={24} onChange={(event) => setDraftName(event.target.value)} />
-            </label>
-            <div className="profile-picker">
-              <span>Баннер</span>
-              <div className="profile-picker__grid">
-                {BANNER_CATALOG.map((banner) => (
-                  <button key={banner.id} type="button" aria-pressed={draftCosmetics.bannerId === banner.id} className={`profile-picker__swatch ${banner.className}${draftCosmetics.bannerId === banner.id ? ' is-selected' : ''}`} title={banner.label} onClick={() => setDraftCosmetics((current) => ({ ...current, bannerId: banner.id }))} />
-                ))}
+          <>
+            <div className="profile-editor">
+              <label className="profile-field">
+                <span>Никнейм</span>
+                <input className="ui-input" value={draftName} maxLength={24} onChange={(event) => setDraftName(event.target.value)} />
+              </label>
+              <div className="profile-picker">
+                <span>Баннер</span>
+                <div className="profile-picker__grid">
+                  {BANNER_CATALOG.map((banner) => (
+                    <button key={banner.id} type="button" aria-pressed={draftCosmetics.bannerId === banner.id} className={`profile-picker__swatch ${banner.className}${draftCosmetics.bannerId === banner.id ? ' is-selected' : ''}`} title={banner.label} onClick={() => setDraftCosmetics((current) => ({ ...current, bannerId: banner.id }))} />
+                  ))}
+                </div>
               </div>
+              <FramePicker profile={preview} selected={draftCosmetics.frameId} onSelect={(frameId) => setDraftCosmetics((current) => ({ ...current, frameId }))} />
+              <TitlePicker selected={draftCosmetics.titleId} onSelect={(titleId) => setDraftCosmetics((current) => ({ ...current, titleId }))} />
+              {error && <p className="profile-error">{error}</p>}
             </div>
-            <div className="profile-picker">
-              <span>Рамка аватарки</span>
-              <div className="profile-picker__grid profile-picker__grid--frames">
-                {FRAME_CATALOG.map((frame) => (
-                  <button key={frame.id} type="button" aria-pressed={draftCosmetics.frameId === frame.id} className={`profile-picker__swatch profile-picker__swatch--frame ${frameClass(frame.id)}${draftCosmetics.frameId === frame.id ? ' is-selected' : ''}`} title={frame.label} onClick={() => setDraftCosmetics((current) => ({ ...current, frameId: frame.id }))} />
-                ))}
-              </div>
-            </div>
-            <label className="profile-field">
-              <span>Титул</span>
-              <select className="ui-input" value={draftCosmetics.titleId ?? ''} onChange={(event) => setDraftCosmetics((current) => ({ ...current, titleId: event.target.value || null }))}>
-                {TITLE_CATALOG.map((title) => <option key={title.id ?? 'none'} value={title.id ?? ''}>{title.label}</option>)}
-              </select>
-            </label>
-            {error && <p className="profile-error">{error}</p>}
-          </div>
-        )}
-
-        {isOwn && editing && (
-          <footer className="profile-modal__actions">
-            <button type="button" className="ui-button ui-button--ghost" onClick={reset}>Отмена</button>
-            <button type="button" className="ui-button ui-button--primary" disabled={saving || draftName.trim().length < 2} onClick={() => void save()}>
-              {saving ? 'Сохраняем…' : 'Сохранить'}
-            </button>
-          </footer>
+            <footer className="profile-modal__actions">
+              <button type="button" className="ui-button ui-button--ghost" onClick={reset}>Отмена</button>
+              <button type="button" className="ui-button ui-button--primary" disabled={saving || draftName.trim().length < 2} onClick={() => void save()}>
+                {saving ? 'Сохраняем…' : 'Сохранить'}
+              </button>
+            </footer>
+          </>
         )}
       </div>
     </div>
@@ -274,11 +342,30 @@ function AccountProfileHead({ profile, onOpen }: { profile: PublicProfile; onOpe
   return (
     <button type="button" className="account-head" onClick={onOpen}>
       <span className={`account-head__banner ${bannerClass(profile.cosmetics.bannerId)}`} aria-hidden="true" />
-      <Avatar profile={profile} size="sm" />
+      <Avatar profile={profile} size="md" />
       <span className="account-head__text">
         <strong>{profile.displayName}</strong>
-        <span>Открыть профиль</span>
+        <span>{profileTitle(profile) || profileHandle(profile)}</span>
       </span>
+    </button>
+  );
+}
+
+function AccountItem({
+  icon,
+  danger = false,
+  onClick,
+  children,
+}: {
+  icon: ReactNode;
+  danger?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button type="button" className={`account-menu__item${danger ? ' account-menu__item--danger' : ''}`} onClick={onClick}>
+      <span className="account-menu__icon">{icon}</span>
+      <span>{children}</span>
     </button>
   );
 }
@@ -330,20 +417,24 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
         {user ? (
           <div className="account-menu">
             <AccountProfileHead profile={user} onOpen={() => { closeMenu(); setProfileOpen(true); }} />
-            <button type="button" className="account-menu__item" onClick={() => { closeMenu(); setProfileOpen(true); }}>Мой профиль</button>
-            <button type="button" className="account-menu__item" onClick={() => { closeMenu(); setSiteSettings(true); }}>Настройки сайта</button>
-            <div className="account-menu__divider" />
-            <button type="button" className="account-menu__item account-menu__item--danger" onClick={() => void logout()}>Выйти</button>
+            <div className="account-menu__items">
+              <AccountItem icon={<UiUserIcon />} onClick={() => { closeMenu(); setProfileOpen(true); }}>Мой профиль</AccountItem>
+              <AccountItem icon={<UiSettingsIcon />} onClick={() => { closeMenu(); setSiteSettings(true); }}>Настройки сайта</AccountItem>
+              <div className="account-menu__divider" />
+              <AccountItem icon={<UiLogOutIcon />} danger onClick={() => void logout()}>Выйти</AccountItem>
+            </div>
           </div>
         ) : (
-          <div className="account-menu">
+          <div className="account-menu account-menu--guest">
             <div className="account-guest-head">
               <span className="account-guest-head__icon"><UiUserIcon /></span>
               <span><strong>{session?.nickname ?? 'Гость'}</strong><small>ГОСТЬ</small></span>
             </div>
             <p className="account-guest-hint">Баннеры, статистика и свой профиль</p>
             <button type="button" className="ui-button ui-button--primary account-login" onClick={login}>Войти через Discord</button>
-            <button type="button" className="account-menu__item" onClick={() => { closeMenu(); setSiteSettings(true); }}>Настройки сайта</button>
+            <div className="account-menu__items">
+              <AccountItem icon={<UiSettingsIcon />} onClick={() => { closeMenu(); setSiteSettings(true); }}>Настройки сайта</AccountItem>
+            </div>
           </div>
         )}
       </UiPopover>

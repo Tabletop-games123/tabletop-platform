@@ -740,7 +740,6 @@ export function RoomInner({ code }: { code: string }) {
           >
             <SettingsIcon />
           </button>
-          <AccountMenu />
           <SoundPopover
             muted={soundMuted}
             volume={soundVolume}
@@ -773,6 +772,8 @@ export function RoomInner({ code }: { code: string }) {
               }
             }}
           />
+          <span className="demo-topbar__account-divider" aria-hidden="true" />
+          <AccountMenu />
         </div>
       </header>
 

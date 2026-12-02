@@ -18,6 +18,7 @@ import {
   UiOperativeIcon,
   UiPencilIcon,
   UiTeamDot,
+  UiUserIcon,
 } from '../../components/UiIcons';
 import { ProfileMenuHeader } from '../../profile/ProfileUI';
 
@@ -279,7 +280,7 @@ export function MemberMenu({
       id="room-member-menu"
       variant={view === 'menu' ? 'menu' : 'dialog'}
       content={content ?? undefined}
-      className="ui-popover--member-menu"
+      className={`ui-popover--member-menu${member.profile ? ' ui-popover--member-profile' : ''}`}
     >
       {member.profile ? (
         <ProfileMenuHeader
@@ -298,7 +299,7 @@ export function MemberMenu({
       {playerActions && (
         <UiMenu.Group>
           {member.profile && onOpenProfile && (
-            <UiMenu.Item onSelect={() => onOpenProfile(member.profile!)}>Открыть профиль</UiMenu.Item>
+            <UiMenu.Item icon={<UiUserIcon />} onSelect={() => onOpenProfile(member.profile!)}>Открыть профиль</UiMenu.Item>
           )}
           {onWatch && <UiMenu.Item icon={<UiEyeIcon />} onSelect={onWatch}>Смотреть от этого игрока</UiMenu.Item>}
           {canRename && (

@@ -1,13 +1,13 @@
 import { AccountMenu, ProfileModal } from '../profile/ProfileUI';
 import { Tooltip } from '../components/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
 
-import { HostSettings } from '../games/codenames/HostSettings';
+import { HostSettings, RoomInfoPopover } from '../games/codenames/HostSettings';
 import { MemberMenu } from '../games/codenames/MemberMenu';
 import { RulesModal } from '../games/codenames/RoomModals';
-import { RulesIcon, SettingsIcon } from '../games/codenames/icons';
+import { RoomInfoIcon, RulesIcon, SettingsIcon } from '../games/codenames/icons';
 import type { RoomMember, RoomRole, RoomSettings } from '../games/codenames/lobby';
 import type { PublicProfile } from '@tabletop/shared';
 
@@ -56,6 +56,7 @@ export function Lobby(props: LobbyProps) {
   const [profileModal, setProfileModal] = useState<PublicProfile | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null);
 
   const menuMember = members.find((member) => member.id === menuMemberId) ?? null;
   const activeCount = members.filter((member) => member.role !== 'spectator').length;
@@ -83,16 +84,31 @@ export function Lobby(props: LobbyProps) {
           </div>
         </div>
         <div className="demo-topbar__right">
-          <Tooltip content="Настройки комнаты">
-            <button
-              className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Настройки комнаты"
-            >
-              <SettingsIcon />
-            </button>
-          </Tooltip>
+          <div className="demo-popover-anchor">
+            <Tooltip content={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}>
+              <button
+                ref={settingsTriggerRef}
+                className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active is-open' : ''}`}
+                type="button"
+                aria-expanded={viewerIsHost ? undefined : settingsOpen}
+                aria-controls={viewerIsHost ? undefined : 'room-info-popover'}
+                onClick={() => setSettingsOpen((current) => !current)}
+                aria-label={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}
+              >
+                {viewerIsHost ? <SettingsIcon /> : <RoomInfoIcon />}
+              </button>
+            </Tooltip>
+            {!viewerIsHost && (
+              <RoomInfoPopover
+                open={settingsOpen}
+                anchor={settingsTriggerRef.current}
+                settings={settings}
+                members={members}
+                currentPlayerId={youId}
+                onClose={() => setSettingsOpen(false)}
+              />
+            )}
+          </div>
           <span className="demo-topbar__account-divider" aria-hidden="true" />
           <AccountMenu />
         </div>
@@ -160,7 +176,7 @@ export function Lobby(props: LobbyProps) {
         />
       )}
 
-      {settingsOpen && (
+      {viewerIsHost && settingsOpen && (
         <HostSettings
           settings={settings}
           viewerIsHost={viewerIsHost}

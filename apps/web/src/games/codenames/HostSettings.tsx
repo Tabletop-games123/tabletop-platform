@@ -4,8 +4,9 @@ import type { FormEvent } from 'react';
 import { DEFAULT_TIMER_CONFIG, normalizeTimerConfig } from '@tabletop/game-codenames/core';
 import type { GameMode, TimerConfig } from '@tabletop/game-codenames/core';
 
+import { UiPopover } from '../../components/UiPopover';
 import { UiSwitch } from '../../components/UiSwitch';
-import { Select, Stepper, Tooltip } from '../../components/ui';
+import { Stepper, Tooltip } from '../../components/ui';
 import { JournalIcon } from './icons';
 import type { RoomJournalItem, RoomMember, RoomSettings } from './lobby';
 
@@ -56,6 +57,107 @@ function formatTimerSummary(config: TimerConfig): string {
     return 'Без таймера';
   }
   return `${normalized.firstCaptainSeconds} / ${normalized.captainSeconds} / ${normalized.guessSeconds} / +${normalized.correctBonusSeconds}с`;
+}
+
+interface RoomInfoPopoverProps {
+  open: boolean;
+  anchor: HTMLElement | null;
+  settings: RoomSettings;
+  members: RoomMember[];
+  currentPlayerId: string;
+  onClose: () => void;
+}
+
+/** Компактная плашка параметров комнаты для всех игроков, кроме Хоста. */
+export function RoomInfoPopover({
+  open,
+  anchor,
+  settings,
+  members,
+  currentPlayerId,
+  onClose,
+}: RoomInfoPopoverProps) {
+  const [copied, setCopied] = useState(false);
+  const timer = normalizeTimerConfig(settings.timerConfig);
+  const currentHost = members.find((member) => member.isHost) ?? null;
+
+  useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(false), 1800);
+    return () => window.clearTimeout(id);
+  }, [copied]);
+
+  const handleCopyLink = () => {
+    if (typeof window === 'undefined') return;
+    navigator.clipboard?.writeText(window.location.href).then(
+      () => setCopied(true),
+      () => undefined,
+    );
+  };
+
+  return (
+    <UiPopover
+      open={open}
+      onClose={onClose}
+      anchor={anchor}
+      placement="bottom-end"
+      ariaLabel="Параметры комнаты"
+      id="room-info-popover"
+      className="ui-popover--room-info"
+    >
+      <header className="demo-spectators-popover__header">
+        <div className="demo-popover-title-wrap">
+          <strong>Параметры комнаты</strong>
+        </div>
+      </header>
+
+      <div className="demo-room-info__section">
+        <span className="demo-room-info__caption">Таймеры</span>
+        {timer.enabled ? (
+          <div className="demo-room-info__timers">
+            <div className="demo-room-info__tile">
+              <span>1-й ход</span>
+              <strong>{timer.firstCaptainSeconds}с</strong>
+            </div>
+            <div className="demo-room-info__tile">
+              <span>Капитан</span>
+              <strong>{timer.captainSeconds}с</strong>
+            </div>
+            <div className="demo-room-info__tile">
+              <span>Команда</span>
+              <strong>{timer.guessSeconds}с</strong>
+            </div>
+            <div className="demo-room-info__tile">
+              <span>Бонус</span>
+              <strong>+{timer.correctBonusSeconds}с</strong>
+            </div>
+          </div>
+        ) : (
+          <div className="demo-room-info__row">
+            <span>Режим времени</span>
+            <strong>Без таймера</strong>
+          </div>
+        )}
+      </div>
+
+      <div className="demo-room-info__section ui-divider">
+        <div className="demo-room-info__row">
+          <span>Хост комнаты</span>
+          <strong>{currentHost ? `${currentHost.name}${currentHost.id === currentPlayerId ? ' (вы)' : ''}` : '—'}</strong>
+        </div>
+      </div>
+
+      <div className="demo-room-info__section ui-divider">
+        <button
+          type="button"
+          className="demo-modal__action ui-button demo-room-info__copy"
+          onClick={handleCopyLink}
+        >
+          {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
+        </button>
+      </div>
+    </UiPopover>
+  );
 }
 
 export function HostSettings({
@@ -133,13 +235,6 @@ export function HostSettings({
         <header className="demo-modal__header">
           <div>
             <strong>{journalViewOpen ? 'Журнал партии' : 'Настройки комнаты'}</strong>
-            <span>
-              {journalViewOpen
-                ? 'Ключевые события и действия хоста'
-                : viewerIsHost
-                  ? 'Настройка комнаты'
-                  : 'Параметры комнаты'}
-            </span>
           </div>
           {journalViewOpen ? (
             <button
@@ -192,7 +287,7 @@ export function HostSettings({
                   <span className="demo-modal__caption">Режим игры</span>
                   <div className="demo-admin-grid">
                     <button
-                      className={`demo-modal__action ui-button${settings.mode === 'casual' ? ' is-selected' : ''}`}
+                      className={`demo-modal__action ui-button demo-mode-btn--casual${settings.mode === 'casual' ? ' is-selected' : ''}`}
                       type="button"
                       disabled={settings.mode === 'casual'}
                       onClick={() => onChangeMode('casual')}
@@ -200,7 +295,7 @@ export function HostSettings({
                       Casual
                     </button>
                     <button
-                      className={`demo-modal__action ui-button${settings.mode === 'advanced' ? ' is-selected' : ''}`}
+                      className={`demo-modal__action ui-button demo-mode-btn--advanced${settings.mode === 'advanced' ? ' is-selected' : ''}`}
                       type="button"
                       disabled={settings.mode === 'advanced'}
                       onClick={() => onChangeMode('advanced')}
@@ -208,9 +303,6 @@ export function HostSettings({
                       Advanced
                     </button>
                   </div>
-                  <span className="demo-modal__hint">
-                    Casual балансирует кластеры, Advanced использует чистый случайный расклад и больше многозначных слов.
-                  </span>
                 </div>
 
                 <form className="demo-modal__section ui-divider" onSubmit={handleTimerSubmit}>
@@ -320,14 +412,6 @@ export function HostSettings({
                       onChange={(event) => onChangeSettings({ chatEnabled: event.target.checked })}
                     />
                   </label>
-                  <label className="demo-setting demo-setting--toggle">
-                    <span>Закрыть слоты</span>
-                    <input
-                      type="checkbox"
-                      checked={settings.rolesLocked}
-                      onChange={(event) => onChangeSettings({ rolesLocked: event.target.checked })}
-                    />
-                  </label>
                 </div>
 
                 <div className="demo-modal__section ui-divider">
@@ -359,37 +443,6 @@ export function HostSettings({
                     </span>
                     <span className="demo-journal-trigger__count">{journalEntries.length}</span>
                   </button>
-                </div>
-
-                <div className="demo-modal__section ui-divider">
-                  <span className="demo-modal__caption">Хост</span>
-                  <div className="demo-settings-readonly__row">
-                    <span>Сейчас</span>
-                    <strong>{currentHost ? `${currentHost.name}${currentHost.id === currentPlayerId ? ' (вы)' : ''}` : '—'}</strong>
-                  </div>
-                  {transferableMembers.length > 0 ? (
-                    <div className="demo-host-transfer">
-                      <Select
-                        ariaLabel="Кому передать права хоста"
-                        value={effectiveTransferId}
-                        onChange={setTransferTargetId}
-                        options={transferableMembers.map((member) => ({ value: member.id, label: member.name }))}
-                        placeholder="Выберите игрока"
-                        size="sm"
-                        fullWidth
-                      />
-                      <button
-                        className="demo-modal__action ui-button"
-                        type="button"
-                        disabled={!effectiveTransferId}
-                        onClick={() => onTransferHost(effectiveTransferId)}
-                      >
-                        Передать
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="demo-modal__hint">Нет других игроков.</span>
-                  )}
                 </div>
 
                 {bannedMembers.length > 0 && (

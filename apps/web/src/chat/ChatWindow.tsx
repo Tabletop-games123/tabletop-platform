@@ -879,7 +879,7 @@ export function ChatWindow({
                 className="tt-chat__header-btn tt-chat__header-btn--close"
                 onClick={onClose}
                 aria-label={labels.close}
-              ><CloseIcon /></button>
+              >×</button>
             </Tooltip>
           </div>
         </header>

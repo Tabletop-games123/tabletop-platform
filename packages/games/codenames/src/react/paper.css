@@ -160,9 +160,9 @@
 }
 
 :root[data-theme='paper'] .cn-timer-pause.is-paused {
-  border-color: rgba(154, 112, 42, 0.35);
-  background: rgba(154, 112, 42, 0.1);
-  color: #7a5a22;
+  border-color: var(--ui-active-border);
+  background: var(--ui-active-bg);
+  color: var(--ui-active-fg);
 }
 
 :root[data-theme='paper'] .cn-table-icon-btn:not(:disabled):hover {
@@ -170,9 +170,9 @@
 }
 
 :root[data-theme='paper'] .cn-table-icon-btn.is-active {
-  border-color: rgba(154, 112, 42, 0.38);
-  background: rgba(154, 112, 42, 0.11);
-  color: #7a5a22;
+  border-color: var(--ui-active-border);
+  background: var(--ui-active-bg);
+  color: var(--ui-active-fg);
 }
 
 :root[data-theme='paper'] .cn-card {

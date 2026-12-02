@@ -39,17 +39,6 @@
   background: rgba(43, 40, 34, 0.06);
 }
 
-:root[data-theme='paper'] .demo-topbar__dispute-btn {
-  border-color: rgba(154, 112, 42, 0.4);
-  background: rgba(255, 246, 228, 0.9);
-  color: #6f4f1c;
-}
-
-:root[data-theme='paper'] .demo-topbar__dispute-btn:hover {
-  border-color: rgba(154, 112, 42, 0.6);
-  background: rgba(255, 246, 228, 1);
-}
-
 :root[data-theme='paper'] .demo-modal-backdrop {
   background: rgba(40, 35, 28, 0.32);
 }

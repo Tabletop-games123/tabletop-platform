@@ -16,6 +16,7 @@ export interface AccordionProps {
   defaultOpenIds?: readonly string[];
   openIds?: readonly string[];
   onOpenChange?: (ids: string[]) => void;
+  chevronPosition?: 'end' | 'center';
   className?: string;
   ariaLabel?: string;
 }
@@ -26,6 +27,7 @@ export function Accordion({
   defaultOpenIds = [],
   openIds: controlledOpenIds,
   onOpenChange,
+  chevronPosition = 'end',
   className,
   ariaLabel,
 }: AccordionProps) {
@@ -59,21 +61,42 @@ export function Accordion({
             <button
               id={triggerId}
               type="button"
-              className="ui-accordion__trigger"
+              className={`ui-accordion__trigger${chevronPosition === 'center' ? ' ui-accordion__trigger--center' : ''}`}
               aria-expanded={open}
               aria-controls={panelId}
               disabled={item.disabled}
               onClick={() => toggle(item)}
             >
               <span className="ui-accordion__title">{item.title}</span>
-              <span className="ui-accordion__meta">
-                {item.badge && (
-                  <span className={`ui-accordion__badge ui-accordion__badge--${item.badgeTone ?? 'default'}`}>
-                    {item.badge}
+              {chevronPosition === 'center' ? (
+                <>
+                  <span className={`ui-accordion__chevron${open ? ' is-open' : ''}`} aria-hidden="true">
+                    <svg viewBox="0 0 12 12" focusable="false">
+                      <path d="M4.2 2.5 L7.8 6 L4.2 9.5" />
+                    </svg>
                   </span>
-                )}
-                <span className="ui-accordion__chevron" aria-hidden="true">{open ? '▾' : '▸'}</span>
-              </span>
+                  <span className="ui-accordion__meta">
+                    {item.badge && (
+                      <span className={`ui-accordion__badge ui-accordion__badge--${item.badgeTone ?? 'default'}`}>
+                        {item.badge}
+                      </span>
+                    )}
+                  </span>
+                </>
+              ) : (
+                <span className="ui-accordion__meta">
+                  {item.badge && (
+                    <span className={`ui-accordion__badge ui-accordion__badge--${item.badgeTone ?? 'default'}`}>
+                      {item.badge}
+                    </span>
+                  )}
+                  <span className={`ui-accordion__chevron${open ? ' is-open' : ''}`} aria-hidden="true">
+                    <svg viewBox="0 0 12 12" focusable="false">
+                      <path d="M4.2 2.5 L7.8 6 L4.2 9.5" />
+                    </svg>
+                  </span>
+                </span>
+              )}
             </button>
             <div
               id={panelId}

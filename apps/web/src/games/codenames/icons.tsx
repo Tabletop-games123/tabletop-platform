@@ -17,6 +17,16 @@ export function SettingsIcon() {
   );
 }
 
+export function RoomInfoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="8.6" />
+      <path d="M12 11.2 V16.2" />
+      <circle cx="12" cy="7.8" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function DemoIcon() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">

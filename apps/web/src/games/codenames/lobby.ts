@@ -239,5 +239,9 @@ export function formatCoreJournalEntry(entry: CodenamesJournalEntry): string {
       return `Бонусное слово (${teamLabelRu(String(p.team))}): «${p.word}» открыто.`;
     case 'GAME_WON':
       return `Победа: ${teamLabelRu(String(p.winner))} команда (${p.reason === 'assassin' ? 'соперник открыл чёрное слово' : p.reason === 'bonus_card' ? 'бонусным словом открыты все агенты' : 'все слова открыты'}).`;
+    case 'TIMER_PAUSED':
+      return 'Хост поставил таймер на паузу.';
+    case 'TIMER_RESUMED':
+      return 'Хост снял таймер с паузы.';
   }
 }

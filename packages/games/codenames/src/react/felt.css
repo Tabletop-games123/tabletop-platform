@@ -234,16 +234,16 @@
 }
 
 :root[data-theme='felt'] .cn-timer-pause.ui-button.is-paused {
-  border-color: rgba(207, 175, 114, 0.45);
-  background: rgba(207, 175, 114, 0.14);
-  color: var(--cn-accent);
+  border-color: var(--ui-active-border);
+  background: var(--ui-active-bg);
+  color: var(--ui-active-fg);
 }
 
 :root[data-theme='felt'] .cn-table-icon-btn.ui-button {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
   padding: 0;
   border: 1px solid var(--ui-button-border);
   background: var(--ui-button-bg);
@@ -257,9 +257,9 @@
 }
 
 :root[data-theme='felt'] .cn-table-icon-btn.ui-button.is-active {
-  border-color: rgba(207, 175, 114, 0.48);
-  background: rgba(207, 175, 114, 0.16);
-  color: var(--cn-accent);
+  border-color: var(--ui-active-border);
+  background: var(--ui-active-bg);
+  color: var(--ui-active-fg);
 }
 
 :root[data-theme='felt'] .cn-timer.is-warning {

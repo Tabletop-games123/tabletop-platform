@@ -1291,7 +1291,7 @@ function toggleTimerPause(state: CodenamesState, actor: CodenamesViewer, context
   }
 
   const nextManualPaused = !state.timer.manualPaused;
-  return syncPauseState(
+  const nextState = syncPauseState(
     {
       ...state,
       timer: {
@@ -1301,6 +1301,18 @@ function toggleTimerPause(state: CodenamesState, actor: CodenamesViewer, context
     },
     context.now,
   );
+  return {
+    ...nextState,
+    journal: [
+      ...nextState.journal,
+      {
+        id: nextState.journal.length + 1,
+        ts: context.now,
+        code: nextManualPaused ? 'TIMER_PAUSED' : 'TIMER_RESUMED',
+        params: {},
+      },
+    ],
+  };
 }
 
 function fileDispute(

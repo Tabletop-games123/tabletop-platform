@@ -28,13 +28,15 @@ import type {
   ClaimChipTone,
   SlashTokenSuggestion,
 } from '../chat/types';
-import { HostSettings } from '../games/codenames/HostSettings';
-import { ChatTableAction, HostTableActions } from '../games/codenames/HostTableActions';
+import { HostSettings, RoomInfoPopover } from '../games/codenames/HostSettings';
+import { HostTableActions } from '../games/codenames/HostTableActions';
 import { MemberMenu } from '../games/codenames/MemberMenu';
 import { RulesModal } from '../games/codenames/RoomModals';
 import {
+  ChatIcon,
   EnterSpectatorsIcon,
   EyeIcon,
+  RoomInfoIcon,
   RulesIcon,
   SettingsIcon,
 } from '../games/codenames/icons';
@@ -151,6 +153,7 @@ export function RoomInner({ code }: { code: string }) {
   const lastUrgentSec = useRef<number>(-1);
   const seenChatCount = useRef(0);
   const spectatorsTriggerRef = useRef<HTMLButtonElement>(null);
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null);
   const spectatorsRef = useRef<HTMLDivElement>(null);
   const claimWaveTimers = useRef<number[]>([]);
   const claimBridgeRef = useRef<ChatPickBridge | null>(null);
@@ -735,16 +738,31 @@ export function RoomInner({ code }: { code: string }) {
               )}
             </UiPopover>
           </div>
-          <Tooltip content="Настройки комнаты">
-            <button
-              className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Настройки комнаты"
-            >
-              <SettingsIcon />
-            </button>
-          </Tooltip>
+          <div className="demo-popover-anchor">
+            <Tooltip content={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}>
+              <button
+                ref={settingsTriggerRef}
+                className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active is-open' : ''}`}
+                type="button"
+                aria-expanded={viewerIsHost ? undefined : settingsOpen}
+                aria-controls={viewerIsHost ? undefined : 'room-info-popover'}
+                onClick={() => setSettingsOpen((current) => !current)}
+                aria-label={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}
+              >
+                {viewerIsHost ? <SettingsIcon /> : <RoomInfoIcon />}
+              </button>
+            </Tooltip>
+            {!viewerIsHost && (
+              <RoomInfoPopover
+                open={settingsOpen}
+                anchor={settingsTriggerRef.current}
+                settings={settings}
+                members={members}
+                currentPlayerId={you.playerId}
+                onClose={() => setSettingsOpen(false)}
+              />
+            )}
+          </div>
           <SoundPopover
             muted={soundMuted}
             volume={soundVolume}
@@ -777,6 +795,24 @@ export function RoomInner({ code }: { code: string }) {
               }
             }}
           />
+          <Tooltip content={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
+            <button
+              className={`demo-topbar__icon-button ui-button ui-button--icon${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
+              type="button"
+              disabled={!settings.chatEnabled}
+              aria-expanded={chatOpen && settings.chatEnabled}
+              aria-controls="room-chat"
+              aria-label={!settings.chatEnabled ? 'Чат отключён хостом' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}
+              onClick={() => setChatOpen((current) => !current)}
+            >
+              <ChatIcon />
+              {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
+                <span className="demo-topbar__badge ui-chip" aria-label={`Непрочитанных сообщений: ${unreadChatCount}`}>
+                  {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                </span>
+              )}
+            </button>
+          </Tooltip>
           <span className="demo-topbar__account-divider" aria-hidden="true" />
           <AccountMenu />
         </div>
@@ -804,14 +840,6 @@ export function RoomInner({ code }: { code: string }) {
                   onNewGame={() => room.sendHostAction({ action: 'new_game' })}
                 />
               ) : undefined}
-              tableMetaActions={(
-                <ChatTableAction
-                  chatOpen={chatOpen}
-                  chatEnabled={settings.chatEnabled}
-                  unreadCount={unreadChatCount}
-                  onToggle={() => setChatOpen((current) => !current)}
-                />
-              )}
               onJoinSlot={(team, role) => {
                 room.sendSeat({ action: 'set_team', targetPlayerId: you.playerId, team });
                 room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role });
@@ -864,7 +892,7 @@ export function RoomInner({ code }: { code: string }) {
         />
       )}
 
-      {settingsOpen && (
+      {viewerIsHost && settingsOpen && (
         <HostSettings
           settings={settings}
           viewerIsHost={viewerIsHost}

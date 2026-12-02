@@ -69,7 +69,6 @@ export function AdminPanel({
         <header className="demo-modal__header">
           <div>
             <strong>Демо-панель</strong>
-            <span>Локальные контролы для проверки интерфейса и ролей</span>
           </div>
           <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
         </header>

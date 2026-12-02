@@ -328,17 +328,11 @@ function PauseIcon() {
 
 function TurnArrowIcon({ direction }: { direction: 'left' | 'right' }) {
   return (
-    <svg viewBox="0 0 18 16" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       {direction === 'left' ? (
-        <>
-          <path d="M9.4 3.2 L4.6 8 L9.4 12.8" />
-          <path d="M14.2 3.2 L9.4 8 L14.2 12.8" />
-        </>
+        <path d="M15.5 4 L7.5 12 L15.5 20" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
       ) : (
-        <>
-          <path d="M3.8 3.2 L8.6 8 L3.8 12.8" />
-          <path d="M8.6 3.2 L13.4 8 L8.6 12.8" />
-        </>
+        <path d="M8.5 4 L16.5 12 L8.5 20" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
       )}
     </svg>
   );
@@ -1197,35 +1191,47 @@ export function CodenamesArena({
                 <TurnArrowIcon direction="left" />
               </span>
             )}
-            <time
-              className={[
-                'cn-timer',
-                'ui-metric',
-                'ui-metric--timer',
-                `cn-timer--${view.phase === 'finished' ? 'finished' : view.activeTeam}`,
-                !paused && view.timer.enabled && remainingTimerMs > 10_000 && remainingTimerMs <= 15_000 ? 'is-warning' : '',
-                !paused && view.timer.enabled && remainingTimerMs <= 10_000 ? 'is-urgent' : '',
-                paused ? 'is-paused' : '',
-                isWaitingClueOvertime ? 'is-overtime' : '',
-              ].filter(Boolean).join(' ')}
-              title={phaseLabel}
-            >
-              {timeLabel}
-            </time>
-            {view.timer.enabled && view.phase !== 'finished' && (
-              viewer.isHost ? (
-                <button
-                  className={`cn-timer-pause ui-button ui-button--icon${view.timer.manualPaused ? ' is-paused' : ''}`}
-                  type="button"
-                  disabled={blockedByDispute}
-                  aria-label={view.timer.manualPaused ? 'Снять таймер с паузы' : 'Поставить таймер на паузу'}
-                  title={blockedByDispute ? 'Пауза спора' : view.timer.manualPaused ? 'Продолжить таймер (Хост)' : 'Пауза таймера (Хост)'}
-                  onClick={() => onAction({ type: 'toggle_timer_pause' })}
+            <div className="cn-timer-center">
+              <span className="cn-timer-box">
+                <time
+                  className={[
+                    'cn-timer',
+                    'ui-metric',
+                    'ui-metric--timer',
+                    `cn-timer--${view.phase === 'finished' ? 'finished' : view.activeTeam}`,
+                    !paused && view.timer.enabled && remainingTimerMs > 10_000 && remainingTimerMs <= 15_000 ? 'is-warning' : '',
+                    !paused && view.timer.enabled && remainingTimerMs <= 10_000 ? 'is-urgent' : '',
+                    paused ? 'is-paused' : '',
+                    isWaitingClueOvertime ? 'is-overtime' : '',
+                  ].filter(Boolean).join(' ')}
+                  title={phaseLabel}
                 >
-                  {view.timer.manualPaused ? <PlayIcon /> : <PauseIcon />}
-                </button>
-              ) : null
-            )}
+                  {timeLabel}
+                </time>
+                {paused && !viewer.isHost && (
+                  <span className="cn-timer-paused-badge" aria-hidden="true">
+                    <svg viewBox="0 0 12 12" focusable="false">
+                      <rect x="2.75" y="2.25" width="2.2" height="7.5" rx="0.6" />
+                      <rect x="7.05" y="2.25" width="2.2" height="7.5" rx="0.6" />
+                    </svg>
+                  </span>
+                )}
+              </span>
+              {view.timer.enabled && view.phase !== 'finished' && (
+                viewer.isHost ? (
+                  <button
+                    className={`cn-timer-pause ui-button ui-button--icon${view.timer.manualPaused ? ' is-paused' : ''}`}
+                    type="button"
+                    disabled={blockedByDispute}
+                    aria-label={view.timer.manualPaused ? 'Снять таймер с паузы' : 'Поставить таймер на паузу'}
+                    title={blockedByDispute ? 'Пауза спора' : view.timer.manualPaused ? 'Продолжить таймер (Хост)' : 'Пауза таймера (Хост)'}
+                    onClick={() => onAction({ type: 'toggle_timer_pause' })}
+                  >
+                    {view.timer.manualPaused ? <PlayIcon /> : <PauseIcon />}
+                  </button>
+                ) : null
+              )}
+            </div>
             {view.phase !== 'finished' && view.activeTeam === 'blue' && (
               <span
                 className={[
@@ -1386,12 +1392,9 @@ export function CodenamesArena({
                         aria-hidden="true"
                         style={{ opacity: cardPickBar.fill > 0.005 ? 1 : 0 }}
                       >
-                        <rect
-                          x="3"
-                          y="3"
-                          width="204"
-                          height="126"
-                          rx="12"
+                        <path
+                          d="M 105 3 H 195 A 12 12 0 0 1 207 15 V 117 A 12 12 0 0 1 195 129 H 15 A 12 12 0 0 1 3 117 V 15 A 12 12 0 0 1 15 3 Z"
+                          fill="none"
                           pathLength={100}
                           strokeDasharray="100 100"
                           strokeDashoffset={(1 - Math.max(0, Math.min(1, cardPickBar.fill))) * 100}
@@ -1460,7 +1463,7 @@ export function CodenamesArena({
                     Штраф
                   </button>
                   <button
-                    className="cn-secondary-button ui-button"
+                    className="cn-secondary-button ui-button cn-dispute-bar__reject"
                     type="button"
                     onClick={() => onAction({ type: 'resolve_dispute', disputeId: view.activeDispute!.id, uphold: false })}
                   >
@@ -1520,25 +1523,31 @@ export function CodenamesArena({
                 const svgH = endTurnSize.height + 10;
                 return (
                   <div className="cn-end-turn-wrap" ref={endTurnWrapRef}>
-                    {endTurnBar && (
-                      <svg
-                        className={`cn-end-turn-svg cn-end-turn-svg--${endTurnBar.team}`}
-                        viewBox={`0 0 ${svgW} ${svgH}`}
-                        aria-hidden="true"
-                        style={{ opacity: endTurnBar.fill > 0.005 ? 1 : 0 }}
-                      >
-                        <rect
-                          x="2.5"
-                          y="2.5"
-                          width={Math.max(1, svgW - 5)}
-                          height={Math.max(1, svgH - 5)}
-                          rx="10"
-                          pathLength={100}
-                          strokeDasharray="100 100"
-                          strokeDashoffset={(1 - Math.max(0, Math.min(1, endTurnBar.fill))) * 100}
-                        />
-                      </svg>
-                    )}
+                    {endTurnBar && (() => {
+                      const x = 2.5;
+                      const y = 2.5;
+                      const w = Math.max(1, svgW - 5);
+                      const h = Math.max(1, svgH - 5);
+                      const r = Math.min(10, w / 2, h / 2);
+                      const midX = x + w / 2;
+                      const d = `M ${midX} ${y} H ${x + w - r} A ${r} ${r} 0 0 1 ${x + w} ${y + r} V ${y + h - r} A ${r} ${r} 0 0 1 ${x + w - r} ${y + h} H ${x + r} A ${r} ${r} 0 0 1 ${x} ${y + h - r} V ${y + r} A ${r} ${r} 0 0 1 ${x + r} ${y} Z`;
+                      return (
+                        <svg
+                          className={`cn-end-turn-svg cn-end-turn-svg--${endTurnBar.team}`}
+                          viewBox={`0 0 ${svgW} ${svgH}`}
+                          aria-hidden="true"
+                          style={{ opacity: endTurnBar.fill > 0.005 ? 1 : 0 }}
+                        >
+                          <path
+                            d={d}
+                            fill="none"
+                            pathLength={100}
+                            strokeDasharray="100 100"
+                            strokeDashoffset={(1 - Math.max(0, Math.min(1, endTurnBar.fill))) * 100}
+                          />
+                        </svg>
+                      );
+                    })()}
                     <button
                       className={`cn-secondary-button ui-button cn-end-turn-btn${votedByViewer ? ` is-voted is-voted--${view.activeTeam}` : ''}`}
                       type="button"
@@ -1717,7 +1726,7 @@ export function CodenamesArena({
                 maxLength={200}
                 autoFocus
                 autoComplete="off"
-                placeholder="Причина (необязательно): однокоренное / несуществующее"
+                placeholder="Укажите причину жалобы (необязательно)"
               />
               <span className="cn-dialog__note">
                 {viewer.isHost ? (

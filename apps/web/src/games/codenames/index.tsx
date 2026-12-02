@@ -37,14 +37,16 @@ import type {
 } from '../../chat/types';
 import { ClaimDotsLazy } from './ClaimDotsLazy';
 import { canEditClaimWindow, canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from './claim';
-import { HostSettings } from './HostSettings';
-import { ChatTableAction, HostTableActions } from './HostTableActions';
+import { HostSettings, RoomInfoPopover } from './HostSettings';
+import { HostTableActions } from './HostTableActions';
 import { MemberMenu } from './MemberMenu';
 import { RulesModal } from './RoomModals';
 import {
+  ChatIcon,
   DemoIcon,
   EnterSpectatorsIcon,
   EyeIcon,
+  RoomInfoIcon,
   RulesIcon,
   SettingsIcon,
 } from './icons';
@@ -192,6 +194,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const prevEndTurnVotesRef = useRef<string[]>([]);
   const prevMessageCountRef = useRef<number>(0);
   const spectatorsTriggerRef = useRef<HTMLButtonElement>(null);
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null);
   const spectatorsRef = useRef<HTMLDivElement>(null);
 
   const activeOperativeIds = useMemo(
@@ -993,22 +996,55 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               )}
             </UiPopover>
           </div>
-          <Tooltip content="Настройки комнаты">
-            <button
-              className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Настройки комнаты"
-            >
-              <SettingsIcon />
-            </button>
-          </Tooltip>
+          <div className="demo-popover-anchor">
+            <Tooltip content={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}>
+              <button
+                ref={settingsTriggerRef}
+                className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active is-open' : ''}`}
+                type="button"
+                aria-expanded={viewerIsHost ? undefined : settingsOpen}
+                aria-controls={viewerIsHost ? undefined : 'room-info-popover'}
+                onClick={() => setSettingsOpen((curr) => !curr)}
+                aria-label={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}
+              >
+                {viewerIsHost ? <SettingsIcon /> : <RoomInfoIcon />}
+              </button>
+            </Tooltip>
+            {!viewerIsHost && (
+              <RoomInfoPopover
+                open={settingsOpen}
+                anchor={settingsTriggerRef.current}
+                settings={settings}
+                members={members}
+                currentPlayerId={currentPlayerId}
+                onClose={() => setSettingsOpen(false)}
+              />
+            )}
+          </div>
           <SoundPopover
             muted={soundMuted}
             volume={soundVolume}
             onToggleMute={handleToggleSound}
             onVolumeChange={handleVolumeChange}
           />
+          <Tooltip content={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
+            <button
+              className={`demo-topbar__icon-button ui-button ui-button--icon${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
+              type="button"
+              disabled={!settings.chatEnabled}
+              aria-expanded={chatOpen && settings.chatEnabled}
+              aria-controls="room-chat"
+              aria-label={!settings.chatEnabled ? 'Чат отключён хостом' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}
+              onClick={() => setChatOpen((current) => !current)}
+            >
+              <ChatIcon />
+              {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
+                <span className="demo-topbar__badge ui-chip" aria-label={`Непрочитанных сообщений: ${unreadChatCount}`}>
+                  {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                </span>
+              )}
+            </button>
+          </Tooltip>
           <span className="demo-topbar__account-divider" aria-hidden="true" />
           <AccountMenu />
         </div>
@@ -1035,14 +1071,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
                   onNewGame={() => handleNewGame()}
                 />
               ) : undefined}
-              tableMetaActions={(
-                <ChatTableAction
-                  chatOpen={chatOpen}
-                  chatEnabled={settings.chatEnabled}
-                  unreadCount={unreadChatCount}
-                  onToggle={() => setChatOpen((current) => !current)}
-                />
-              )}
               onJoinSlot={(team, role) => {
                 setMembers((curr) => assignRole(
                   assignTeam(curr, currentPlayerId, team).members,
@@ -1106,7 +1134,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         />
       )}
 
-      {settingsOpen && (
+      {viewerIsHost && settingsOpen && (
         <HostSettings
           settings={settings}
           viewerIsHost={viewerIsHost}

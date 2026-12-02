@@ -159,7 +159,9 @@ export type JournalEntryCode =
   | 'DISPUTE_AUTO_REJECTED'
   | 'DISPUTE_EXPIRED'
   | 'BONUS_REVEALED'
-  | 'GAME_WON';
+  | 'GAME_WON'
+  | 'TIMER_PAUSED'
+  | 'TIMER_RESUMED';
 
 export interface CodenamesJournalEntry {
   id: number;

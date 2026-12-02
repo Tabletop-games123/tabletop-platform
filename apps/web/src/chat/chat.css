@@ -103,6 +103,16 @@
   stroke-width: 1.5;
 }
 
+.tt-chat__header-btn--sound svg {
+  width: 19px;
+  height: 19px;
+}
+
+.tt-chat__header-btn--close {
+  font-size: 24px;
+  line-height: 1;
+}
+
 .tt-chat__header-btn:focus-visible {
   outline: 1px solid var(--accent-brand);
   outline-offset: 1px;
@@ -118,16 +128,28 @@
 }
 
 .tt-chat__header-btn--sound.is-muted {
-  color: var(--text-muted);
-  opacity: 0.72;
+  color: var(--ui-btn-warn-text);
+  opacity: 1;
 }
 
-.tt-chat__header-btn:hover,
-.tt-chat__header-btn--sound:hover,
-.tt-chat__header-btn--close:hover {
-  border-color: var(--border-subtle);
-  background: var(--bg-elevated);
+.tt-chat__header-btn:hover {
+  border-color: transparent;
+  background: var(--ui-menu-item-hover);
   color: var(--text-primary);
+}
+
+.tt-chat__header-btn--sound:hover,
+.tt-chat__header-btn--sound:focus-visible {
+  border-color: transparent;
+  background: var(--ui-menu-item-hover);
+  color: var(--ui-btn-warn-text);
+}
+
+.tt-chat__header-btn--close:hover,
+.tt-chat__header-btn--close:focus-visible {
+  border-color: transparent;
+  background: var(--ui-menu-item-hover);
+  color: var(--ui-btn-danger-text);
 }
 
 .tt-chat__header-btn:active,

@@ -17,6 +17,7 @@ export interface UiModalProps {
   className?: string;
   backdropClassName?: string;
   headerClassName?: string;
+  closeClassName?: string;
   closeOnBackdrop?: boolean;
   closeOnEscape?: boolean;
   autoFocusClose?: boolean;
@@ -37,6 +38,7 @@ export function UiModal({
   className,
   backdropClassName,
   headerClassName,
+  closeClassName,
   closeOnBackdrop = true,
   closeOnEscape = true,
   autoFocusClose = true,
@@ -84,6 +86,7 @@ export function UiModal({
                 {!hideClose && (
                   <UiIconButton
                     variant="close"
+                    className={closeClassName}
                     aria-label={closeLabel}
                     autoFocus={autoFocusClose}
                     onClick={onClose}

@@ -52,7 +52,7 @@ export function UiLightbox({
         <img src={src} alt={alt} />
         <UiIconButton
           variant="close"
-          className="ui-lightbox__close"
+          className="ui-close-control ui-lightbox__close"
           aria-label={closeLabel}
           onClick={onClose}
           autoFocus

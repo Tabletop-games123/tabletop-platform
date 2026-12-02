@@ -1,15 +1,109 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 
-import { UiButton, UiChip } from '../components/ui';
-import { acceptFriend, requestFriend } from '../network/api';
+import { UiButton, UiChip, UiIconButton } from '../components/ui';
+import { UiTrashIcon } from '../components/UiIcons';
+import { acceptFriend, removeFriend, requestFriend } from '../network/api';
 import { useSocial } from './SocialProvider';
+
+export function RemoveFriendButton({
+  targetUserId,
+  displayName,
+  iconOnly = false,
+  className,
+}: {
+  targetUserId: string;
+  displayName?: string;
+  iconOnly?: boolean;
+  className?: string;
+}) {
+  const { refreshFriends } = useSocial();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const label = displayName ? `Удалить ${displayName} из друзей` : 'Удалить из друзей';
+  const remove = () => {
+    setBusy(true);
+    void removeFriend(targetUserId).then(refreshFriends).finally(() => setBusy(false));
+  };
+
+  if (confirming) {
+    if (iconOnly) {
+      return (
+        <span className="friend-remove-confirm">
+          <UiIconButton
+            variant="compact"
+            size="sm"
+            className="friend-remove-confirm-icon is-confirm"
+            aria-label="Подтвердить удаление"
+            disabled={busy}
+            onClick={remove}
+          >
+            ✓
+          </UiIconButton>
+          <UiIconButton
+            variant="compact"
+            size="sm"
+            className="friend-remove-confirm-icon"
+            aria-label="Отменить удаление"
+            disabled={busy}
+            onClick={() => setConfirming(false)}
+          >
+            ×
+          </UiIconButton>
+        </span>
+      );
+    }
+    return (
+      <span className="friend-remove-confirm">
+        <UiButton
+          size="sm"
+          variant="danger"
+          disabled={busy}
+          onClick={remove}
+        >
+          Удалить
+        </UiButton>
+        <UiButton size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>
+          Отмена
+        </UiButton>
+      </span>
+    );
+  }
+
+  if (iconOnly) {
+    return (
+      <UiIconButton
+        variant="compact"
+        size="sm"
+        className={className ? `friend-remove-icon ${className}` : 'friend-remove-icon'}
+        aria-label={label}
+        onClick={() => setConfirming(true)}
+      >
+        <UiTrashIcon />
+      </UiIconButton>
+    );
+  }
+
+  return (
+    <UiButton
+      size="sm"
+      variant="danger"
+      className={className}
+      onClick={() => setConfirming(true)}
+    >
+      Удалить из друзей
+    </UiButton>
+  );
+}
 
 export function FriendButton({
   targetUserId,
   className,
+  showRemove = false,
 }: {
   targetUserId: string;
   className?: string;
+  showRemove?: boolean;
 }) {
   const { user, friends, refreshFriends } = useSocial();
   const [busy, setBusy] = useState(false);
@@ -36,18 +130,28 @@ export function FriendButton({
     return <span className={className} aria-hidden="true" />;
   }
 
+  const wrap = (content: ReactNode) => (
+    <span className={className ? `friend-button-group ${className}` : 'friend-button-group'}>
+      {content}
+    </span>
+  );
+
   if (friend) {
-    return <UiChip size="sm" muted className={className}>✓ В друзьях</UiChip>;
+    return wrap(
+      <>
+        <UiChip size="sm" muted>✓ В друзьях</UiChip>
+        {showRemove && <RemoveFriendButton targetUserId={targetUserId} displayName={friend.user.displayName} />}
+      </>,
+    );
   }
   if (outgoing) {
-    return <UiChip size="sm" muted className={className}>Заявка отправлена</UiChip>;
+    return wrap(<UiChip size="sm" muted>Заявка отправлена</UiChip>);
   }
   if (incoming) {
-    return (
+    return wrap(
       <UiButton
         size="sm"
         variant="primary"
-        className={className}
         disabled={busy}
         onClick={() => {
           setBusy(true);
@@ -55,14 +159,13 @@ export function FriendButton({
         }}
       >
         Принять заявку
-      </UiButton>
+      </UiButton>,
     );
   }
-  return (
+  return wrap(
     <UiButton
       size="sm"
       variant="secondary"
-      className={className}
       disabled={busy}
       onClick={() => {
         setBusy(true);
@@ -70,6 +173,6 @@ export function FriendButton({
       }}
     >
       Добавить в друзья
-    </UiButton>
+    </UiButton>,
   );
 }

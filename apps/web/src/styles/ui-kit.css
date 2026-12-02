@@ -1643,6 +1643,21 @@ hr.ui-divider {
   color: var(--ui-btn-danger-text);
 }
 
+.ui-close-control.ui-button {
+  border: 1px solid var(--ui-popover-border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ui-popover-bg) 82%, transparent);
+  color: var(--text-primary);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text-primary) 12%, transparent);
+}
+
+.ui-close-control.ui-button:not(:disabled):hover,
+.ui-close-control.ui-button:not(:disabled):focus-visible {
+  border-color: var(--ui-btn-danger-border);
+  background: var(--ui-menu-danger-hover);
+  color: var(--ui-btn-danger-text);
+}
+
 .ui-button--icon-notify:not(:disabled):not(.is-disabled):hover,
 .ui-button--icon-notify:not(:disabled):not(.is-disabled):focus-visible,
 .ui-button--icon-notify.is-hover:not(:disabled) {
@@ -2055,18 +2070,15 @@ hr.ui-divider {
   height: 36px;
   min-width: 36px;
   min-height: 36px;
-  border: 1px solid var(--ui-popover-border);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--ui-popover-bg) 88%, transparent);
-  color: var(--text-primary);
+  border-radius: 9px;
   box-shadow: var(--ui-popover-shadow);
 }
 
 .ui-lightbox__close.ui-button:not(:disabled):hover,
 .ui-lightbox__close.ui-button:not(:disabled):focus-visible {
-  border-color: var(--ui-popover-border);
-  background: var(--ui-popover-bg);
-  color: var(--text-primary);
+  border-color: var(--ui-btn-danger-border);
+  background: var(--ui-menu-danger-hover);
+  color: var(--ui-btn-danger-text);
 }
 
 /* === Toast === */

@@ -302,7 +302,7 @@ export function MemberMenu({
 
       {member.profile && !isSelf && (
         <div className="member-menu-friend">
-          <FriendButton targetUserId={member.profile.id} />
+          <FriendButton targetUserId={member.profile.id} showRemove />
         </div>
       )}
 

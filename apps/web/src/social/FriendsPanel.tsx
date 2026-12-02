@@ -29,7 +29,7 @@ import {
   searchUsers,
 } from '../network/api';
 import { ProfileModal } from '../profile/ProfileUI';
-import { FriendButton } from './FriendButton';
+import { FriendButton, RemoveFriendButton } from './FriendButton';
 import { useSocial } from './SocialProvider';
 
 function MiniAvatar({ user, size = 'sm' }: { user: SocialUserDTO; size?: 'sm' | 'md' }) {
@@ -45,15 +45,6 @@ function MiniAvatar({ user, size = 'sm' }: { user: SocialUserDTO; size?: 'sm' | 
 function statusLabel(friend: FriendDTO): string {
   if (friend.status === 'in_room' && friend.roomCode) return `В комнате ${friend.roomCode}`;
   return friend.status === 'online' ? 'Онлайн' : 'Не в сети';
-}
-
-function newRequestsLabel(count: number): string {
-  const mod100 = count % 100;
-  const mod10 = count % 10;
-  if (mod100 >= 11 && mod100 <= 14) return `${count} новых заявок`;
-  if (mod10 === 1) return `${count} новая заявка`;
-  if (mod10 >= 2 && mod10 <= 4) return `${count} новые заявки`;
-  return `${count} новых заявок`;
 }
 
 function FriendCard({
@@ -75,21 +66,28 @@ function FriendCard({
         <MiniAvatar user={friend.user} />
         <span className="social-card__name">
           <strong>{friend.user.displayName}</strong>
-          <UiChip size="sm" muted={friend.status === 'offline'} className="social-status-chip">
+          <UiChip size="sm" active={friend.status !== 'offline'} muted={friend.status === 'offline'} className="social-status-chip">
             <UiStatusDot status={friend.status === 'offline' ? 'muted' : 'online'} />
             {statusLabel(friend)}
           </UiChip>
         </span>
       </button>
-      <UiButton
-        size="sm"
-        variant="secondary"
-        disabled={!canInvite || friend.status === 'offline' || inviting}
-        title={!canInvite ? 'Сначала войдите в комнату' : friend.status === 'offline' ? 'Друг не в сети' : 'Пригласить в комнату'}
-        onClick={onInvite}
-      >
-        {inviting ? 'Отправлено' : 'Пригласить'}
-      </UiButton>
+      <span className="social-card__actions">
+        <RemoveFriendButton
+          targetUserId={friend.user.id}
+          displayName={friend.user.displayName}
+          iconOnly
+        />
+        <UiButton
+          size="sm"
+          variant="secondary"
+          disabled={!canInvite || friend.status === 'offline' || inviting}
+          title={!canInvite ? 'Сначала войдите в комнату' : friend.status === 'offline' ? 'Друг не в сети' : 'Пригласить в комнату'}
+          onClick={onInvite}
+        >
+          {inviting ? 'Отправлено' : 'Пригласить'}
+        </UiButton>
+      </span>
     </div>
   );
 }
@@ -211,10 +209,10 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
       <UiModal
         onClose={onClose}
         title="Друзья"
-        subtitle={incomingCount > 0 ? newRequestsLabel(incomingCount) : 'Ваш круг игроков'}
         ariaLabel="Друзья"
         className="friends-panel ui-modal--drawer"
         headerClassName="friends-panel__header"
+        closeClassName="ui-close-control"
         autoFocusClose={false}
         closeOnEscape={!profile}
         closeOnBackdrop={!profile}

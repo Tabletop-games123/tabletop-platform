@@ -133,11 +133,11 @@ function hasDiscord(profile: PublicProfile): boolean {
   return profile.cosmetics.badgeIds.includes('discord');
 }
 
-function BadgeRow({ ids }: { ids: readonly string[] }) {
+function BadgeRow({ ids, className }: { ids: readonly string[]; className?: string }) {
   const badges = BADGE_CATALOG.filter((badge) => badge.id !== 'discord' && ids.includes(badge.id));
   if (badges.length === 0) return null;
   return (
-    <div className="profile-badges">
+    <div className={className ? `profile-badges ${className}` : 'profile-badges'}>
       {badges.map((badge) => (
         <Tooltip key={badge.id} content={badge.description}>
           <span className={`profile-badge profile-badge--${badge.id}`}>
@@ -194,7 +194,7 @@ function ProfileHeader({
             </div>
             {title && <span className="profile-title">{title}</span>}
           </div>
-          {!isOwn && <FriendButton targetUserId={profile.id} className="profile-friend-btn" />}
+          {!isOwn && <FriendButton targetUserId={profile.id} className="profile-friend-btn" showRemove />}
           {isOwn && !editing && (
             <UiButton variant="secondary" size="sm" className="profile-edit-btn" onClick={onEdit}>
               <UiPencilIcon />
@@ -217,20 +217,80 @@ export function ProfileMenuHeader({
   onOpen: () => void;
   badge?: string | undefined;
 }) {
+  const badgesRef = useRef<HTMLDivElement | null>(null);
+  const [badgeOverflow, setBadgeOverflow] = useState({ left: false, right: false });
+  const badgeKey = profile.cosmetics.badgeIds.join('|');
+  const hasBadges = profile.cosmetics.badgeIds.some((id) => id !== 'discord');
+
+  useEffect(() => {
+    const element = badgesRef.current;
+    if (!element) return;
+    const update = () => {
+      setBadgeOverflow({
+        left: element.scrollLeft > 1,
+        right: element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
+      });
+    };
+    update();
+    element.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    observer?.observe(element);
+    return () => {
+      element.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      observer?.disconnect();
+    };
+  }, [badgeKey]);
+
+  const scrollBadges = (direction: -1 | 1) => {
+    badgesRef.current?.scrollBy({ left: direction * 90, behavior: 'smooth' });
+  };
+
   return (
-    <button type="button" className="member-profile-head" onClick={onOpen}>
+    <div className="member-profile-head">
       <span className={`member-profile-head__banner ${bannerClass(profile.cosmetics.bannerId)}`} aria-hidden="true" />
-      <Avatar profile={profile} size="56" />
-      <span className="member-profile-head__text">
-        <strong>
-          {profile.displayName}
-          {hasDiscord(profile) && <DiscordMark />}
-        </strong>
-        <span>{profileTitle(profile) || profileHandle(profile)}</span>
-        <BadgeRow ids={profile.cosmetics.badgeIds} />
-      </span>
       {badge && <span className="ui-menu__header-badge member-profile-head__badge">{badge}</span>}
-    </button>
+      <button type="button" className="member-profile-head__identity" onClick={onOpen}>
+        <Avatar profile={profile} size="56" />
+        <span className="member-profile-head__text">
+          <strong>
+            {profile.displayName}
+            {hasDiscord(profile) && <DiscordMark />}
+          </strong>
+          <span>{profileTitle(profile) || profileHandle(profile)}</span>
+        </span>
+      </button>
+      {hasBadges && (
+        <div className="member-profile-head__badges-wrap">
+          {badgeOverflow.left && (
+            <UiIconButton
+              variant="compact"
+              size="sm"
+              className="member-profile-head__badge-arrow"
+              aria-label="Предыдущие бейджи"
+              onClick={() => scrollBadges(-1)}
+            >
+              ‹
+            </UiIconButton>
+          )}
+          <div className="member-profile-head__badges" ref={badgesRef}>
+            <BadgeRow ids={profile.cosmetics.badgeIds} />
+          </div>
+          {badgeOverflow.right && (
+            <UiIconButton
+              variant="compact"
+              size="sm"
+              className="member-profile-head__badge-arrow"
+              aria-label="Следующие бейджи"
+              onClick={() => scrollBadges(1)}
+            >
+              ›
+            </UiIconButton>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -680,7 +740,7 @@ export function ProfileModal({
       closeOnBackdrop={!lightboxOpen}
       autoFocusClose={false}
     >
-        <UiIconButton variant="close" className="profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">
+        <UiIconButton variant="close" className="ui-close-control profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">
           <UiCloseIcon />
         </UiIconButton>
         <input

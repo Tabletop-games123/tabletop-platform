@@ -10,6 +10,7 @@ interface UiMenuProps {
   onClose: () => void;
   anchor: UiPopoverAnchor | null;
   placement?: PopoverPlacement;
+  offset?: number;
   ariaLabel: string;
   className?: string | undefined;
   id?: string | undefined;
@@ -42,6 +43,7 @@ function UiMenuRoot({
   onClose,
   anchor,
   placement = 'bottom-end',
+  offset,
   ariaLabel,
   className,
   id,
@@ -137,6 +139,7 @@ function UiMenuRoot({
         onClose={onClose}
         anchor={anchor}
         placement={placement}
+        {...(offset !== undefined ? { offset } : {})}
         role={variant === 'dialog' ? 'dialog' : 'menu'}
         ariaLabel={ariaLabel}
         mobileMode={mobileMode}

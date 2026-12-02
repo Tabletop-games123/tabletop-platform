@@ -78,6 +78,11 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Stepper | число с кнопками `−`/`+`, пресетами и ручным вводом | default, focus-within, hold, min/max, disabled |
 | Select | combobox + portal-listbox | closed, open, active, selected, disabled, keyboard |
 | Accordion | раскрываемая карточка правила/секции | closed, open, single/multiple, badge, disabled, reduced-motion |
+| Lightbox | полноэкранный просмотр изображения поверх модалки | open, image, close, Escape только для Lightbox |
+| Toast | компактное уведомление в углу экрана | open, title, description, actions, close |
+
+`Tooltip` по умолчанию открывается через `1000` мс; после закрытия соседняя подсказка
+открывается без ожидания в течение `350` мс.
 
 ### Accordion
 

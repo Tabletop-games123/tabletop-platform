@@ -19,6 +19,17 @@ export class MemoryUserStore implements UserStore {
     return [...this.users.values()].find((user) => user.discordId === discordId) ?? null;
   }
 
+  async search(query: string, excludeUserId: string, limit: number): Promise<UserRecord[]> {
+    const needle = query.toLocaleLowerCase('ru-RU');
+    return [...this.users.values()]
+      .filter((user) => user.id !== excludeUserId)
+      .filter((user) => (
+        user.displayName.toLocaleLowerCase('ru-RU').includes(needle)
+        || user.discordUsername.toLocaleLowerCase('ru-RU').includes(needle)
+      ))
+      .slice(0, limit);
+  }
+
   async upsertDiscord(input: DiscordUserInput): Promise<UserRecord> {
     const existing = await this.getByDiscordId(input.discordId);
     const now = new Date().toISOString();

@@ -67,10 +67,13 @@ export const BANNER_CATALOG: readonly BannerOption[] = [
 
 export const FRAME_CATALOG: readonly CosmeticOption[] = [
   { id: 'none', label: 'Без рамки' },
-  { id: 'accent', label: 'Акцентная' },
-  { id: 'gold', label: 'Золотая' },
-  { id: 'neon', label: 'Неоновая' },
-  { id: 'double', label: 'Двойная' },
+  { id: 'accent', label: 'Чернила' },
+  { id: 'gold', label: 'Золото' },
+  { id: 'neon', label: 'Неон' },
+  { id: 'double', label: 'Призма' },
+  { id: 'sunset', label: 'Закат' },
+  { id: 'emerald', label: 'Изумруд' },
+  { id: 'ruby', label: 'Рубин' },
 ];
 
 export const TITLE_CATALOG: readonly TitleOption[] = [

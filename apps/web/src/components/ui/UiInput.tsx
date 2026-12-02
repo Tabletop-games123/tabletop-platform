@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import type { InputHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, ReactNode } from 'react';
 
 import { UiCloseIcon } from '../UiIcons';
 import { UiIconButton } from './UiIconButton';
@@ -13,6 +13,7 @@ export interface UiInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>
   onClear?: () => void;
   clearLabel?: string;
   wrapperClassName?: string;
+  leadingIcon?: ReactNode;
 }
 
 /** Универсальное текстовое поле на токенах UI-кита. */
@@ -24,6 +25,7 @@ export const UiInput = forwardRef<HTMLInputElement, UiInputProps>(function UiInp
     onClear,
     clearLabel = 'Очистить',
     wrapperClassName,
+    leadingIcon,
     className,
     value,
     disabled,
@@ -37,6 +39,7 @@ export const UiInput = forwardRef<HTMLInputElement, UiInputProps>(function UiInp
     size === 'sm' ? 'ui-input--sm' : '',
     invalid ? 'is-invalid' : '',
     clearable ? 'ui-input--clearable' : '',
+    leadingIcon ? 'ui-input--leading' : '',
     className ?? '',
   ]
     .filter(Boolean)
@@ -53,12 +56,13 @@ export const UiInput = forwardRef<HTMLInputElement, UiInputProps>(function UiInp
     />
   );
 
-  if (!clearable) {
+  if (!clearable && !leadingIcon) {
     return input;
   }
 
   return (
     <div className={wrapperClassName ? `ui-input-wrap ${wrapperClassName}` : 'ui-input-wrap'}>
+      {leadingIcon && <span className="ui-input__leading" aria-hidden="true">{leadingIcon}</span>}
       {input}
       {showClear && (
         <UiIconButton

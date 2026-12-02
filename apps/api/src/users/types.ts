@@ -38,6 +38,7 @@ export interface StatsIncrement {
 export interface UserStore {
   getById(id: string): Promise<UserRecord | null>;
   getByDiscordId(discordId: string): Promise<UserRecord | null>;
+  search(query: string, excludeUserId: string, limit: number): Promise<UserRecord[]>;
   upsertDiscord(input: DiscordUserInput): Promise<UserRecord>;
   updateProfile(id: string, patch: ProfilePatch): Promise<UserRecord | null>;
   incrementStats(id: string, input: StatsIncrement): Promise<void>;

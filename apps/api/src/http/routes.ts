@@ -5,8 +5,11 @@ import { ZodError } from 'zod';
 
 import { normalizeTimerConfig } from '@tabletop/game-codenames/core';
 import {
+  CreateProfileCommentSchema,
   CreateRoomSchema,
   CreateSessionSchema,
+  FriendRequestSchema,
+  InviteToRoomSchema,
   UpdateProfileSchema,
   DEFAULT_TIMER_CONFIG,
   PROTOCOL_VERSION,
@@ -34,12 +37,16 @@ import { publicProfile } from '../users/types';
 import { AppError } from '../errors';
 import type { Persistence } from '../persistence';
 import type { RoomService } from '../rooms/room-service';
+import type { PresenceService } from '../social/presence';
+import { socialUser } from '../social/types';
+import { SlidingWindowLimiter } from '../security/rate-limit';
 import { hashIp } from '../security/network';
 
 interface RouteDeps {
   config: AppConfig;
   service: RoomService;
   persistence: Persistence;
+  presence?: PresenceService;
 }
 
 function sessionView(session: StoredSession, config: AppConfig) {
@@ -94,6 +101,8 @@ function oauthStateCookieOptions(deps: RouteDeps) {
 }
 
 export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void {
+  const commentLimiter = new SlidingWindowLimiter();
+
   app.get('/api/health', { config: { rateLimit: false } }, async (_request, reply) => {
     const storage = await deps.persistence.health();
     if (!storage.ok) {
@@ -227,6 +236,206 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const profile = publicProfile(updated);
     deps.service.updateProfileForUser(updated.id, profile);
     return { profile };
+  });
+
+  app.get<{
+    Params: { userId: string };
+    Querystring: { limit?: string; offset?: string };
+  }>('/api/profiles/:userId/comments', async (request, reply) => {
+    const profile = await deps.persistence.users.getById(request.params.userId);
+    if (!profile) {
+      void reply.code(404);
+      return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
+    }
+    const limit = Math.min(50, Math.max(1, Number(request.query.limit) || 20));
+    const offset = Math.max(0, Number(request.query.offset) || 0);
+    return deps.persistence.comments.list(profile.id, limit, offset);
+  });
+
+  app.post<{ Params: { userId: string } }>('/api/profiles/:userId/comments', async (request, reply) => {
+    const current = await requireSession(request, reply, deps);
+    if (!current?.session.userId) {
+      if (current) unauthorized(reply);
+      return;
+    }
+    if (!await deps.persistence.users.getById(request.params.userId)) {
+      void reply.code(404);
+      return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
+    }
+    const input = CreateProfileCommentSchema.parse(request.body ?? {});
+    if (!commentLimiter.consume(`comment:${current.session.userId}`, 1, 10_000).allowed) {
+      throw new AppError('ERR_RATE_LIMITED', 'Комментарий можно отправлять раз в 10 секунд', 429);
+    }
+    const comment = await deps.persistence.comments.create(
+      request.params.userId,
+      current.session.userId,
+      input.content,
+    );
+    if (!comment) {
+      void reply.code(404);
+      return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
+    }
+    void reply.code(201);
+    return { comment };
+  });
+
+  app.delete<{ Params: { userId: string; commentId: string } }>(
+    '/api/profiles/:userId/comments/:commentId',
+    async (request, reply) => {
+      const current = await requireSession(request, reply, deps);
+      if (!current?.session.userId) {
+        if (current) unauthorized(reply);
+        return;
+      }
+      const comment = await deps.persistence.comments.get(request.params.commentId);
+      if (!comment || comment.profileUserId !== request.params.userId) {
+        void reply.code(404);
+        return { error: { code: 'ERR_COMMENT_NOT_FOUND', message: 'Комментарий не найден' } };
+      }
+      if (comment.authorUserId !== current.session.userId && comment.profileUserId !== current.session.userId) {
+        throw new AppError('ERR_FORBIDDEN', 'Удалить комментарий может только автор или владелец профиля', 403);
+      }
+      await deps.persistence.comments.remove(comment.id);
+      return { ok: true };
+    },
+  );
+
+  app.get('/api/friends', async (request, reply) => {
+    const current = await requireSession(request, reply, deps);
+    if (!current?.session.userId) {
+      if (current) unauthorized(reply);
+      return;
+    }
+    const userId = current.session.userId;
+    const lists = await deps.persistence.friends.list(userId);
+    const profileOf = async (id: string) => {
+      const user = await deps.persistence.users.getById(id);
+      return user ? socialUser(user) : null;
+    };
+    const friends = [];
+    for (const link of lists.friends) {
+      const otherId = link.requesterId === userId ? link.addresseeId : link.requesterId;
+      const user = await profileOf(otherId);
+      if (!user) continue;
+      const presence = deps.presence?.status(otherId) ?? { status: 'offline' as const, roomCode: null };
+      friends.push({ user, ...presence });
+    }
+    const incoming = [];
+    for (const link of lists.incoming) {
+      const user = await profileOf(link.requesterId);
+      if (user) incoming.push({ id: link.id, user, createdAt: link.createdAt });
+    }
+    const outgoing = [];
+    for (const link of lists.outgoing) {
+      const user = await profileOf(link.addresseeId);
+      if (user) outgoing.push({ id: link.id, user, createdAt: link.createdAt });
+    }
+    return { friends, incoming, outgoing };
+  });
+
+  app.get<{ Querystring: { q?: string } }>('/api/users/search', async (request, reply) => {
+    const current = await requireSession(request, reply, deps);
+    if (!current?.session.userId) {
+      if (current) unauthorized(reply);
+      return;
+    }
+    const query = (request.query.q ?? '').trim().slice(0, 64);
+    if (query.length < 2) {
+      return { users: [] };
+    }
+    const found = await deps.persistence.users.search(query, current.session.userId, 10);
+    return { users: found.map(socialUser) };
+  });
+
+  app.post('/api/friends/request', async (request, reply) => {
+    const current = await requireSession(request, reply, deps);
+    if (!current?.session.userId) {
+      if (current) unauthorized(reply);
+      return;
+    }
+    const input = FriendRequestSchema.parse(request.body ?? {});
+    if (!await deps.persistence.users.getById(input.targetUserId)) {
+      void reply.code(404);
+      return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Пользователь не найден' } };
+    }
+    const result = await deps.persistence.friends.request(current.session.userId, input.targetUserId);
+    if (result.status === 'self') {
+      throw new AppError('ERR_INVALID_TARGET', 'Нельзя добавить себя в друзья', 400);
+    }
+    return { status: result.status };
+  });
+
+  app.post<{ Params: { requestId: string } }>('/api/friends/:requestId/accept', async (request, reply) => {
+    const current = await requireSession(request, reply, deps);
+    if (!current?.session.userId) {
+      if (current) unauthorized(reply);
+      return;
+    }
+    const link = await deps.persistence.friends.accept(request.params.requestId, current.session.userId);
+    if (!link) {
+      void reply.code(404);
+      return { error: { code: 'ERR_FRIEND_REQUEST_NOT_FOUND', message: 'Заявка не найдена' } };
+    }
+    return { ok: true };
+  });
+
+  app.post<{ Params: { requestId: string } }>('/api/friends/:requestId/decline', async (request, reply) => {
+    const current = await requireSession(request, reply, deps);
+    if (!current?.session.userId) {
+      if (current) unauthorized(reply);
+      return;
+    }
+    const removed = await deps.persistence.friends.decline(request.params.requestId, current.session.userId);
+    if (!removed) {
+      void reply.code(404);
+      return { error: { code: 'ERR_FRIEND_REQUEST_NOT_FOUND', message: 'Заявка не найдена' } };
+    }
+    return { ok: true };
+  });
+
+  app.delete<{ Params: { friendUserId: string } }>('/api/friends/:friendUserId', async (request, reply) => {
+    const current = await requireSession(request, reply, deps);
+    if (!current?.session.userId) {
+      if (current) unauthorized(reply);
+      return;
+    }
+    const removed = await deps.persistence.friends.remove(current.session.userId, request.params.friendUserId);
+    if (!removed) {
+      void reply.code(404);
+      return { error: { code: 'ERR_FRIEND_NOT_FOUND', message: 'Друг не найден' } };
+    }
+    return { ok: true };
+  });
+
+  app.post<{ Params: { code: string } }>('/api/rooms/:code/invite', async (request, reply) => {
+    const current = await requireSession(request, reply, deps);
+    if (!current?.session.userId) {
+      if (current) unauthorized(reply);
+      return;
+    }
+    if (!deps.presence) {
+      throw new AppError('ERR_INVITES_UNAVAILABLE', 'Приглашения временно недоступны', 503);
+    }
+    const input = InviteToRoomSchema.parse(request.body ?? {});
+    const roomCode = RoomCodeSchema.parse(request.params.code);
+    if (input.roomCode !== roomCode || deps.presence.status(current.session.userId).roomCode !== roomCode) {
+      throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату', 403);
+    }
+    const actor = await deps.service.getRoom(roomCode);
+    const user = await deps.persistence.users.getById(current.session.userId);
+    if (!user) {
+      unauthorized(reply);
+      return;
+    }
+    const sent = await deps.presence.invite(current.session.userId, input.targetUserId, {
+      fromUser: socialUser(user),
+      roomCode,
+      mode: actor.roomMeta.mode,
+    });
+    if (!sent) {
+      throw new AppError('ERR_FRIEND_NOT_ONLINE', 'Друг не онлайн или не в друзьях', 409);
+    }
+    return { ok: true };
   });
 
   app.post('/api/session', {

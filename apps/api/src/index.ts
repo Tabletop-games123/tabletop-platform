@@ -8,6 +8,7 @@ import { createPersistence } from './persistence';
 import { startOutboxWorker } from './persistence/outbox-worker';
 import { setupRealtimeGateway } from './realtime/gateway';
 import { RoomService } from './rooms/room-service';
+import { PresenceService } from './social/presence';
 
 const runtime = codenamesRuntime as unknown as GameRuntime<unknown, unknown>;
 
@@ -38,9 +39,10 @@ async function main(): Promise<void> {
   });
 
   const service = new RoomService({ runtime, persistence, io, security: config.security });
+  const presence = new PresenceService(persistence.friends, io);
 
-  await installHttp(app, { config, service, persistence });
-  setupRealtimeGateway({ io, service, sessions: persistence.sessions, config });
+  await installHttp(app, { config, service, persistence, presence });
+  setupRealtimeGateway({ io, service, sessions: persistence.sessions, config, presence });
   const stopOutbox = startOutboxWorker(persistence, app.log);
 
   let shuttingDown = false;

@@ -2,6 +2,7 @@ import { RedisSessionStore } from '../auth/session';
 import { createDb, createPool, ensureSchema, PostgresMatchRepository } from '../db/client';
 import { PostgresUserStore } from '../db/users';
 import { createRedis, createRedisStore } from '../redis/client';
+import { PostgresCommentStore, PostgresFriendStore } from '../social/postgres';
 import type { Persistence } from './memory';
 
 export async function externalPersistence(
@@ -31,6 +32,8 @@ export async function externalPersistence(
     publicRooms: store,
     sessions: new RedisSessionStore(redis, config.sessionTtlSeconds),
     users: new PostgresUserStore(createDb(pool)),
+    comments: new PostgresCommentStore(createDb(pool)),
+    friends: new PostgresFriendStore(createDb(pool)),
     async health() {
       const [redisOk, postgresOk] = await Promise.all([
         redis.ping().then(() => true).catch(() => false),

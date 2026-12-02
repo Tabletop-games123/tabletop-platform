@@ -79,8 +79,30 @@ CREATE TABLE IF NOT EXISTS match_replays (
   actions JSONB NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL
 );
+CREATE TABLE IF NOT EXISTS profile_comments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  profile_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  author_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  content TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS friendships (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  requester_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  addressee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (requester_id, addressee_id),
+  UNIQUE (addressee_id, requester_id),
+  CHECK (requester_id <> addressee_id),
+  CHECK (status IN ('pending', 'accepted'))
+);
 CREATE INDEX IF NOT EXISTS match_facts_match_id_idx ON match_facts (match_id);
 CREATE INDEX IF NOT EXISTS match_summaries_finished_at_idx ON match_summaries (finished_at);
+CREATE INDEX IF NOT EXISTS profile_comments_profile_created_idx ON profile_comments (profile_user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS friendships_addressee_status_idx ON friendships (addressee_id, status);
+CREATE INDEX IF NOT EXISTS friendships_requester_status_idx ON friendships (requester_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS friendships_pair_reverse_idx ON friendships (addressee_id, requester_id);
 `;
 
 export async function ensureSchema(pool: Pool): Promise<void> {

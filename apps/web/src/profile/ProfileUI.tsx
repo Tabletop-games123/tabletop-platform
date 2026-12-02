@@ -18,6 +18,7 @@ import {
   UiButton,
   UiIconButton,
   UiInput,
+  UiLightbox,
   UiModal,
   UiSlider,
 } from '../components/ui';
@@ -27,11 +28,28 @@ import {
   UiLogOutIcon,
   UiPencilIcon,
   UiSettingsIcon,
+  UiTrashIcon,
+  UiUserCheckIcon,
   UiUserIcon,
 } from '../components/UiIcons';
 import { useUiTheme, UI_THEME_OPTIONS } from '../styles/theme';
-import { discordLoginUrl, getAuthUser, getSession, guestAvatarUrl, logoutAccount, patchProfile } from '../network/api';
+import {
+  createProfileComment,
+  deleteProfileComment,
+  discordLoginUrl,
+  getAuthUser,
+  getProfileComments,
+  getPublicProfile,
+  getSession,
+  guestAvatarUrl,
+  logoutAccount,
+  patchProfile,
+} from '../network/api';
 import type { SessionInfo } from '../network/api';
+import type { ProfileCommentDTO } from '@tabletop/shared';
+import { FriendButton, RemoveFriendButton } from '../social/FriendButton';
+import { useSocial } from '../social/SocialProvider';
+import { AvatarImage } from './AvatarImage';
 
 const BADGE_ICONS: Record<string, string> = {
   discord: '◉',
@@ -84,24 +102,43 @@ function Avatar({
   frameId = profile.cosmetics.frameId,
 }: {
   profile: PublicProfile;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | '56' | 'lg';
   frameId?: string;
 }) {
   const src = profile.avatarUrl;
   return (
     <span className={`profile-avatar profile-avatar--${size} ${frameClass(frameId)}`}>
-      {src
-        ? <img src={src} alt="" />
-        : <span aria-hidden="true">{profile.displayName.slice(0, 1).toUpperCase()}</span>}
+      <AvatarImage src={src} seed={profile.id} alt="" />
     </span>
   );
 }
 
-function BadgeRow({ ids }: { ids: readonly string[] }) {
-  const badges = BADGE_CATALOG.filter((badge) => ids.includes(badge.id));
+function avatarSource(url: string | null): string | null {
+  if (!url?.startsWith('https://cdn.discordapp.com/')) return url;
+  const next = new URL(url);
+  next.searchParams.set('size', '512');
+  return next.toString();
+}
+
+function DiscordMark() {
+  return (
+    <Tooltip content="Привязан Discord">
+      <span className="profile-discord-mark" aria-label="Привязан Discord">
+        <UiDiscordIcon />
+      </span>
+    </Tooltip>
+  );
+}
+
+function hasDiscord(profile: PublicProfile): boolean {
+  return profile.cosmetics.badgeIds.includes('discord');
+}
+
+function BadgeRow({ ids, className }: { ids: readonly string[]; className?: string }) {
+  const badges = BADGE_CATALOG.filter((badge) => badge.id !== 'discord' && ids.includes(badge.id));
   if (badges.length === 0) return null;
   return (
-    <div className="profile-badges">
+    <div className={className ? `profile-badges ${className}` : 'profile-badges'}>
       {badges.map((badge) => (
         <Tooltip key={badge.id} content={badge.description}>
           <span className={`profile-badge profile-badge--${badge.id}`}>
@@ -120,28 +157,65 @@ function ProfileHeader({
   editing,
   onEdit,
   onEditAvatar,
+  onOpenAvatar,
 }: {
   profile: PublicProfile;
   isOwn: boolean;
   editing: boolean;
   onEdit: () => void;
   onEditAvatar?: () => void;
+  onOpenAvatar?: () => void;
 }) {
+  const { friends } = useSocial();
   const title = profileTitle(profile);
+  const hasBadges = profile.cosmetics.badgeIds.some((id) => id !== 'discord');
+  const isFriend = !isOwn && Boolean(friends?.friends.some((entry) => entry.user.id === profile.id));
   return (
     <div className="profile-hero">
       <div className={`profile-hero__banner ${bannerClass(profile.cosmetics.bannerId)}`} />
       <div className="profile-hero__body">
         {editing ? (
-          <button type="button" className="profile-avatar-edit" aria-label="Изменить аватар" onClick={onEditAvatar}>
+          <Tooltip content="Загрузить аватарку">
+            <button type="button" className="profile-avatar-edit" aria-label="Загрузить аватарку" onClick={onEditAvatar}>
+              <Avatar profile={profile} size="lg" />
+            </button>
+          </Tooltip>
+        ) : (
+          <button
+            type="button"
+            className="profile-avatar-button"
+            aria-label={`Увеличить аватар ${profile.displayName}`}
+            onClick={onOpenAvatar}
+          >
             <Avatar profile={profile} size="lg" />
           </button>
-        ) : <Avatar profile={profile} size="lg" />}
+        )}
         <div className="profile-hero__details">
           <div className="profile-hero__name">
-            <h2>{profile.displayName}</h2>
+            <div className="profile-hero__name-line">
+              <h2>{profile.displayName}</h2>
+              {hasDiscord(profile) && <DiscordMark />}
+              {isFriend && (
+                <Tooltip content="В друзьях">
+                  <span className="profile-friend-mark" aria-label="В друзьях">
+                    <UiUserCheckIcon />
+                  </span>
+                </Tooltip>
+              )}
+            </div>
             {title && <span className="profile-title">{title}</span>}
           </div>
+          {!isOwn && (isFriend ? (
+            <RemoveFriendButton
+              targetUserId={profile.id}
+              iconOnly
+              icon="minus"
+              tooltip="Удалить из друзей"
+              className="profile-friend-remove"
+            />
+          ) : (
+            <FriendButton targetUserId={profile.id} className="profile-friend-btn" />
+          ))}
           {isOwn && !editing && (
             <UiButton variant="secondary" size="sm" className="profile-edit-btn" onClick={onEdit}>
               <UiPencilIcon />
@@ -149,8 +223,12 @@ function ProfileHeader({
             </UiButton>
           )}
         </div>
-        <BadgeRow ids={profile.cosmetics.badgeIds} />
       </div>
+      {hasBadges && (
+        <div className="profile-hero__badges">
+          <BadgeRow ids={profile.cosmetics.badgeIds} />
+        </div>
+      )}
     </div>
   );
 }
@@ -159,22 +237,94 @@ export function ProfileMenuHeader({
   profile,
   onOpen,
   badge,
+  friendMark = false,
 }: {
   profile: PublicProfile;
   onOpen: () => void;
   badge?: string | undefined;
+  friendMark?: boolean;
 }) {
+  const badgesRef = useRef<HTMLDivElement | null>(null);
+  const [badgeOverflow, setBadgeOverflow] = useState({ left: false, right: false });
+  const badgeKey = profile.cosmetics.badgeIds.join('|');
+  const hasBadges = profile.cosmetics.badgeIds.some((id) => id !== 'discord');
+
+  useEffect(() => {
+    const element = badgesRef.current;
+    if (!element) return;
+    const update = () => {
+      setBadgeOverflow({
+        left: element.scrollLeft > 1,
+        right: element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
+      });
+    };
+    update();
+    element.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    observer?.observe(element);
+    return () => {
+      element.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      observer?.disconnect();
+    };
+  }, [badgeKey]);
+
+  const scrollBadges = (direction: -1 | 1) => {
+    badgesRef.current?.scrollBy({ left: direction * 90, behavior: 'smooth' });
+  };
+
   return (
-    <button type="button" className="member-profile-head" onClick={onOpen}>
+    <div className="member-profile-head">
       <span className={`member-profile-head__banner ${bannerClass(profile.cosmetics.bannerId)}`} aria-hidden="true" />
-      <Avatar profile={profile} size="md" />
-      <span className="member-profile-head__text">
-        <strong>{profile.displayName}</strong>
-        <span>{profileTitle(profile) || profileHandle(profile)}</span>
-        <BadgeRow ids={profile.cosmetics.badgeIds} />
-      </span>
       {badge && <span className="ui-menu__header-badge member-profile-head__badge">{badge}</span>}
-    </button>
+      <button type="button" className="member-profile-head__identity" onClick={onOpen}>
+        <Avatar profile={profile} size="56" />
+        <span className="member-profile-head__text">
+          <strong>
+            {profile.displayName}
+            {hasDiscord(profile) && <DiscordMark />}
+            {friendMark && (
+              <Tooltip content="В друзьях">
+                <span className="profile-friend-mark" aria-label="В друзьях">
+                  <UiUserCheckIcon />
+                </span>
+              </Tooltip>
+            )}
+          </strong>
+          <span>{profileTitle(profile) || profileHandle(profile)}</span>
+        </span>
+      </button>
+      {hasBadges && (
+        <div className="member-profile-head__badges-wrap">
+          {badgeOverflow.left && (
+            <UiIconButton
+              variant="compact"
+              size="sm"
+              className="member-profile-head__badge-arrow"
+              aria-label="Предыдущие бейджи"
+              onClick={() => scrollBadges(-1)}
+            >
+              ‹
+            </UiIconButton>
+          )}
+          <div className="member-profile-head__badges" ref={badgesRef}>
+            <BadgeRow ids={profile.cosmetics.badgeIds} />
+          </div>
+          {badgeOverflow.right && (
+            <UiIconButton
+              variant="compact"
+              size="sm"
+              className="member-profile-head__badge-arrow"
+              aria-label="Следующие бейджи"
+              onClick={() => scrollBadges(1)}
+            >
+              ›
+            </UiIconButton>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -338,17 +488,205 @@ function AvatarCropDialog({
   );
 }
 
-export function ProfileModal({
+function commentDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+function CommentAvatar({ comment }: { comment: ProfileCommentDTO }) {
+  return (
+    <span className={`profile-avatar profile-avatar--sm ${frameClass(comment.author.frameId)}`}>
+      <AvatarImage src={comment.author.avatarUrl} seed={comment.author.id} alt="" />
+    </span>
+  );
+}
+
+function ProfileComments({
   profile,
-  isOwn,
-  onClose,
-  onSaved,
+  onOpenProfile,
 }: {
   profile: PublicProfile;
-  isOwn: boolean;
+  onOpenProfile?: ((userId: string) => void) | undefined;
+}) {
+  const [viewer, setViewer] = useState<PublicProfile | null>(null);
+  const [comments, setComments] = useState<ProfileCommentDTO[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getAuthUser().then((user) => { if (active) setViewer(user); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setComments([]);
+    setTotal(0);
+    void getProfileComments(profile.id, 20, 0)
+      .then((page) => {
+        if (!active) return;
+        setComments(page.comments);
+        setTotal(page.total);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : 'Не удалось загрузить комментарии');
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [profile.id]);
+
+  const loadMore = async () => {
+    setLoadingMore(true);
+    try {
+      const page = await getProfileComments(profile.id, 20, comments.length);
+      setComments((current) => [...current, ...page.comments]);
+      setTotal(page.total);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить комментарии');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const submit = async () => {
+    const content = draft.trim();
+    if (!content || sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      const comment = await createProfileComment(profile.id, content);
+      setComments((current) => [comment, ...current]);
+      setTotal((current) => current + 1);
+      setDraft('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось отправить комментарий');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const remove = async (commentId: string) => {
+    setDeletingId(commentId);
+    setError(null);
+    try {
+      await deleteProfileComment(profile.id, commentId);
+      setComments((current) => current.filter((comment) => comment.id !== commentId));
+      setTotal((current) => Math.max(0, current - 1));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось удалить комментарий');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const canDelete = (comment: ProfileCommentDTO) => (
+    viewer?.id === comment.author.id || viewer?.id === profile.id
+  );
+
+  return (
+    <section className="profile-comments" aria-label="Комментарии">
+      <header className="profile-comments__header">
+        <h3>Комментарии</h3>
+        <span>{total}</span>
+      </header>
+      <div className="profile-comments__list">
+        {loading && <p className="profile-comments__empty">Загружаем комментарии…</p>}
+        {!loading && comments.length === 0 && (
+          <p className="profile-comments__empty">Пока без комментариев.</p>
+        )}
+        {comments.map((comment) => (
+          <article className="profile-comment" key={comment.id}>
+            <button
+              type="button"
+              className="profile-comment__author"
+              onClick={() => {
+                if (comment.author.id !== profile.id) onOpenProfile?.(comment.author.id);
+              }}
+              disabled={!onOpenProfile || comment.author.id === profile.id}
+            >
+              <CommentAvatar comment={comment} />
+              <span>
+                <strong>{comment.author.displayName}</strong>
+                <time dateTime={comment.createdAt}>{commentDate(comment.createdAt)}</time>
+              </span>
+            </button>
+            <p>{comment.content}</p>
+            {canDelete(comment) && (
+              <Tooltip content="Удалить">
+                <UiIconButton
+                  variant="compact"
+                  size="sm"
+                  className="profile-comment__delete"
+                  aria-label="Удалить комментарий"
+                  disabled={deletingId === comment.id}
+                  onClick={() => void remove(comment.id)}
+                >
+                  <UiTrashIcon />
+                </UiIconButton>
+              </Tooltip>
+            )}
+          </article>
+        ))}
+        {comments.length < total && (
+          <UiButton variant="ghost" size="sm" disabled={loadingMore} onClick={() => void loadMore()}>
+            {loadingMore ? 'Загружаем…' : 'Показать ещё'}
+          </UiButton>
+        )}
+      </div>
+      {viewer ? (
+        <form
+          className="profile-comments__form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <UiInput
+            value={draft}
+            maxLength={300}
+            placeholder="Оставить комментарий"
+            aria-label="Комментарий"
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <UiButton variant="primary" size="sm" type="submit" disabled={sending || !draft.trim()}>
+            {sending ? '…' : 'Отправить'}
+          </UiButton>
+        </form>
+      ) : (
+        <p className="profile-comments__guest">
+          <a href={discordLoginUrl()}>Войдите через Discord</a>, чтобы оставить комментарий
+        </p>
+      )}
+      {error && <p className="profile-error">{error}</p>}
+    </section>
+  );
+}
+
+export function ProfileModal({
+  profile,
+  onClose,
+  onSaved,
+  onOpenProfile,
+}: {
+  profile: PublicProfile;
   onClose: () => void;
   onSaved?: (profile: PublicProfile) => void;
+  onOpenProfile?: ((userId: string) => void) | undefined;
 }) {
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.displayName);
   const [draftCosmetics, setDraftCosmetics] = useState<UserCosmetics>(profile.cosmetics);
@@ -356,7 +694,16 @@ export function ProfileModal({
   const [error, setError] = useState<string | null>(null);
   const [draftAvatarUrl, setDraftAvatarUrl] = useState<string | null>(profile.avatarUrl);
   const [cropFile, setCropFile] = useState<File | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getAuthUser().then((user) => {
+      if (active) setCurrentUserId(user?.id ?? null);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     setDraftName(profile.displayName);
@@ -364,20 +711,13 @@ export function ProfileModal({
     setDraftAvatarUrl(profile.avatarUrl);
   }, [profile]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const preview = useMemo<PublicProfile>(() => ({
     ...profile,
     displayName: draftName.trim() || profile.displayName,
     avatarUrl: draftAvatarUrl,
     cosmetics: draftCosmetics,
   }), [profile, draftName, draftAvatarUrl, draftCosmetics]);
+  const isOwnProfile = profile.id === currentUserId;
 
   const reset = () => {
     setDraftName(profile.displayName);
@@ -422,15 +762,17 @@ export function ProfileModal({
   };
 
   return (
-    <div className="profile-modal-backdrop" onClick={onClose}>
-      <div
-        className="profile-modal ui-surface"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Профиль ${profile.displayName}`}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <UiIconButton variant="close" className="profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">
+    <UiModal
+      onClose={onClose}
+      hideClose
+      ariaLabel={`Профиль ${profile.displayName}`}
+      backdropClassName="profile-modal-backdrop"
+      className="profile-modal"
+      closeOnEscape={!lightboxOpen}
+      closeOnBackdrop={!lightboxOpen}
+      autoFocusClose={false}
+    >
+        <UiIconButton variant="close" className="ui-close-control profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">
           <UiCloseIcon />
         </UiIconButton>
         <input
@@ -443,7 +785,14 @@ export function ProfileModal({
             event.target.value = '';
           }}
         />
-        <ProfileHeader profile={preview} isOwn={isOwn} editing={editing} onEdit={() => setEditing(true)} onEditAvatar={() => avatarInputRef.current?.click()} />
+        <ProfileHeader
+          profile={preview}
+          isOwn={isOwnProfile}
+          editing={editing}
+          onEdit={() => setEditing(true)}
+          onEditAvatar={() => avatarInputRef.current?.click()}
+          onOpenAvatar={() => setLightboxOpen(true)}
+        />
         {cropFile && (
           <AvatarCropDialog
             file={cropFile}
@@ -484,6 +833,7 @@ export function ProfileModal({
                 </div>
               </div>
             )}
+            <ProfileComments profile={profile} onOpenProfile={onOpenProfile} />
           </div>
         ) : (
           <>
@@ -514,8 +864,15 @@ export function ProfileModal({
             </footer>
           </>
         )}
-      </div>
-    </div>
+        {preview.avatarUrl && (
+          <UiLightbox
+            open={lightboxOpen}
+            src={avatarSource(preview.avatarUrl) ?? preview.avatarUrl}
+            alt={`Аватар ${preview.displayName}`}
+            onClose={() => setLightboxOpen(false)}
+          />
+        )}
+    </UiModal>
   );
 }
 
@@ -555,7 +912,7 @@ function AccountProfileHead({ profile, onOpen }: { profile: PublicProfile; onOpe
   return (
     <button type="button" className="account-head" onClick={onOpen}>
       <span className={`account-head__banner ${bannerClass(profile.cosmetics.bannerId)}`} aria-hidden="true" />
-      <Avatar profile={profile} size="md" />
+      <Avatar profile={profile} size="56" />
       <span className="account-head__text">
         <strong>{profile.displayName}</strong>
         <span>{profileTitle(profile) || profileHandle(profile)}</span>
@@ -590,6 +947,7 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [siteSettings, setSiteSettings] = useState(false);
+  const [openedProfile, setOpenedProfile] = useState<PublicProfile | null>(null);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const guestSeed = session?.playerId ?? session?.nickname ?? 'guest';
   const guestAvatarSrc = session?.avatarUrl ?? guestAvatarUrl(guestSeed);
@@ -668,7 +1026,26 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
           </div>
         )}
       </UiPopover>
-      {profileOpen && user && <ProfileModal profile={user} isOwn onClose={() => setProfileOpen(false)} onSaved={(next) => setUser(next)} />}
+      {profileOpen && user && (
+        <ProfileModal
+          profile={user}
+          onClose={() => setProfileOpen(false)}
+          onSaved={(next) => setUser(next)}
+          onOpenProfile={(id) => {
+            if (id === user.id) return;
+            void getPublicProfile(id).then(setOpenedProfile).catch(() => undefined);
+          }}
+        />
+      )}
+      {openedProfile && (
+        <ProfileModal
+          profile={openedProfile}
+          onClose={() => setOpenedProfile(null)}
+          onOpenProfile={(id) => {
+            void getPublicProfile(id).then(setOpenedProfile).catch(() => undefined);
+          }}
+        />
+      )}
       {siteSettings && <SiteSettingsModal onClose={() => setSiteSettings(false)} />}
     </>
   );

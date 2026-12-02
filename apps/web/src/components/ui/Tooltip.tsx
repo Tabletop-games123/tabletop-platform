@@ -62,7 +62,7 @@ export function Tooltip({
   children,
   side = 'top',
   align = 'center',
-  delay = 280,
+  delay = 1000,
   shortcut,
   disabled = false,
 }: TooltipProps) {

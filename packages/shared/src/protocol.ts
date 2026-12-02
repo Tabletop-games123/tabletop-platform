@@ -19,6 +19,11 @@ import type {
 } from './actions';
 import type { ErrorCode } from './error-codes';
 import type {
+  FriendPresenceDTO,
+  InviteToRoomInput,
+  RoomInviteDTO,
+} from './social';
+import type {
   LobbyJournalEntryDTO,
   RoomMemberDTO,
   RoomMetaDTO,
@@ -133,6 +138,7 @@ export interface ClientToServerEvents {
   'chat:claim': (payload: ChatSendClaimPayload, ack: (result: Result<ChatMessageDTO>) => void) => void;
   'chat:fullclear': (payload: ChatFullClearPayload, ack: (result: Result<ChatClearedEvent>) => void) => void;
   'time:ping': (payload: TimePing, ack: (result: TimePong) => void) => void;
+  'room:invite': (payload: InviteToRoomInput, ack: (result: Result) => void) => void;
 }
 
 export interface ServerToClientEvents {
@@ -142,4 +148,6 @@ export interface ServerToClientEvents {
   'chat:cleared': (event: ChatClearedEvent) => void;
   'chat:claims_removed': (event: ChatClaimsRemovedEvent) => void;
   'system:error': (error: ErrorPayload) => void;
+  'friend:presence': (event: FriendPresenceDTO) => void;
+  'room:invite': (invite: RoomInviteDTO) => void;
 }

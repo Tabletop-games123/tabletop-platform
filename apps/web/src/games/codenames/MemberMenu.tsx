@@ -19,16 +19,21 @@ import {
   UiOperativeIcon,
   UiPencilIcon,
   UiTeamDot,
+  UiUserMinusIcon,
   UiUserIcon,
 } from '../../components/UiIcons';
 import { GuestMenuHeader, ProfileMenuHeader } from '../../profile/ProfileUI';
+import { FriendMenuItems } from '../../social/FriendButton';
+import { useSocial } from '../../social/SocialProvider';
+import { removeFriend } from '../../network/api';
 
 type MemberMenuView =
   | 'menu'
   | 'rename'
   | 'confirm_transfer_host'
   | 'confirm_kick'
-  | 'confirm_ban';
+  | 'confirm_ban'
+  | 'confirm_remove_friend';
 
 interface MemberMenuProps {
   member: RoomMember;
@@ -77,6 +82,7 @@ export function MemberMenu({
   onKick,
   onBan,
 }: MemberMenuProps) {
+  const { friends, refreshFriends } = useSocial();
   const [nameDraft, setNameDraft] = useState(member.name);
   const [view, setView] = useState<MemberMenuView>('menu');
   const renameInputRef = useRef<HTMLInputElement>(null);
@@ -88,6 +94,10 @@ export function MemberMenu({
   const showMute = Boolean(!isSelf && chatEnabled && onToggleMute);
   const showRoleActions = isSelf ? (canEditRoles || rolesLocked) : viewerIsHost;
   const showHostTools = viewerIsHost && !isSelf;
+  const isFriend = Boolean(
+    member.profile
+    && friends?.friends.some((entry) => entry.user.id === member.profile!.id),
+  );
   const roleLabel = member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель';
   const currentTeam = member.team;
   const oppositeTeam: Team | null = currentTeam === 'red' ? 'blue' : currentTeam === 'blue' ? 'red' : null;
@@ -183,6 +193,17 @@ export function MemberMenu({
       tone: 'danger',
       onConfirm: onBan,
     },
+    confirm_remove_friend: {
+      title: 'Удалить из друзей',
+      description: 'Игрок будет удалён из вашего списка друзей.',
+      action: 'Удалить',
+      tone: 'danger',
+      onConfirm: () => {
+        if (member.profile) {
+          void removeFriend(member.profile.id).then(refreshFriends);
+        }
+      },
+    },
   } as const;
 
   const confirmView = view.startsWith('confirm_')
@@ -206,7 +227,7 @@ export function MemberMenu({
       <div className="member-menu-confirm__actions">
         <UiButton
           ref={confirmBackRef}
-          variant="ghost"
+          variant="secondary"
           size="sm"
           onClick={() => setView('menu')}
         >
@@ -269,7 +290,11 @@ export function MemberMenu({
     );
   })();
 
-  const playerActions = Boolean(onWatch) || canRename || showMute || Boolean(member.profile && onOpenProfile);
+  const playerActions = Boolean(onWatch)
+    || canRename
+    || showMute
+    || Boolean(member.profile && onOpenProfile)
+    || Boolean(member.profile && !isSelf);
   const content = view === 'rename' ? renameForm : confirmForm;
 
   return (
@@ -278,6 +303,7 @@ export function MemberMenu({
       onClose={onClose}
       anchor={point ?? anchor}
       placement={placement}
+      offset={10}
       ariaLabel={view === 'menu' ? `Участник ${member.name}` : `${confirm?.title ?? 'Сменить ник'}: ${member.name}`}
       id="room-member-menu"
       variant={view === 'menu' ? 'menu' : 'dialog'}
@@ -288,6 +314,7 @@ export function MemberMenu({
         <ProfileMenuHeader
           profile={member.profile}
           badge={member.isHost ? 'ХОСТ' : undefined}
+          friendMark={isFriend}
           onOpen={() => onOpenProfile?.(member.profile!)}
         />
       ) : (
@@ -304,6 +331,7 @@ export function MemberMenu({
           {member.profile && onOpenProfile && (
             <UiMenu.Item icon={<UiUserIcon />} onSelect={() => onOpenProfile(member.profile!)}>Открыть профиль</UiMenu.Item>
           )}
+          {member.profile && !isSelf && <FriendMenuItems targetUserId={member.profile.id} />}
           {onWatch && <UiMenu.Item icon={<UiEyeIcon />} onSelect={onWatch}>Смотреть от этого игрока</UiMenu.Item>}
           {canRename && (
             <UiMenu.Item icon={<UiPencilIcon />} closeOnSelect={false} onSelect={() => setView('rename')}>
@@ -339,6 +367,22 @@ export function MemberMenu({
               onSelect={() => setView('confirm_transfer_host')}
             >
               Передать хоста
+            </UiMenu.Item>
+          </UiMenu.Group>
+        </>
+      )}
+
+      {isFriend && member.profile && !isSelf && (
+        <>
+          <UiMenu.Separator />
+          <UiMenu.Group>
+            <UiMenu.Item
+              icon={<UiUserMinusIcon />}
+              tone="danger"
+              closeOnSelect={false}
+              onSelect={() => setView('confirm_remove_friend')}
+            >
+              Удалить из друзей
             </UiMenu.Item>
           </UiMenu.Group>
         </>

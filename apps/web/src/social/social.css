@@ -9,11 +9,11 @@
 }
 
 .friends-panel .ui-modal__header {
-  padding: 14px 16px;
+  padding: 12px 14px 0;
 }
 
 .friends-panel__switch {
-  padding: 14px 14px 0;
+  padding: 12px 14px 0;
 }
 
 .friends-panel__switch .ui-switch {
@@ -163,6 +163,31 @@
   color: var(--ui-btn-danger-text);
 }
 
+.friend-request-accept.ui-button,
+.friend-request-decline.ui-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.friend-request-accept.ui-button {
+  color: var(--ui-status-online);
+}
+
+.friend-request-accept.ui-button:not(:disabled):hover,
+.friend-request-accept.ui-button:not(:disabled):focus-visible {
+  border-color: color-mix(in srgb, var(--ui-status-online) 45%, transparent);
+  background: color-mix(in srgb, var(--ui-status-online) 12%, transparent);
+  color: var(--ui-status-online);
+}
+
+.friend-request-decline.ui-button:not(:disabled):hover,
+.friend-request-decline.ui-button:not(:disabled):focus-visible {
+  border-color: var(--ui-btn-danger-border);
+  background: var(--ui-menu-danger-hover);
+  color: var(--ui-btn-danger-text);
+}
+
 .social-status-chip.ui-chip {
   width: fit-content;
   min-height: 18px;
@@ -182,12 +207,6 @@
 .social-status-chip .ui-status-dot {
   width: 6px;
   height: 6px;
-}
-
-.friends-panel__request-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
 }
 
 @media (max-width: 560px) {

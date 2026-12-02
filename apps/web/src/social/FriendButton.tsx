@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { UiButton, UiChip, UiIconButton } from '../components/ui';
-import { UiTrashIcon } from '../components/UiIcons';
+import { UiMenu } from '../components/UiMenu';
+import { UiTrashIcon, UiUserPlusIcon } from '../components/UiIcons';
 import { acceptFriend, removeFriend, requestFriend } from '../network/api';
 import { useSocial } from './SocialProvider';
 
@@ -100,10 +101,12 @@ export function FriendButton({
   targetUserId,
   className,
   showRemove = false,
+  friendsOnly = false,
 }: {
   targetUserId: string;
   className?: string;
   showRemove?: boolean;
+  friendsOnly?: boolean;
 }) {
   const { user, friends, refreshFriends } = useSocial();
   const [busy, setBusy] = useState(false);
@@ -125,6 +128,10 @@ export function FriendButton({
   const friend = friends?.friends.find((entry) => entry.user.id === targetUserId);
   const outgoing = friends?.outgoing.find((entry) => entry.user.id === targetUserId);
   const incoming = friends?.incoming.find((entry) => entry.user.id === targetUserId);
+
+  if (friendsOnly && !friend) {
+    return null;
+  }
 
   if (!loaded && !friends) {
     return <span className={className} aria-hidden="true" />;
@@ -174,5 +181,49 @@ export function FriendButton({
     >
       Добавить в друзья
     </UiButton>,
+  );
+}
+
+export function FriendMenuItems({ targetUserId }: { targetUserId: string }) {
+  const { user, friends, refreshFriends } = useSocial();
+  const [busy, setBusy] = useState(false);
+  const friend = friends?.friends.find((entry) => entry.user.id === targetUserId);
+  const outgoing = friends?.outgoing.find((entry) => entry.user.id === targetUserId);
+  const incoming = friends?.incoming.find((entry) => entry.user.id === targetUserId);
+
+  if (!user || user.id === targetUserId || friend) {
+    return null;
+  }
+  if (!friends) {
+    return null;
+  }
+  if (outgoing) {
+    return <UiMenu.Item icon={<UiUserPlusIcon />} disabled>Заявка отправлена</UiMenu.Item>;
+  }
+  if (incoming) {
+    return (
+      <UiMenu.Item
+        icon={<UiUserPlusIcon />}
+        onSelect={() => {
+          if (busy) return;
+          setBusy(true);
+          void acceptFriend(incoming.id).then(refreshFriends).finally(() => setBusy(false));
+        }}
+      >
+        Принять заявку
+      </UiMenu.Item>
+    );
+  }
+  return (
+    <UiMenu.Item
+      icon={<UiUserPlusIcon />}
+      onSelect={() => {
+        if (busy) return;
+        setBusy(true);
+        void requestFriend(targetUserId).then(refreshFriends).finally(() => setBusy(false));
+      }}
+    >
+      Добавить в друзья
+    </UiMenu.Item>
   );
 }

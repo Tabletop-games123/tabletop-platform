@@ -112,6 +112,17 @@ export function UiUserIcon() {
   );
 }
 
+/** Добавление пользователя в друзья. */
+export function UiUserPlusIcon() {
+  return (
+    <IconFrame>
+      <circle cx="9" cy="8" r="3.4" />
+      <path d="M3.5 19.4 C4.5 15.8 6.7 14 9.5 14 C11 14 12.3 14.5 13.2 15.5" />
+      <path d="M17.5 13 V20 M14 16.5 H21" />
+    </IconFrame>
+  );
+}
+
 /** Друзья: два силуэта. */
 export function UiFriendsIcon() {
   return (

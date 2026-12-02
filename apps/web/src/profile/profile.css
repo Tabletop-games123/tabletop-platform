@@ -283,7 +283,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 12px;
-  padding: 0 18px 14px;
+  padding: 0 18px 6px;
 }
 
 .profile-hero__body > .profile-avatar {
@@ -380,9 +380,21 @@
   height: 14px;
 }
 
-.profile-hero__body > .profile-badges {
-  grid-column: 2;
-  margin-top: 5px;
+.profile-hero__badges {
+  display: flex;
+  min-width: 0;
+  padding: 0 18px 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.profile-hero__badges::-webkit-scrollbar {
+  display: none;
+}
+
+.profile-hero__badges .profile-badges {
+  width: max-content;
+  flex-wrap: nowrap;
 }
 
 .profile-avatar {
@@ -639,6 +651,13 @@
   position: absolute;
   top: 7px;
   right: 6px;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
   color: var(--text-muted);
 }
 
@@ -649,6 +668,8 @@
 }
 
 .profile-comment__delete svg {
+  width: 16px;
+  height: 16px;
   stroke-width: 2;
 }
 

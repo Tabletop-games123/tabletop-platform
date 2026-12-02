@@ -96,13 +96,15 @@ function RequestCard({
   request,
   incoming,
   onOpen,
-  onAction,
+  onAccept,
+  onDecline,
   busy,
 }: {
   request: FriendRequestDTO;
   incoming: boolean;
   onOpen: () => void;
-  onAction: () => void;
+  onAccept: () => void;
+  onDecline: () => void;
   busy: boolean;
 }) {
   return (
@@ -114,9 +116,36 @@ function RequestCard({
           <span className="social-card__status">{incoming ? 'Хочет добавить вас' : 'Заявка отправлена'}</span>
         </span>
       </button>
-      <UiButton size="sm" variant={incoming ? 'primary' : 'secondary'} disabled={busy || !incoming} onClick={onAction}>
-        {incoming ? 'Принять' : 'Ожидание'}
-      </UiButton>
+      {incoming ? (
+        <span className="social-card__actions">
+          <Tooltip content="Принять">
+            <UiIconButton
+              size="sm"
+              variant="compact"
+              className="friend-request-accept"
+              aria-label="Принять заявку"
+              disabled={busy}
+              onClick={onAccept}
+            >
+              ✓
+            </UiIconButton>
+          </Tooltip>
+          <Tooltip content="Отклонить">
+            <UiIconButton
+              size="sm"
+              variant="compact"
+              className="friend-request-decline"
+              aria-label="Отклонить заявку"
+              disabled={busy}
+              onClick={onDecline}
+            >
+              ×
+            </UiIconButton>
+          </Tooltip>
+        </span>
+      ) : (
+        <UiChip size="sm" muted>Ожидание</UiChip>
+      )}
     </div>
   );
 }
@@ -212,7 +241,6 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
         ariaLabel="Друзья"
         className="friends-panel ui-modal--drawer"
         headerClassName="friends-panel__header"
-        closeClassName="ui-close-control"
         autoFocusClose={false}
         closeOnEscape={!profile}
         closeOnBackdrop={!profile}
@@ -289,28 +317,11 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
                   incoming={incoming}
                   busy={busyId === request.id}
                   onOpen={() => openProfile(request.user.id)}
-                  onAction={() => {
-                    if (!incoming) return;
-                    void run(request.id, () => acceptFriend(request.id));
-                  }}
+                  onAccept={() => void run(request.id, () => acceptFriend(request.id))}
+                  onDecline={() => void run(request.id, () => declineFriend(request.id))}
                 />
               );
             })}
-            {data && (data.incoming.length > 0 || data.outgoing.length > 0) && (
-              <div className="friends-panel__request-actions">
-                {data.incoming.map((request) => (
-                  <UiButton
-                    key={`decline-${request.id}`}
-                    variant="ghost"
-                    size="sm"
-                    disabled={busyId === request.id}
-                    onClick={() => void run(request.id, () => declineFriend(request.id))}
-                  >
-                    Отклонить {request.user.displayName}
-                  </UiButton>
-                ))}
-              </div>
-            )}
           </section>
         )}
       </UiModal>

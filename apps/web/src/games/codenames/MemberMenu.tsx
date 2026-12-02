@@ -22,7 +22,7 @@ import {
   UiUserIcon,
 } from '../../components/UiIcons';
 import { GuestMenuHeader, ProfileMenuHeader } from '../../profile/ProfileUI';
-import { FriendButton } from '../../social/FriendButton';
+import { FriendButton, FriendMenuItems } from '../../social/FriendButton';
 
 type MemberMenuView =
   | 'menu'
@@ -270,7 +270,11 @@ export function MemberMenu({
     );
   })();
 
-  const playerActions = Boolean(onWatch) || canRename || showMute || Boolean(member.profile && onOpenProfile);
+  const playerActions = Boolean(onWatch)
+    || canRename
+    || showMute
+    || Boolean(member.profile && onOpenProfile)
+    || Boolean(member.profile && !isSelf);
   const content = view === 'rename' ? renameForm : confirmForm;
 
   return (
@@ -301,9 +305,12 @@ export function MemberMenu({
       )}
 
       {member.profile && !isSelf && (
-        <div className="member-menu-friend">
-          <FriendButton targetUserId={member.profile.id} showRemove />
-        </div>
+        <FriendButton
+          targetUserId={member.profile.id}
+          showRemove
+          friendsOnly
+          className="member-menu-friend"
+        />
       )}
 
       {playerActions && (
@@ -311,6 +318,7 @@ export function MemberMenu({
           {member.profile && onOpenProfile && (
             <UiMenu.Item icon={<UiUserIcon />} onSelect={() => onOpenProfile(member.profile!)}>Открыть профиль</UiMenu.Item>
           )}
+          {member.profile && !isSelf && <FriendMenuItems targetUserId={member.profile.id} />}
           {onWatch && <UiMenu.Item icon={<UiEyeIcon />} onSelect={onWatch}>Смотреть от этого игрока</UiMenu.Item>}
           {canRename && (
             <UiMenu.Item icon={<UiPencilIcon />} closeOnSelect={false} onSelect={() => setView('rename')}>

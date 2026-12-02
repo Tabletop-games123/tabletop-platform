@@ -1646,7 +1646,7 @@ hr.ui-divider {
 .ui-close-control.ui-button {
   border: 1px solid var(--ui-popover-border);
   border-radius: 9px;
-  background: color-mix(in srgb, var(--ui-popover-bg) 82%, transparent);
+  background: var(--ui-popover-bg);
   color: var(--text-primary);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--text-primary) 12%, transparent);
 }
@@ -1654,7 +1654,7 @@ hr.ui-divider {
 .ui-close-control.ui-button:not(:disabled):hover,
 .ui-close-control.ui-button:not(:disabled):focus-visible {
   border-color: var(--ui-btn-danger-border);
-  background: var(--ui-menu-danger-hover);
+  background: color-mix(in srgb, var(--ui-btn-danger-text) 16%, var(--ui-popover-bg));
   color: var(--ui-btn-danger-text);
 }
 
@@ -2077,7 +2077,7 @@ hr.ui-divider {
 .ui-lightbox__close.ui-button:not(:disabled):hover,
 .ui-lightbox__close.ui-button:not(:disabled):focus-visible {
   border-color: var(--ui-btn-danger-border);
-  background: var(--ui-menu-danger-hover);
+  background: color-mix(in srgb, var(--ui-btn-danger-text) 16%, var(--ui-popover-bg));
   color: var(--ui-btn-danger-text);
 }
 

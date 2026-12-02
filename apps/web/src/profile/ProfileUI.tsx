@@ -166,6 +166,7 @@ function ProfileHeader({
   onOpenAvatar?: () => void;
 }) {
   const title = profileTitle(profile);
+  const hasBadges = profile.cosmetics.badgeIds.some((id) => id !== 'discord');
   return (
     <div className="profile-hero">
       <div className={`profile-hero__banner ${bannerClass(profile.cosmetics.bannerId)}`} />
@@ -202,8 +203,12 @@ function ProfileHeader({
             </UiButton>
           )}
         </div>
-        <BadgeRow ids={profile.cosmetics.badgeIds} />
       </div>
+      {hasBadges && (
+        <div className="profile-hero__badges">
+          <BadgeRow ids={profile.cosmetics.badgeIds} />
+        </div>
+      )}
     </div>
   );
 }

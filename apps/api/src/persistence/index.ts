@@ -1,9 +1,11 @@
 export type { Persistence } from './memory';
 export { memoryPersistence } from './memory';
 export { externalPersistence } from './external';
+export { postgresPersistence } from './postgres';
 
 import { externalPersistence } from './external';
 import { memoryPersistence, type Persistence } from './memory';
+import { postgresPersistence } from './postgres';
 
 export interface CreatePersistenceConfig {
   persistence: 'auto' | 'memory' | 'external';
@@ -14,8 +16,9 @@ export interface CreatePersistenceConfig {
 }
 
 /**
- * Выбор хранилища: memory для тестов/локальной отладки, external для
- * Redis+Postgres. При auto деградируем в память, но громко предупреждаем.
+ * Выбор хранилища: memory для тестов/локальной отладки, external —
+ * Postgres (+Redis, если REDIS_URL задан). Без Redis поднимается
+ * postgres-only режим; при auto деградируем в память с предупреждением.
  */
 export async function createPersistence(config: CreatePersistenceConfig): Promise<Persistence> {
   if (config.persistence === 'memory') {
@@ -23,6 +26,9 @@ export async function createPersistence(config: CreatePersistenceConfig): Promis
   }
 
   try {
+    if (!config.redisUrl.trim()) {
+      return await postgresPersistence(config);
+    }
     return await externalPersistence(config);
   } catch (error) {
     if (config.persistence === 'external') {

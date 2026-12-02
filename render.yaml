@@ -34,13 +34,3 @@ services:
         sync: false
       - key: DISCORD_CLIENT_SECRET
         sync: false
-      - key: REDIS_URL
-        fromService:
-          name: tabletop-redis
-          type: redis
-          property: connectionString
-
-  - type: redis
-    name: tabletop-redis
-    plan: free
-    ipAllowList: []

@@ -18,7 +18,7 @@ import {
 } from '../rooms/types';
 
 export interface Persistence {
-  mode: 'redis+postgres' | 'memory';
+  mode: 'redis+postgres' | 'postgres' | 'memory';
   snapshots: SnapshotStore;
   matches: MatchRepository;
   chat: ChatStore;

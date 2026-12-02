@@ -162,7 +162,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     sessionCookie: env.SESSION_COOKIE ?? 'tt_session',
     sessionTtlSeconds: int(env.SESSION_TTL_SECONDS, 30 * 24 * 60 * 60),
     roomTtlSeconds: int(env.ROOM_TTL_SECONDS, 12 * 60 * 60),
-    redisUrl: env.REDIS_URL ?? 'redis://127.0.0.1:6379',
+    redisUrl: env.REDIS_URL?.trim() ?? '',
     databaseUrl: env.DATABASE_URL ?? 'postgres://tabletop:tabletop@127.0.0.1:5432/tabletop',
     persistence: env.PERSISTENCE === 'memory'
       ? 'memory'

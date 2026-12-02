@@ -175,7 +175,9 @@ export async function installHttp(app: FastifyInstance, deps: AppDeps): Promise<
 
   const webRoot = deps.config.webDist
     ? path.resolve(process.cwd(), deps.config.webDist)
-    : undefined;
+    : deps.config.nodeEnv === 'production'
+      ? path.resolve(import.meta.dirname, '../../web/dist')
+      : undefined;
 
   if (webRoot && existsSync(path.join(webRoot, 'index.html'))) {
     await app.register(fastifyStatic, {
@@ -191,7 +193,10 @@ export async function installHttp(app: FastifyInstance, deps: AppDeps): Promise<
       },
     });
     app.setNotFoundHandler((request, reply) => {
-      if (request.url.startsWith('/api') || request.url.startsWith('/socket.io')) {
+      const isBackendPath = request.url.startsWith('/api')
+        || request.url.startsWith('/socket.io')
+        || request.url.startsWith('/ws');
+      if (isBackendPath || (request.method !== 'GET' && request.method !== 'HEAD')) {
         return reply.code(404).send({
           error: { code: 'ERR_NOT_FOUND', message: 'Маршрут не найден' },
         });

@@ -7,6 +7,8 @@ PostgreSQL хранит долгоживущие профили, контент 
 | Таблица | Назначение и основные поля | Фаза |
 | --- | --- | --- |
 | `users` | `id uuid`, `discord_id`, `display_name`, `avatar_url`, `cosmetics jsonb`, `stats jsonb`, timestamps | 1B |
+| `profile_comments` | `id uuid`, `profile_user_id`, `author_user_id`, `content`, `created_at`; индекс `(profile_user_id, created_at DESC)` | 1B |
+| `friendships` | `id uuid`, `requester_id`, `addressee_id`, `status`, `created_at`; уникальная пара и запрет самодобавления | 1B |
 | `user_oauth_accounts` | `provider`, `provider_account_id`, `user_id`; уникальная связка провайдера и внешнего ID | 1B |
 | `content_packs` | `id`, `game_id`, `author_id`, `title`, `language`, `status`, `tags text[]`, `likes_count`, `payload jsonb`, `created_at` | 1A seed / 1B |
 | `pack_likes` | Лайки пользователей; уникальность `(user_id, pack_id)` | 1B |
@@ -25,6 +27,10 @@ PostgreSQL хранит долгоживущие профили, контент 
 `users.stats` содержит суммарные `gamesPlayed`, `wins`, `captainGames`, `guesserGames` и
 `byGame` с `secondsPlayed` по каждой игре. `match_facts` — постоянный журнал игровых событий;
 `match_replays` содержит действия для replay и живёт 30 дней.
+
+`profile_comments` и `friendships` создаются `ensureSchema` в том же DDL, что и `users`.
+Комментарии каскадно удаляются вместе с профилем; пары дружбы защищены уникальностью
+`(requester, addressee)` и `(addressee, requester)`.
 
 ## Redis
 

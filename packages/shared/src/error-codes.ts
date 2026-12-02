@@ -71,6 +71,12 @@ export type RoomErrorCode =
   | 'ERR_ROOM_VERSION'
   | 'ERR_VALIDATION'
   | 'AUTH_REQUIRED'
-  | 'ERR_FORBIDDEN';
+  | 'ERR_FORBIDDEN'
+  | 'ERR_INVALID_TARGET'
+  | 'ERR_INVITES_UNAVAILABLE'
+  | 'ERR_FRIEND_NOT_ONLINE'
+  | 'ERR_COMMENT_NOT_FOUND'
+  | 'ERR_FRIEND_REQUEST_NOT_FOUND'
+  | 'ERR_FRIEND_NOT_FOUND';
 
 export type ErrorCode = CodenamesErrorCode | RoomErrorCode;

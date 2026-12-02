@@ -1,6 +1,8 @@
 import type { ChatMessageDTO } from '@tabletop/shared';
 
 import type { SessionStore } from '../auth/session';
+import { MemoryCommentStore, MemoryFriendStore } from '../social/memory';
+import type { CommentStore, FriendStore } from '../social/types';
 import { MemoryUserStore } from '../users/memory';
 import type { UserStore } from '../users/types';
 import { MemorySessionStore } from '../auth/session';
@@ -25,6 +27,8 @@ export interface Persistence {
   publicRooms: PublicRoomsStore;
   sessions: SessionStore;
   users: UserStore;
+  comments: CommentStore;
+  friends: FriendStore;
   health(): Promise<{ ok: boolean; redis?: boolean; postgres?: boolean }>;
   close(): Promise<void>;
 }
@@ -129,6 +133,8 @@ class MemoryPublicRoomsStore implements PublicRoomsStore {
 
 export function memoryPersistence(config: { sessionTtlSeconds: number }): Persistence {
   const users = new MemoryUserStore();
+  const comments = new MemoryCommentStore(users);
+  const friends = new MemoryFriendStore();
   return {
     mode: 'memory',
     snapshots: new MemorySnapshotStore(),
@@ -139,6 +145,8 @@ export function memoryPersistence(config: { sessionTtlSeconds: number }): Persis
     publicRooms: new MemoryPublicRoomsStore(),
     sessions: new MemorySessionStore(config.sessionTtlSeconds),
     users,
+    comments,
+    friends,
     async health() {
       return { ok: true };
     },

@@ -1,4 +1,5 @@
 import {
+  index,
   integer,
   jsonb,
   pgTable,
@@ -68,3 +69,34 @@ export const matchReplays = pgTable('match_replays', {
   actions: jsonb('actions').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
+
+export const profileComments = pgTable(
+  'profile_comments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    profileUserId: uuid('profile_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    authorUserId: uuid('author_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    content: text('content').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('profile_comments_profile_created_idx').on(table.profileUserId, table.createdAt),
+  ],
+);
+
+export const friendships = pgTable(
+  'friendships',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    requesterId: uuid('requester_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    addresseeId: uuid('addressee_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').$type<'pending' | 'accepted'>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('friendships_pair_idx').on(table.requesterId, table.addresseeId),
+    uniqueIndex('friendships_pair_reverse_idx').on(table.addresseeId, table.requesterId),
+    index('friendships_addressee_status_idx').on(table.addresseeId, table.status),
+    index('friendships_requester_status_idx').on(table.requesterId, table.status),
+  ],
+);

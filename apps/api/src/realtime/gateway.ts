@@ -8,6 +8,7 @@ import {
   CommandEnvelopeSchema,
   GameActionSchema,
   HostActionSchema,
+  InviteToRoomSchema,
   MemberUpdateSchema,
   normalizeUserText,
   RoomCodeSchema,
@@ -34,6 +35,7 @@ import type { SessionStore, StoredSession } from '../auth/session';
 import { readCookie } from '../auth/session';
 import { AppError, errorCodeOf, isAppError } from '../errors';
 import type { GameServer, GameSocket, RoomService } from '../rooms/room-service';
+import type { PresenceService } from '../social/presence';
 import { hashIp, resolveClientIp } from '../security/network';
 import { isOriginAllowed } from '../security/origin';
 import { SlidingWindowLimiter } from '../security/rate-limit';
@@ -49,6 +51,7 @@ interface GatewayDeps {
   service: RoomService;
   sessions: SessionStore;
   config: AppConfig;
+  presence?: PresenceService;
 }
 
 function fail(error: unknown): { ok: false; code: ErrorCode; message?: string } {
@@ -92,7 +95,7 @@ function safeAck<T>(ack: unknown, payload: T): void {
   }
 }
 
-export function setupRealtimeGateway({ io, service, sessions, config }: GatewayDeps): void {
+export function setupRealtimeGateway({ io, service, sessions, config, presence }: GatewayDeps): void {
   const socketsByIp = new Map<string, Set<string>>();
   const events = new SlidingWindowLimiter();
   const actions = new SlidingWindowLimiter();
@@ -151,6 +154,10 @@ export function setupRealtimeGateway({ io, service, sessions, config }: GatewayD
     const playerId = session.playerId;
     const ipHash = socket.data.ipHash;
 
+    if (session.userId) {
+      void presence?.register(session.userId, socket.id).catch(() => undefined);
+    }
+
     if (ipHash) {
       let set = socketsByIp.get(ipHash);
       if (!set) {
@@ -199,6 +206,9 @@ export function setupRealtimeGateway({ io, service, sessions, config }: GatewayD
           const profile = session.userId ? await service.profileForUser(session.userId) : null;
           const avatarUrl = profile ? null : sessionAvatarUrl(session, config.sessionSecret);
           const { state, chat } = await service.join(input.code, playerId, nickname, socket, ipHash, profile, avatarUrl);
+          if (session.userId) {
+            await presence?.setRoom(session.userId, socket.id, state.room.code).catch(() => undefined);
+          }
           for (const message of chat) {
             socket.emit('chat:message', message as never);
           }
@@ -218,6 +228,9 @@ export function setupRealtimeGateway({ io, service, sessions, config }: GatewayD
           }
           if (socket.data.roomCode) {
             await service.disconnect(socket);
+            if (session.userId) {
+              await presence?.setRoom(session.userId, socket.id, null).catch(() => undefined);
+            }
             delete socket.data.roomCode;
           }
           safeAck(ack, { ok: true });
@@ -407,6 +420,47 @@ export function setupRealtimeGateway({ io, service, sessions, config }: GatewayD
       safeAck(ack, pong);
     });
 
+    socket.on('room:invite', (payload, ack) => {
+      void (async () => {
+        try {
+          if (!eventAllowed()) {
+            safeAck(ack, fail(new AppError('ERR_RATE_LIMITED', 'Слишком много запросов', 429)));
+            return;
+          }
+          if (!consume(joins, `invite:${playerId}`, 10, 60_000)) {
+            safeAck(ack, fail(new AppError('ERR_RATE_LIMITED', 'Слишком много приглашений', 429)));
+            return;
+          }
+          if (!presence || !session.userId) {
+            throw new AppError('AUTH_REQUIRED', 'Приглашать могут только авторизованные игроки', 403);
+          }
+          const input = InviteToRoomSchema.parse(payload ?? {});
+          const roomCode = boundRoom(input.roomCode);
+          const fromUser = await service.profileForUser(session.userId);
+          if (!fromUser) {
+            throw new AppError('AUTH_REQUIRED', 'Профиль не найден', 401);
+          }
+          const actor = await service.getRoom(roomCode);
+          const sent = await presence.invite(session.userId, input.targetUserId, {
+            fromUser: {
+              id: fromUser.id,
+              displayName: fromUser.displayName,
+              avatarUrl: fromUser.avatarUrl,
+              frameId: fromUser.cosmetics.frameId,
+            },
+            roomCode,
+            mode: actor.roomMeta.mode,
+          });
+          if (!sent) {
+            throw new AppError('ERR_FRIEND_NOT_ONLINE', 'Друг не онлайн или не в друзьях', 409);
+          }
+          safeAck(ack, { ok: true });
+        } catch (error) {
+          safeAck(ack, fail(error));
+        }
+      })();
+    });
+
     socket.on('disconnect', () => {
       if (ipHash) {
         const set = socketsByIp.get(ipHash);
@@ -418,6 +472,9 @@ export function setupRealtimeGateway({ io, service, sessions, config }: GatewayD
         }
       }
       void service.disconnect(socket);
+      if (session.userId) {
+        void presence?.unregister(session.userId, socket.id).catch(() => undefined);
+      }
     });
   });
 }

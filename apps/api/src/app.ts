@@ -13,6 +13,7 @@ import type { AppConfig } from './config';
 import { registerHttpRoutes } from './http/routes';
 import type { Persistence } from './persistence';
 import type { RoomService } from './rooms/room-service';
+import type { PresenceService } from './social/presence';
 import { isOriginAllowed, isUnsafeMethod } from './security/origin';
 
 /** Fastify не принимает число хопов, поэтому превращаем его в trust-функцию. */
@@ -27,6 +28,7 @@ export interface AppDeps {
   config: AppConfig;
   service: RoomService;
   persistence: Persistence;
+  presence?: PresenceService;
 }
 
 function loggerOptions(config: AppConfig) {

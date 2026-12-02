@@ -1,0 +1,79 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  DEFAULT_COSMETICS,
+  EMPTY_USER_STATS,
+} from '@tabletop/shared';
+
+import type { DiscordUserInput, ProfilePatch, UserRecord, UserStore } from './types';
+import { addStats, mergeCosmetics } from './types';
+
+export class MemoryUserStore implements UserStore {
+  private readonly users = new Map<string, UserRecord>();
+
+  async getById(id: string): Promise<UserRecord | null> {
+    return this.users.get(id) ?? null;
+  }
+
+  async getByDiscordId(discordId: string): Promise<UserRecord | null> {
+    return [...this.users.values()].find((user) => user.discordId === discordId) ?? null;
+  }
+
+  async upsertDiscord(input: DiscordUserInput): Promise<UserRecord> {
+    const existing = await this.getByDiscordId(input.discordId);
+    const now = new Date().toISOString();
+    if (existing) {
+      const updated: UserRecord = {
+        ...existing,
+        discordUsername: input.discordUsername,
+        avatarUrl: input.avatarUrl,
+        updatedAt: now,
+      };
+      this.users.set(updated.id, updated);
+      return updated;
+    }
+    const created: UserRecord = {
+      id: randomUUID(),
+      discordId: input.discordId,
+      discordUsername: input.discordUsername,
+      displayName: input.displayName,
+      avatarUrl: input.avatarUrl,
+      cosmetics: { ...DEFAULT_COSMETICS, badgeIds: [...DEFAULT_COSMETICS.badgeIds] },
+      stats: { ...EMPTY_USER_STATS },
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.users.set(created.id, created);
+    return created;
+  }
+
+  async updateProfile(id: string, patch: ProfilePatch): Promise<UserRecord | null> {
+    const current = this.users.get(id);
+    if (!current) return null;
+    const updated: UserRecord = {
+      ...current,
+      ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}),
+      cosmetics: mergeCosmetics(current.cosmetics, patch),
+      updatedAt: new Date().toISOString(),
+    };
+    this.users.set(id, updated);
+    return updated;
+  }
+
+  async incrementStats(
+    id: string,
+    input: { gamesPlayed: number; wins: number; captainGames: number; guesserGames: number },
+  ): Promise<void> {
+    const current = this.users.get(id);
+    if (!current) return;
+    this.users.set(id, {
+      ...current,
+      stats: addStats(current.stats, input),
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
+  async close(): Promise<void> {
+    this.users.clear();
+  }
+}

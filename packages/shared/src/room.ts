@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { PublicProfile } from './profiles';
+
 export const TeamSchema = z.enum(['red', 'blue']);
 export type Team = z.infer<typeof TeamSchema>;
 
@@ -120,6 +122,8 @@ export interface RoomMemberDTO {
   isHost: boolean;
   color: string;
   joinedAt: number;
+  isAuthenticated?: boolean;
+  profile?: PublicProfile | null;
 }
 
 export interface RoomMetaDTO {
@@ -141,6 +145,7 @@ export interface RoomMetaDTO {
 export interface SessionDTO {
   playerId: string;
   nickname: string;
+  userId?: string | null;
 }
 
 export interface RoomSummaryDTO {

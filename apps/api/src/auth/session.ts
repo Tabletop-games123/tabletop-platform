@@ -13,6 +13,12 @@ export interface StoredSession extends SessionDTO {
 export interface SessionStore {
   get(token: string): Promise<StoredSession | null>;
   create(nickname: string, ipHash?: string): Promise<{ token: string; session: StoredSession }>;
+  createAuthenticated(input: {
+    playerId?: string | undefined;
+    userId: string;
+    nickname: string;
+    ipHash?: string | undefined;
+  }): Promise<{ token: string; session: StoredSession }>;
   remove(token: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -45,6 +51,27 @@ export class MemorySessionStore implements SessionStore {
       nickname,
       createdAt: Date.now(),
       ...(ipHash ? { ipHash } : {}),
+    };
+    this.sessions.set(token, {
+      session,
+      expiresAt: Date.now() + this.ttlSeconds * 1000,
+    });
+    return { token, session };
+  }
+
+  async createAuthenticated(input: {
+    playerId?: string | undefined;
+    userId: string;
+    nickname: string;
+    ipHash?: string | undefined;
+  }): Promise<{ token: string; session: StoredSession }> {
+    const token = newToken();
+    const session: StoredSession = {
+      playerId: input.playerId ?? randomUUID(),
+      nickname: input.nickname,
+      userId: input.userId,
+      createdAt: Date.now(),
+      ...(input.ipHash ? { ipHash: input.ipHash } : {}),
     };
     this.sessions.set(token, {
       session,
@@ -101,6 +128,24 @@ export class RedisSessionStore implements SessionStore {
       nickname,
       createdAt: Date.now(),
       ...(ipHash ? { ipHash } : {}),
+    };
+    await this.redis.set(this.key(token), JSON.stringify(session), 'EX', this.ttlSeconds);
+    return { token, session };
+  }
+
+  async createAuthenticated(input: {
+    playerId?: string | undefined;
+    userId: string;
+    nickname: string;
+    ipHash?: string | undefined;
+  }): Promise<{ token: string; session: StoredSession }> {
+    const token = newToken();
+    const session: StoredSession = {
+      playerId: input.playerId ?? randomUUID(),
+      nickname: input.nickname,
+      userId: input.userId,
+      createdAt: Date.now(),
+      ...(input.ipHash ? { ipHash: input.ipHash } : {}),
     };
     await this.redis.set(this.key(token), JSON.stringify(session), 'EX', this.ttlSeconds);
     return { token, session };

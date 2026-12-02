@@ -1,5 +1,6 @@
 import { RedisSessionStore } from '../auth/session';
 import { createDb, createPool, ensureSchema, PostgresMatchRepository } from '../db/client';
+import { PostgresUserStore } from '../db/users';
 import { createRedis, createRedisStore } from '../redis/client';
 import type { Persistence } from './memory';
 
@@ -29,6 +30,7 @@ export async function externalPersistence(
     outbox: store,
     publicRooms: store,
     sessions: new RedisSessionStore(redis, config.sessionTtlSeconds),
+    users: new PostgresUserStore(createDb(pool)),
     async close() {
       await Promise.all([
         store.close().catch(() => undefined),

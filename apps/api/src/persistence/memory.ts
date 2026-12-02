@@ -1,6 +1,8 @@
 import type { ChatMessageDTO } from '@tabletop/shared';
 
 import type { SessionStore } from '../auth/session';
+import { MemoryUserStore } from '../users/memory';
+import type { UserStore } from '../users/types';
 import { MemorySessionStore } from '../auth/session';
 import {
   MemoryMatchRepository,
@@ -22,6 +24,7 @@ export interface Persistence {
   outbox: OutboxStore;
   publicRooms: PublicRoomsStore;
   sessions: SessionStore;
+  users: UserStore;
   close(): Promise<void>;
 }
 
@@ -133,6 +136,7 @@ export function memoryPersistence(config: { sessionTtlSeconds: number }): Persis
     outbox: new MemoryOutboxStore(),
     publicRooms: new MemoryPublicRoomsStore(),
     sessions: new MemorySessionStore(config.sessionTtlSeconds),
+    users: new MemoryUserStore(),
     async close() {
       return undefined;
     },

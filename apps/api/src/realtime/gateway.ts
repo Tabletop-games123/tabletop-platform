@@ -195,7 +195,8 @@ export function setupRealtimeGateway({ io, service, sessions, config }: GatewayD
           const nickname = input.displayName
             ? normalizeUserText(input.displayName, 20) || session.nickname
             : session.nickname;
-          const { state, chat } = await service.join(input.code, playerId, nickname, socket, ipHash);
+          const profile = session.userId ? await service.profileForUser(session.userId) : null;
+          const { state, chat } = await service.join(input.code, playerId, nickname, socket, ipHash, profile);
           for (const message of chat) {
             socket.emit('chat:message', message as never);
           }

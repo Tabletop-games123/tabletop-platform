@@ -136,12 +136,12 @@ describe('Discord OAuth и профиль', () => {
       method: 'PATCH',
       url: '/api/profile',
       headers: { cookie: sessionCookie ?? '', 'content-type': 'application/json' },
-      payload: { displayName: 'Новый ник', bannerId: 'ocean', frameId: 'gold', titleId: 'captain' },
+      payload: { displayName: 'Новый ник', avatarSeed: 'ink-2', bannerId: 'ocean', frameId: 'gold', titleId: 'captain' },
     });
     expect(patch.statusCode).toBe(200);
     expect(patch.json().profile).toMatchObject({
       displayName: 'Новый ник',
-      cosmetics: { bannerId: 'ocean', frameId: 'gold', titleId: 'captain' },
+      cosmetics: { avatarSeed: 'ink-2', bannerId: 'ocean', frameId: 'gold', titleId: 'captain' },
     });
     expect(updateProfileForUser).toHaveBeenCalled();
     await app.close();

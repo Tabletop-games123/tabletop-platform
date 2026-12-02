@@ -790,3 +790,75 @@
 .guest-menu-head > .ui-menu__header-badge {
   margin-left: auto;
 }
+
+.profile-avatar-edit {
+  position: relative;
+  display: grid;
+  align-self: end;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.profile-avatar-edit > .profile-avatar {
+  margin-top: -32px;
+  border: 4px solid var(--ui-surface-bg);
+}
+
+.profile-avatar-edit::after {
+  content: '✎';
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 2px solid var(--ui-surface-bg);
+  border-radius: 50%;
+  background: var(--accent-brand);
+  color: var(--accent-contrast);
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.profile-avatar-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 18px 12px;
+}
+
+.profile-avatar-picker__choice {
+  display: inline-flex;
+  min-width: 32px;
+  height: 32px;
+  align-items: center;
+  gap: 5px;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.profile-avatar-picker__choice:hover {
+  background: var(--ui-menu-item-hover);
+}
+
+.profile-avatar-picker__choice.is-selected {
+  border-color: var(--accent-brand);
+  background: var(--ui-menu-item-active);
+}
+
+.profile-avatar-picker__choice > .profile-avatar {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--ui-surface-bg);
+  font-size: 10px;
+}

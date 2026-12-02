@@ -55,10 +55,13 @@ function Avatar({
   size?: 'sm' | 'md' | 'lg';
   frameId?: string;
 }) {
+  const src = profile.cosmetics.avatarSeed
+    ? guestAvatarUrl(profile.cosmetics.avatarSeed)
+    : profile.avatarUrl;
   return (
     <span className={`profile-avatar profile-avatar--${size} ${frameClass(frameId)}`}>
-      {profile.avatarUrl
-        ? <img src={profile.avatarUrl} alt="" />
+      {src
+        ? <img src={src} alt="" />
         : <span aria-hidden="true">{profile.displayName.slice(0, 1).toUpperCase()}</span>}
     </span>
   );
@@ -86,18 +89,24 @@ function ProfileHeader({
   isOwn,
   editing,
   onEdit,
+  onEditAvatar,
 }: {
   profile: PublicProfile;
   isOwn: boolean;
   editing: boolean;
   onEdit: () => void;
+  onEditAvatar?: () => void;
 }) {
   const title = profileTitle(profile);
   return (
     <div className="profile-hero">
       <div className={`profile-hero__banner ${bannerClass(profile.cosmetics.bannerId)}`} />
       <div className="profile-hero__body">
-        <Avatar profile={profile} size="lg" />
+        {editing ? (
+          <button type="button" className="profile-avatar-edit" aria-label="Изменить аватар" onClick={onEditAvatar}>
+            <Avatar profile={profile} size="lg" />
+          </button>
+        ) : <Avatar profile={profile} size="lg" />}
         <div className="profile-hero__details">
           <div className="profile-hero__name">
             <h2>{profile.displayName}</h2>
@@ -211,6 +220,43 @@ function TitlePicker({ selected, onSelect }: { selected: string | null; onSelect
   );
 }
 
+const AVATAR_SEEDS = ['ink-1', 'ink-2', 'ink-3', 'ink-4', 'ink-5', 'ink-6', 'ink-7', 'ink-8'];
+
+function AvatarPicker({
+  profile,
+  selected,
+  onSelect,
+}: {
+  profile: PublicProfile;
+  selected: string | null;
+  onSelect: (seed: string | null) => void;
+}) {
+  return (
+    <div className="profile-avatar-picker" role="group" aria-label="Выбор аватарки">
+      <button
+        type="button"
+        className={`profile-avatar-picker__choice${selected === null ? ' is-selected' : ''}`}
+        aria-pressed={selected === null}
+        onClick={() => onSelect(null)}
+      >
+        <Avatar profile={{ ...profile, cosmetics: { ...profile.cosmetics, avatarSeed: null } }} size="sm" />
+        <span>Discord</span>
+      </button>
+      {AVATAR_SEEDS.map((seed) => (
+        <button
+          key={seed}
+          type="button"
+          className={`profile-avatar-picker__choice${selected === seed ? ' is-selected' : ''}`}
+          aria-pressed={selected === seed}
+          onClick={() => onSelect(seed)}
+        >
+          <Avatar profile={{ ...profile, cosmetics: { ...profile.cosmetics, avatarSeed: seed } }} size="sm" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function ProfileModal({
   profile,
   isOwn,
@@ -227,10 +273,11 @@ export function ProfileModal({
   const [draftCosmetics, setDraftCosmetics] = useState<UserCosmetics>(profile.cosmetics);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
 
   useEffect(() => {
     setDraftName(profile.displayName);
-    setDraftCosmetics(profile.cosmetics);
+    setDraftCosmetics({ ...profile.cosmetics, avatarSeed: profile.cosmetics.avatarSeed ?? null });
   }, [profile]);
 
   useEffect(() => {
@@ -249,8 +296,9 @@ export function ProfileModal({
 
   const reset = () => {
     setDraftName(profile.displayName);
-    setDraftCosmetics(profile.cosmetics);
+    setDraftCosmetics({ ...profile.cosmetics, avatarSeed: profile.cosmetics.avatarSeed ?? null });
     setEditing(false);
+    setAvatarPickerOpen(false);
     setError(null);
   };
 
@@ -260,6 +308,7 @@ export function ProfileModal({
     try {
       const updated = await patchProfile({
         displayName: preview.displayName,
+        avatarSeed: preview.cosmetics.avatarSeed ?? null,
         bannerId: preview.cosmetics.bannerId,
         frameId: preview.cosmetics.frameId,
         titleId: preview.cosmetics.titleId,
@@ -283,7 +332,17 @@ export function ProfileModal({
         onClick={(event) => event.stopPropagation()}
       >
         <button type="button" className="profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">×</button>
-        <ProfileHeader profile={preview} isOwn={isOwn} editing={editing} onEdit={() => setEditing(true)} />
+        <ProfileHeader profile={preview} isOwn={isOwn} editing={editing} onEdit={() => setEditing(true)} onEditAvatar={() => setAvatarPickerOpen((current) => !current)} />
+        {avatarPickerOpen && editing && (
+          <AvatarPicker
+            profile={preview}
+            selected={preview.cosmetics.avatarSeed ?? null}
+            onSelect={(seed) => {
+              setDraftCosmetics((current) => ({ ...current, avatarSeed: seed }));
+              setAvatarPickerOpen(false);
+            }}
+          />
+        )}
 
         {!editing ? (
           <div className="profile-overview">

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export interface UserCosmetics {
+  avatarSeed: string | null;
   bannerId: string;
   frameId: string;
   titleId: string | null;
@@ -85,6 +86,7 @@ export const TITLE_IDS = TITLE_CATALOG.map((item) => item.id) as [string | null,
 export const TITLE_VALUES = ['captain', 'spy', 'associations_master', 'night_player'] as [string, ...string[]];
 
 export const DEFAULT_COSMETICS: UserCosmetics = {
+  avatarSeed: null,
   bannerId: 'default',
   frameId: 'none',
   titleId: null,
@@ -110,6 +112,7 @@ const displayNameSchema = z
 export const UpdateProfileSchema = z
   .strictObject({
     displayName: displayNameSchema.optional(),
+    avatarSeed: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9_-]+$/).nullable().optional(),
     bannerId: z.enum(BANNER_IDS).optional(),
     frameId: z.enum(FRAME_IDS).optional(),
     titleId: z.enum(TITLE_VALUES).nullable().optional(),

@@ -1385,6 +1385,7 @@
 }
 
 .cn-timer {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1407,7 +1408,28 @@
 }
 
 .cn-timer.is-paused {
-  opacity: 0.65;
+  opacity: 0.82;
+  color: var(--cn-text-muted);
+}
+
+.cn-timer.is-paused::after {
+  content: 'Ⅱ';
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  display: grid;
+  width: 14px;
+  height: 14px;
+  place-items: center;
+  border: 1px solid var(--cn-warning-line, var(--cn-border-subtle));
+  border-radius: 50%;
+  background: var(--cn-warning-bg, var(--cn-bg-elevated));
+  color: var(--cn-warning-text, var(--cn-text-secondary));
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
 }
 
 .cn-timer.is-overtime {

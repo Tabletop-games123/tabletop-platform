@@ -161,7 +161,6 @@ export function Lobby(props: LobbyProps) {
           currentPlayerId={youId}
           onChangeSettings={onSettings}
           onChangeMode={onChangeMode}
-          onChangeGenerationMode={(mode) => onSettings({ generationMode: mode })}
           onApplyTimerConfig={onApplyTimerConfig}
           onReshuffleWords={() => { onReshuffleWords(); setSettingsOpen(false); }}
           onNewGame={() => { onStart(); setSettingsOpen(false); }}

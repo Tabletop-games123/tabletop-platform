@@ -101,7 +101,6 @@ interface CodenamesDemoProps {
 
 const INITIAL_SETTINGS: RoomSettings = {
   mode: 'casual',
-  generationMode: 'casual',
   packSlugs: [...DEFAULT_PACK_SLUGS],
   timerConfig: DEFAULT_TIMER_CONFIG,
   rolesLocked: false,
@@ -116,13 +115,11 @@ function createDemoGame(
   seed: number,
   pack: typeof DEFAULT_WORD_PACK,
   mode: GameMode,
-  generationMode: RoomSettings['generationMode'],
   timerConfig: TimerConfig,
   recentNorms: readonly string[] = [],
 ) {
   return createGame({
     packs: [pack],
-    generationMode,
     recentNorms,
     seed,
     now: Date.now(),
@@ -137,7 +134,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [useLongestWords, setUseLongestWords] = useState(false);
   const [settings, setSettings] = useState<RoomSettings>(INITIAL_SETTINGS);
   const [state, setState] = useState(() =>
-    createDemoGame(matchSeed, DEFAULT_WORD_PACK, INITIAL_SETTINGS.mode, INITIAL_SETTINGS.generationMode, INITIAL_SETTINGS.timerConfig),
+    createDemoGame(matchSeed, DEFAULT_WORD_PACK, INITIAL_SETTINGS.mode, INITIAL_SETTINGS.timerConfig),
   );
   const [errorCode, setErrorCode] = useState<CodenamesErrorCode | null>(null);
   const [members, setMembers] = useState<RoomMember[]>(INITIAL_MEMBERS);
@@ -376,15 +373,13 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const handleNewGame = (
     overrideMode?: GameMode,
     overrideTimers?: TimerConfig,
-    overrideGenerationMode?: RoomSettings['generationMode'],
   ) => {
     const nextSeed = nextRandomSeed();
     const mode = overrideMode ?? settings.mode;
     const timerConfig = overrideTimers ?? settings.timerConfig;
-    const generationMode = overrideGenerationMode ?? settings.generationMode;
     setMatchSeed(nextSeed);
     setMembers((curr) => shuffleTeams(curr));
-    setState(createDemoGame(nextSeed, activePack(), mode, generationMode, timerConfig, state.recentNorms));
+    setState(createDemoGame(nextSeed, activePack(), mode, timerConfig, state.recentNorms));
     setMessages((current) => current.filter((message) => message.kind !== 'claim'));
     setEditClaim(null);
     setErrorCode(null);
@@ -396,7 +391,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     setMatchSeed(nextSeed);
     setState((current) => reshuffleWords(current, {
       packs: [activePack()],
-      generationMode: current.generationMode,
       recentNorms: current.recentNorms,
       seed: nextSeed,
       now: Date.now(),
@@ -414,7 +408,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     setMatchSeed(nextSeed);
     setState((current) => reshuffleWords(current, {
       packs: [next ? LONGEST_PACK : DEFAULT_WORD_PACK],
-      generationMode: current.generationMode,
       recentNorms: current.recentNorms,
       seed: nextSeed,
       now: Date.now(),
@@ -528,11 +521,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const handleChangeMode = (mode: GameMode) => {
     setSettings((curr) => ({ ...curr, mode }));
     handleNewGame(mode, settings.timerConfig);
-  };
-
-  const handleChangeGenerationMode = (generationMode: RoomSettings['generationMode']) => {
-    setSettings((curr) => ({ ...curr, generationMode }));
-    handleNewGame(settings.mode, settings.timerConfig, generationMode);
   };
 
   const handleApplyTimerConfig = (timerConfig: TimerConfig) => {
@@ -1122,7 +1110,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           currentPlayerId={currentPlayerId}
           onChangeSettings={handleUpdateSettings}
           onChangeMode={handleChangeMode}
-          onChangeGenerationMode={handleChangeGenerationMode}
           onApplyTimerConfig={handleApplyTimerConfig}
           onReshuffleWords={handleReshuffleWords}
           onNewGame={() => {

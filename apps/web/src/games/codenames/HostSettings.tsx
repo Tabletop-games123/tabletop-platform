@@ -25,7 +25,6 @@ interface HostSettingsProps {
   currentPlayerId: string;
   onChangeSettings: (patch: Partial<RoomSettings>) => void;
   onChangeMode: (mode: GameMode) => void;
-  onChangeGenerationMode: (mode: RoomSettings['generationMode']) => void;
   onApplyTimerConfig: (config: TimerConfig) => void;
   onReshuffleWords: () => void;
   onNewGame: () => void;
@@ -68,7 +67,6 @@ export function HostSettings({
   currentPlayerId,
   onChangeSettings,
   onChangeMode,
-  onChangeGenerationMode,
   onApplyTimerConfig,
   onReshuffleWords,
   onNewGame,
@@ -226,31 +224,6 @@ export function HostSettings({
                 {themeSection}
 
                 <div className="demo-modal__section ui-divider">
-                  <span className="demo-modal__caption">Режим генерации</span>
-                  <div className="demo-admin-grid">
-                    <button
-                      className={`demo-modal__action ui-button${settings.generationMode === 'casual' ? ' is-selected' : ''}`}
-                      type="button"
-                      disabled={settings.generationMode === 'casual'}
-                      onClick={() => onChangeGenerationMode('casual')}
-                    >
-                      Обычный
-                    </button>
-                    <button
-                      className={`demo-modal__action ui-button${settings.generationMode === 'advanced' ? ' is-selected' : ''}`}
-                      type="button"
-                      disabled={settings.generationMode === 'advanced'}
-                      onClick={() => onChangeGenerationMode('advanced')}
-                    >
-                      Профи
-                    </button>
-                  </div>
-                  <span className="demo-modal__hint">
-                    Обычный балансирует кластеры, Профи использует чистый случайный расклад.
-                  </span>
-                </div>
-
-                <div className="demo-modal__section ui-divider">
                   <span className="demo-modal__caption">Режим игры</span>
                   <div className="demo-admin-grid">
                     <button
@@ -270,6 +243,9 @@ export function HostSettings({
                       Advanced
                     </button>
                   </div>
+                  <span className="demo-modal__hint">
+                    Casual балансирует кластеры, Advanced использует чистый случайный расклад и больше многозначных слов.
+                  </span>
                 </div>
 
                 <form className="demo-modal__section ui-divider" onSubmit={handleTimerSubmit}>

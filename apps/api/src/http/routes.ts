@@ -112,7 +112,6 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       { playerId: current.session.playerId, nickname: current.session.nickname },
       {
         mode: input.mode ?? 'casual',
-        generationMode: input.generationMode,
         packSlugs: input.packSlugs,
         timerConfig: normalizeTimerConfig({
           enabled: input.timerConfig?.enabled ?? DEFAULT_TIMER_CONFIG.enabled,

@@ -171,7 +171,6 @@ export interface CodenamesJournalEntry {
 
 export interface CodenamesState {
   mode: GameMode;
-  generationMode: GenerationMode;
   packSlugs: string[];
   recentNorms: string[];
   /** Внутренняя память текущего цикла без FIFO-обрезки; нужна для 64 партий. */
@@ -258,7 +257,6 @@ export type CodenamesAction =
 export interface CreateGameOptions {
   packs?: readonly WordPack[];
   words?: readonly HyphenatedText[];
-  generationMode?: GenerationMode;
   recentNorms?: readonly string[];
   usedNorms?: readonly string[];
   seed: number;
@@ -271,7 +269,6 @@ export interface CreateGameOptions {
 export interface ReshuffleWordsOptions {
   packs?: readonly WordPack[];
   words?: readonly HyphenatedText[];
-  generationMode?: GenerationMode;
   recentNorms?: readonly string[];
   usedNorms?: readonly string[];
   seed: number;

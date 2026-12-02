@@ -18,7 +18,6 @@ export interface GameCreateOptions {
   seed: number;
   now: number;
   mode: GameMode;
-  generationMode?: 'casual' | 'advanced';
   packSlugs?: readonly string[];
   recentNorms?: readonly string[];
   usedNorms?: readonly string[];

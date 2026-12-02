@@ -80,7 +80,6 @@ export class RoomService {
     host: { playerId: string; nickname: string },
     settings: {
       mode: 'casual' | 'advanced';
-      generationMode?: 'casual' | 'advanced';
       packSlugs?: readonly string[];
       timerConfig: TimerConfigDTO;
       privacy: 'public' | 'unlisted' | 'private';

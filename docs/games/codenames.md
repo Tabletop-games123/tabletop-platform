@@ -39,12 +39,12 @@
 
 - Базовый пак: `packages/games/codenames/src/core/dictionary/cluekeys-base-ru-v6.json`.
 - Паспорт пака: `version: 6`, `slug: cluekeys-base-ru`, `gameId: cluekeys`, `count: 1619`; загрузчик проверяет `count === words.length`, уникальность `norm`/`raw`, категории и кластеры.
-- Настройка комнаты `generationMode`: `casual` (по умолчанию) или `advanced`; `packSlugs` — массив выбранных паков, по умолчанию `['cluekeys-base-ru']`.
+- Режим генерации привязан к существующей настройке правил `mode`: `casual` — обычный стол, `advanced` — профильный. `packSlugs` — массив выбранных паков, по умолчанию `['cluekeys-base-ru']`.
 - Генератор `generateBoard` двухэтапный:
   1. отбор 25 слов: антиколлизия по `group`, `cluster <= 3`, `category <= 6`, коридор `polysemy` 5–9 / 7–11 и fallback 0–5;
   2. раскладка `10 / 9 / 5 / 1`: `advanced` — чистый Fisher-Yates, `casual` — 70% анти-пылесос (до 20 попыток), 30% чистый Fisher-Yates.
 - После партии 25 `norm` попадают в память комнаты; FIFO `recentNorms` ограничен 1 200, внутренний `usedNorms` хранит текущий цикл до 64 партий.
-- Смена `generationMode` или `packSlugs` во время активной партии перезапускает стол с теми же составами; старые комнаты без полей получают `casual` и базовый пак.
+- Смена `mode` или `packSlugs` во время активной партии перезапускает стол с теми же составами; старые комнаты без `packSlugs` получают базовый пак.
 
 ## Конечный автомат стандартного режима
 

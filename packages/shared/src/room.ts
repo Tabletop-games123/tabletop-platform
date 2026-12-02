@@ -9,9 +9,6 @@ export type PlayerRole = z.infer<typeof PlayerRoleSchema>;
 export const GameModeSchema = z.enum(['casual', 'advanced']);
 export type GameMode = z.infer<typeof GameModeSchema>;
 
-export const GenerationModeSchema = z.enum(['casual', 'advanced']);
-export type GenerationMode = z.infer<typeof GenerationModeSchema>;
-
 export const WordPackSlugSchema = z.string().min(1).max(64);
 export const DEFAULT_PACK_SLUGS = ['cluekeys-base-ru'] as const;
 
@@ -40,7 +37,6 @@ export const DEFAULT_TIMER_CONFIG: TimerConfigDTO = {
 
 export const RoomSettingsSchema = z.strictObject({
   mode: GameModeSchema,
-  generationMode: GenerationModeSchema,
   packSlugs: z.array(WordPackSlugSchema).min(1).max(8),
   timerConfig: TimerConfigSchema,
   rolesLocked: z.boolean(),
@@ -50,7 +46,6 @@ export type RoomSettingsDTO = z.infer<typeof RoomSettingsSchema>;
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettingsDTO = {
   mode: 'casual',
-  generationMode: 'casual',
   packSlugs: [...DEFAULT_PACK_SLUGS],
   timerConfig: DEFAULT_TIMER_CONFIG,
   rolesLocked: false,
@@ -133,7 +128,6 @@ export interface RoomMetaDTO {
   hostPlayerId: string;
   status: RoomStatus;
   mode: GameMode;
-  generationMode: GenerationMode;
   packSlugs: string[];
   timerConfig: TimerConfigDTO;
   rolesLocked: boolean;
@@ -190,7 +184,6 @@ export type CreateSessionInput = z.infer<typeof CreateSessionSchema>;
 export const CreateRoomSchema = z.strictObject({
   gameId: GameIdSchema.default('cluekeys'),
   mode: GameModeSchema.default('casual'),
-  generationMode: GenerationModeSchema.default('casual'),
   packSlugs: z.array(WordPackSlugSchema).min(1).max(8).default([...DEFAULT_PACK_SLUGS]),
   timerConfig: TimerConfigSchema.partial().optional(),
   privacy: RoomPrivacySchema.default('unlisted'),

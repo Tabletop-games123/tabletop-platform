@@ -489,7 +489,7 @@ export function createGame(options: CreateGameOptions): CodenamesState {
   const timerConfig = normalizeTimerConfig(options.timerConfig);
   const random = mulberry32(options.seed);
   const startingTeam: Team = options.startingTeam ?? (random() < 0.5 ? 'red' : 'blue');
-  const generationMode = options.generationMode ?? 'casual';
+  const generationMode = mode;
   const packs = resolvePacks(options.packs, options.words);
   const generated = buildCards(
     packs,
@@ -502,7 +502,6 @@ export function createGame(options: CreateGameOptions): CodenamesState {
 
   const baseState: CodenamesState = {
     mode,
-    generationMode,
     packSlugs: packs.map((pack) => pack.slug),
     recentNorms: generated.recentNorms,
     usedNorms: generated.usedNorms,
@@ -541,7 +540,7 @@ export function createGame(options: CreateGameOptions): CodenamesState {
 export function reshuffleWords(state: CodenamesState, options: ReshuffleWordsOptions): CodenamesState {
   const random = mulberry32(options.seed);
   const startingTeam: Team = options.startingTeam ?? (random() < 0.5 ? 'red' : 'blue');
-  const generationMode = options.generationMode ?? state.generationMode ?? 'casual';
+  const generationMode = state.mode;
   const packs = resolvePacks(options.packs, options.words ?? state.cards.map((card) => card.text));
   const generated = buildCards(
     packs,
@@ -555,7 +554,6 @@ export function reshuffleWords(state: CodenamesState, options: ReshuffleWordsOpt
   const resetState: CodenamesState = {
     ...state,
     cards: generated.cards,
-    generationMode,
     packSlugs: packs.map((pack) => pack.slug),
     recentNorms: generated.recentNorms,
     usedNorms: generated.usedNorms,

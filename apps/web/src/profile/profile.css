@@ -934,7 +934,7 @@
 }
 
 .ui-popover--member-profile {
-  padding: 0;
+  padding: 0 0 8px;
   overflow: hidden;
 }
 
@@ -1115,7 +1115,7 @@
 }
 
 .ui-popover--member-profile .ui-menu__group {
-  padding: 0 4px;
+  padding: 0 8px;
 }
 
 .ui-popover--member-profile .ui-menu__separator {

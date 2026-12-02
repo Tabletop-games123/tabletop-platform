@@ -101,6 +101,8 @@ export function UiPopover({
     if (open) {
       setRendered(true);
       setClosing(false);
+      setPosition(null);
+      positionAnchorRef.current = null;
       suppressFocusReturnRef.current = false;
       return;
     }
@@ -135,6 +137,9 @@ export function UiPopover({
 
   useIsomorphicLayoutEffect(() => {
     if (!open || !rendered || isSheet || !anchor) return;
+    // Первый расчёт делаем синхронно в layout-фазе: до него поповер скрыт
+    // классом is-awaiting-position и не успевает мигнуть в (0, 0).
+    updatePosition();
     let frame = window.requestAnimationFrame(updatePosition);
     const node = popoverRef.current;
     const observer = node && typeof ResizeObserver !== 'undefined'

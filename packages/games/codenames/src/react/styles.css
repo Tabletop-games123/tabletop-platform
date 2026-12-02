@@ -1997,6 +1997,10 @@
   color: rgba(255, 255, 255, 0.92);
 }
 
+.cn-card__done svg {
+  stroke-width: 4.2;
+}
+
 .cn-card--ping-red {
   box-shadow: 0 0 0 2px rgba(207, 136, 128, 0.78), 0 0 8px rgba(207, 136, 128, 0.2), 0 3px 0 rgba(0, 0, 0, 0.16), 0 8px 18px rgba(0, 0, 0, 0.1);
 }

@@ -11,6 +11,8 @@
     "dev:front": "pnpm --filter @tabletop/web dev:front",
     "dev:api": "pnpm --filter @tabletop/api dev",
     "build": "pnpm -r --if-present build",
+    "start": "pnpm --filter @tabletop/api start",
+    "db:migrate": "pnpm --filter @tabletop/api db:migrate",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "check": "pnpm build && pnpm typecheck && pnpm test"

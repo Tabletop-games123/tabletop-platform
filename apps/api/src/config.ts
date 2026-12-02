@@ -175,7 +175,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     logLevel: logLevel(env.LOG_LEVEL, nodeEnv === 'production' ? 'info' : 'debug'),
     logFile: env.LOG_FILE?.trim() || undefined,
     security: {
-      trustProxy: trustProxy(env.TRUST_PROXY),
+      // Render всегда работает за HTTPS reverse-proxy и выставляет RENDER=true.
+      trustProxy: trustProxy(env.TRUST_PROXY ?? (env.RENDER ? '1' : undefined)),
       allowedOrigins: origins(webOrigin, env.EXTRA_ORIGINS, nodeEnv),
       ipHashSecret: ipHashSecret || 'tabletop-dev-ip-hash-secret',
       banIpCooldownSeconds: int(env.BAN_IP_COOLDOWN_SECONDS, 15 * 60),

@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: tabletop
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 26.0.0
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PERSISTENCE
+        value: external
+      - key: WEB_DIST
+        value: ../web/dist
+      - key: TRUST_PROXY
+        value: 1
+      - key: COOKIE_SECURE
+        value: 1
+      - key: WEB_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: IP_HASH_SECRET
+        generateValue: true
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          name: tabletop-redis
+          type: redis
+          property: connectionString
+
+  - type: redis
+    name: tabletop-redis
+    plan: free
+    ipAllowList: []

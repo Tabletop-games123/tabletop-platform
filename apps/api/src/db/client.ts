@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import type { PoolConfig } from 'pg';
 
 import type { UserStats } from '@tabletop/shared';
 
@@ -11,6 +12,7 @@ import * as schema from './schema';
 export type Database = ReturnType<typeof drizzle<typeof schema>>;
 
 export function createPool(url: string): Pool {
+  const ssl = sslForUrl(url);
   return new Pool({
     connectionString: url,
     application_name: 'tabletop-api',
@@ -20,7 +22,21 @@ export function createPool(url: string): Pool {
     // Страховка от зависших запросов и транзакций: лучше ошибка, чем вечно
     // занятое соединение пула.
     options: '-c statement_timeout=5000 -c idle_in_transaction_session_timeout=10000',
+    ...(ssl ? { ssl } : {}),
   });
+}
+
+/** Neon отдаёт URL с sslmode=require; явно переносим режим в конфиг pg. */
+function sslForUrl(url: string): PoolConfig['ssl'] | undefined {
+  try {
+    const mode = new URL(url).searchParams.get('sslmode');
+    if (!mode || mode === 'disable') return undefined;
+    return {
+      rejectUnauthorized: mode === 'verify-full' || mode === 'verify-ca',
+    };
+  } catch {
+    return undefined;
+  }
 }
 
 export function createDb(pool: Pool): Database {

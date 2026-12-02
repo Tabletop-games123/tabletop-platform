@@ -3,6 +3,7 @@ import type { PublicProfile, RoomSummaryDTO, UpdateProfileInput } from '@tableto
 export interface SessionInfo {
   playerId: string;
   nickname: string;
+  avatarUrl?: string | null;
 }
 
 async function parse<T>(response: Response): Promise<T> {

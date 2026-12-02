@@ -14,6 +14,7 @@ export interface RoomMember {
   isHost: boolean;
   isAuthenticated?: boolean | undefined;
   profile?: PublicProfile | null;
+  avatarUrl?: string | null;
   color?: string;
 }
 

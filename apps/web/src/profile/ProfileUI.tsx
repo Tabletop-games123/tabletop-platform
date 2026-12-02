@@ -149,15 +149,17 @@ export function ProfileMenuHeader({
 export function GuestMenuHeader({
   name,
   seed,
+  avatarUrl,
   badge,
 }: {
   name: string;
   seed: string;
+  avatarUrl?: string | null | undefined;
   badge?: string | undefined;
 }) {
   return (
     <div className="guest-menu-head">
-      <img className="guest-avatar guest-avatar--md" src={guestAvatarUrl(seed)} alt="" />
+      <img className="guest-avatar guest-avatar--md" src={avatarUrl ?? guestAvatarUrl(seed)} alt="" />
       <span className="guest-menu-head__text">
         <strong>{name}</strong>
         <span>ГОСТЬ</span>
@@ -536,6 +538,7 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
   const [siteSettings, setSiteSettings] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const guestSeed = session?.playerId ?? session?.nickname ?? 'guest';
+  const guestAvatarSrc = session?.avatarUrl ?? guestAvatarUrl(guestSeed);
 
   useEffect(() => {
     let active = true;
@@ -576,7 +579,7 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
             onClick={() => setOpen((current) => !current)}
             disabled={loading}
           >
-            <img src={guestAvatarUrl(guestSeed)} alt="" />
+            <img src={guestAvatarSrc} alt="" />
           </button>
         </Tooltip>
       )}
@@ -594,7 +597,7 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
         ) : (
           <div className="account-menu account-menu--guest">
             <div className="account-guest-head">
-              <img className="guest-avatar guest-avatar--md" src={guestAvatarUrl(guestSeed)} alt="" />
+              <img className="guest-avatar guest-avatar--md" src={guestAvatarSrc} alt="" />
               <span><strong>{session?.nickname ?? 'Гость'}</strong><small>ГОСТЬ</small></span>
             </div>
             <div className="account-menu__items">

@@ -292,6 +292,7 @@ export function MemberMenu({
         <GuestMenuHeader
           name={member.name}
           seed={member.id}
+          avatarUrl={member.avatarUrl}
           badge={member.isHost ? 'ХОСТ' : 'ГОСТЬ'}
         />
       )}

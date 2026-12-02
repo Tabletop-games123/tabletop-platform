@@ -79,6 +79,7 @@ function toRoomMember(member: RoomMemberDTO): RoomMember {
     color: member.color,
     isAuthenticated: member.isAuthenticated ?? false,
     profile: member.profile ?? null,
+    avatarUrl: member.avatarUrl ?? null,
   };
 }
 

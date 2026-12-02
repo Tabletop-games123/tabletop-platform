@@ -1,3 +1,6 @@
+import type { GenerationMode } from './generator';
+import type { WordPack } from './word-packs';
+
 export type Team = 'red' | 'blue';
 export type CardRole = 'red' | 'blue' | 'neutral' | 'assassin';
 export type CardKind = CardRole;
@@ -168,6 +171,10 @@ export interface CodenamesJournalEntry {
 
 export interface CodenamesState {
   mode: GameMode;
+  packSlugs: string[];
+  recentNorms: string[];
+  /** Внутренняя память текущего цикла без FIFO-обрезки; нужна для 64 партий. */
+  usedNorms: string[];
   cards: CodenamesCard[];
   phase: GamePhase;
   activeTeam: Team;
@@ -248,7 +255,10 @@ export type CodenamesAction =
   | { type: 'confirm_bonus_reveal' };
 
 export interface CreateGameOptions {
-  words: readonly HyphenatedText[];
+  packs?: readonly WordPack[];
+  words?: readonly HyphenatedText[];
+  recentNorms?: readonly string[];
+  usedNorms?: readonly string[];
   seed: number;
   now: number;
   mode?: GameMode;
@@ -257,7 +267,10 @@ export interface CreateGameOptions {
 }
 
 export interface ReshuffleWordsOptions {
-  words: readonly HyphenatedText[];
+  packs?: readonly WordPack[];
+  words?: readonly HyphenatedText[];
+  recentNorms?: readonly string[];
+  usedNorms?: readonly string[];
   seed: number;
   now: number;
   startingTeam?: Team;

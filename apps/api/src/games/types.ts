@@ -18,6 +18,9 @@ export interface GameCreateOptions {
   seed: number;
   now: number;
   mode: GameMode;
+  packSlugs?: readonly string[];
+  recentNorms?: readonly string[];
+  usedNorms?: readonly string[];
   timerConfig: TimerConfigDTO;
 }
 

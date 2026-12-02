@@ -49,6 +49,10 @@ export interface AppConfig {
   host: string;
   port: number;
   webOrigin: string;
+  discordClientId: string;
+  discordClientSecret: string;
+  discordRedirectUri: string;
+  sessionSecret: string;
   cookieSecure: boolean;
   sessionCookie: string;
   sessionTtlSeconds: number;
@@ -59,6 +63,8 @@ export interface AppConfig {
   webDist: string | undefined;
   nodeEnv: 'development' | 'test' | 'production';
   bodyLimitBytes: number;
+  logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
+  logFile: string | undefined;
   security: SecurityConfig;
 }
 
@@ -99,6 +105,18 @@ function trustProxy(value: string | undefined): boolean | number {
   return Number.isInteger(hops) && hops > 0 ? hops : false;
 }
 
+function logLevel(value: string | undefined, fallback: AppConfig['logLevel']): AppConfig['logLevel'] {
+  return value === 'fatal'
+    || value === 'error'
+    || value === 'warn'
+    || value === 'info'
+    || value === 'debug'
+    || value === 'trace'
+    || value === 'silent'
+    ? value
+    : fallback;
+}
+
 function origins(webOrigin: string, extra: string | undefined, nodeEnv: AppConfig['nodeEnv']): string[] {
   const list = new Set<string>([webOrigin]);
   for (const item of (extra ?? '').split(',')) {
@@ -136,6 +154,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     host: env.HOST ?? '0.0.0.0',
     port: int(env.API_PORT ?? env.PORT, 3001),
     webOrigin,
+    discordClientId: env.DISCORD_CLIENT_ID ?? '',
+    discordClientSecret: env.DISCORD_CLIENT_SECRET ?? '',
+    discordRedirectUri: env.DISCORD_REDIRECT_URI ?? `${webOrigin}/api/auth/discord/callback`,
+    sessionSecret: env.SESSION_SECRET ?? 'tabletop-dev-session-secret',
     cookieSecure: bool(env.COOKIE_SECURE) || nodeEnv === 'production',
     sessionCookie: env.SESSION_COOKIE ?? 'tt_session',
     sessionTtlSeconds: int(env.SESSION_TTL_SECONDS, 30 * 24 * 60 * 60),
@@ -150,6 +172,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webDist: env.WEB_DIST,
     nodeEnv,
     bodyLimitBytes: int(env.BODY_LIMIT_BYTES, 64 * 1024),
+    logLevel: logLevel(env.LOG_LEVEL, nodeEnv === 'production' ? 'info' : 'debug'),
+    logFile: env.LOG_FILE?.trim() || undefined,
     security: {
       trustProxy: trustProxy(env.TRUST_PROXY),
       allowedOrigins: origins(webOrigin, env.EXTRA_ORIGINS, nodeEnv),

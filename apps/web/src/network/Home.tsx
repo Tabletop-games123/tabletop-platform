@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 
 import type { RoomSummaryDTO } from '@tabletop/shared';
 
+import { AccountMenu } from '../profile/ProfileUI';
+
 import { createRoom, createSession, getSession, listRooms } from './api';
 
 export function Home() {
@@ -81,6 +83,7 @@ export function Home() {
       <header className="home__header">
         <strong className="home__brand">КОДИК</strong>
         <span className="home__subtitle">Командные ассоциации 5×5</span>
+        <AccountMenu />
       </header>
 
       {!sessionReady && (

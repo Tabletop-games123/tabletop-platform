@@ -68,6 +68,14 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Metric | таймер, счётчик: окно/типографика | default, warning, urgent; score |
 | Divider / Focus | разделитель и focus-ring | solid/dashed, focus-visible |
 | Popover / Menu | контекстное окно и меню действий | open, closing, hover, focus-visible, active, disabled, warn, danger, mobile sheet |
+| Tooltip | portal-подсказка с задержкой и flip/shift | delayed, open, focus-visible, disabled, touch-safe |
+| Stepper | число с кнопками `−`/`+`, пресетами и ручным вводом | default, focus-within, hold, min/max, disabled |
+| Select | combobox + portal-listbox | closed, open, active, selected, disabled, keyboard |
+| Accordion | раскрываемая карточка правила/секции | closed, open, single/multiple, badge, disabled, reduced-motion |
+
+### Accordion
+
+`Accordion` — переиспользуемый компонент правил и секций. Поддерживает `single` и `multiple`, controlled/uncontrolled `openIds`, необязательный бейдж и плавное раскрытие через `grid-template-rows`; панель остаётся в DOM для анимации, но скрыта `aria-hidden`. В правилах «Кодика» используется на всех вкладках; на `/ui-kit` есть отдельная витрина.
 
 ### ActionInput = игровое поле «Кодик»
 

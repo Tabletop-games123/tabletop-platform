@@ -8,6 +8,7 @@ import '../chat/chat.css';
 import { CloseIcon, EmojiIcon, SendIcon, SpeakerIcon } from '../chat/icons';
 import { UiMenu } from '../components/UiMenu';
 import { UiPopover } from '../components/UiPopover';
+import { Accordion, Select, Stepper, Tooltip } from '../components/ui';
 import {
   UiBanIcon,
   UiChatOffIcon,
@@ -138,6 +139,8 @@ function TimerPreview() {
 }
 
 function GeneralTab() {
+  const [stepperValue, setStepperValue] = useState(60);
+  const [selectValue, setSelectValue] = useState('casual');
   return (
     <div className="ui-kit__general">
       <div className="ui-kit__layout">
@@ -251,6 +254,78 @@ function GeneralTab() {
           <p>Разделитель и focus-visible.</p>
           <hr className="ui-divider" />
           <button className="ui-kit__focus" type="button">Focus ring</button>
+        </section>
+
+        <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-controls">
+          <h2 id="ui-kit-controls">Tooltip · Stepper · Select</h2>
+          <p>Тематические контролы с клавиатурой, границами, удержанием и portal-позиционированием.</p>
+          <div className="ui-kit__control-demo">
+            <div className="ui-kit__sample">
+              <Tooltip content="Настройки комнаты" shortcut="⌘,">
+                <button className="ui-button ui-button--ghost" type="button">Наведи на кнопку</button>
+              </Tooltip>
+              <span className="ui-kit__label">tooltip</span>
+            </div>
+            <div className="ui-kit__sample">
+              <Stepper
+                value={stepperValue}
+                onChange={setStepperValue}
+                min={10}
+                max={600}
+                step={5}
+                suffix="сек"
+                presets={[30, 60, 90, 120]}
+                ariaLabel="Таймер"
+              />
+              <span className="ui-kit__label">stepper</span>
+            </div>
+            <div className="ui-kit__sample">
+              <Select
+                value={selectValue}
+                onChange={setSelectValue}
+                ariaLabel="Режим"
+                options={[
+                  { value: 'casual', label: 'Обычный', description: 'Сбалансированный стол' },
+                  { value: 'advanced', label: 'Профи', description: 'Чистый случайный расклад' },
+                  { value: 'disabled', label: 'Недоступно', disabled: true },
+                ]}
+              />
+              <span className="ui-kit__label">select</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-accordion">
+          <h2 id="ui-kit-accordion">Accordion</h2>
+          <p>Одиночное или множественное раскрытие, бейдж справа и плавная анимация панели.</p>
+          <Accordion
+            type="multiple"
+            defaultOpenIds={['one']}
+            ariaLabel="Демонстрация аккордеона"
+            items={[
+              {
+                id: 'one',
+                title: 'Как играть',
+                badge: 'Правило',
+                badgeTone: 'default',
+                content: <p>Открывайте слова своей команды, пока не ошибётесь или не завершите ход.</p>,
+              },
+              {
+                id: 'two',
+                title: 'Запреты шифров',
+                badge: 'Бан',
+                badgeTone: 'ban',
+                content: <p>Нельзя использовать закрытые слова с поля в подсказке.</p>,
+              },
+              {
+                id: 'three',
+                title: 'Таймеры и споры',
+                badge: 'Штраф',
+                badgeTone: 'penalty',
+                content: <p>Спор ставит таймер на паузу до решения Хоста.</p>,
+              },
+            ]}
+          />
         </section>
 
         <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-scrollbars">

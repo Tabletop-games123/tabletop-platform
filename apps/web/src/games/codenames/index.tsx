@@ -4,8 +4,9 @@ import {
   applyAction,
   CodenamesRuleError,
   createGame,
+  DEFAULT_PACK_SLUGS,
   DEFAULT_TIMER_CONFIG,
-  DEFAULT_WORDS,
+  DEFAULT_WORD_PACK,
   expireTurn,
   getRemainingTimerMs,
   isTimerPaused,
@@ -17,7 +18,6 @@ import type {
   CodenamesErrorCode,
   CodenamesViewer,
   GameMode,
-  HyphenatedText,
   Team,
   TimerConfig,
 } from '@tabletop/game-codenames/core';
@@ -50,6 +50,8 @@ import {
 } from './icons';
 import { SoundPopover } from './SoundPopover';
 import { UiPopover } from '../../components/UiPopover';
+import { Tooltip } from '../../components/ui';
+import { AccountMenu } from '../../profile/ProfileUI';
 import {
   addRandomMember,
   assignRole,
@@ -85,9 +87,15 @@ const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((modul
   default: module.CodenamesArena,
 })));
 
-const LONGEST_WORDS = [...DEFAULT_WORDS]
-  .sort((a, b) => b.raw.length - a.raw.length || a.raw.localeCompare(b.raw, 'ru'))
-  .slice(0, 25);
+const LONGEST_PACK = {
+  ...DEFAULT_WORD_PACK,
+  slug: 'cluekeys-longest-demo',
+  title: 'Длинные слова',
+  words: [...DEFAULT_WORD_PACK.words]
+    .sort((a, b) => b.raw.length - a.raw.length || a.raw.localeCompare(b.raw, 'ru'))
+    .slice(0, 120),
+  count: 120,
+};
 
 interface CodenamesDemoProps {
   roomCode?: string;
@@ -95,6 +103,7 @@ interface CodenamesDemoProps {
 
 const INITIAL_SETTINGS: RoomSettings = {
   mode: 'casual',
+  packSlugs: [...DEFAULT_PACK_SLUGS],
   timerConfig: DEFAULT_TIMER_CONFIG,
   rolesLocked: false,
   chatEnabled: true,
@@ -104,9 +113,16 @@ function nextRandomSeed(): number {
   return Math.floor(Math.random() * 2_147_483_646) + 1;
 }
 
-function createDemoGame(seed: number, words: readonly HyphenatedText[], mode: GameMode, timerConfig: TimerConfig) {
+function createDemoGame(
+  seed: number,
+  pack: typeof DEFAULT_WORD_PACK,
+  mode: GameMode,
+  timerConfig: TimerConfig,
+  recentNorms: readonly string[] = [],
+) {
   return createGame({
-    words: [...words],
+    packs: [pack],
+    recentNorms,
     seed,
     now: Date.now(),
     mode,
@@ -120,7 +136,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const [useLongestWords, setUseLongestWords] = useState(false);
   const [settings, setSettings] = useState<RoomSettings>(INITIAL_SETTINGS);
   const [state, setState] = useState(() =>
-    createDemoGame(matchSeed, DEFAULT_WORDS, INITIAL_SETTINGS.mode, INITIAL_SETTINGS.timerConfig),
+    createDemoGame(matchSeed, DEFAULT_WORD_PACK, INITIAL_SETTINGS.mode, INITIAL_SETTINGS.timerConfig),
   );
   const [errorCode, setErrorCode] = useState<CodenamesErrorCode | null>(null);
   const [members, setMembers] = useState<RoomMember[]>(INITIAL_MEMBERS);
@@ -354,15 +370,18 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     }
   };
 
-  const activeWords = () => (useLongestWords ? LONGEST_WORDS : DEFAULT_WORDS);
+  const activePack = () => (useLongestWords ? LONGEST_PACK : DEFAULT_WORD_PACK);
 
-  const handleNewGame = (overrideMode?: GameMode, overrideTimers?: TimerConfig) => {
+  const handleNewGame = (
+    overrideMode?: GameMode,
+    overrideTimers?: TimerConfig,
+  ) => {
     const nextSeed = nextRandomSeed();
     const mode = overrideMode ?? settings.mode;
     const timerConfig = overrideTimers ?? settings.timerConfig;
     setMatchSeed(nextSeed);
     setMembers((curr) => shuffleTeams(curr));
-    setState(createDemoGame(nextSeed, activeWords(), mode, timerConfig));
+    setState(createDemoGame(nextSeed, activePack(), mode, timerConfig, state.recentNorms));
     setMessages((current) => current.filter((message) => message.kind !== 'claim'));
     setEditClaim(null);
     setErrorCode(null);
@@ -373,7 +392,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     const nextSeed = nextRandomSeed();
     setMatchSeed(nextSeed);
     setState((current) => reshuffleWords(current, {
-      words: [...activeWords()],
+      packs: [activePack()],
+      recentNorms: current.recentNorms,
       seed: nextSeed,
       now: Date.now(),
     }));
@@ -389,7 +409,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     const nextSeed = nextRandomSeed();
     setMatchSeed(nextSeed);
     setState((current) => reshuffleWords(current, {
-      words: [...(next ? LONGEST_WORDS : DEFAULT_WORDS)],
+      packs: [next ? LONGEST_PACK : DEFAULT_WORD_PACK],
+      recentNorms: current.recentNorms,
       seed: nextSeed,
       now: Date.now(),
     }));
@@ -893,33 +914,33 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         </div>
 
         <div className="demo-topbar__center">
-          <div
-            className="demo-topbar__pill ui-chip"
-            title={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}
-          >
-            <span className={`demo-topbar__pill-mode demo-topbar__pill-mode--${view.mode}`}>
-              {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
-            </span>
-            <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
-            <span className="demo-topbar__pill-code">{(_props.roomCode ?? 'DEMO').toUpperCase()}</span>
-          </div>
+          <Tooltip content={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}>
+            <div className="demo-topbar__pill ui-chip">
+              <span className={`demo-topbar__pill-mode demo-topbar__pill-mode--${view.mode}`}>
+                {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
+              </span>
+              <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
+              <span className="demo-topbar__pill-code">{(_props.roomCode ?? 'DEMO').toUpperCase()}</span>
+            </div>
+          </Tooltip>
         </div>
 
         <div className="demo-topbar__right">
           <div className="demo-spectators-wrap" ref={spectatorsRef}>
-            <button
-              ref={spectatorsTriggerRef}
-              className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active is-open' : ''}`}
-              type="button"
-              aria-expanded={spectatorsOpen}
-              aria-controls="room-spectators-popover"
-              aria-label={`Зрители: ${spectators.length}`}
-              title="Зрители"
-              onClick={() => setSpectatorsOpen((curr) => !curr)}
-            >
-              <EyeIcon />
-              <span>{spectators.length}</span>
-            </button>
+            <Tooltip content="Зрители">
+              <button
+                ref={spectatorsTriggerRef}
+                className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active is-open' : ''}`}
+                type="button"
+                aria-expanded={spectatorsOpen}
+                aria-controls="room-spectators-popover"
+                aria-label={`Зрители: ${spectators.length}`}
+                onClick={() => setSpectatorsOpen((curr) => !curr)}
+              >
+                <EyeIcon />
+                <span>{spectators.length}</span>
+              </button>
+            </Tooltip>
             <UiPopover
               open={spectatorsOpen}
               onClose={() => setSpectatorsOpen(false)}
@@ -934,18 +955,19 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
                   <strong>Зрители</strong>
                   <span className="demo-popover-meta">{spectators.length}</span>
                 </div>
-                <button
-                  className="demo-popover-icon-btn"
-                  type="button"
-                  disabled={viewer.role === 'spectator'}
-                  aria-label="Перейти в зрители"
-                  title={viewer.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}
-                  onClick={() => {
-                    handleRole(currentPlayerId, 'spectator');
-                  }}
-                >
-                  <EnterSpectatorsIcon />
-                </button>
+                <Tooltip content={viewer.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}>
+                  <button
+                    className="demo-popover-icon-btn"
+                    type="button"
+                    disabled={viewer.role === 'spectator'}
+                    aria-label="Перейти в зрители"
+                    onClick={() => {
+                      handleRole(currentPlayerId, 'spectator');
+                    }}
+                  >
+                    <EnterSpectatorsIcon />
+                  </button>
+                </Tooltip>
               </header>
               {spectators.length === 0 ? (
                 <p className="demo-spectators-popover__empty">Зрителей сейчас нет</p>
@@ -971,21 +993,24 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               )}
             </UiPopover>
           </div>
-          <button
-            className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Настройки комнаты"
-            title="Настройки комнаты"
-          >
-            <SettingsIcon />
-          </button>
+          <Tooltip content="Настройки комнаты">
+            <button
+              className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Настройки комнаты"
+            >
+              <SettingsIcon />
+            </button>
+          </Tooltip>
           <SoundPopover
             muted={soundMuted}
             volume={soundVolume}
             onToggleMute={handleToggleSound}
             onVolumeChange={handleVolumeChange}
           />
+          <span className="demo-topbar__account-divider" aria-hidden="true" />
+          <AccountMenu />
         </div>
       </header>
 

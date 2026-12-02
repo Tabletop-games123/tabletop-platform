@@ -12,7 +12,10 @@ import {
   RECENT_PING_TTL_MS,
   TIMER_GRACE_MS,
 } from './constants';
+import { generateBoard, pushRecentNorms } from './generator';
+import type { GenerationMode } from './generator';
 import { mulberry32, shuffled } from './prng';
+import type { CluekeysWord, WordPack } from './word-packs';
 import type {
   CardKind,
   CardPickTimer,
@@ -174,52 +177,86 @@ export function isClueDisputable(state: CodenamesState, clueId: string): boolean
   return state.turnLog.length - record.turn < 2;
 }
 
-function buildCards(wordsInput: readonly HyphenatedText[], seed: number, startingTeam: Team): CodenamesCard[] {
-  const uniqueWords = new Map<string, HyphenatedText>();
-
-  for (const sourceText of wordsInput) {
+function syntheticPack(words: readonly HyphenatedText[]): WordPack {
+  const unique = new Map<string, CluekeysWord>();
+  for (const sourceText of words) {
     const raw = sanitizeWord(sourceText.raw);
-    const length = Array.from(raw).length;
-
-    if (length < 1 || length > MAX_BOARD_WORD_LENGTH) {
+    if (raw.length < 1 || Array.from(raw).length > MAX_BOARD_WORD_LENGTH) {
       throw new Error(`Invalid board word length: ${raw}`);
     }
-
-    const key = comparisonKey(raw);
-    if (!uniqueWords.has(key)) {
-      uniqueWords.set(key, raw === sourceText.raw ? sourceText : hyphenateText(raw));
+    const norm = raw.toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
+    if (!unique.has(norm)) {
+      unique.set(norm, {
+        raw,
+        norm,
+        group: norm,
+        category: 'abstract',
+        cluster: null,
+        polysemy: false,
+        ipm: 0,
+        zipf: 0,
+        range: 0,
+        dispersion: 0,
+        modern: false,
+        wfLemmaZipf: 0,
+        naftalin: 0,
+        wiktSenses: 0,
+      });
     }
   }
+  return {
+    slug: 'custom',
+    gameId: 'cluekeys',
+    version: 1,
+    language: 'ru',
+    title: 'Custom',
+    source: 'legacy words',
+    filterRule: '',
+    count: unique.size,
+    words: [...unique.values()],
+  };
+}
 
-  if (uniqueWords.size < 25) {
+function resolvePacks(
+  packs: readonly WordPack[] | undefined,
+  words: readonly HyphenatedText[] | undefined,
+): WordPack[] {
+  if (packs && packs.length > 0) return [...packs];
+  if (!words || words.length < 25) {
     throw new Error('Codenames requires at least 25 unique words');
   }
+  return [syntheticPack(words)];
+}
 
-  const random = mulberry32(seed);
-  const words = shuffled([...uniqueWords.values()], random).slice(0, 25);
-  const otherTeam = OTHER_TEAM[startingTeam];
-  const kinds: CardKind[] = [
-    ...Array.from({ length: CARD_LAYOUT.starting }, () => startingTeam),
-    ...Array.from({ length: CARD_LAYOUT.second }, () => otherTeam),
-    ...Array.from({ length: CARD_LAYOUT.neutral }, () => 'neutral' as const),
-    'assassin',
-  ];
-  const cardKinds = shuffled(kinds, random);
-
-  return words.map((text, index): CodenamesCard => {
-    const role = cardKinds[index];
-    if (!text || !role) {
-      throw new Error('Failed to create the board');
-    }
-    return {
-      id: String(index),
-      text,
-      role,
-      revealed: false,
-      revealedBy: null,
-      isBonus: false,
-    };
+function buildCards(
+  packs: readonly WordPack[],
+  generationMode: GenerationMode,
+  seed: number,
+  startingTeam: Team,
+  recentNorms: readonly string[],
+  usedNorms: readonly string[],
+): { cards: CodenamesCard[]; recentNorms: string[]; usedNorms: string[] } {
+  const generated = generateBoard({
+    packs,
+    mode: generationMode,
+    startingTeam,
+    recentNorms: usedNorms.length > 0 ? usedNorms : recentNorms,
+    seed: seed ^ 0x9e3779b9,
   });
+  const cards = generated.board.map((cell, index): CodenamesCard => ({
+    id: String(index),
+    text: hyphenateText(cell.word.raw),
+    role: cell.role,
+    revealed: false,
+    revealedBy: null,
+    isBonus: false,
+  }));
+  const norms = generated.board.map((cell) => cell.word.norm);
+  return {
+    cards,
+    recentNorms: pushRecentNorms(recentNorms, norms),
+    usedNorms: pushRecentNorms(usedNorms, norms, 2_000),
+  };
 }
 
 function makeInitialTimer(now: number, config: TimerConfig): CodenamesTimer {
@@ -452,11 +489,23 @@ export function createGame(options: CreateGameOptions): CodenamesState {
   const timerConfig = normalizeTimerConfig(options.timerConfig);
   const random = mulberry32(options.seed);
   const startingTeam: Team = options.startingTeam ?? (random() < 0.5 ? 'red' : 'blue');
-  const cards = buildCards(options.words, options.seed, startingTeam);
+  const generationMode = mode;
+  const packs = resolvePacks(options.packs, options.words);
+  const generated = buildCards(
+    packs,
+    generationMode,
+    options.seed,
+    startingTeam,
+    options.recentNorms ?? [],
+    options.usedNorms ?? options.recentNorms ?? [],
+  );
 
   const baseState: CodenamesState = {
     mode,
-    cards,
+    packSlugs: packs.map((pack) => pack.slug),
+    recentNorms: generated.recentNorms,
+    usedNorms: generated.usedNorms,
+    cards: generated.cards,
     phase: 'clue',
     activeTeam: startingTeam,
     startingTeam,
@@ -491,11 +540,23 @@ export function createGame(options: CreateGameOptions): CodenamesState {
 export function reshuffleWords(state: CodenamesState, options: ReshuffleWordsOptions): CodenamesState {
   const random = mulberry32(options.seed);
   const startingTeam: Team = options.startingTeam ?? (random() < 0.5 ? 'red' : 'blue');
-  const cards = buildCards(options.words, options.seed, startingTeam);
+  const generationMode = state.mode;
+  const packs = resolvePacks(options.packs, options.words ?? state.cards.map((card) => card.text));
+  const generated = buildCards(
+    packs,
+    generationMode,
+    options.seed,
+    startingTeam,
+    options.recentNorms ?? state.recentNorms ?? [],
+    options.usedNorms ?? state.usedNorms ?? state.recentNorms ?? [],
+  );
 
   const resetState: CodenamesState = {
     ...state,
-    cards,
+    cards: generated.cards,
+    packSlugs: packs.map((pack) => pack.slug),
+    recentNorms: generated.recentNorms,
+    usedNorms: generated.usedNorms,
     phase: 'clue',
     activeTeam: startingTeam,
     startingTeam,

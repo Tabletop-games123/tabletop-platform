@@ -22,6 +22,7 @@ import type { StoredSession } from '../auth/session';
 import { AppError } from '../errors';
 import type { GameRuntime } from '../games/types';
 import type { Persistence } from '../persistence';
+import { publicProfile } from '../users/types';
 import { SlidingWindowLimiter } from '../security/rate-limit';
 import { RoomActor, type RoomActorDeps } from './room-actor';
 
@@ -77,9 +78,15 @@ export class RoomService {
   }
 
   async createRoom(
-    host: { playerId: string; nickname: string },
+    host: {
+      playerId: string;
+      nickname: string;
+      profile?: import('@tabletop/shared').PublicProfile | null;
+      avatarUrl?: string | null;
+    },
     settings: {
       mode: 'casual' | 'advanced';
+      packSlugs?: readonly string[];
       timerConfig: TimerConfigDTO;
       privacy: 'public' | 'unlisted' | 'private';
     },
@@ -97,11 +104,28 @@ export class RoomService {
         this.actorDeps(),
       );
       this.actors.set(code, actor);
-      await actor.join(host.playerId, host.nickname);
+      await actor.join(
+        host.playerId,
+        host.nickname,
+        undefined,
+        host.profile ?? null,
+        host.avatarUrl ?? null,
+      );
       await this.syncPublicRoom(actor);
       return actor;
     }
     throw new AppError('ERR_ROOM_CODE_EXHAUSTED', 'Не удалось создать комнату, попробуйте ещё раз', 503);
+  }
+
+  async profileForUser(userId: string): Promise<import('@tabletop/shared').PublicProfile | null> {
+    const user = await this.options.persistence.users.getById(userId);
+    return user ? publicProfile(user) : null;
+  }
+
+  async updateProfileForUser(userId: string, profile: import('@tabletop/shared').PublicProfile): Promise<void> {
+    for (const actor of this.actors.values()) {
+      await actor.applyProfile(userId, profile).catch(() => undefined);
+    }
   }
 
   async getRoom(code: string): Promise<RoomActor> {
@@ -166,6 +190,8 @@ export class RoomService {
     nickname: string,
     socket: GameSocket,
     ipHash?: string,
+    profile?: import('@tabletop/shared').PublicProfile | null,
+    avatarUrl?: string | null,
   ): Promise<{ state: RoomStateMessage; chat: ChatMessageDTO[] }> {
     const actor = await this.getRoom(code);
     if (socket.data.roomCode && socket.data.roomCode !== actor.code) {
@@ -176,7 +202,7 @@ export class RoomService {
     }
     // Сначала проверяем членство/бан в акторе: забаненный или лишний сокет
     // не должен попасть в Socket.IO-комнату и получать её broadcast.
-    const state = await actor.join(playerId, nickname, ipHash);
+    const state = await actor.join(playerId, nickname, ipHash, profile ?? null, avatarUrl);
     socket.data.roomCode = actor.code;
     this.registerSocket(playerId, socket);
     this.cancelUnload(actor.code);

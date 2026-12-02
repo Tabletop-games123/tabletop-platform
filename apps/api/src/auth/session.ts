@@ -12,7 +12,14 @@ export interface StoredSession extends SessionDTO {
 
 export interface SessionStore {
   get(token: string): Promise<StoredSession | null>;
-  create(nickname: string, ipHash?: string): Promise<{ token: string; session: StoredSession }>;
+  create(nickname: string, ipHash?: string, avatarUrl?: string): Promise<{ token: string; session: StoredSession }>;
+  createAuthenticated(input: {
+    playerId?: string | undefined;
+    userId: string;
+    nickname: string;
+    ipHash?: string | undefined;
+    avatarUrl?: string | undefined;
+  }): Promise<{ token: string; session: StoredSession }>;
   remove(token: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -38,13 +45,37 @@ export class MemorySessionStore implements SessionStore {
     return record.session;
   }
 
-  async create(nickname: string, ipHash?: string): Promise<{ token: string; session: StoredSession }> {
+  async create(nickname: string, ipHash?: string, avatarUrl?: string): Promise<{ token: string; session: StoredSession }> {
     const token = newToken();
     const session: StoredSession = {
       playerId: randomUUID(),
       nickname,
       createdAt: Date.now(),
       ...(ipHash ? { ipHash } : {}),
+      ...(avatarUrl ? { avatarUrl } : {}),
+    };
+    this.sessions.set(token, {
+      session,
+      expiresAt: Date.now() + this.ttlSeconds * 1000,
+    });
+    return { token, session };
+  }
+
+  async createAuthenticated(input: {
+    playerId?: string | undefined;
+    userId: string;
+    nickname: string;
+    ipHash?: string | undefined;
+    avatarUrl?: string | undefined;
+  }): Promise<{ token: string; session: StoredSession }> {
+    const token = newToken();
+    const session: StoredSession = {
+      playerId: input.playerId ?? randomUUID(),
+      nickname: input.nickname,
+      userId: input.userId,
+      createdAt: Date.now(),
+      ...(input.ipHash ? { ipHash: input.ipHash } : {}),
+      ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
     };
     this.sessions.set(token, {
       session,
@@ -94,13 +125,34 @@ export class RedisSessionStore implements SessionStore {
     }
   }
 
-  async create(nickname: string, ipHash?: string): Promise<{ token: string; session: StoredSession }> {
+  async create(nickname: string, ipHash?: string, avatarUrl?: string): Promise<{ token: string; session: StoredSession }> {
     const token = newToken();
     const session: StoredSession = {
       playerId: randomUUID(),
       nickname,
       createdAt: Date.now(),
       ...(ipHash ? { ipHash } : {}),
+      ...(avatarUrl ? { avatarUrl } : {}),
+    };
+    await this.redis.set(this.key(token), JSON.stringify(session), 'EX', this.ttlSeconds);
+    return { token, session };
+  }
+
+  async createAuthenticated(input: {
+    playerId?: string | undefined;
+    userId: string;
+    nickname: string;
+    ipHash?: string | undefined;
+    avatarUrl?: string | undefined;
+  }): Promise<{ token: string; session: StoredSession }> {
+    const token = newToken();
+    const session: StoredSession = {
+      playerId: input.playerId ?? randomUUID(),
+      nickname: input.nickname,
+      userId: input.userId,
+      createdAt: Date.now(),
+      ...(input.ipHash ? { ipHash: input.ipHash } : {}),
+      ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
     };
     await this.redis.set(this.key(token), JSON.stringify(session), 'EX', this.ttlSeconds);
     return { token, session };

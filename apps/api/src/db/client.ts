@@ -1,7 +1,11 @@
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
-import type { MatchFinishInput, MatchRepository } from '../rooms/types';
+import type { UserStats } from '@tabletop/shared';
+
+import type { MatchFinishInput, MatchParticipant, MatchRepository } from '../rooms/types';
+import { addStats } from '../users/types';
 import * as schema from './schema';
 
 export type Database = ReturnType<typeof drizzle<typeof schema>>;
@@ -24,6 +28,17 @@ export function createDb(pool: Pool): Database {
 }
 
 const DDL = `
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  discord_id TEXT NOT NULL UNIQUE,
+  discord_username TEXT NOT NULL,
+  avatar_url TEXT,
+  display_name TEXT NOT NULL,
+  cosmetics JSONB NOT NULL,
+  stats JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 CREATE TABLE IF NOT EXISTS content_packs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   game_id TEXT NOT NULL,
@@ -79,7 +94,7 @@ export class PostgresMatchRepository implements MatchRepository {
 
   async persistMatchFinish(input: MatchFinishInput): Promise<void> {
     await this.db.transaction(async (tx) => {
-      await tx.insert(schema.matchSummaries).values({
+      const inserted = await tx.insert(schema.matchSummaries).values({
         id: input.matchId,
         roomCode: input.roomCode,
         gameId: input.gameId,
@@ -88,7 +103,7 @@ export class PostgresMatchRepository implements MatchRepository {
         finishedAt: new Date(input.finishedAt),
         winnerMeta: { winner: input.winner, reason: input.reason },
         participants: input.participants,
-      }).onConflictDoNothing();
+      }).onConflictDoNothing().returning({ id: schema.matchSummaries.id });
 
       if (input.facts.length > 0) {
         await tx.insert(schema.matchFacts).values(
@@ -113,10 +128,59 @@ export class PostgresMatchRepository implements MatchRepository {
         actions: input.actions,
         expiresAt: new Date(input.finishedAt + REPLAY_TTL_MS),
       }).onConflictDoNothing();
+
+      // Статистика — часть идемпотентной фиксации матча. Повторная доставка
+      // из outbox не создаёт summary и не начисляет игры/часы второй раз.
+      if (inserted.length > 0) {
+        await applyParticipantsStats(tx, input);
+      }
     });
   }
 
   async close(): Promise<void> {
     return undefined;
   }
+}
+
+async function applyParticipantsStats(
+  tx: Parameters<Parameters<Database['transaction']>[0]>[0],
+  input: MatchFinishInput,
+): Promise<void> {
+  const winner = input.winner;
+  const playedSeconds = Math.max(0, Math.round((input.finishedAt - input.startedAt) / 1000));
+  for (const participant of input.participants) {
+    if (!isScoredParticipant(participant)) {
+      continue;
+    }
+    const [row] = await tx
+      .select({ stats: schema.users.stats })
+      .from(schema.users)
+      .where(eq(schema.users.id, participant.userId))
+      .limit(1)
+      .for('update');
+    if (!row) {
+      continue;
+    }
+    await tx.update(schema.users).set({
+      stats: addStats(row.stats as UserStats, {
+        gameId: input.gameId,
+        playedSeconds,
+        gamesPlayed: 1,
+        wins: winner === participant.team ? 1 : 0,
+        captainGames: participant.role === 'captain' ? 1 : 0,
+        guesserGames: participant.role === 'operative' ? 1 : 0,
+      }),
+      updatedAt: new Date(),
+    }).where(eq(schema.users.id, participant.userId));
+  }
+}
+
+function isScoredParticipant(
+  participant: MatchParticipant,
+): participant is MatchParticipant & { userId: string; team: string } {
+  return Boolean(
+    participant.userId
+    && participant.team
+    && participant.role !== 'spectator',
+  );
 }

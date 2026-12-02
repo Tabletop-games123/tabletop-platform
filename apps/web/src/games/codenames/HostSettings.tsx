@@ -5,14 +5,14 @@ import { DEFAULT_TIMER_CONFIG, normalizeTimerConfig } from '@tabletop/game-coden
 import type { GameMode, TimerConfig } from '@tabletop/game-codenames/core';
 
 import { UiSwitch } from '../../components/UiSwitch';
-import { UI_THEME_OPTIONS, useUiTheme } from '../../styles/theme';
+import { Select, Stepper, Tooltip } from '../../components/ui';
 import { JournalIcon } from './icons';
 import type { RoomJournalItem, RoomMember, RoomSettings } from './lobby';
 
 type SettingsTabId = 'game' | 'room';
 
 const SETTINGS_TABS: readonly { id: SettingsTabId; label: string }[] = [
-  { id: 'game', label: 'Игра и тема' },
+  { id: 'game', label: 'Игра' },
   { id: 'room', label: 'Комната и права' },
 ];
 
@@ -74,7 +74,6 @@ export function HostSettings({
   onUnban,
   onClose,
 }: HostSettingsProps) {
-  const [uiTheme, setUiTheme] = useUiTheme();
   const [activeTab, setActiveTab] = useState<SettingsTabId>('game');
   const [journalViewOpen, setJournalViewOpen] = useState(false);
   const [timerDraft, setTimerDraft] = useState<TimerConfig>(settings.timerConfig);
@@ -122,38 +121,6 @@ export function HostSettings({
     onApplyTimerConfig(normalizeTimerConfig(timerDraft));
   };
 
-  const themeSection = (
-    <div className="demo-modal__section ui-divider">
-      <span className="demo-modal__caption">Тема оформления</span>
-      <div className="demo-theme-grid" role="radiogroup" aria-label="Тема оформления">
-        {UI_THEME_OPTIONS.map((option) => (
-          <button
-            key={option.id}
-            className={`demo-modal__action ui-button demo-theme-option${uiTheme === option.id ? ' is-selected' : ''}`}
-            type="button"
-            role="radio"
-            aria-checked={uiTheme === option.id}
-            onClick={() => setUiTheme(option.id)}
-          >
-            <span className="demo-theme-option__swatches" aria-hidden="true">
-              {option.swatches.map((color) => (
-                <span
-                  key={color}
-                  className="demo-theme-option__swatch"
-                  style={{ backgroundColor: color }}
-                />
-              ))}
-            </span>
-            <span className="demo-theme-option__text">
-              <strong>{option.label}</strong>
-              <span>{option.description}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-
   return (
     <div className="demo-modal-backdrop" onClick={onClose}>
       <div
@@ -171,7 +138,7 @@ export function HostSettings({
                 ? 'Ключевые события и действия хоста'
                 : viewerIsHost
                   ? 'Настройка комнаты'
-                  : 'Тема и параметры'}
+                  : 'Параметры комнаты'}
             </span>
           </div>
           {journalViewOpen ? (
@@ -221,8 +188,6 @@ export function HostSettings({
 
             {activeTab === 'game' ? (
               <>
-                {themeSection}
-
                 <div className="demo-modal__section ui-divider">
                   <span className="demo-modal__caption">Режим игры</span>
                   <div className="demo-admin-grid">
@@ -243,6 +208,9 @@ export function HostSettings({
                       Advanced
                     </button>
                   </div>
+                  <span className="demo-modal__hint">
+                    Casual балансирует кластеры, Advanced использует чистый случайный расклад и больше многозначных слов.
+                  </span>
                 </div>
 
                 <form className="demo-modal__section ui-divider" onSubmit={handleTimerSubmit}>
@@ -258,83 +226,85 @@ export function HostSettings({
 
                   {timerDraft.enabled && (
                     <div className="demo-timer-grid">
-                      <label className="demo-timer-field">
+                      <div className="demo-timer-field">
                         <span>Первый ход</span>
-                        <span className="demo-timer-field__input">
-                          <input
-                            type="number"
-                            min={10}
-                            max={600}
-                            step={5}
-                            value={timerDraft.firstCaptainSeconds}
-                            onChange={(event) => setTimerDraft((curr) => ({ ...curr, firstCaptainSeconds: Number(event.target.value) }))}
-                          />
-                          <span>с</span>
-                        </span>
-                      </label>
-                      <label className="demo-timer-field">
+                        <Stepper
+                          value={timerDraft.firstCaptainSeconds}
+                          onChange={(next) => setTimerDraft((curr) => ({ ...curr, firstCaptainSeconds: next }))}
+                          min={10}
+                          max={600}
+                          step={5}
+                          suffix="с"
+                          presets={[30, 60, 90, 120]}
+                          size="sm"
+                          ariaLabel="Первый ход"
+                        />
+                      </div>
+                      <div className="demo-timer-field">
                         <span>Капитан</span>
-                        <span className="demo-timer-field__input">
-                          <input
-                            type="number"
-                            min={10}
-                            max={600}
-                            step={5}
-                            value={timerDraft.captainSeconds}
-                            onChange={(event) => setTimerDraft((curr) => ({ ...curr, captainSeconds: Number(event.target.value) }))}
-                          />
-                          <span>с</span>
-                        </span>
-                      </label>
-                      <label className="demo-timer-field">
+                        <Stepper
+                          value={timerDraft.captainSeconds}
+                          onChange={(next) => setTimerDraft((curr) => ({ ...curr, captainSeconds: next }))}
+                          min={10}
+                          max={600}
+                          step={5}
+                          suffix="с"
+                          presets={[30, 60, 90, 120]}
+                          size="sm"
+                          ariaLabel="Время капитана"
+                        />
+                      </div>
+                      <div className="demo-timer-field">
                         <span>Команда</span>
-                        <span className="demo-timer-field__input">
-                          <input
-                            type="number"
-                            min={10}
-                            max={600}
-                            step={5}
-                            value={timerDraft.guessSeconds}
-                            onChange={(event) => setTimerDraft((curr) => ({ ...curr, guessSeconds: Number(event.target.value) }))}
-                          />
-                          <span>с</span>
-                        </span>
-                      </label>
-                      <label className="demo-timer-field">
+                        <Stepper
+                          value={timerDraft.guessSeconds}
+                          onChange={(next) => setTimerDraft((curr) => ({ ...curr, guessSeconds: next }))}
+                          min={10}
+                          max={600}
+                          step={5}
+                          suffix="с"
+                          presets={[30, 60, 90, 120]}
+                          size="sm"
+                          ariaLabel="Время команды"
+                        />
+                      </div>
+                      <div className="demo-timer-field">
                         <span>Бонус</span>
-                        <span className="demo-timer-field__input">
-                          <input
-                            type="number"
-                            min={0}
-                            max={120}
-                            step={5}
-                            value={timerDraft.correctBonusSeconds}
-                            onChange={(event) => setTimerDraft((curr) => ({ ...curr, correctBonusSeconds: Number(event.target.value) }))}
-                          />
-                          <span>с</span>
-                        </span>
-                      </label>
+                        <Stepper
+                          value={timerDraft.correctBonusSeconds}
+                          onChange={(next) => setTimerDraft((curr) => ({ ...curr, correctBonusSeconds: next }))}
+                          min={0}
+                          max={120}
+                          step={5}
+                          suffix="с"
+                          presets={[0, 15, 30, 60]}
+                          size="sm"
+                          ariaLabel="Бонусное время"
+                        />
+                      </div>
                     </div>
                   )}
 
                   <div className="demo-admin-grid">
-                    <button
-                      className="demo-modal__action ui-button"
-                      type="button"
-                      disabled={isDefaultTimer}
-                      title="Сбросить к стандарту: 120 / 60 / 60 / +15с"
-                      onClick={() => setTimerDraft(DEFAULT_TIMER_CONFIG)}
-                    >
-                      Сбросить
-                    </button>
-                    <button
-                      className="demo-modal__action ui-button demo-modal__action--accent"
-                      type="submit"
-                      disabled={!timerDirty}
-                      title="Применить таймеры и начать новую партию"
-                    >
-                      Применить
-                    </button>
+                    <Tooltip content="Сбросить к стандарту: 120 / 60 / 60 / +15с">
+                      <button
+                        className="demo-modal__action ui-button"
+                        type="button"
+                        disabled={isDefaultTimer}
+                        onClick={() => setTimerDraft(DEFAULT_TIMER_CONFIG)}
+                      >
+                        Сбросить
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="Применить таймеры и начать новую партию">
+                      <button
+                        className="demo-modal__action ui-button demo-modal__action--accent"
+                        type="submit"
+                        disabled={!timerDirty}
+                      >
+                        Применить
+                      </button>
+                    </Tooltip>
                   </div>
                 </form>
               </>
@@ -363,22 +333,16 @@ export function HostSettings({
                 <div className="demo-modal__section ui-divider">
                   <span className="demo-modal__caption">Партия</span>
                   <div className="demo-admin-grid">
-                    <button
-                      className="demo-modal__action ui-button"
-                      type="button"
-                      title="Обновить 25 слов на столе, сохранив команды"
-                      onClick={onReshuffleWords}
-                    >
-                      Новые слова
-                    </button>
-                    <button
-                      className="demo-modal__action ui-button"
-                      type="button"
-                      title="Перемешать игроков и слова на столе"
-                      onClick={onNewGame}
-                    >
-                      Новая партия
-                    </button>
+                    <Tooltip content="Обновить 25 слов на столе, сохранив команды">
+                      <button className="demo-modal__action ui-button" type="button" onClick={onReshuffleWords}>
+                        Новые слова
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="Перемешать игроков и слова на столе">
+                      <button className="demo-modal__action ui-button" type="button" onClick={onNewGame}>
+                        Новая партия
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
 
@@ -405,17 +369,15 @@ export function HostSettings({
                   </div>
                   {transferableMembers.length > 0 ? (
                     <div className="demo-host-transfer">
-                      <select
-                        aria-label="Кому передать права хоста"
+                      <Select
+                        ariaLabel="Кому передать права хоста"
                         value={effectiveTransferId}
-                        onChange={(event) => setTransferTargetId(event.target.value)}
-                      >
-                        {transferableMembers.map((member) => (
-                          <option key={member.id} value={member.id}>
-                            {member.name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setTransferTargetId}
+                        options={transferableMembers.map((member) => ({ value: member.id, label: member.name }))}
+                        placeholder="Выберите игрока"
+                        size="sm"
+                        fullWidth
+                      />
                       <button
                         className="demo-modal__action ui-button"
                         type="button"
@@ -446,8 +408,6 @@ export function HostSettings({
           </>
         ) : (
           <>
-            {themeSection}
-
             <div className="demo-modal__section ui-divider">
               <span className="demo-modal__caption">Параметры комнаты</span>
               <div className="demo-readonly-grid">

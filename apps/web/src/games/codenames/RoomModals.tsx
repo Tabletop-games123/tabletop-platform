@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import type { CodenamesDispute, GameMode } from '@tabletop/game-codenames/core';
 
 import { UiSwitch } from '../../components/UiSwitch';
+import { Accordion, Tooltip } from '../../components/ui';
+import type { AccordionItem } from '../../components/ui';
 import { teamLabelRu } from './lobby';
 
 type RulesTabId = 'basics' | 'bans' | 'modes' | 'timers' | 'extras';
@@ -230,65 +232,46 @@ function normalizeSearch(value: string): string {
   return value.toLowerCase().replaceAll('ё', 'е').trim();
 }
 
-function RuleAccordionCard({
-  item,
-  isOpen,
-  onToggle,
-}: {
-  item: RuleAccordionItem;
-  isOpen: boolean;
-  onToggle: () => void;
-}) {
+function RuleAccordionContent({ item }: { item: RuleAccordionItem }) {
   return (
-    <article className={`demo-rules-accordion${isOpen ? ' is-open' : ''}`}>
-      <button
-        type="button"
-        className="demo-rules-accordion__trigger"
-        aria-expanded={isOpen}
-        onClick={onToggle}
-      >
-        <span className="demo-rules-accordion__title">{item.title}</span>
-        <span className="demo-rules-accordion__meta">
-          <span className={`demo-rules-badge demo-rules-badge--${item.badgeTone}`}>{item.badge}</span>
-          <span className="demo-rules-accordion__chevron" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
-        </span>
-      </button>
-
-      {isOpen && (
-        <div className="demo-rules-accordion__panel">
-          {item.paragraphs.map((paragraph, idx) => (
-            <p key={idx} className="demo-rules-accordion__text">{paragraph}</p>
-          ))}
-
-          {(item.badExamples || item.goodExamples) && (
-            <div className="demo-rules-examples">
-              {item.badExamples && (
-                <div className="demo-rules-example demo-rules-example--bad">
-                  <strong>Так нельзя</strong>
-                  <ul>
-                    {item.badExamples.map((example, idx) => (
-                      <li key={idx}>{example}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {item.goodExamples && (
-                <div className="demo-rules-example demo-rules-example--good">
-                  <strong>Так можно</strong>
-                  <ul>
-                    {item.goodExamples.map((example, idx) => (
-                      <li key={idx}>{example}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+    <>
+      {item.paragraphs.map((paragraph, idx) => (
+        <p key={idx} className="demo-rules-accordion__text">{paragraph}</p>
+      ))}
+      {(item.badExamples || item.goodExamples) && (
+        <div className="demo-rules-examples">
+          {item.badExamples && (
+            <div className="demo-rules-example demo-rules-example--bad">
+              <strong>Так нельзя</strong>
+              <ul>
+                {item.badExamples.map((example, idx) => <li key={idx}>{example}</li>)}
+              </ul>
+            </div>
+          )}
+          {item.goodExamples && (
+            <div className="demo-rules-example demo-rules-example--good">
+              <strong>Так можно</strong>
+              <ul>
+                {item.goodExamples.map((example, idx) => <li key={idx}>{example}</li>)}
+              </ul>
             </div>
           )}
         </div>
       )}
-    </article>
+    </>
   );
 }
+
+function ruleToAccordion(item: RuleAccordionItem): AccordionItem {
+  return {
+    id: item.id,
+    title: item.title,
+    badge: item.badge,
+    badgeTone: item.badgeTone === 'rule' ? 'default' : item.badgeTone,
+    content: <RuleAccordionContent item={item} />,
+  };
+}
+
 
 interface RulesModalProps {
   mode?: GameMode;
@@ -314,9 +297,7 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const toggleItem = (id: string) => {
-    setOpenIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  const openList = Object.entries(openIds).filter(([, open]) => open).map(([id]) => id);
 
   const normalizedQuery = normalizeSearch(searchQuery);
   const matchedItems = normalizedQuery
@@ -350,12 +331,11 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
           </div>
           <div className="demo-rules-header__right">
             {mode && (
-              <span
-                className={`ui-chip demo-rules-mode-chip demo-rules-mode-chip--${mode}`}
-                title="Текущий режим правил в комнате"
-              >
-                {mode === 'advanced' ? 'Advanced' : 'Casual'}
-              </span>
+              <Tooltip content="Текущий режим правил в комнате">
+                <span className={`ui-chip demo-rules-mode-chip demo-rules-mode-chip--${mode}`}>
+                  {mode === 'advanced' ? 'Advanced' : 'Casual'}
+                </span>
+              </Tooltip>
             )}
             <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
           </div>
@@ -408,16 +388,16 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
                   <p>Попробуйте другое слово (например: «дефис», «однокоренные», «овертайм», «штраф»).</p>
                 </div>
               ) : (
-                <div className="demo-rules-accordions">
-                  {matchedItems.map((item) => (
-                    <RuleAccordionCard
-                      key={item.id}
-                      item={item}
-                      isOpen={openIds[item.id] ?? true}
-                      onToggle={() => setOpenIds((prev) => ({ ...prev, [item.id]: !(prev[item.id] ?? true) }))}
-                    />
-                  ))}
-                </div>
+                <Accordion
+                  items={matchedItems.map(ruleToAccordion)}
+                  openIds={matchedItems.filter((item) => openIds[item.id] ?? true).map((item) => item.id)}
+                  onOpenChange={(ids) => {
+                    const next = { ...openIds };
+                    for (const item of matchedItems) next[item.id] = ids.includes(item.id);
+                    setOpenIds(next);
+                  }}
+                  ariaLabel="Результаты поиска по правилам"
+                />
               )}
             </>
           ) : (
@@ -457,16 +437,16 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
 
                   <div className="demo-rules-block ui-divider">
                     <span className="demo-modal__caption">Важные правила партии</span>
-                    <div className="demo-rules-accordions">
-                      {tabItems.map((item) => (
-                        <RuleAccordionCard
-                          key={item.id}
-                          item={item}
-                          isOpen={Boolean(openIds[item.id])}
-                          onToggle={() => toggleItem(item.id)}
-                        />
-                      ))}
-                    </div>
+                    <Accordion
+                      items={tabItems.map(ruleToAccordion)}
+                      openIds={openList.filter((id) => tabItems.some((item) => item.id === id))}
+                      onOpenChange={(ids) => {
+                        const next = { ...openIds };
+                        for (const item of tabItems) next[item.id] = ids.includes(item.id);
+                        setOpenIds(next);
+                      }}
+                      ariaLabel="Правила игры"
+                    />
                   </div>
                 </>
               )}
@@ -483,16 +463,16 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
 
                   <div className="demo-rules-block">
                     <span className="demo-modal__caption">Все запреты и исключения (нажмите для примеров)</span>
-                    <div className="demo-rules-accordions">
-                      {tabItems.map((item) => (
-                        <RuleAccordionCard
-                          key={item.id}
-                          item={item}
-                          isOpen={Boolean(openIds[item.id])}
-                          onToggle={() => toggleItem(item.id)}
-                        />
-                      ))}
-                    </div>
+                    <Accordion
+                      items={tabItems.map(ruleToAccordion)}
+                      openIds={openList.filter((id) => tabItems.some((item) => item.id === id))}
+                      onOpenChange={(ids) => {
+                        const next = { ...openIds };
+                        for (const item of tabItems) next[item.id] = ids.includes(item.id);
+                        setOpenIds(next);
+                      }}
+                      ariaLabel="Правила игры"
+                    />
                   </div>
                 </>
               )}
@@ -582,16 +562,16 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
 
                   <div className="demo-rules-block ui-divider">
                     <span className="demo-modal__caption">Овертайм, правки и судейство</span>
-                    <div className="demo-rules-accordions">
-                      {tabItems.map((item) => (
-                        <RuleAccordionCard
-                          key={item.id}
-                          item={item}
-                          isOpen={Boolean(openIds[item.id])}
-                          onToggle={() => toggleItem(item.id)}
-                        />
-                      ))}
-                    </div>
+                    <Accordion
+                      items={tabItems.map(ruleToAccordion)}
+                      openIds={openList.filter((id) => tabItems.some((item) => item.id === id))}
+                      onOpenChange={(ids) => {
+                        const next = { ...openIds };
+                        for (const item of tabItems) next[item.id] = ids.includes(item.id);
+                        setOpenIds(next);
+                      }}
+                      ariaLabel="Правила игры"
+                    />
                   </div>
                 </>
               )}

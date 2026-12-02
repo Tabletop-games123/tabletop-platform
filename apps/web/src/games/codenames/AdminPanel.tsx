@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Team } from '@tabletop/game-codenames/core';
 
 import type { RoomMember, RoomRole } from './lobby';
+import { Select } from '../../components/ui';
 
 interface AdminPanelProps {
   members: RoomMember[];
@@ -79,9 +80,14 @@ export function AdminPanel({
           <span className="demo-modal__caption">Просмотр</span>
           <label className="demo-setting">
             <span>Смотреть от игрока</span>
-            <select value={currentPlayerId} onChange={(event) => onWatch(event.target.value)}>
-              {members.map((member) => <option value={member.id} key={member.id}>{memberLabel(member)}</option>)}
-            </select>
+            <Select
+              value={currentPlayerId}
+              onChange={(next) => onWatch(next)}
+              options={members.map((member) => ({ value: member.id, label: memberLabel(member) }))}
+              ariaLabel="Смотреть от игрока"
+              size="sm"
+              fullWidth
+            />
           </label>
           <label className="demo-setting demo-setting--toggle">
             <span>Доска с самыми длинными словами</span>
@@ -103,9 +109,14 @@ export function AdminPanel({
             <span className="demo-modal__caption">Назначения (с блокировкой занятого слота капитана)</span>
             <label className="demo-setting">
               <span>Участник</span>
-              <select value={selectedMember.id} onChange={(event) => setSelectedMemberId(event.target.value)}>
-                {members.map((member) => <option value={member.id} key={member.id}>{memberLabel(member)}</option>)}
-              </select>
+              <Select
+                value={selectedMember.id}
+                onChange={setSelectedMemberId}
+                options={members.map((member) => ({ value: member.id, label: memberLabel(member) }))}
+                ariaLabel="Участник"
+                size="sm"
+                fullWidth
+              />
             </label>
             <div className="demo-admin-grid">
               {selectedMember.role === 'captain' && selectedMember.team ? (

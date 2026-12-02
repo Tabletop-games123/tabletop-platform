@@ -8,6 +8,18 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  discordId: text('discord_id').notNull().unique(),
+  discordUsername: text('discord_username').notNull(),
+  avatarUrl: text('avatar_url'),
+  displayName: text('display_name').notNull(),
+  cosmetics: jsonb('cosmetics').notNull(),
+  stats: jsonb('stats').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const contentPacks = pgTable('content_packs', {
   id: uuid('id').primaryKey().defaultRandom(),
   gameId: text('game_id').notNull(),

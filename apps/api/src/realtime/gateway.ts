@@ -29,6 +29,7 @@ import type {
 } from '@tabletop/shared';
 
 import type { AppConfig } from '../config';
+import { sessionAvatarUrl } from '../auth/avatar';
 import type { SessionStore, StoredSession } from '../auth/session';
 import { readCookie } from '../auth/session';
 import { AppError, errorCodeOf, isAppError } from '../errors';
@@ -195,7 +196,9 @@ export function setupRealtimeGateway({ io, service, sessions, config }: GatewayD
           const nickname = input.displayName
             ? normalizeUserText(input.displayName, 20) || session.nickname
             : session.nickname;
-          const { state, chat } = await service.join(input.code, playerId, nickname, socket, ipHash);
+          const profile = session.userId ? await service.profileForUser(session.userId) : null;
+          const avatarUrl = profile ? null : sessionAvatarUrl(session, config.sessionSecret);
+          const { state, chat } = await service.join(input.code, playerId, nickname, socket, ipHash, profile, avatarUrl);
           for (const message of chat) {
             socket.emit('chat:message', message as never);
           }

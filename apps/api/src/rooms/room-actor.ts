@@ -20,6 +20,7 @@ import { DEFAULT_ROOM_SETTINGS, NicknameSchema, PlayerColorSchema } from '@table
 
 import { AppError } from '../errors';
 import type { GameActor, GameRuntime, GameStepContext } from '../games/types';
+import type { PublicProfile } from '@tabletop/shared';
 import type {
   ActionsStore,
   ChatStore,
@@ -62,8 +63,14 @@ export interface RoomActorDeps {
 
 export interface RoomCreateOptions {
   code: string;
-  host: { playerId: string; nickname: string };
+  host: {
+    playerId: string;
+    nickname: string;
+    profile?: PublicProfile | null;
+    avatarUrl?: string | null;
+  };
   mode: 'casual' | 'advanced';
+  packSlugs?: readonly string[];
   timerConfig: TimerConfigDTO;
   privacy: 'public' | 'unlisted' | 'private';
 }
@@ -92,6 +99,7 @@ export class RoomActor {
   private queue: Promise<void> = Promise.resolve();
   private pendingOperations = 0;
   private deadlineTimer: NodeJS.Timeout | null = null;
+  private deadlineAt: number | null = null;
   private deadlineToken = 0;
   private disconnectGraceTimers = new Map<string, NodeJS.Timeout>();
   private disconnectingPlayerIds = new Set<string>();
@@ -125,6 +133,7 @@ export class RoomActor {
         hostPlayerId: options.host.playerId,
         status: 'lobby',
         mode: options.mode,
+        packSlugs: [...(options.packSlugs ?? DEFAULT_ROOM_SETTINGS.packSlugs)],
         timerConfig: options.timerConfig,
         rolesLocked: DEFAULT_ROOM_SETTINGS.rolesLocked,
         chatEnabled: DEFAULT_ROOM_SETTINGS.chatEnabled,
@@ -142,6 +151,9 @@ export class RoomActor {
         isHost: true,
         color: MEMBER_COLORS[0]!,
         joinedAt: now,
+        isAuthenticated: Boolean(options.host.profile),
+        ...(options.host.profile ? { profile: options.host.profile } : {}),
+        ...(options.host.avatarUrl ? { avatarUrl: options.host.avatarUrl } : {}),
       }],
       bannedIds: [],
       lobbyJournal: [],
@@ -181,7 +193,13 @@ export class RoomActor {
 
   // ── Мутации ─────────────────────────────────────────────────────────────
 
-  async join(playerId: string, nickname: string, ipHash?: string): Promise<RoomStateMessage> {
+  async join(
+    playerId: string,
+    nickname: string,
+    ipHash?: string,
+    profile?: PublicProfile | null,
+    avatarUrl?: string | null,
+  ): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       const now = clock(this.deps);
       this.pruneIpBans(now);
@@ -207,7 +225,14 @@ export class RoomActor {
       if (existing) {
         members = this.memberList.map((member) => (
           member.playerId === playerId
-            ? { ...member, nickname, connected: true }
+            ? {
+                ...member,
+                nickname: profile?.displayName ?? nickname,
+                connected: true,
+                isAuthenticated: Boolean(profile),
+                profile: profile ?? null,
+                ...(avatarUrl ? { avatarUrl } : {}),
+              }
             : member
         ));
       } else {
@@ -224,6 +249,9 @@ export class RoomActor {
           isHost: false,
           color,
           joinedAt: now,
+          isAuthenticated: Boolean(profile),
+          ...(profile ? { profile } : {}),
+          ...(avatarUrl ? { avatarUrl } : {}),
         }];
       }
 
@@ -240,6 +268,25 @@ export class RoomActor {
       }
 
       return this.snapshotFor(playerId, 'join');
+    });
+  }
+
+  async applyProfile(userId: string, profile: PublicProfile): Promise<void> {
+    await this.enqueue(async () => {
+      const member = this.memberList.find((entry) => entry.profile?.id === userId);
+      if (!member) return;
+      const now = clock(this.deps);
+      const members = this.memberList.map((entry) => (
+        entry.playerId === member.playerId
+          ? { ...entry, nickname: profile.displayName, isAuthenticated: true, profile }
+          : entry
+      ));
+      const snapshot = this.buildSnapshot({
+        meta: { ...this.meta, updatedAt: now },
+        members,
+        revision: this.revision + 1,
+      });
+      await this.commit(snapshot, 'settings');
     });
   }
 
@@ -356,6 +403,8 @@ export class RoomActor {
       const now = clock(this.deps);
 
       const modeChanged = update.mode !== undefined && update.mode !== this.meta.mode;
+      const packsChanged = update.packSlugs !== undefined
+        && update.packSlugs.join('\u0000') !== this.meta.packSlugs.join('\u0000');
       const timerChanged = update.timerConfig !== undefined;
 
       let meta = { ...this.meta };
@@ -371,6 +420,7 @@ export class RoomActor {
       meta = {
         ...meta,
         mode: update.mode ?? meta.mode,
+        packSlugs: update.packSlugs ? [...update.packSlugs] : meta.packSlugs,
         timerConfig: update.timerConfig
           ? {
               enabled: update.timerConfig.enabled ?? meta.timerConfig.enabled,
@@ -387,7 +437,7 @@ export class RoomActor {
       };
 
       // Смена mode/timerConfig начинает новую партию с сохранением составов.
-      const shouldRestart = modeChanged || timerChanged;
+      const shouldRestart = modeChanged || packsChanged || timerChanged;
 
       let snapshot: RoomSnapshot;
       if (shouldRestart && this.meta.status !== 'lobby') {
@@ -932,18 +982,34 @@ export class RoomActor {
   // ── Таймеры ─────────────────────────────────────────────────────────────
 
   schedule(): void {
-    if (this.deadlineTimer) {
-      clearTimeout(this.deadlineTimer);
-      this.deadlineTimer = null;
-    }
     if (this.closed || this.meta.status !== 'active' || !this.gameState) {
+      if (this.deadlineTimer) {
+        clearTimeout(this.deadlineTimer);
+        this.deadlineTimer = null;
+      }
+      this.deadlineAt = null;
       return;
     }
     const now = clock(this.deps);
     const wakeAt = this.deps.runtime.nextWakeAt(this.gameState, now);
     if (wakeAt === null) {
+      if (this.deadlineTimer) {
+        clearTimeout(this.deadlineTimer);
+        this.deadlineTimer = null;
+      }
+      this.deadlineAt = null;
       return;
     }
+    // Большинство команд не меняет ближайший дедлайн. Не пересоздаём
+    // setTimeout без необходимости: иначе каждый ход даёт лишний churn.
+    if (this.deadlineTimer && this.deadlineAt === wakeAt) {
+      return;
+    }
+    if (this.deadlineTimer) {
+      clearTimeout(this.deadlineTimer);
+      this.deadlineTimer = null;
+    }
+    this.deadlineAt = wakeAt;
     const delay = Math.max(0, wakeAt - now);
     this.deadlineToken += 1;
     const token = this.deadlineToken;
@@ -964,6 +1030,7 @@ export class RoomActor {
       clearTimeout(this.deadlineTimer);
       this.deadlineTimer = null;
     }
+    this.deadlineAt = null;
     if (this.hostTransferTimer) {
       clearTimeout(this.hostTransferTimer);
       this.hostTransferTimer = null;
@@ -1239,7 +1306,16 @@ export class RoomActor {
   private startNewGameState(now: number, mode: RoomMetaDTO['mode'], timerConfig: TimerConfigDTO) {
     const seed = randomInt(1, 2_147_483_647);
     const matchId = randomUUID();
-    const state = this.deps.runtime.create({ seed, now, mode, timerConfig });
+    const previous = this.gameState as { recentNorms?: string[]; usedNorms?: string[] } | null;
+    const state = this.deps.runtime.create({
+      seed,
+      now,
+      mode,
+      packSlugs: this.meta.packSlugs,
+      recentNorms: previous?.recentNorms ?? [],
+      usedNorms: previous?.usedNorms ?? [],
+      timerConfig,
+    });
     return { seed, matchId, state };
   }
 
@@ -1251,7 +1327,12 @@ export class RoomActor {
 
   private beginMatch(seed: number, mode: RoomMetaDTO['mode'], timerConfig: TimerConfigDTO, now: number): void {
     this.startedAt = now;
-    this.initialSnapshot = { seed, mode, timerConfig };
+    this.initialSnapshot = {
+      seed,
+      mode,
+      packSlugs: this.meta.packSlugs,
+      timerConfig,
+    };
     this.actions = [];
   }
 
@@ -1337,9 +1418,12 @@ export class RoomActor {
   }
 
   private hydrate(snapshot: RoomSnapshot): void {
-    this.meta = snapshot.meta.gameId === 'codenames'
-      ? { ...snapshot.meta, gameId: this.deps.runtime.id }
-      : snapshot.meta;
+    const legacyMeta = snapshot.meta as Partial<RoomMetaDTO> & typeof snapshot.meta;
+    this.meta = {
+      ...snapshot.meta,
+      gameId: snapshot.meta.gameId === 'codenames' ? this.deps.runtime.id : snapshot.meta.gameId,
+      packSlugs: legacyMeta.packSlugs ?? [...DEFAULT_ROOM_SETTINGS.packSlugs],
+    };
     this.members = new Map(snapshot.members.map((member) => [member.playerId, member]));
     this.bannedIds = new Set(snapshot.bannedIds);
     this.lobbyJournal = snapshot.lobbyJournal ?? [];
@@ -1414,6 +1498,8 @@ export class RoomActor {
         nickname: member.nickname,
         role: member.role,
         team: member.team,
+        userId: member.profile?.id ?? null,
+        avatarUrl: member.profile?.avatarUrl ?? member.avatarUrl ?? null,
       })),
       facts: this.deps.runtime.facts(this.gameState),
       initialSnapshot,

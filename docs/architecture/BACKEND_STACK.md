@@ -63,8 +63,12 @@ TTL комнаты — 12 часов, сессии — 30 дней со скол
 - `security/rate-limit.ts` — скользящие окна для HTTP, соединений, событий, чата, действий и `time:ping`.
 - `realtime/gateway.ts` — единая точка WS-событий: сессия, Origin, лимит сокетов на IP, привязка команд к комнате сокета.
 - `persistence/` — `memory`, `external`, `outbox-worker`; Redis хранит TTL из конфигурации, PostgreSQL пул ограничен `statement_timeout`.
+- `PERSISTENCE=external` — рабочий режим: Redis AOF для сессий/комнат, PostgreSQL для профилей,
+  итогов, `match_facts` и replay. `/api/health` проверяет оба хранилища и отдаёт `503` при сбое.
 - Анти-обход бана: `playerId` банится бессрочно до разбана, хеш IP — временно (`BAN_IP_COOLDOWN_SECONDS`, по умолчанию 15 минут). Хеши не покидают сервер.
 - Комната не попадает в Socket.IO-broadcast до успешной проверки членства/бана; команды сверх лимита очереди актора отклоняются, а не копятся в памяти.
+- Логи Fastify — структурный JSON с редактированием cookie/токенов/`ipHash`/`avatarUrl`; `LOG_FILE`
+  дублирует поток в файл, journald и Docker log rotation описаны в `OPERATIONS.md`.
 
 ## Контракты
 

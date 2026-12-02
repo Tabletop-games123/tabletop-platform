@@ -1,7 +1,8 @@
 import {
   applyAction,
   createGame,
-  DEFAULT_WORDS,
+  DEFAULT_PACK_SLUGS,
+  loadWordPacks,
   expireTurn,
   getEndTurnTimer,
   getPickTimers,
@@ -62,7 +63,8 @@ export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesVi
 
   create(options: GameCreateOptions): CodenamesState {
     return createGame({
-      words: DEFAULT_WORDS,
+      packs: loadWordPacks(options.packSlugs ?? DEFAULT_PACK_SLUGS),
+      recentNorms: options.recentNorms ?? [],
       seed: options.seed,
       now: options.now,
       mode: options.mode,
@@ -72,7 +74,8 @@ export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesVi
 
   reshuffle(state: CodenamesState, context: { seed: number; now: number }): CodenamesState {
     return reshuffleWords(state, {
-      words: DEFAULT_WORDS,
+      packs: loadWordPacks(state.packSlugs ?? DEFAULT_PACK_SLUGS),
+      recentNorms: state.recentNorms ?? [],
       seed: context.seed,
       now: context.now,
     });

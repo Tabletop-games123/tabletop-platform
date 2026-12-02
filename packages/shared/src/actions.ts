@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   CHAT_MAX_LENGTH,
   GameModeSchema,
+  WordPackSlugSchema,
   PlayerColorSchema,
   PlayerRoleSchema,
   RoomPrivacySchema,
@@ -64,6 +65,7 @@ export type MemberUpdate = z.infer<typeof MemberUpdateSchema>;
 export const UpdateSettingsSchema = z
   .strictObject({
     mode: GameModeSchema.optional(),
+    packSlugs: z.array(WordPackSlugSchema).min(1).max(8).optional(),
     timerConfig: TimerConfigSchema.partial().optional(),
     rolesLocked: z.boolean().optional(),
     chatEnabled: z.boolean().optional(),

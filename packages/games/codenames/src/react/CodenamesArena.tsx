@@ -1224,15 +1224,6 @@ export function CodenamesArena({
                 >
                   {view.timer.manualPaused ? <PlayIcon /> : <PauseIcon />}
                 </button>
-              ) : paused ? (
-                <span
-                  className="cn-timer-pause cn-timer-pause--readonly ui-button ui-button--icon is-paused"
-                  role="status"
-                  aria-label={blockedByDispute ? 'Таймер на паузе (спор)' : 'Таймер на паузе (Хост)'}
-                  title={blockedByDispute ? 'Пауза спора' : 'Таймер на паузе (Хост)'}
-                >
-                  <PauseIcon />
-                </span>
               ) : null
             )}
             {view.phase !== 'finished' && view.activeTeam === 'blue' && (

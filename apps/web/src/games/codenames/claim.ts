@@ -58,7 +58,7 @@ export function claimSubmitHint(input: ClaimSubmitWindow): string | null {
     return 'Клейм уже отправлен — нажмите на него, чтобы изменить';
   }
   if (!input.viewerTeam || input.phase !== 'clue' || input.activeTeam !== input.viewerTeam) {
-    return 'Отправка доступна, пока капитан не дал шифр';
+    return 'Отправка доступна, пока капитан не дал подсказку';
   }
   return null;
 }

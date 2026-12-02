@@ -1,8 +1,11 @@
-import { Tooltip, UiIconButton } from '../../components/ui';
+import { useRef, useState } from 'react';
+import { UiPopover } from '../../components/UiPopover';
+import { Tooltip, UiButton, UiIconButton } from '../../components/ui';
 import { ChatIcon, LockSlotsIcon, NewGameDiceIcon, ReshuffleCardsIcon } from './icons';
 
 interface HostTableActionsProps {
   rolesLocked: boolean;
+  gameFinished?: boolean;
   onToggleLock: () => void;
   onReshuffleWords: () => void;
   onNewGame: () => void;
@@ -11,10 +14,41 @@ interface HostTableActionsProps {
 /** Быстрые действия Хоста над игровым столом (замок слотов, новые слова, новая партия). */
 export function HostTableActions({
   rolesLocked,
+  gameFinished = false,
   onToggleLock,
   onReshuffleWords,
   onNewGame,
 }: HostTableActionsProps) {
+  const [confirmAction, setConfirmAction] = useState<'reshuffle' | 'new_game' | null>(null);
+  const reshuffleRef = useRef<HTMLButtonElement>(null);
+  const newGameRef = useRef<HTMLButtonElement>(null);
+
+  const handleReshuffleClick = () => {
+    if (gameFinished) {
+      onReshuffleWords();
+      return;
+    }
+    setConfirmAction((curr) => (curr === 'reshuffle' ? null : 'reshuffle'));
+  };
+
+  const handleNewGameClick = () => {
+    if (gameFinished) {
+      onNewGame();
+      return;
+    }
+    setConfirmAction((curr) => (curr === 'new_game' ? null : 'new_game'));
+  };
+
+  const handleConfirm = () => {
+    const action = confirmAction;
+    setConfirmAction(null);
+    if (action === 'reshuffle') {
+      onReshuffleWords();
+    } else if (action === 'new_game') {
+      onNewGame();
+    }
+  };
+
   return (
     <>
       <Tooltip content={rolesLocked ? 'Слоты закрыты (нажмите, чтобы открыть)' : 'Закрыть переходы по слотам'}>
@@ -30,22 +64,48 @@ export function HostTableActions({
       </Tooltip>
       <Tooltip content="Новые слова (сохранить команды)">
         <UiIconButton
+          ref={reshuffleRef}
           className="cn-table-icon-btn"
+          active={confirmAction === 'reshuffle'}
           aria-label="Новые слова (решафл)"
-          onClick={onReshuffleWords}
+          onClick={handleReshuffleClick}
         >
           <ReshuffleCardsIcon />
         </UiIconButton>
       </Tooltip>
       <Tooltip content="Новая партия (перемешать игроков и слова)">
         <UiIconButton
+          ref={newGameRef}
           className="cn-table-icon-btn"
+          active={confirmAction === 'new_game'}
           aria-label="Новая партия (перемешать игроков и слова)"
-          onClick={onNewGame}
+          onClick={handleNewGameClick}
         >
           <NewGameDiceIcon />
         </UiIconButton>
       </Tooltip>
+      <UiPopover
+        open={confirmAction !== null}
+        onClose={() => setConfirmAction(null)}
+        anchor={confirmAction === 'reshuffle' ? reshuffleRef.current : newGameRef.current}
+        placement="bottom-start"
+        mobileMode="popover"
+        ariaLabel={confirmAction === 'reshuffle' ? 'Подтвердить замену слов' : 'Подтвердить новую партию'}
+      >
+        <div className="member-menu-confirm">
+          <p className="member-menu-confirm__text">
+            {confirmAction === 'reshuffle' ? 'Заменить слова на поле?' : 'Начать новую партию?'}
+          </p>
+          <div className="member-menu-confirm__actions">
+            <UiButton size="sm" onClick={() => setConfirmAction(null)}>
+              Отмена
+            </UiButton>
+            <UiButton size="sm" variant="primary" onClick={handleConfirm}>
+              {confirmAction === 'reshuffle' ? 'Заменить' : 'Начать'}
+            </UiButton>
+          </div>
+        </div>
+      </UiPopover>
     </>
   );
 }

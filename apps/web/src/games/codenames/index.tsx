@@ -8,8 +8,6 @@ import {
   DEFAULT_TIMER_CONFIG,
   DEFAULT_WORD_PACK,
   expireTurn,
-  getRemainingTimerMs,
-  isTimerPaused,
   projectState,
   reshuffleWords,
 } from '@tabletop/game-codenames/core';
@@ -81,16 +79,15 @@ import {
   loadMasterVolume,
   loadSoundMuted,
   playCardPickSound,
-  playChatReceiveSound,
   playChatSendSound,
   playCueSound,
   playEndTurnVoteSound,
-  playUrgentTick,
-  preloadSounds,
+  playUiSound,
   saveChatSoundMuted,
   saveMasterVolume,
   saveSoundMuted,
 } from './sound';
+import { useCodenamesAudio } from './useCodenamesAudio';
 
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
@@ -195,11 +192,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
   const view = projectState(state, viewer);
   const demoMatchId = String(matchSeed);
-  const lastPlayedCueSeq = useRef<number>(0);
-  const lastUrgentSec = useRef<number>(-1);
-  const seenPingIdsRef = useRef<Set<string>>(new Set());
-  const prevEndTurnVotesRef = useRef<string[]>([]);
-  const prevMessageCountRef = useRef<number>(0);
   const spectatorsTriggerRef = useRef<HTMLButtonElement>(null);
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
   const spectatorsRef = useRef<HTMLDivElement>(null);
@@ -232,88 +224,17 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     return () => window.clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    preloadSounds();
-  }, []);
-
-  // Play cue sounds (including captain/host clue edit sounds & host dispute alert)
-  useEffect(() => {
-    if (!view.lastCue || view.lastCue.seq === lastPlayedCueSeq.current) {
-      return;
-    }
-    lastPlayedCueSeq.current = view.lastCue.seq;
-    playCueSound(view.lastCue.kind, soundMuted);
-  }, [view.lastCue, soundMuted]);
-
-  // Play soft tap when a teammate (not opponent) pings a card (50% quieter during clue phase)
-  useEffect(() => {
-    let hasTeammatePing = false;
-    for (const event of view.recentPingEvents) {
-      if (!seenPingIdsRef.current.has(event.id)) {
-        seenPingIdsRef.current.add(event.id);
-        if (!event.isOpponent && event.playerId !== currentPlayerId) {
-          hasTeammatePing = true;
-        }
-      }
-    }
-    if (hasTeammatePing) {
-      playCardPickSound(soundMuted, view.phase === 'clue' ? 0.5 : 1);
-    }
-  }, [view.recentPingEvents, view.phase, currentPlayerId, soundMuted]);
-
-  // Play distinct vote sound when a teammate toggles end-turn vote
-  useEffect(() => {
-    const prev = prevEndTurnVotesRef.current;
-    const curr = view.endTurnVotes;
-    prevEndTurnVotesRef.current = curr;
-
-    if (view.phase !== 'guess') {
-      return;
-    }
-    const addedByOther = curr.some((id) => !prev.includes(id) && id !== currentPlayerId);
-    const removedByOther = prev.some((id) => !curr.includes(id) && id !== currentPlayerId && curr.length > 0);
-    if (addedByOther || removedByOther) {
-      playEndTurnVoteSound(soundMuted);
-    }
-  }, [view.endTurnVotes, view.phase, currentPlayerId, soundMuted]);
-
-  // Play soft incoming chat sound when chat window is closed
-  useEffect(() => {
-    const prevCount = prevMessageCountRef.current;
-    prevMessageCountRef.current = messages.length;
-    if (messages.length <= prevCount) {
-      return;
-    }
-    const newest = messages[messages.length - 1];
-    if (
-      newest
-      && newest.senderId !== currentPlayerId
-      && !mutedIds.includes(newest.senderId ?? '')
-      && settings.chatEnabled
-      && !chatOpen
-    ) {
-      playChatReceiveSound(soundMuted || chatSoundMuted);
-    }
-  }, [messages, currentPlayerId, mutedIds, settings.chatEnabled, chatOpen, soundMuted, chatSoundMuted]);
-
-  // Subtle tick during final 10 seconds when timer is active and running
-  useEffect(() => {
-    if (soundMuted || isTimerPaused(view.timer, view.phase)) {
-      lastUrgentSec.current = -1;
-      return;
-    }
-
-    const interval = window.setInterval(() => {
-      const remMs = getRemainingTimerMs(view.timer, Date.now());
-      const sec = Math.ceil(remMs / 1000);
-      if (sec >= 1 && sec <= 10 && sec !== lastUrgentSec.current) {
-        lastUrgentSec.current = sec;
-        playUrgentTick(soundMuted);
-      }
-    }, 250);
-
-    return () => window.clearInterval(interval);
-  }, [view.timer, view.phase, soundMuted]);
+  useCodenamesAudio({
+    view,
+    currentPlayerId,
+    soundMuted,
+    chatSoundMuted,
+    chatEnabled: settings.chatEnabled,
+    chatOpen,
+    messages,
+    mutedIds,
+    errorCode,
+  });
 
   useEffect(() => {
     setErrorCode(null);
@@ -1069,12 +990,14 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               hostActions={viewerIsHost ? (
                 <HostTableActions
                   rolesLocked={settings.rolesLocked}
+                  gameFinished={view.phase === 'finished'}
                   onToggleLock={() => handleUpdateSettings({ rolesLocked: !settings.rolesLocked })}
                   onReshuffleWords={handleReshuffleWords}
                   onNewGame={() => handleNewGame()}
                 />
               ) : undefined}
               onJoinSlot={(team, role) => {
+                playUiSound('tap', soundMuted);
                 setMembers((curr) => assignRole(
                   assignTeam(curr, currentPlayerId, team).members,
                   currentPlayerId,

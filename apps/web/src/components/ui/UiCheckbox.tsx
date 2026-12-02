@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { playUiSound } from '../../games/codenames/sound';
 
 export interface UiCheckboxProps {
   checked: boolean;
@@ -34,7 +35,10 @@ export function UiCheckbox({
         checked={checked}
         disabled={disabled}
         aria-label={ariaLabel}
-        onChange={(event) => onChange(event.target.checked)}
+        onChange={(event) => {
+          playUiSound('tap');
+          onChange(event.target.checked);
+        }}
       />
       <span className="ui-checkbox__box" aria-hidden="true">
         <svg viewBox="0 0 24 24" focusable="false">

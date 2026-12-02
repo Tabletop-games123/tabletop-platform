@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { playUiSound } from '../../games/codenames/sound';
 
 export interface StepperProps {
   value: number;
@@ -66,7 +67,10 @@ export function Stepper({
   const stepBy = (direction: -1 | 1, delta = step) => {
     if (disabled) return;
     const next = valueFor(valueRef.current + direction * delta);
-    if (next !== valueRef.current) onChange(next);
+    if (next !== valueRef.current) {
+      playUiSound('tap');
+      onChange(next);
+    }
   };
 
   const startHold = (direction: -1 | 1) => {
@@ -202,7 +206,11 @@ export function Stepper({
               type="button"
               className={`ui-stepper__preset${value === preset ? ' is-selected' : ''}`}
               disabled={disabled}
-              onClick={() => onChange(valueFor(preset))}
+              onClick={() => {
+                const next = valueFor(preset);
+                if (next !== value) playUiSound('tap');
+                onChange(next);
+              }}
             >
               {formatValue ? formatValue(preset) : preset}{suffix ? ` ${suffix}` : ''}
             </button>

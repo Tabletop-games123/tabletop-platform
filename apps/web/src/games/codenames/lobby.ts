@@ -224,17 +224,17 @@ export function formatCoreJournalEntry(entry: CodenamesJournalEntry): string {
     case 'WORDS_RESHUFFLED':
       return `Решафл слов (${p.mode === 'advanced' ? 'Advanced' : 'Casual'}). Начинает ${teamLabelRu(String(p.startingTeam))} команда.`;
     case 'HOST_CLUE_EDITED':
-      return `Хост исправил шифр (${teamLabelRu(String(p.team))}): «${p.oldWord} ${p.oldCount}» → «${p.newWord} ${p.newCount}»${p.withinGrace ? ' (в 10с окне)' : ''}.`;
+      return `Хост исправил подсказку (${teamLabelRu(String(p.team))}): «${p.oldWord} ${p.oldCount}» → «${p.newWord} ${p.newCount}»${p.withinGrace ? ' (в 10с окне)' : ''}.`;
     case 'DISPUTE_FILED':
-      return `${p.filedByLabel} оспаривает шифр (${teamLabelRu(String(p.clueTeam))}): «${p.clueWord} ${p.clueCount}».`;
+      return `${p.filedByLabel} оспаривает подсказку (${teamLabelRu(String(p.clueTeam))}): «${p.clueWord} ${p.clueCount}».`;
     case 'DISPUTE_UPHELD':
-      return `Хост подтвердил нарушение шифра «${p.clueWord} ${p.clueCount}»: ${teamLabelRu(String(p.violatingTeam))} пропускает ход, ${teamLabelRu(String(p.beneficiaryTeam))} получает бонусное слово.`;
+      return `Хост подтвердил нарушение подсказки «${p.clueWord} ${p.clueCount}»: ${teamLabelRu(String(p.violatingTeam))} пропускает ход, ${teamLabelRu(String(p.beneficiaryTeam))} получает бонусное слово.`;
     case 'DISPUTE_REJECTED':
-      return `Хост отклонил оспаривание шифра «${p.clueWord} ${p.clueCount}».`;
+      return `Хост отклонил оспаривание подсказки «${p.clueWord} ${p.clueCount}».`;
     case 'DISPUTE_AUTO_REJECTED':
-      return `Жалоба по шифру «${p.clueWord} ${p.clueCount}» отклонена автоматически (30с истекли).`;
+      return `Жалоба по подсказке «${p.clueWord} ${p.clueCount}» отклонена автоматически (30с истекли).`;
     case 'DISPUTE_EXPIRED':
-      return `Срок давности по спору на шифр «${p.clueWord} ${p.clueCount}» истёк (прошёл полный круг).`;
+      return `Срок давности по спору на подсказку «${p.clueWord} ${p.clueCount}» истёк (прошёл полный круг).`;
     case 'BONUS_REVEALED':
       return `Бонусное слово (${teamLabelRu(String(p.team))}): «${p.word}» открыто.`;
     case 'GAME_WON':

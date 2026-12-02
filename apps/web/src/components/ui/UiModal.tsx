@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 
+import { playUiSound } from '../../games/codenames/sound';
 import { UiCloseIcon } from '../UiIcons';
 import { UiIconButton } from './UiIconButton';
 
@@ -42,18 +43,32 @@ export function UiModal({
   autoFocusClose = true,
   children,
 }: UiModalProps) {
+  const wasOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      playUiSound('open');
+    }
+    wasOpenRef.current = open;
+  }, [open]);
+
+  const handleClose = useCallback(() => {
+    playUiSound('close');
+    onClose();
+  }, [onClose]);
+
   useEffect(() => {
     if (!open || !closeOnEscape) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        handleClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, closeOnEscape, onClose]);
+  }, [open, closeOnEscape, handleClose]);
 
   if (!open) {
     return null;
@@ -62,7 +77,7 @@ export function UiModal({
   return (
     <div
       className={backdropClassName ? `ui-modal-backdrop ${backdropClassName}` : 'ui-modal-backdrop'}
-      onClick={closeOnBackdrop ? onClose : undefined}
+      onClick={closeOnBackdrop ? handleClose : undefined}
     >
       <div
         id={id}
@@ -86,7 +101,7 @@ export function UiModal({
                     variant="close"
                     aria-label={closeLabel}
                     autoFocus={autoFocusClose}
-                    onClick={onClose}
+                    onClick={handleClose}
                   >
                     <UiCloseIcon />
                   </UiIconButton>

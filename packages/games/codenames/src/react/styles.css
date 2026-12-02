@@ -65,7 +65,7 @@
 }
 
 .cn-arena button,
-.cn-arena .cn-card {
+.cn-card {
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -1769,6 +1769,28 @@
   width: 1040px;
   height: 650px;
   transform-origin: top left;
+}
+
+@keyframes cn-card-deal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.cn-card--deal {
+  animation: cn-card-deal 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc((var(--row, 0) + var(--col, 0)) * 28ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cn-card--deal {
+    animation: none;
+  }
 }
 
 .cn-card {

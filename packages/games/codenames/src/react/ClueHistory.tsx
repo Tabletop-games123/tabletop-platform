@@ -338,8 +338,8 @@ export function ClueHistory({
                     <button
                       className="cn-mini-icon-btn"
                       type="button"
-                      aria-label={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать шифр (Хост)'}
-                      title={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать шифр (Хост)'}
+                      aria-label={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать подсказку (Хост)'}
+                      title={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать подсказку (Хост)'}
                       onClick={() => onStartEditClue?.(record, canCaptainEdit ? 'captain' : 'host')}
                     >
                       <EditIcon />
@@ -353,7 +353,7 @@ export function ClueHistory({
                       className="cn-mini-icon-btn cn-mini-icon-btn--dispute"
                       type="button"
                       aria-label={disputeLabel}
-                      title="Оспорить шифр (жалоба Хосту)"
+                      title="Оспорить подсказку (жалоба Хосту)"
                       onClick={() => onStartDispute?.(record)}
                     >
                       <FlagIcon />

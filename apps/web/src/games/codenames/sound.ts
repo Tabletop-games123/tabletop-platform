@@ -10,7 +10,23 @@ export type SoundId =
   | 'card_pick'
   | 'end_turn_vote'
   | 'chat_send'
-  | 'chat_receive';
+  | 'chat_receive'
+  | 'ui_tap'
+  | 'ui_open'
+  | 'ui_close'
+  | 'ui_confirm'
+  | 'ui_error'
+  | 'ui_pause'
+  | 'ui_resume';
+
+export type UiSoundKind =
+  | 'tap'
+  | 'open'
+  | 'close'
+  | 'confirm'
+  | 'error'
+  | 'pause'
+  | 'resume';
 
 interface SoundAsset {
   src: string;
@@ -32,21 +48,29 @@ const SOUND_ASSETS: Record<SoundId, SoundAsset> = {
 
   // Tactile card & table cues
   card_own: { src: '/sounds/card_own.mp3', volume: 0.62 },
-  card_miss: { src: '/sounds/card_miss.mp3', volume: 0.55 },
+  card_miss: { src: '/sounds/card_miss.mp3', volume: 0.58 },
   bonus_revealed: { src: '/sounds/bonus_revealed.mp3', volume: 0.65 },
   turn_passed: { src: '/sounds/turn_passed.mp3', volume: 0.52 },
-  game_reshuffled: { src: '/sounds/game_reshuffled.mp3', volume: 0.55 },
+  game_reshuffled: { src: '/sounds/game_reshuffled.mp3', volume: 0.62 },
 
-  // Quiet / frequent UI cues
+  // Quiet / frequent UI cues (Tier 1)
   urgent_tick: { src: '/sounds/urgent_tick.mp3', volume: 0.24 },
   card_pick: { src: '/sounds/card_pick.mp3', volume: 0.30 },
   end_turn_vote: { src: '/sounds/end_turn_vote.mp3', volume: 0.34 },
-  chat_send: { src: '/sounds/chat_send.mp3', volume: 0.25 },
+  chat_send: { src: '/sounds/chat_send.mp3', volume: 0.28 },
   chat_receive: { src: '/sounds/chat_receive.mp3', volume: 0.30 },
+  ui_tap: { src: '/sounds/ui_tap.mp3', volume: 0.22 },
+  ui_open: { src: '/sounds/ui_open.mp3', volume: 0.20 },
+  ui_close: { src: '/sounds/ui_close.mp3', volume: 0.20 },
+  ui_confirm: { src: '/sounds/ui_confirm.mp3', volume: 0.26 },
+  ui_error: { src: '/sounds/ui_error.mp3', volume: 0.28 },
+  ui_pause: { src: '/sounds/ui_pause.mp3', volume: 0.30 },
+  ui_resume: { src: '/sounds/ui_resume.mp3', volume: 0.30 },
 };
 
 let audioCtx: AudioContext | null = null;
 let masterVolume = loadMasterVolume();
+let soundMutedState = loadSoundMuted();
 const bufferCache = new Map<SoundId, AudioBuffer>();
 const pendingLoads = new Map<SoundId, Promise<AudioBuffer | null>>();
 
@@ -166,6 +190,7 @@ export function loadSoundMuted(): boolean {
 }
 
 export function saveSoundMuted(muted: boolean): void {
+  soundMutedState = muted;
   try {
     window.localStorage.setItem(SOUND_MUTE_KEY, muted ? '1' : '0');
   } catch {
@@ -240,4 +265,18 @@ export function playChatSendSound(muted: boolean): void {
 
 export function playChatReceiveSound(muted: boolean): void {
   playSound('chat_receive', muted);
+}
+
+const UI_SOUND_MAP: Record<UiSoundKind, SoundId> = {
+  tap: 'ui_tap',
+  open: 'ui_open',
+  close: 'ui_close',
+  confirm: 'ui_confirm',
+  error: 'ui_error',
+  pause: 'ui_pause',
+  resume: 'ui_resume',
+};
+
+export function playUiSound(kind: UiSoundKind, muted = soundMutedState): void {
+  playSound(UI_SOUND_MAP[kind], muted);
 }

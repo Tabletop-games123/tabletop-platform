@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { playUiSound } from './sound';
 
 import { DEFAULT_TIMER_CONFIG, normalizeTimerConfig } from '@tabletop/game-codenames/core';
 import type { GameMode, TimerConfig } from '@tabletop/game-codenames/core';
@@ -89,7 +90,10 @@ function useCopyRoomLink() {
   const handleCopyLink = () => {
     if (typeof window === 'undefined') return;
     navigator.clipboard?.writeText(window.location.href).then(
-      () => setCopied(true),
+      () => {
+        playUiSound('confirm');
+        setCopied(true);
+      },
       () => undefined,
     );
   };
@@ -226,6 +230,7 @@ export function HostSettings({
     if (!viewerIsHost || !timerDirty) {
       return;
     }
+    playUiSound('confirm');
     onApplyTimerConfig(normalizeTimerConfig(timerDraft));
   };
 

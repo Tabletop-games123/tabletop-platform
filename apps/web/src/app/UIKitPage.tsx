@@ -412,7 +412,7 @@ function GeneralTab() {
               },
               {
                 id: 'two',
-                title: 'Запреты шифров',
+                title: 'Запреты подсказок',
                 badge: 'Бан',
                 badgeTone: 'ban',
                 content: <p>Нельзя использовать закрытые слова с поля в подсказке.</p>,

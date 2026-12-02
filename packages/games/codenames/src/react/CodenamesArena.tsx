@@ -135,7 +135,7 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   captain: 'Капитан',
   operative: 'Отгадывающий',
   cluePhase: 'Придумайте подсказку',
-  clueOvertimePhase: 'Овертайм — нужен шифр!',
+  clueOvertimePhase: 'Овертайм — нужна подсказка!',
   guessPhase: 'Команда выбирает',
   pausedPhase: 'Таймер на паузе',
   pausedDisputePhase: 'Пауза — спор у Хоста',
@@ -151,11 +151,11 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   submitClue: 'Передать',
   reveal: 'Открыть',
   endTurn: 'Завершить ход',
-  editClue: 'Править шифр',
+  editClue: 'Править подсказку',
   disputeClue: 'Оспорить',
   selectCard: 'Выберите карту на столе',
   waitingCaptain: 'Капитан придумывает подсказку',
-  waitingCaptainOvertime: 'Время капитана вышло — отгадывание заблокировано до шифра',
+  waitingCaptainOvertime: 'Время капитана вышло — отгадывание заблокировано до подсказки',
   waitingTeam: 'Сейчас ходит другая команда',
   observer: 'Режим наблюдателя',
   newGame: 'Новая партия',
@@ -189,12 +189,12 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
     ERR_CLUE_COUNT_RANGE: 'Число должно быть от 0 до количества оставшихся слов вашей команды',
     ERR_CLUE_MATCHES_BOARD: 'Нельзя загадывать слово, которое ещё не открыто на столе',
     ERR_EDIT_WINDOW_EXPIRED: '5-секундное окно быстрой правки уже истекло',
-    ERR_EDIT_ALREADY_USED: 'Капитан может отредактировать свой шифр только 1 раз',
-    ERR_EDIT_AFTER_REVEAL: 'Нельзя править шифр капитану после того, как открыта хотя бы одна карта',
+    ERR_EDIT_ALREADY_USED: 'Капитан может отредактировать свою подсказку только 1 раз',
+    ERR_EDIT_AFTER_REVEAL: 'Нельзя править подсказку капитану после того, как открыта хотя бы одна карта',
     ERR_HOST_ONLY: 'Это действие доступно только Хосту комнаты',
     ERR_CAPTAIN_ONLY: 'Это действие доступно только Капитану',
-    ERR_WAITING_CLUE_OVERTIME: 'Время капитана вышло — нельзя открывать карты, пока капитан не даст шифр',
-    ERR_DISPUTE_UNAVAILABLE: 'Этот шифр уже нельзя оспорить (круг прошёл или спор уже подан)',
+    ERR_WAITING_CLUE_OVERTIME: 'Время капитана вышло — нельзя открывать карты, пока капитан не даст подсказку',
+    ERR_DISPUTE_UNAVAILABLE: 'Эту подсказку уже нельзя оспорить (круг прошёл или спор уже подан)',
     ERR_DISPUTE_PENDING: 'Игра на паузе — дождитесь решения Хоста по спору',
     ERR_DISPUTE_NOT_FOUND: 'Спор не найден',
     ERR_DISPUTE_ALREADY_RESOLVED: 'По этому спору уже вынесен вердикт',
@@ -557,9 +557,7 @@ function TeamPanel({
 
       <div className="cn-team-panel__log">
         <h3 className="cn-team-panel__log-title">{labels.historyTitle}</h3>
-        {teamLog.length === 0 && teamUnattachedBonus.length === 0 ? (
-          <span className="cn-team-panel__log-empty">{labels.noClues}</span>
-        ) : (
+        {(teamLog.length > 0 || teamUnattachedBonus.length > 0) && (
           <ClueHistory
             records={teamLog}
             unattachedBonusPicks={teamUnattachedBonus}
@@ -1290,7 +1288,9 @@ export function CodenamesArena({
               aria-label="Поле 5 на 5"
               style={{ transform: `scale(${boardScale})` }}
             >
-              {view.cards.map((card, index) => {
+              {(() => {
+                const boardDealKey = `${gameId}:${view.cards.map((c) => c.text.raw).join('|')}`;
+                return view.cards.map((card, index) => {
                 const visibleKind = viewer.role === 'captain' || card.revealed || view.phase === 'finished'
                   ? card.role ?? null
                   : null;
@@ -1331,6 +1331,7 @@ export function CodenamesArena({
                   && card.id !== effectiveHoveredCardId;
                 const classes = [
                   'cn-card',
+                  'cn-card--deal',
                   'ui-game-tile',
                   `cn-card--${visibleKind ?? 'closed'}`,
                   `cn-card--text-${textSize}`,
@@ -1354,7 +1355,7 @@ export function CodenamesArena({
                   <div
                     className={classes}
                     role="gridcell"
-                    key={card.id}
+                    key={`${boardDealKey}:${card.id}`}
                     style={{
                       '--row': Math.floor(index / 5),
                       '--col': index % 5,
@@ -1430,7 +1431,8 @@ export function CodenamesArena({
                     )}
                   </div>
                 );
-              })}
+              });
+              })()}
             </div>
           </div>
         </div>
@@ -1440,7 +1442,7 @@ export function CodenamesArena({
 
           {view.phase === 'finished' ? null : blockedByDispute ? (
             viewer.isHost && view.activeDispute ? (
-              <div className="cn-dispute-bar" role="region" aria-label="Разбор спора по шифру">
+              <div className="cn-dispute-bar" role="region" aria-label="Разбор спора по подсказке">
                 <div className="cn-dispute-bar__info">
                   <span className={`cn-dispute-bar__dot cn-dispute-bar__dot--${view.activeDispute.clueTeam}`} aria-hidden="true" />
                   <strong className="cn-dispute-bar__clue">
@@ -1607,7 +1609,7 @@ export function CodenamesArena({
                         : view.phase === 'clue'
                           ? labels.waitingCaptain
                           : view.clue
-                            ? `Шифр: ${view.clue.clue.raw.toUpperCase()} (${view.clue.count})`
+                            ? `Подсказка: ${view.clue.clue.raw.toUpperCase()} (${view.clue.count})`
                             : labels.selectCard}
                 </span>
               )}
@@ -1661,16 +1663,16 @@ export function CodenamesArena({
             className="cn-dialog"
             role="dialog"
             aria-modal="true"
-            aria-label={editTarget.mode === 'captain' ? 'Исправить опечатку в шифре' : 'Редактировать шифр (Хост)'}
+            aria-label={editTarget.mode === 'captain' ? 'Исправить опечатку в подсказке' : 'Редактировать подсказку (Хост)'}
             onClick={(event) => event.stopPropagation()}
           >
             <header className="cn-dialog__header">
               <div>
-                <strong>{editTarget.mode === 'captain' ? 'Исправить опечатку' : 'Правка шифра (Хост)'}</strong>
+                <strong>{editTarget.mode === 'captain' ? 'Исправить опечатку' : 'Правка подсказки (Хост)'}</strong>
                 <span>
                   {editTarget.mode === 'captain'
                     ? `1 попытка без сброса таймера · осталось ${Math.ceil(getEditGraceRemainingMs(editTarget.record, currentTime) / 1000)}с`
-                    : `Шифр #${editTarget.record.turn} (${teamLabel(editTarget.record.team)})`}
+                    : `Подсказка #${editTarget.record.turn} (${teamLabel(editTarget.record.team)})`}
                 </span>
               </div>
               <button className="cn-dialog__close" type="button" onClick={() => setEditTarget(null)} aria-label="Закрыть">×</button>
@@ -1707,12 +1709,12 @@ export function CodenamesArena({
             className="cn-dialog"
             role="dialog"
             aria-modal="true"
-            aria-label="Оспорить шифр"
+            aria-label="Оспорить подсказку"
             onClick={(event) => event.stopPropagation()}
           >
             <header className="cn-dialog__header">
               <div>
-                <strong>Оспорить шифр</strong>
+                <strong>Оспорить подсказку</strong>
                 <span>
                   {teamLabel(disputeTarget.team)} · «{disputeTarget.clue.raw} {disputeTarget.count}»
                 </span>

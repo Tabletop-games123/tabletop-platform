@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { positionPopover } from '../../ui/popoverPosition';
+import { playUiSound } from '../../games/codenames/sound';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -78,6 +79,7 @@ export function Select<T extends string = string>({
   const choose = (index: number) => {
     const option = options[index];
     if (!option || option.disabled) return;
+    if (option.value !== value) playUiSound('tap');
     onChange(option.value);
     close();
   };

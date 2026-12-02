@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
+import { playUiSound } from '../games/codenames/sound';
 
 export interface UiSwitchOption<T extends string> {
   id: T;
@@ -118,6 +119,7 @@ export function UiSwitch<T extends string>({
             className={`ui-switch__option${selected ? ' is-active' : ''}`}
             onClick={() => {
               if (!selected && !option.disabled) {
+                playUiSound('tap');
                 onChange(option.id);
               }
             }}

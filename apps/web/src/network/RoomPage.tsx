@@ -1,13 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
+  CodenamesAction,
   CodenamesView,
   CodenamesViewer,
   GameMode,
   Team,
   TimerConfig,
 } from '@tabletop/game-codenames/core';
-import { getRemainingTimerMs, isTimerPaused } from '@tabletop/game-codenames/core';
 import type {
   LobbyJournalEntryDTO,
   PublicProfile,
@@ -63,13 +63,15 @@ import {
   loadChatSoundMuted,
   loadMasterVolume,
   loadSoundMuted,
+  playCardPickSound,
   playChatSendSound,
-  playCueSound,
-  playUrgentTick,
+  playEndTurnVoteSound,
+  playUiSound,
   saveChatSoundMuted,
   saveMasterVolume,
   saveSoundMuted,
 } from '../games/codenames/sound';
+import { useCodenamesAudio } from '../games/codenames/useCodenamesAudio';
 import { useRoom } from './useRoom';
 import { useSession } from './useSession';
 import { Lobby } from './Lobby';
@@ -157,8 +159,6 @@ export function RoomInner({ code }: { code: string }) {
     setUnreadChatCount(0);
   }, [clearKey]);
 
-  const lastPlayedCueSeq = useRef<number>(0);
-  const lastUrgentSec = useRef<number>(-1);
   const seenChatCount = useRef(0);
   const spectatorsTriggerRef = useRef<HTMLButtonElement>(null);
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
@@ -410,31 +410,18 @@ export function RoomInner({ code }: { code: string }) {
     [members],
   );
 
-  // Звук cue
-  useEffect(() => {
-    if (!view?.lastCue || view.lastCue.seq === lastPlayedCueSeq.current) {
-      return;
-    }
-    lastPlayedCueSeq.current = view.lastCue.seq;
-    playCueSound(view.lastCue.kind, soundMuted);
-  }, [view?.lastCue, soundMuted]);
-
-  // Тик последних 10 секунд
-  useEffect(() => {
-    if (!view || soundMuted || isTimerPaused(view.timer, view.phase)) {
-      lastUrgentSec.current = -1;
-      return;
-    }
-    const interval = window.setInterval(() => {
-      const remMs = getRemainingTimerMs(view.timer, Date.now());
-      const sec = Math.ceil(remMs / 1000);
-      if (sec >= 1 && sec <= 10 && sec !== lastUrgentSec.current) {
-        lastUrgentSec.current = sec;
-        playUrgentTick(soundMuted);
-      }
-    }, 250);
-    return () => window.clearInterval(interval);
-  }, [view, soundMuted]);
+  useCodenamesAudio({
+    view,
+    currentPlayerId: you?.playerId,
+    soundMuted,
+    chatSoundMuted,
+    chatEnabled: state?.room.chatEnabled ?? false,
+    chatOpen,
+    messages: room.chat,
+    mutedIds,
+    errorCode: room.errorCode,
+    skipInitialSnapshot: true,
+  });
 
   useEffect(() => {
     if (state && !state.room.chatEnabled && chatOpen) {
@@ -606,6 +593,17 @@ export function RoomInner({ code }: { code: string }) {
   const handleApplyTimerConfig = (timerConfig: TimerConfig) => {
     room.sendSettings({ timerConfig });
     setSettingsOpen(false);
+  };
+
+  const handleGameAction = (action: CodenamesAction) => {
+    if (view && viewer) {
+      if (action.type === 'ping_card' && viewer.team === view.activeTeam) {
+        playCardPickSound(soundMuted, view.phase === 'clue' ? 0.5 : 1);
+      } else if (action.type === 'end_turn') {
+        playEndTurnVoteSound(soundMuted);
+      }
+    }
+    room.sendGameAction(action);
   };
 
   const handleSendMessage = (rawText: string) => {
@@ -840,16 +838,18 @@ export function RoomInner({ code }: { code: string }) {
               hostActions={viewerIsHost ? (
                 <HostTableActions
                   rolesLocked={settings.rolesLocked}
+                  gameFinished={view.phase === 'finished'}
                   onToggleLock={() => room.sendSettings({ rolesLocked: !settings.rolesLocked })}
                   onReshuffleWords={() => room.sendHostAction({ action: 'reshuffle_words' })}
                   onNewGame={() => room.sendHostAction({ action: 'new_game' })}
                 />
               ) : undefined}
               onJoinSlot={(team, role) => {
+                playUiSound('tap', soundMuted);
                 room.sendSeat({ action: 'set_team', targetPlayerId: you.playerId, team });
                 room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role });
               }}
-              onAction={room.sendGameAction}
+              onAction={handleGameAction}
               claimPick={claimBridge}
               claimWave={claimWave}
               externalHoveredCardId={claimHoverCardId}

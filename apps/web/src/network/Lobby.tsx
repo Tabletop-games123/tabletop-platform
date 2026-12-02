@@ -1,4 +1,5 @@
 import { AccountMenu, ProfileModal } from '../profile/ProfileUI';
+import { Tooltip } from '../components/ui';
 import { useState } from 'react';
 
 import type { GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
@@ -82,15 +83,16 @@ export function Lobby(props: LobbyProps) {
           </div>
         </div>
         <div className="demo-topbar__right">
-          <button
-            className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Настройки комнаты"
-            title="Настройки комнаты"
-          >
-            <SettingsIcon />
-          </button>
+          <Tooltip content="Настройки комнаты">
+            <button
+              className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Настройки комнаты"
+            >
+              <SettingsIcon />
+            </button>
+          </Tooltip>
           <span className="demo-topbar__account-divider" aria-hidden="true" />
           <AccountMenu />
         </div>

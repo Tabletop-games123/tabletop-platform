@@ -5,8 +5,10 @@ export type PopoverPlacement =
   | 'top-start'
   | 'top-end'
   | 'top'
+  | 'right'
   | 'right-start'
   | 'right-end'
+  | 'left'
   | 'left-start'
   | 'left-end';
 

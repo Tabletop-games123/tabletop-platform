@@ -13,6 +13,7 @@ import './styles/theme-paper.css';
 import './styles/theme-felt.css';
 import './styles/scrollbars.css';
 import './profile/profile.css';
+import './components/ui/ui.css';
 
 initUiTheme();
 

@@ -12,6 +12,7 @@ import {
 } from '@tabletop/shared';
 
 import { UiPopover } from '../components/UiPopover';
+import { Tooltip } from '../components/ui';
 import {
   UiDiscordIcon,
   UiLogOutIcon,
@@ -69,10 +70,12 @@ function BadgeRow({ ids }: { ids: readonly string[] }) {
   return (
     <div className="profile-badges">
       {badges.map((badge) => (
-        <span key={badge.id} className={`profile-badge profile-badge--${badge.id}`} title={badge.description}>
-          <span className="profile-badge__icon" aria-hidden="true">{BADGE_ICONS[badge.id] ?? '•'}</span>
-          {badge.label}
-        </span>
+        <Tooltip key={badge.id} content={badge.description}>
+          <span className={`profile-badge profile-badge--${badge.id}`}>
+            <span className="profile-badge__icon" aria-hidden="true">{BADGE_ICONS[badge.id] ?? '•'}</span>
+            {badge.label}
+          </span>
+        </Tooltip>
       ))}
     </div>
   );
@@ -171,16 +174,16 @@ function FramePicker({
       <span>Рамка аватарки</span>
       <div className="profile-frame-picker">
         {FRAME_CATALOG.map((frame) => (
-          <button
-            key={frame.id}
-            type="button"
-            className={`profile-frame-choice${selected === frame.id ? ' is-selected' : ''}`}
-            aria-pressed={selected === frame.id}
-            title={frame.label}
-            onClick={() => onSelect(frame.id)}
-          >
-            <Avatar profile={profile} size="md" frameId={frame.id} />
-          </button>
+          <Tooltip key={frame.id} content={frame.label}>
+            <button
+              type="button"
+              className={`profile-frame-choice${selected === frame.id ? ' is-selected' : ''}`}
+              aria-pressed={selected === frame.id}
+              onClick={() => onSelect(frame.id)}
+            >
+              <Avatar profile={profile} size="md" frameId={frame.id} />
+            </button>
+          </Tooltip>
         ))}
       </div>
     </div>
@@ -302,7 +305,9 @@ export function ProfileModal({
                 <span>Баннер</span>
                 <div className="profile-picker__grid">
                   {BANNER_CATALOG.map((banner) => (
-                    <button key={banner.id} type="button" aria-pressed={draftCosmetics.bannerId === banner.id} className={`profile-picker__swatch ${banner.className}${draftCosmetics.bannerId === banner.id ? ' is-selected' : ''}`} title={banner.label} onClick={() => setDraftCosmetics((current) => ({ ...current, bannerId: banner.id }))} />
+                    <Tooltip key={banner.id} content={banner.label}>
+                      <button type="button" aria-pressed={draftCosmetics.bannerId === banner.id} className={`profile-picker__swatch ${banner.className}${draftCosmetics.bannerId === banner.id ? ' is-selected' : ''}`} onClick={() => setDraftCosmetics((current) => ({ ...current, bannerId: banner.id }))} />
+                    </Tooltip>
                   ))}
                 </div>
               </div>
@@ -431,18 +436,19 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
           <Avatar profile={user} size="sm" />
         </button>
       ) : (
-        <button
-          ref={setAnchor}
-          type="button"
-          className="account-trigger account-trigger--guest-avatar"
-          aria-label="Гость · Настройки и вход"
-          title="Гость · Настройки и вход"
-          aria-expanded={open}
-          onClick={() => setOpen((current) => !current)}
-          disabled={loading}
-        >
-          <img src={guestAvatarUrl(guestSeed)} alt="" />
-        </button>
+        <Tooltip content="Гость · Настройки и вход">
+          <button
+            ref={setAnchor}
+            type="button"
+            className="account-trigger account-trigger--guest-avatar"
+            aria-label="Гость · Настройки и вход"
+            aria-expanded={open}
+            onClick={() => setOpen((current) => !current)}
+            disabled={loading}
+          >
+            <img src={guestAvatarUrl(guestSeed)} alt="" />
+          </button>
+        </Tooltip>
       )}
       <UiPopover open={open} onClose={closeMenu} anchor={anchor} placement="bottom-end" ariaLabel="Аккаунт" id="account-popover" className="account-popover">
         {user ? (

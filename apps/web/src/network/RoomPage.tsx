@@ -40,6 +40,7 @@ import {
 } from '../games/codenames/icons';
 import { SoundPopover } from '../games/codenames/SoundPopover';
 import { UiPopover } from '../components/UiPopover';
+import { Tooltip } from '../components/ui';
 import { AccountMenu, ProfileModal } from '../profile/ProfileUI';
 import {
   formatCoreJournalEntry,
@@ -648,38 +649,39 @@ export function RoomInner({ code }: { code: string }) {
         </div>
 
         <div className="demo-topbar__center">
-          <div
-            className="demo-topbar__pill ui-chip"
-            title={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}
-          >
-            <span className={`demo-topbar__pill-mode demo-topbar__pill-mode--${view.mode}`}>
-              {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
-            </span>
-            <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
-            <span className="demo-topbar__pill-code">{code.toUpperCase()}</span>
-            <span
-              className={`net-conn${room.connected ? ' is-online' : ' is-offline'}`}
-              title={room.connected ? 'Соединение активно' : 'Переподключение…'}
-              aria-label={room.connected ? 'Онлайн' : 'Оффлайн'}
-            />
-          </div>
+          <Tooltip content={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}>
+            <div className="demo-topbar__pill ui-chip">
+              <span className={`demo-topbar__pill-mode demo-topbar__pill-mode--${view.mode}`}>
+                {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
+              </span>
+              <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
+              <span className="demo-topbar__pill-code">{code.toUpperCase()}</span>
+              <Tooltip content={room.connected ? 'Соединение активно' : 'Переподключение…'}>
+                <span
+                  className={`net-conn${room.connected ? ' is-online' : ' is-offline'}`}
+                  aria-label={room.connected ? 'Онлайн' : 'Оффлайн'}
+                />
+              </Tooltip>
+            </div>
+          </Tooltip>
         </div>
 
         <div className="demo-topbar__right">
           <div className="demo-spectators-wrap" ref={spectatorsRef}>
-            <button
-              ref={spectatorsTriggerRef}
-              className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active is-open' : ''}`}
-              type="button"
-              aria-expanded={spectatorsOpen}
-              aria-controls="room-spectators-popover"
-              aria-label={`Зрители: ${spectators.length}`}
-              title="Зрители"
-              onClick={() => setSpectatorsOpen((current) => !current)}
-            >
-              <EyeIcon />
-              <span>{spectators.length}</span>
-            </button>
+            <Tooltip content="Зрители">
+              <button
+                ref={spectatorsTriggerRef}
+                className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active is-open' : ''}`}
+                type="button"
+                aria-expanded={spectatorsOpen}
+                aria-controls="room-spectators-popover"
+                aria-label={`Зрители: ${spectators.length}`}
+                onClick={() => setSpectatorsOpen((current) => !current)}
+              >
+                <EyeIcon />
+                <span>{spectators.length}</span>
+              </button>
+            </Tooltip>
             <UiPopover
               open={spectatorsOpen}
               onClose={() => setSpectatorsOpen(false)}
@@ -694,18 +696,19 @@ export function RoomInner({ code }: { code: string }) {
                   <strong>Зрители</strong>
                   <span className="demo-popover-meta">{spectators.length}</span>
                 </div>
-                <button
-                  className="demo-popover-icon-btn"
-                  type="button"
-                  disabled={you.role === 'spectator'}
-                  aria-label="Перейти в зрители"
-                  title={you.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}
-                  onClick={() => {
-                    room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role: 'spectator' });
-                  }}
-                >
-                  <EnterSpectatorsIcon />
-                </button>
+                <Tooltip content={you.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}>
+                  <button
+                    className="demo-popover-icon-btn"
+                    type="button"
+                    disabled={you.role === 'spectator'}
+                    aria-label="Перейти в зрители"
+                    onClick={() => {
+                      room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role: 'spectator' });
+                    }}
+                  >
+                    <EnterSpectatorsIcon />
+                  </button>
+                </Tooltip>
               </header>
               {spectators.length === 0 ? (
                 <p className="demo-spectators-popover__empty">Зрителей сейчас нет</p>
@@ -731,15 +734,16 @@ export function RoomInner({ code }: { code: string }) {
               )}
             </UiPopover>
           </div>
-          <button
-            className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Настройки комнаты"
-            title="Настройки комнаты"
-          >
-            <SettingsIcon />
-          </button>
+          <Tooltip content="Настройки комнаты">
+            <button
+              className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active' : ''}`}
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Настройки комнаты"
+            >
+              <SettingsIcon />
+            </button>
+          </Tooltip>
           <SoundPopover
             muted={soundMuted}
             volume={soundVolume}

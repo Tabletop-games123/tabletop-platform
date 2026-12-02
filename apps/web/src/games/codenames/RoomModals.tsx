@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { CodenamesDispute, GameMode } from '@tabletop/game-codenames/core';
 
 import { UiSwitch } from '../../components/UiSwitch';
+import { Tooltip } from '../../components/ui';
 import { teamLabelRu } from './lobby';
 
 type RulesTabId = 'basics' | 'bans' | 'modes' | 'timers' | 'extras';
@@ -350,12 +351,11 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
           </div>
           <div className="demo-rules-header__right">
             {mode && (
-              <span
-                className={`ui-chip demo-rules-mode-chip demo-rules-mode-chip--${mode}`}
-                title="Текущий режим правил в комнате"
-              >
-                {mode === 'advanced' ? 'Advanced' : 'Casual'}
-              </span>
+              <Tooltip content="Текущий режим правил в комнате">
+                <span className={`ui-chip demo-rules-mode-chip demo-rules-mode-chip--${mode}`}>
+                  {mode === 'advanced' ? 'Advanced' : 'Casual'}
+                </span>
+              </Tooltip>
             )}
             <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
           </div>

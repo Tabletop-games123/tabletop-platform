@@ -6,6 +6,7 @@ import type {
 } from 'react';
 
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../lib/userText';
+import { Tooltip } from '../components/ui';
 import { readClearedSeq, writeClearedSeq } from './clear';
 import { colorOf, filterVisibleMessages, groupChatMessages } from './group';
 import { normalizeSlashText } from './slash';
@@ -861,38 +862,41 @@ export function ChatWindow({
           </div>
           <div className="tt-chat__header-actions">
             {onToggleSound && (
+              <Tooltip content={soundMuted ? labels.unmuteSound : labels.muteSound}>
+                <button
+                  type="button"
+                  className={`tt-chat__header-btn tt-chat__header-btn--sound${soundMuted ? ' is-muted' : ''}`}
+                  onClick={onToggleSound}
+                  aria-label={soundMuted ? labels.unmuteSound : labels.muteSound}
+                >
+                  {soundMuted ? <BellOffIcon /> : <BellOnIcon />}
+                </button>
+              </Tooltip>
+            )}
+            <Tooltip content={labels.close}>
               <button
                 type="button"
-                className={`tt-chat__header-btn tt-chat__header-btn--sound${soundMuted ? ' is-muted' : ''}`}
-                onClick={onToggleSound}
-                aria-label={soundMuted ? labels.unmuteSound : labels.muteSound}
-                title={soundMuted ? labels.unmuteSound : labels.muteSound}
-              >
-                {soundMuted ? <BellOffIcon /> : <BellOnIcon />}
-              </button>
-            )}
-            <button
-              type="button"
-              className="tt-chat__header-btn tt-chat__header-btn--close"
-              onClick={onClose}
-              aria-label={labels.close}
-              title={labels.close}
-            ><CloseIcon /></button>
+                className="tt-chat__header-btn tt-chat__header-btn--close"
+                onClick={onClose}
+                aria-label={labels.close}
+              ><CloseIcon /></button>
+            </Tooltip>
           </div>
         </header>
         {mutedIds.length > 0 && (
           <div className="tt-chat__muted-bar" aria-label={labels.mutedPrefix}>
             <span>{labels.mutedPrefix}</span>
             {mutedIds.map((memberId) => (
-              <button
-                key={memberId}
-                type="button"
-                className="tt-chat__unmute"
-                title={labels.unmuteMember(memberName(memberId))}
-                onClick={() => onUnmute?.(memberId)}
-              >
-                {memberName(memberId)} ×
-              </button>
+              <Tooltip key={memberId} content={labels.unmuteMember(memberName(memberId))}>
+                <button
+                  type="button"
+                  className="tt-chat__unmute"
+                  aria-label={labels.unmuteMember(memberName(memberId))}
+                  onClick={() => onUnmute?.(memberId)}
+                >
+                  {memberName(memberId)} ×
+                </button>
+              </Tooltip>
             ))}
           </div>
         )}
@@ -933,36 +937,38 @@ export function ChatWindow({
                     <span className="tt-chat__claim-actions">
                       <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
                       {canEditClaim?.(message) && (
-                        <button
-                          type="button"
-                          className="tt-chat__claim-edit"
-                          aria-label={labels.editClaim}
-                          title={labels.editClaim}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onEditClaim?.(message);
-                          }}
-                        >
+                        <Tooltip content={labels.editClaim}>
+                          <button
+                            type="button"
+                            className="tt-chat__claim-edit"
+                            aria-label={labels.editClaim}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onEditClaim?.(message);
+                            }}
+                          >
                           <svg viewBox="0 0 16 16" aria-hidden="true">
                             <path d="M11.2 2.8 L13.2 4.8 L5.6 12.4 L2.8 13.2 L3.6 10.4 Z" />
                           </svg>
-                        </button>
+                          </button>
+                        </Tooltip>
                       )}
-                      <button
-                        type="button"
-                        className={`tt-chat__claim-toggle${isClaimExpanded(message) ? ' is-open' : ''}`}
-                        aria-expanded={isClaimExpanded(message)}
-                        aria-label={isClaimExpanded(message) ? labels.collapseClaim : labels.expandClaim}
-                        title={isClaimExpanded(message) ? labels.collapseClaim : labels.expandClaim}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          toggleClaim(message.id);
-                        }}
-                      >
-                        <svg viewBox="0 0 16 16" aria-hidden="true">
-                          <path d="M4 6 L8 10 L12 6" />
-                        </svg>
-                      </button>
+                      <Tooltip content={isClaimExpanded(message) ? labels.collapseClaim : labels.expandClaim}>
+                        <button
+                          type="button"
+                          className={`tt-chat__claim-toggle${isClaimExpanded(message) ? ' is-open' : ''}`}
+                          aria-expanded={isClaimExpanded(message)}
+                          aria-label={isClaimExpanded(message) ? labels.collapseClaim : labels.expandClaim}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleClaim(message.id);
+                          }}
+                        >
+                          <svg viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M4 6 L8 10 L12 6" />
+                          </svg>
+                        </button>
+                      </Tooltip>
                     </span>
                   </div>
                   {ClaimContent ? (
@@ -1050,17 +1056,18 @@ export function ChatWindow({
                 <span className="tt-chat__claim-token" key={token.id}>
                   <span className="tt-chat__claim-token-index">{index + 1}</span>
                   <span className="tt-chat__claim-token-label">{token.label}</span>
-                  <button
-                    type="button"
-                    className="tt-chat__claim-token-remove"
-                    aria-label={`Убрать ${token.label}`}
-                    title="Убрать из клейма"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      removeToken(token.id);
-                    }}
-                  >×</button>
+                  <Tooltip content="Убрать из клейма">
+                    <button
+                      type="button"
+                      className="tt-chat__claim-token-remove"
+                      aria-label={`Убрать ${token.label}`}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        removeToken(token.id);
+                      }}
+                    >×</button>
+                  </Tooltip>
                 </span>
               ))}
             </div>

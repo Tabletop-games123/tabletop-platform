@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 
 import CodenamesDemo from '../games/codenames';
+import { TooltipProvider } from '../components/ui';
 import { Home } from '../network/Home';
 import { RoomPage } from '../network/RoomPage';
 import '../network/network.css';
@@ -20,8 +21,9 @@ const isFrontendOnly = import.meta.env.MODE === 'frontend';
 
 export function App() {
   return (
-    <BrowserRouter>
-      <Routes>
+    <TooltipProvider>
+      <BrowserRouter>
+        <Routes>
         <Route
           path="/"
           element={isFrontendOnly ? <Navigate to="/room/DEMO" replace /> : <Home />}
@@ -29,7 +31,8 @@ export function App() {
         <Route path="/room/:code" element={<RoomRoute />} />
         <Route path="/ui-kit" element={<Suspense fallback={<div className="ui-kit-loading">Загрузка UI-кита…</div>}><UIKitPage /></Suspense>} />
         <Route path="*" element={<Navigate to={isFrontendOnly ? '/room/DEMO' : '/'} replace />} />
-      </Routes>
-    </BrowserRouter>
+        </Routes>
+      </BrowserRouter>
+    </TooltipProvider>
   );
 }

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { VolumeIcon } from './icons';
 import { UiPopover } from '../../components/UiPopover';
+import { Tooltip } from '../../components/ui';
 
 export function getVolumeLevel(muted: boolean, volume: number): 0 | 1 | 2 | 3 {
   if (muted || volume <= 0) {
@@ -37,19 +38,20 @@ export function SoundPopover({
 
   return (
     <div className="demo-sound-wrap">
-      <button
-        ref={triggerRef}
-        className={`demo-topbar__icon-button${open ? ' is-active is-open' : ''}${level === 0 ? ' is-muted' : ''}`}
-        type="button"
-        aria-expanded={open}
-        aria-controls="room-sound-popover"
-        aria-haspopup="dialog"
-        aria-label="Громкость и звук"
-        title={level === 0 ? 'Звук выключен' : `Громкость: ${pct}%`}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <VolumeIcon level={level} />
-      </button>
+      <Tooltip content={level === 0 ? 'Звук выключен' : `Громкость: ${pct}%`}>
+        <button
+          ref={triggerRef}
+          className={`demo-topbar__icon-button${open ? ' is-active is-open' : ''}${level === 0 ? ' is-muted' : ''}`}
+          type="button"
+          aria-expanded={open}
+          aria-controls="room-sound-popover"
+          aria-haspopup="dialog"
+          aria-label="Громкость и звук"
+          onClick={() => setOpen((current) => !current)}
+        >
+          <VolumeIcon level={level} />
+        </button>
+      </Tooltip>
       <UiPopover
         open={open}
         onClose={() => setOpen(false)}
@@ -65,15 +67,16 @@ export function SoundPopover({
             <strong>Громкость</strong>
             <span className="demo-popover-meta">{level === 0 ? 'Выкл' : `${pct}%`}</span>
           </div>
-          <button
-            className={`demo-popover-icon-btn${level === 0 ? ' is-muted' : ''}`}
-            type="button"
-            aria-label={level === 0 ? 'Включить звук' : 'Выключить звук'}
-            title={level === 0 ? 'Вернуть громкость' : 'Выключить весь звук (Full Mute)'}
-            onClick={onToggleMute}
-          >
-            <VolumeIcon level={level} />
-          </button>
+          <Tooltip content={level === 0 ? 'Вернуть громкость' : 'Выключить весь звук (Full Mute)'}>
+            <button
+              className={`demo-popover-icon-btn${level === 0 ? ' is-muted' : ''}`}
+              type="button"
+              aria-label={level === 0 ? 'Включить звук' : 'Выключить звук'}
+              onClick={onToggleMute}
+            >
+              <VolumeIcon level={level} />
+            </button>
+          </Tooltip>
         </header>
         <div className="demo-sound-popover__row">
           <input

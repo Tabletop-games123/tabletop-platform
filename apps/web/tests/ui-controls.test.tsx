@@ -2,7 +2,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { Accordion, Tooltip, TooltipProvider, Stepper, Select } from '../src/components/ui';
+import {
+  Accordion,
+  Tooltip,
+  TooltipProvider,
+  Stepper,
+  Select,
+  UiButton,
+  UiCheckbox,
+  UiChip,
+  UiIconButton,
+  UiInput,
+  UiModal,
+  UiModeBadge,
+  UiSlider,
+  UiStatusDot,
+} from '../src/components/ui';
 
 afterEach(cleanup);
 
@@ -144,5 +159,79 @@ describe('Accordion', () => {
     fireEvent.click(screen.getByRole('button', { name: /Второй/ }));
     expect(screen.getByRole('button', { name: /Первый/ }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('button', { name: /Второй/ }).getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
+describe('Universal UI primitives', () => {
+  it('UiButton and UiIconButton apply variant, active, muted and badge props', () => {
+    render(
+      <>
+        <UiButton variant="screen-danger" active>Штраф</UiButton>
+        <UiIconButton variant="notify" muted badge={5} badgeAriaLabel="5 уведомлений" aria-label="Чат">
+          <span>I</span>
+        </UiIconButton>
+      </>,
+    );
+    const btn = screen.getByRole('button', { name: 'Штраф' });
+    expect(btn.className).toContain('ui-button--screen-danger');
+    expect(btn.className).toContain('is-active');
+
+    const iconBtn = screen.getByRole('button', { name: /Чат/ });
+    expect(iconBtn.className).toContain('ui-button--icon-notify');
+    expect(iconBtn.className).toContain('is-muted');
+    expect(screen.getByLabelText('5 уведомлений').textContent).toBe('5');
+  });
+
+  it('UiInput supports invalid and clearable states', () => {
+    const onClear = vi.fn();
+    render(
+      <UiInput
+        value="текст"
+        invalid
+        clearable
+        clearLabel="Очистить поле"
+        aria-label="Поиск"
+        onChange={() => undefined}
+        onClear={onClear}
+      />,
+    );
+    const input = screen.getByRole('textbox', { name: 'Поиск' });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.className).toContain('is-invalid');
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить поле' }));
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('UiModal closes on Escape and backdrop click', () => {
+    const onClose = vi.fn();
+    render(
+      <UiModal title="Заголовок" ariaLabel="Окно" onClose={onClose}>
+        <p>Тело</p>
+      </UiModal>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Окно' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('UiChip, UiModeBadge, UiCheckbox, UiSlider and UiStatusDot render cleanly', () => {
+    const onCheck = vi.fn();
+    const onSlide = vi.fn();
+    render(
+      <>
+        <UiChip active>ХОД</UiChip>
+        <UiModeBadge mode="advanced" />
+        <UiCheckbox checked={false} onChange={onCheck} label="Чат" />
+        <UiSlider value={40} onChange={onSlide} ariaLabel="Громкость" />
+        <UiStatusDot status="online" label="Онлайн" />
+      </>,
+    );
+    expect(screen.getByText('ХОД').className).toContain('is-active');
+    expect(screen.getByText('Advanced').className).toContain('ui-mode-badge--advanced');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Чат' }));
+    expect(onCheck).toHaveBeenCalledWith(true);
+    fireEvent.change(screen.getByRole('slider', { name: 'Громкость' }), { target: { value: '75' } });
+    expect(onSlide).toHaveBeenCalledWith(75);
+    expect(screen.getByText('Онлайн')).toBeTruthy();
   });
 });

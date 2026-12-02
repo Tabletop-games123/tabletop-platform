@@ -3,7 +3,14 @@ import { useEffect, useState } from 'react';
 import type { CodenamesDispute, GameMode } from '@tabletop/game-codenames/core';
 
 import { UiSwitch } from '../../components/UiSwitch';
-import { Accordion, Tooltip } from '../../components/ui';
+import {
+  Accordion,
+  Tooltip,
+  UiButton,
+  UiInput,
+  UiModal,
+  UiModeBadge,
+} from '../../components/ui';
 import type { AccordionItem } from '../../components/ui';
 import { teamLabelRu } from './lobby';
 
@@ -236,7 +243,7 @@ function RuleAccordionContent({ item }: { item: RuleAccordionItem }) {
   return (
     <>
       {item.paragraphs.map((paragraph, idx) => (
-        <p key={idx} className="demo-rules-accordion__text">{paragraph}</p>
+        <p key={idx}>{paragraph}</p>
       ))}
       {(item.badExamples || item.goodExamples) && (
         <div className="demo-rules-examples">
@@ -289,14 +296,6 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
     return initial;
   });
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const openList = Object.entries(openIds).filter(([, open]) => open).map(([id]) => id);
 
   const normalizedQuery = normalizeSearch(searchQuery);
@@ -316,62 +315,42 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
   const tabItems = RULE_ITEMS.filter((item) => item.tab === activeTab);
 
   return (
-    <div className="demo-modal-backdrop" onClick={onClose}>
-      <div
-        className="demo-modal demo-rules-modal ui-surface"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Правила игры «Кодик»"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="demo-modal__header demo-rules-header">
-          <div>
-            <strong>Правила игры «Кодик»</strong>
-            <span>Нажмите на любой пункт со стрелкой, чтобы открыть детали и примеры</span>
-          </div>
-          <div className="demo-rules-header__right">
-            {mode && (
-              <Tooltip content="Текущий режим правил в комнате">
-                <span className={`ui-chip demo-rules-mode-chip demo-rules-mode-chip--${mode}`}>
-                  {mode === 'advanced' ? 'Advanced' : 'Casual'}
-                </span>
-              </Tooltip>
-            )}
-            <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
-          </div>
-        </header>
+    <UiModal
+      onClose={onClose}
+      title="Правила игры «Кодик»"
+      subtitle="Нажмите на любой пункт со стрелкой, чтобы открыть детали и примеры"
+      ariaLabel="Правила игры «Кодик»"
+      className="demo-rules-modal"
+      headerClassName="demo-rules-header"
+      headerExtra={mode ? (
+        <Tooltip content="Текущий режим правил в комнате">
+          <UiModeBadge mode={mode} />
+        </Tooltip>
+      ) : undefined}
+    >
+      <UiSwitch
+        className="demo-rules-switch"
+        options={RULES_TABS}
+        value={normalizedQuery ? null : activeTab}
+        ariaLabel="Разделы правил"
+        onChange={(tabId) => {
+          setSearchQuery('');
+          setActiveTab(tabId);
+        }}
+      />
 
-        <UiSwitch
-          className="demo-rules-switch"
-          options={RULES_TABS}
-          value={normalizedQuery ? null : activeTab}
-          ariaLabel="Разделы правил"
-          onChange={(tabId) => {
-            setSearchQuery('');
-            setActiveTab(tabId);
-          }}
-        />
-
-        <div className="demo-rules-search">
-          <input
-            type="search"
-            className="demo-rules-search__input"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Быстрый поиск по правилам: дефис, 100 000, круг, ударение, сленг..."
-            aria-label="Поиск по правилам"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              className="demo-rules-search__clear"
-              onClick={() => setSearchQuery('')}
-              aria-label="Очистить поиск"
-            >
-              ×
-            </button>
-          )}
-        </div>
+      <UiInput
+        type="search"
+        size="sm"
+        clearable
+        wrapperClassName="demo-rules-search"
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.target.value)}
+        onClear={() => setSearchQuery('')}
+        clearLabel="Очистить поиск"
+        placeholder="Быстрый поиск по правилам: дефис, 100 000, круг, ударение, сленг..."
+        aria-label="Поиск по правилам"
+      />
 
         <div className="demo-rules-body" role="tabpanel">
           {normalizedQuery ? (
@@ -621,8 +600,7 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
             </>
           )}
         </div>
-      </div>
-    </div>
+    </UiModal>
   );
 }
 
@@ -637,14 +615,6 @@ export function DisputesModal({ activeDispute, disputes, onResolve, onClose }: D
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  useEffect(() => {
     if (!activeDispute) {
       return;
     }
@@ -656,79 +626,67 @@ export function DisputesModal({ activeDispute, disputes, onResolve, onClose }: D
   const ordered = [...disputes].reverse();
 
   return (
-    <div className="demo-modal-backdrop" onClick={onClose}>
-      <div
-        className="demo-modal demo-disputes-modal ui-surface"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Спор по шифру (Хост)"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="demo-modal__header">
-          <div>
-            <strong>Рассмотрение спора</strong>
-            <span>Пауза до решения Хоста · автоотклонение через 30с</span>
-          </div>
-          <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
-        </header>
+    <UiModal
+      onClose={onClose}
+      title="Рассмотрение спора"
+      subtitle="Пауза до решения Хоста · автоотклонение через 30с"
+      ariaLabel="Спор по шифру (Хост)"
+      className="demo-disputes-modal"
+    >
+      <div className="demo-disputes-list">
+        {ordered.length === 0 ? (
+          <span className="demo-modal__hint">Споров пока нет.</span>
+        ) : (
+          ordered.map((dispute) => {
+            const secLeft = dispute.status === 'pending'
+              ? Math.max(0, Math.ceil((dispute.expiresAt - now) / 1000))
+              : 0;
 
-        <div className="demo-disputes-list">
-          {ordered.length === 0 ? (
-            <span className="demo-modal__hint">Споров пока нет.</span>
-          ) : (
-            ordered.map((dispute) => {
-              const secLeft = dispute.status === 'pending'
-                ? Math.max(0, Math.ceil((dispute.expiresAt - now) / 1000))
-                : 0;
-
-              return (
-                <article className={`demo-dispute-card is-${dispute.status}`} key={dispute.id}>
-                  <div className="demo-dispute-card__top">
-                    <div className="demo-dispute-card__clue">
-                      <span className={`demo-dispute-dot demo-dispute-dot--${dispute.clueTeam}`} aria-hidden="true" />
-                      <strong>«{dispute.clueWord.toUpperCase()} {dispute.clueCount}»</strong>
-                      <span className="demo-dispute-card__team">{teamLabelRu(dispute.clueTeam)}</span>
-                    </div>
-                    {dispute.status === 'pending' ? (
-                      <span className="demo-dispute-timer" aria-label={`Осталось ${secLeft} секунд`}>
-                        {secLeft}с
-                      </span>
-                    ) : (
-                      <span className="demo-dispute-status">
-                        {dispute.status === 'upheld'
-                          ? 'Штраф'
-                          : dispute.status === 'rejected'
-                            ? 'Отклонён'
-                            : 'Истёк'}
-                      </span>
-                    )}
+            return (
+              <article className={`demo-dispute-card is-${dispute.status}`} key={dispute.id}>
+                <div className="demo-dispute-card__top">
+                  <div className="demo-dispute-card__clue">
+                    <span className={`demo-dispute-dot demo-dispute-dot--${dispute.clueTeam}`} aria-hidden="true" />
+                    <strong>«{dispute.clueWord.toUpperCase()} {dispute.clueCount}»</strong>
+                    <span className="demo-dispute-card__team">{teamLabelRu(dispute.clueTeam)}</span>
                   </div>
-                  <div className="demo-dispute-card__meta">Жалоба от: {dispute.filedByLabel}</div>
-                  {dispute.reason && <p className="demo-dispute-card__reason">{dispute.reason}</p>}
-                  {dispute.status === 'pending' && (
-                    <div className="demo-admin-grid">
-                      <button
-                        className="demo-modal__action demo-modal__action--danger"
-                        type="button"
-                        onClick={() => onResolve(dispute.id, true)}
-                      >
-                        Нарушение (штраф)
-                      </button>
-                      <button
-                        className="demo-modal__action ui-button"
-                        type="button"
-                        onClick={() => onResolve(dispute.id, false)}
-                      >
-                        Отклонить
-                      </button>
-                    </div>
+                  {dispute.status === 'pending' ? (
+                    <span className="demo-dispute-timer" aria-label={`Осталось ${secLeft} секунд`}>
+                      {secLeft}с
+                    </span>
+                  ) : (
+                    <span className="demo-dispute-status">
+                      {dispute.status === 'upheld'
+                        ? 'Штраф'
+                        : dispute.status === 'rejected'
+                          ? 'Отклонён'
+                          : 'Истёк'}
+                    </span>
                   )}
-                </article>
-              );
-            })
-          )}
-        </div>
+                </div>
+                <div className="demo-dispute-card__meta">Жалоба от: {dispute.filedByLabel}</div>
+                {dispute.reason && <p className="demo-dispute-card__reason">{dispute.reason}</p>}
+                {dispute.status === 'pending' && (
+                  <div className="demo-admin-grid">
+                    <UiButton
+                      variant="screen-danger"
+                      onClick={() => onResolve(dispute.id, true)}
+                    >
+                      Нарушение (штраф)
+                    </UiButton>
+                    <UiButton
+                      variant="screen-warn"
+                      onClick={() => onResolve(dispute.id, false)}
+                    >
+                      Отклонить
+                    </UiButton>
+                  </div>
+                )}
+              </article>
+            );
+          })
+        )}
       </div>
-    </div>
+    </UiModal>
   );
 }

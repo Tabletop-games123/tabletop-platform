@@ -15,12 +15,14 @@ const CONTROL_TOKENS = [
   '--ui-input-border-hover',
   '--ui-input-focus-border',
   '--ui-input-focus-ring',
+  '--ui-input-invalid-border',
   '--ui-input-text',
   '--ui-input-placeholder',
   '--ui-btn-primary-bg',
   '--ui-btn-primary-bg-hover',
   '--ui-btn-primary-text',
   '--ui-btn-primary-border',
+  '--ui-btn-primary-shadow',
   '--ui-btn-warn-bg',
   '--ui-btn-warn-bg-hover',
   '--ui-btn-warn-text',
@@ -126,7 +128,7 @@ describe('UI kit contract', () => {
     const felt = block(":root[data-theme='felt']");
     expect(felt).toContain('--ui-surface-stitch-style: dashed');
     expect(felt).toContain('--ui-tile-radius: 10px');
-    expect(felt).toContain('--ui-input-radius: 14px');
+    expect(felt).toContain('--ui-action-input-radius: 14px');
     expect(felt).toContain('--ui-button-radius: 9px');
     expect(felt).toContain('--ui-metric-bg:');
   });

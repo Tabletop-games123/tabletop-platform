@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { VolumeIcon } from './icons';
 import { UiPopover } from '../../components/UiPopover';
-import { Tooltip } from '../../components/ui';
+import { Tooltip, UiIconButton, UiSlider } from '../../components/ui';
 
 export function getVolumeLevel(muted: boolean, volume: number): 0 | 1 | 2 | 3 {
   if (muted || volume <= 0) {
@@ -39,10 +39,11 @@ export function SoundPopover({
   return (
     <div className="demo-sound-wrap">
       <Tooltip content={level === 0 ? 'Звук выключен' : `Громкость: ${pct}%`}>
-        <button
+        <UiIconButton
           ref={triggerRef}
-          className={`demo-topbar__icon-button${open ? ' is-active is-open' : ''}${level === 0 ? ' is-muted' : ''}`}
-          type="button"
+          className={`demo-topbar__icon-button${open ? ' is-open' : ''}`}
+          active={open}
+          muted={level === 0}
           aria-expanded={open}
           aria-controls="room-sound-popover"
           aria-haspopup="dialog"
@@ -50,7 +51,7 @@ export function SoundPopover({
           onClick={() => setOpen((current) => !current)}
         >
           <VolumeIcon level={level} />
-        </button>
+        </UiIconButton>
       </Tooltip>
       <UiPopover
         open={open}
@@ -68,26 +69,25 @@ export function SoundPopover({
             <span className="demo-popover-meta">{level === 0 ? 'Выкл' : `${pct}%`}</span>
           </div>
           <Tooltip content={level === 0 ? 'Вернуть громкость' : 'Выключить весь звук (Full Mute)'}>
-            <button
-              className={`demo-popover-icon-btn${level === 0 ? ' is-muted' : ''}`}
-              type="button"
+            <UiIconButton
+              variant="compact"
+              size="sm"
+              muted={level === 0}
               aria-label={level === 0 ? 'Включить звук' : 'Выключить звук'}
               onClick={onToggleMute}
             >
               <VolumeIcon level={level} />
-            </button>
+            </UiIconButton>
           </Tooltip>
         </header>
         <div className="demo-sound-popover__row">
-          <input
-            className="demo-sound-popover__slider"
-            type="range"
+          <UiSlider
             min={0}
             max={100}
             step={1}
             value={pct}
-            onChange={(event) => onVolumeChange(Number(event.target.value))}
-            aria-label="Общая громкость"
+            onChange={onVolumeChange}
+            ariaLabel="Общая громкость"
           />
         </div>
       </UiPopover>

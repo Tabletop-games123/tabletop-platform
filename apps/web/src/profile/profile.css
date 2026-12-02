@@ -227,10 +227,12 @@
   backdrop-filter: blur(4px);
 }
 
-.profile-modal {
+.profile-modal.ui-modal {
   position: relative;
+  gap: 0;
   width: min(520px, calc(100vw - 24px));
   max-height: min(760px, calc(100dvh - 30px));
+  padding: 0;
   overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid var(--ui-surface-border);
@@ -240,11 +242,11 @@
   color: var(--text-primary);
 }
 
-.profile-modal--settings {
+.profile-modal--settings.ui-modal {
   width: min(480px, calc(100vw - 24px));
 }
 
-.profile-modal__header {
+.profile-modal__header.ui-modal__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -257,25 +259,23 @@
   font-size: 14px;
 }
 
-.profile-modal__close-overlay {
+.profile-modal__close-overlay.ui-button {
   position: absolute;
   z-index: 3;
   top: 12px;
   right: 12px;
-  display: grid;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  place-items: center;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
-  font: inherit;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
   backdrop-filter: blur(4px);
+}
+
+.profile-modal__close-overlay.ui-button:not(:disabled):hover,
+.profile-modal__close-overlay.ui-button:not(:disabled):focus-visible {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(0, 0, 0, 0.62);
+  color: var(--ui-btn-danger-text);
 }
 
 .profile-hero {
@@ -497,6 +497,10 @@
   gap: 14px;
   padding: 14px 18px 18px;
   border-top: 1px solid var(--ui-surface-border);
+}
+
+.profile-editor--plain {
+  border-top: 0;
 }
 
 .profile-field {

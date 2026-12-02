@@ -52,7 +52,14 @@ import {
 } from './icons';
 import { SoundPopover } from './SoundPopover';
 import { UiPopover } from '../../components/UiPopover';
-import { Tooltip } from '../../components/ui';
+import {
+  Tooltip,
+  UiButton,
+  UiChip,
+  UiIconButton,
+  UiModeBadge,
+  UiStatusDot,
+} from '../../components/ui';
 import { AccountMenu } from '../../profile/ProfileUI';
 import {
   addRandomMember,
@@ -891,18 +898,18 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       <header className="demo-topbar">
         <div className="demo-topbar__left">
           <strong className="demo-topbar__brand">КОДИК</strong>
-          <button
-            className={`demo-topbar__admin ui-button${rulesOpen ? ' is-active' : ''}`}
-            type="button"
+          <UiButton
+            className="demo-topbar__admin"
+            active={rulesOpen}
             onClick={() => setRulesOpen(true)}
             aria-label="Правила игры"
           >
             <RulesIcon />
             <span>Правила</span>
-          </button>
-          <button
-            className={`demo-topbar__admin ui-button${adminOpen ? ' is-active' : ''}`}
-            type="button"
+          </UiButton>
+          <UiButton
+            className="demo-topbar__admin"
+            active={adminOpen}
             aria-expanded={adminOpen}
             aria-controls="demo-admin"
             aria-label="Открыть демо-панель"
@@ -913,28 +920,26 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           >
             <DemoIcon />
             <span>Демо</span>
-          </button>
+          </UiButton>
         </div>
 
         <div className="demo-topbar__center">
           <Tooltip content={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}>
-            <div className="demo-topbar__pill ui-chip">
-              <span className={`demo-topbar__pill-mode demo-topbar__pill-mode--${view.mode}`}>
-                {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
-              </span>
+            <UiChip className="demo-topbar__pill">
+              <UiModeBadge mode={view.mode} uppercase className="demo-topbar__pill-mode" />
               <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
               <span className="demo-topbar__pill-code">{(_props.roomCode ?? 'DEMO').toUpperCase()}</span>
-            </div>
+            </UiChip>
           </Tooltip>
         </div>
 
         <div className="demo-topbar__right">
           <div className="demo-spectators-wrap" ref={spectatorsRef}>
             <Tooltip content="Зрители">
-              <button
+              <UiButton
                 ref={spectatorsTriggerRef}
-                className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active is-open' : ''}`}
-                type="button"
+                className={`demo-topbar__admin${spectatorsOpen ? ' is-open' : ''}`}
+                active={spectatorsOpen}
                 aria-expanded={spectatorsOpen}
                 aria-controls="room-spectators-popover"
                 aria-label={`Зрители: ${spectators.length}`}
@@ -942,7 +947,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               >
                 <EyeIcon />
                 <span>{spectators.length}</span>
-              </button>
+              </UiButton>
             </Tooltip>
             <UiPopover
               open={spectatorsOpen}
@@ -959,9 +964,9 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
                   <span className="demo-popover-meta">{spectators.length}</span>
                 </div>
                 <Tooltip content={viewer.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}>
-                  <button
-                    className="demo-popover-icon-btn"
-                    type="button"
+                  <UiIconButton
+                    variant="compact"
+                    size="sm"
                     disabled={viewer.role === 'spectator'}
                     aria-label="Перейти в зрители"
                     onClick={() => {
@@ -969,7 +974,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
                     }}
                   >
                     <EnterSpectatorsIcon />
-                  </button>
+                  </UiIconButton>
                 </Tooltip>
               </header>
               {spectators.length === 0 ? (
@@ -986,7 +991,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
                           setSpectatorsOpen(false);
                         }}
                       >
-                        <span className={`demo-spectator-dot${spec.connected ? ' is-online' : ''}`} />
+                        <UiStatusDot status={spec.connected ? 'online' : 'muted'} />
                         <span>{spec.name}{spec.id === currentPlayerId ? ' (вы)' : ''}</span>
                         {spec.isHost && <b>Хост</b>}
                       </button>
@@ -998,17 +1003,17 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           </div>
           <div className="demo-popover-anchor">
             <Tooltip content={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}>
-              <button
+              <UiIconButton
                 ref={settingsTriggerRef}
-                className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active is-open' : ''}`}
-                type="button"
+                className={`demo-topbar__icon-button${settingsOpen ? ' is-open' : ''}`}
+                active={settingsOpen}
                 aria-expanded={viewerIsHost ? undefined : settingsOpen}
                 aria-controls={viewerIsHost ? undefined : 'room-info-popover'}
                 onClick={() => setSettingsOpen((curr) => !curr)}
                 aria-label={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}
               >
                 {viewerIsHost ? <SettingsIcon /> : <RoomInfoIcon />}
-              </button>
+              </UiIconButton>
             </Tooltip>
             {!viewerIsHost && (
               <RoomInfoPopover
@@ -1028,22 +1033,20 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             onVolumeChange={handleVolumeChange}
           />
           <Tooltip content={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
-            <button
-              className={`demo-topbar__icon-button ui-button ui-button--icon${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
-              type="button"
+            <UiIconButton
+              className="demo-topbar__icon-button"
+              active={chatOpen && settings.chatEnabled}
               disabled={!settings.chatEnabled}
               aria-expanded={chatOpen && settings.chatEnabled}
               aria-controls="room-chat"
               aria-label={!settings.chatEnabled ? 'Чат отключён хостом' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}
+              badge={settings.chatEnabled && !chatOpen && unreadChatCount > 0 ? (unreadChatCount > 9 ? '9+' : unreadChatCount) : null}
+              badgeAriaLabel={`Непрочитанных сообщений: ${unreadChatCount}`}
+              badgeClassName="demo-topbar__badge ui-chip"
               onClick={() => setChatOpen((current) => !current)}
             >
               <ChatIcon />
-              {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
-                <span className="demo-topbar__badge ui-chip" aria-label={`Непрочитанных сообщений: ${unreadChatCount}`}>
-                  {unreadChatCount > 9 ? '9+' : unreadChatCount}
-                </span>
-              )}
-            </button>
+            </UiIconButton>
           </Tooltip>
           <span className="demo-topbar__account-divider" aria-hidden="true" />
           <AccountMenu />

@@ -142,19 +142,19 @@
 }
 
 :root[data-theme='felt'] .ui-action-input {
-  border: 1px solid var(--ui-input-border);
-  border-radius: var(--ui-input-radius);
-  background: var(--ui-input-bg);
-  box-shadow: var(--ui-input-shadow);
+  border: 1px solid var(--ui-action-input-border);
+  border-radius: var(--ui-action-input-radius);
+  background: var(--ui-action-input-bg);
+  box-shadow: var(--ui-action-input-shadow);
 }
 
 :root[data-theme='felt'] .cn-clue-form.ui-action-input {
-  padding: var(--ui-input-padding-clue);
+  padding: var(--ui-action-input-padding-clue);
 }
 
 :root[data-theme='felt'] .cn-clue-form:focus-within {
-  border-color: var(--ui-input-focus-border);
-  background: var(--ui-input-focus-bg);
+  border-color: var(--ui-action-input-focus-border);
+  background: var(--ui-action-input-focus-bg);
 }
 
 :root[data-theme='felt'] .cn-clue-form.is-invalid {
@@ -166,8 +166,8 @@
 }
 
 :root[data-theme='felt'] .cn-clue-form .cn-primary-button.ui-button {
-  border-radius: var(--ui-input-submit-radius);
-  box-shadow: var(--ui-input-submit-shadow);
+  border-radius: var(--ui-action-input-submit-radius);
+  box-shadow: var(--ui-action-input-submit-shadow);
 }
 
 :root[data-theme='felt'] .cn-clue-form .cn-primary-button.ui-button:active {
@@ -197,10 +197,10 @@
 }
 
 :root[data-theme='felt'] .cn-primary-button.ui-button {
-  border: 1px solid var(--ui-button-primary-border);
-  background: var(--ui-button-primary-bg);
-  color: var(--ui-button-primary-fg);
-  box-shadow: var(--ui-button-primary-shadow);
+  border: 1px solid var(--ui-btn-primary-border);
+  background: var(--ui-btn-primary-bg);
+  color: var(--ui-btn-primary-text);
+  box-shadow: var(--ui-btn-primary-shadow);
 }
 
 :root[data-theme='felt'] .cn-secondary-button.ui-button {
@@ -227,7 +227,10 @@
 
 :root[data-theme='felt'] .cn-timer-pause.ui-button {
   width: 32px;
+  min-width: 0;
   height: 32px;
+  min-height: 0;
+  padding: 0;
   border: 1px solid var(--ui-button-border);
   background: var(--ui-button-bg);
   color: var(--cn-text-secondary);

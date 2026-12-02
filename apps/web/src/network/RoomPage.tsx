@@ -42,7 +42,15 @@ import {
 } from '../games/codenames/icons';
 import { SoundPopover } from '../games/codenames/SoundPopover';
 import { UiPopover } from '../components/UiPopover';
-import { Tooltip } from '../components/ui';
+import {
+  Tooltip,
+  UiButton,
+  UiChip,
+  UiIconButton,
+  UiInput,
+  UiModeBadge,
+  UiStatusDot,
+} from '../components/ui';
 import { AccountMenu, ProfileModal } from '../profile/ProfileUI';
 import {
   formatCoreJournalEntry,
@@ -517,13 +525,13 @@ export function RoomInner({ code }: { code: string }) {
               ? 'Вы забанены в этой комнате. Доступ закрыт.'
               : 'Вас исключили из комнаты. Можно вернуться по той же ссылке.'}
           </p>
-          <button
-            className="home__button home__button--primary ui-button ui-button--primary"
-            type="button"
+          <UiButton
+            variant="primary"
+            fullWidth
             onClick={() => window.location.assign('/')}
           >
             На главную
-          </button>
+          </UiButton>
         </div>
       </div>
     );
@@ -641,42 +649,41 @@ export function RoomInner({ code }: { code: string }) {
       <header className="demo-topbar">
         <div className="demo-topbar__left">
           <strong className="demo-topbar__brand">КОДИК</strong>
-          <button
-            className={`demo-topbar__admin ui-button${rulesOpen ? ' is-active' : ''}`}
-            type="button"
+          <UiButton
+            className="demo-topbar__admin"
+            active={rulesOpen}
             onClick={() => setRulesOpen(true)}
             aria-label="Правила игры"
           >
             <RulesIcon />
             <span>Правила</span>
-          </button>
+          </UiButton>
         </div>
 
         <div className="demo-topbar__center">
           <Tooltip content={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}>
-            <div className="demo-topbar__pill ui-chip">
-              <span className={`demo-topbar__pill-mode demo-topbar__pill-mode--${view.mode}`}>
-                {view.mode === 'advanced' ? 'ADVANCED' : 'CASUAL'}
-              </span>
+            <UiChip className="demo-topbar__pill">
+              <UiModeBadge mode={view.mode} uppercase className="demo-topbar__pill-mode" />
               <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
               <span className="demo-topbar__pill-code">{code.toUpperCase()}</span>
               <Tooltip content={room.connected ? 'Соединение активно' : 'Переподключение…'}>
-                <span
-                  className={`net-conn${room.connected ? ' is-online' : ' is-offline'}`}
+                <UiStatusDot
+                  status={room.connected ? 'online' : 'offline'}
+                  pulse={!room.connected}
                   aria-label={room.connected ? 'Онлайн' : 'Оффлайн'}
                 />
               </Tooltip>
-            </div>
+            </UiChip>
           </Tooltip>
         </div>
 
         <div className="demo-topbar__right">
           <div className="demo-spectators-wrap" ref={spectatorsRef}>
             <Tooltip content="Зрители">
-              <button
+              <UiButton
                 ref={spectatorsTriggerRef}
-                className={`demo-topbar__admin ui-button${spectatorsOpen ? ' is-active is-open' : ''}`}
-                type="button"
+                className={`demo-topbar__admin${spectatorsOpen ? ' is-open' : ''}`}
+                active={spectatorsOpen}
                 aria-expanded={spectatorsOpen}
                 aria-controls="room-spectators-popover"
                 aria-label={`Зрители: ${spectators.length}`}
@@ -684,7 +691,7 @@ export function RoomInner({ code }: { code: string }) {
               >
                 <EyeIcon />
                 <span>{spectators.length}</span>
-              </button>
+              </UiButton>
             </Tooltip>
             <UiPopover
               open={spectatorsOpen}
@@ -701,9 +708,9 @@ export function RoomInner({ code }: { code: string }) {
                   <span className="demo-popover-meta">{spectators.length}</span>
                 </div>
                 <Tooltip content={you.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}>
-                  <button
-                    className="demo-popover-icon-btn"
-                    type="button"
+                  <UiIconButton
+                    variant="compact"
+                    size="sm"
                     disabled={you.role === 'spectator'}
                     aria-label="Перейти в зрители"
                     onClick={() => {
@@ -711,7 +718,7 @@ export function RoomInner({ code }: { code: string }) {
                     }}
                   >
                     <EnterSpectatorsIcon />
-                  </button>
+                  </UiIconButton>
                 </Tooltip>
               </header>
               {spectators.length === 0 ? (
@@ -728,7 +735,7 @@ export function RoomInner({ code }: { code: string }) {
                           setSpectatorsOpen(false);
                         }}
                       >
-                        <span className={`demo-spectator-dot${spec.connected ? ' is-online' : ''}`} />
+                        <UiStatusDot status={spec.connected ? 'online' : 'muted'} />
                         <span>{spec.name}</span>
                         {spec.isHost && <b>Хост</b>}
                       </button>
@@ -740,17 +747,17 @@ export function RoomInner({ code }: { code: string }) {
           </div>
           <div className="demo-popover-anchor">
             <Tooltip content={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}>
-              <button
+              <UiIconButton
                 ref={settingsTriggerRef}
-                className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active is-open' : ''}`}
-                type="button"
+                className={`demo-topbar__icon-button${settingsOpen ? ' is-open' : ''}`}
+                active={settingsOpen}
                 aria-expanded={viewerIsHost ? undefined : settingsOpen}
                 aria-controls={viewerIsHost ? undefined : 'room-info-popover'}
                 onClick={() => setSettingsOpen((current) => !current)}
                 aria-label={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}
               >
                 {viewerIsHost ? <SettingsIcon /> : <RoomInfoIcon />}
-              </button>
+              </UiIconButton>
             </Tooltip>
             {!viewerIsHost && (
               <RoomInfoPopover
@@ -796,22 +803,20 @@ export function RoomInner({ code }: { code: string }) {
             }}
           />
           <Tooltip content={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
-            <button
-              className={`demo-topbar__icon-button ui-button ui-button--icon${chatOpen && settings.chatEnabled ? ' is-active' : ''}`}
-              type="button"
+            <UiIconButton
+              className="demo-topbar__icon-button"
+              active={chatOpen && settings.chatEnabled}
               disabled={!settings.chatEnabled}
               aria-expanded={chatOpen && settings.chatEnabled}
               aria-controls="room-chat"
               aria-label={!settings.chatEnabled ? 'Чат отключён хостом' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}
+              badge={settings.chatEnabled && !chatOpen && unreadChatCount > 0 ? (unreadChatCount > 9 ? '9+' : unreadChatCount) : null}
+              badgeAriaLabel={`Непрочитанных сообщений: ${unreadChatCount}`}
+              badgeClassName="demo-topbar__badge ui-chip"
               onClick={() => setChatOpen((current) => !current)}
             >
               <ChatIcon />
-              {settings.chatEnabled && !chatOpen && unreadChatCount > 0 && (
-                <span className="demo-topbar__badge ui-chip" aria-label={`Непрочитанных сообщений: ${unreadChatCount}`}>
-                  {unreadChatCount > 9 ? '9+' : unreadChatCount}
-                </span>
-              )}
-            </button>
+            </UiIconButton>
           </Tooltip>
           <span className="demo-topbar__account-divider" aria-hidden="true" />
           <AccountMenu />
@@ -979,7 +984,7 @@ export function RoomPage({ code }: { code: string }) {
           }}
         >
           <label className="home__label">Ваш никнейм</label>
-          <input
+          <UiInput
             className="home__input"
             value={nickname}
             maxLength={20}
@@ -987,9 +992,9 @@ export function RoomPage({ code }: { code: string }) {
             autoFocus
             onChange={(event) => setNickname(event.target.value)}
           />
-          <button className="home__button home__button--primary ui-button ui-button--primary" type="submit" disabled={busy}>
+          <UiButton variant="primary" fullWidth type="submit" disabled={busy}>
             {busy ? 'Входим…' : 'Войти в комнату'}
-          </button>
+          </UiButton>
         </form>
         {session.error && <p className="home__error">{session.error}</p>}
       </div>

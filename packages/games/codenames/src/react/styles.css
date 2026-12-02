@@ -228,6 +228,7 @@
 
 .cn-team-panel__turn {
   flex: 0 0 auto;
+  min-height: 0;
   padding: 3px 8px;
   border-radius: 999px;
   font-family: 'JetBrains Mono', monospace;
@@ -1414,9 +1415,9 @@
   align-items: center;
   justify-content: center;
   justify-self: center;
-  min-width: 72px;
+  min-width: 82px;
   height: 32px;
-  padding: 0 6px;
+  padding: 0 12px;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -1471,7 +1472,9 @@
   align-items: center;
   justify-content: center;
   width: 32px;
+  min-width: 0;
   height: 32px;
+  min-height: 0;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -1481,11 +1484,12 @@
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
-.cn-timer-pause__icon {
+.cn-timer-pause .cn-timer-pause__icon {
   display: block;
   width: 21px;
   height: 21px;
   fill: currentColor;
+  stroke: none;
 }
 
 .cn-timer-pause:hover {
@@ -1554,6 +1558,7 @@
   right: -4px;
   display: grid;
   min-width: 16px;
+  min-height: 0;
   height: 16px;
   padding: 0 4px;
   place-items: center;
@@ -1707,16 +1712,14 @@
 
 :root[data-theme='neon'] .cn-timer-pause {
   width: 32px;
+  min-width: 0;
   height: 32px;
+  min-height: 0;
+  padding: 0;
   border-color: var(--cn-border-subtle);
   border-radius: 8px;
   background: var(--cn-bg-elevated);
   color: var(--cn-text-secondary);
-}
-
-:root[data-theme='neon'] .cn-timer-pause__icon {
-  width: 15px;
-  height: 15px;
 }
 
 :root[data-theme='neon'] .cn-timer-pause.is-paused {

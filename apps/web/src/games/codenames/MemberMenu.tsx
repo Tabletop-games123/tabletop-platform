@@ -7,6 +7,7 @@ import type { PublicProfile } from '@tabletop/shared';
 import type { RoomMember, RoomRole } from './lobby';
 import type { PopoverPlacement } from '../../ui/popoverPosition';
 import { UiMenu } from '../../components/UiMenu';
+import { UiButton, UiInput } from '../../components/ui';
 import {
   UiBanIcon,
   UiChatIcon,
@@ -143,9 +144,9 @@ export function MemberMenu({
         <strong>Сменить ник</strong>
         <span aria-live="polite">{nameDraft.length}/20</span>
       </header>
-      <input
+      <UiInput
         ref={renameInputRef}
-        className="ui-input ui-input--sm"
+        size="sm"
         value={nameDraft}
         onChange={(event) => setNameDraft(event.target.value)}
         maxLength={20}
@@ -154,8 +155,8 @@ export function MemberMenu({
         aria-label="Новый никнейм"
       />
       <div className="member-menu-rename__actions">
-        <button className="ui-button ui-button--ghost ui-button--sm" type="button" onClick={() => setView('menu')}>Назад</button>
-        <button className="ui-button ui-button--primary ui-button--sm" type="submit" disabled={renameDisabled}>Сохранить</button>
+        <UiButton variant="ghost" size="sm" onClick={() => setView('menu')}>Назад</UiButton>
+        <UiButton variant="primary" size="sm" type="submit" disabled={renameDisabled}>Сохранить</UiButton>
       </div>
     </form>
   );
@@ -203,20 +204,21 @@ export function MemberMenu({
       </header>
       <p className="member-menu-confirm__description">{confirm.description}</p>
       <div className="member-menu-confirm__actions">
-        <button
+        <UiButton
           ref={confirmBackRef}
-          className="ui-button ui-button--ghost ui-button--sm"
-          type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => setView('menu')}
         >
           Назад
-        </button>
-        <button
-          className={`ui-button ui-button--${confirm.tone} ui-button--sm`}
+        </UiButton>
+        <UiButton
+          variant={confirm.tone}
+          size="sm"
           type="submit"
         >
           {confirm.action}
-        </button>
+        </UiButton>
       </div>
     </form>
   ) : null;

@@ -75,86 +75,13 @@
   gap: 0;
 }
 
-.tt-chat__header-btn {
+.tt-chat__header-btn.ui-button {
   position: relative;
   z-index: 3;
-  display: grid;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  place-items: center;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 17px;
-  line-height: 1;
-  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 90ms ease;
 }
 
-.tt-chat__header-btn svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.5;
-}
-
-.tt-chat__header-btn--sound svg {
-  width: 19px;
-  height: 19px;
-}
-
-.tt-chat__header-btn--close {
-  font-size: 24px;
-  line-height: 1;
-}
-
-.tt-chat__header-btn:focus-visible {
-  outline: 1px solid var(--accent-brand);
-  outline-offset: 1px;
-}
-
-.tt-chat__header-btn:active {
+.tt-chat__header-btn.ui-button:active {
   transform: scale(0.94);
-}
-
-.tt-chat__header-btn--sound,
-.tt-chat__header-btn--close {
-  color: var(--text-secondary);
-}
-
-.tt-chat__header-btn--sound.is-muted {
-  color: var(--ui-btn-warn-text);
-  opacity: 1;
-}
-
-.tt-chat__header-btn:hover {
-  border-color: transparent;
-  background: var(--ui-menu-item-hover);
-  color: var(--text-primary);
-}
-
-.tt-chat__header-btn--sound:hover,
-.tt-chat__header-btn--sound:focus-visible {
-  border-color: transparent;
-  background: var(--ui-menu-item-hover);
-  color: var(--ui-btn-warn-text);
-}
-
-.tt-chat__header-btn--close:hover,
-.tt-chat__header-btn--close:focus-visible {
-  border-color: transparent;
-  background: var(--ui-menu-item-hover);
-  color: var(--ui-btn-danger-text);
-}
-
-.tt-chat__header-btn:active,
-.tt-chat__header-btn--sound:active,
-.tt-chat__header-btn--close:active {
   background: var(--bg-active);
 }
 
@@ -634,27 +561,24 @@
   font-weight: 700;
 }
 
-.tt-chat__claim-token-remove {
-  display: grid;
+.tt-chat__claim-token-remove.ui-button {
   width: 20px;
   height: 20px;
+  min-width: 20px;
+  min-height: 20px;
   flex: 0 0 20px;
-  padding: 0;
-  place-items: center;
-  border: 0;
-  border-radius: 5px;
-  background: rgba(198, 92, 92, 0.16);
-  color: #d38080;
-  cursor: pointer;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1;
-  transition: background 120ms ease, color 120ms ease;
+  background: var(--ui-btn-danger-bg);
+  color: var(--ui-btn-danger-text);
 }
 
-.tt-chat__claim-token-remove:hover {
-  background: rgba(206, 100, 100, 0.3);
-  color: #ffd9d9;
+.tt-chat__claim-token-remove.ui-button svg {
+  width: 12px;
+  height: 12px;
+}
+
+.tt-chat__claim-token-remove.ui-button:not(:disabled):hover {
+  background: var(--ui-btn-danger-bg-hover);
+  color: var(--ui-btn-danger-text);
 }
 
 .tt-chat__slash-list {

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { RoomSummaryDTO } from '@tabletop/shared';
 
 import { AccountMenu } from '../profile/ProfileUI';
+import { UiButton, UiInput, UiModeBadge } from '../components/ui';
 
 import { createRoom, createSession, getSession, listRooms } from './api';
 
@@ -95,25 +96,25 @@ export function Home() {
           }}
         >
           <label className="home__label">Ваш никнейм</label>
-          <input
-            className="home__input ui-action-input__field"
+          <UiInput
+            className="home__input"
             value={nickname}
             maxLength={20}
             placeholder="Например, Аня"
             onChange={(event) => setNickname(event.target.value)}
             autoFocus
           />
-          <button className="home__button home__button--primary ui-button ui-button--primary" type="submit" disabled={busy}>
+          <UiButton variant="primary" fullWidth type="submit" disabled={busy}>
             {busy ? 'Создаём…' : 'Создать комнату'}
-          </button>
+          </UiButton>
         </form>
       )}
 
       {sessionReady && (
         <div className="home__card ui-surface">
-          <button className="home__button home__button--primary ui-button ui-button--primary" type="button" onClick={() => void handleCreate()} disabled={busy}>
+          <UiButton variant="primary" fullWidth onClick={() => void handleCreate()} disabled={busy}>
             Создать комнату
-          </button>
+          </UiButton>
           <div className="home__join ui-action-input">
             <input
               className="home__input ui-action-input__field"
@@ -122,9 +123,9 @@ export function Home() {
               placeholder="Код комнаты"
               onChange={(event) => setJoinCode(event.target.value)}
             />
-            <button className="home__button ui-button" type="button" onClick={() => void handleJoin()} disabled={busy}>
+            <UiButton className="home__join-btn" onClick={() => void handleJoin()} disabled={busy}>
               Войти
-            </button>
+            </UiButton>
           </div>
         </div>
       )}
@@ -150,9 +151,7 @@ export function Home() {
                 >
                   <span className="home__room-code">{room.code}</span>
                   <span className="home__room-meta">
-                    <span className={`home__room-mode home__room-mode--${room.mode === 'advanced' ? 'advanced' : 'casual'}`}>
-                      {room.mode === 'advanced' ? 'Advanced' : 'Casual'}
-                    </span>
+                    <UiModeBadge mode={room.mode === 'advanced' ? 'advanced' : 'casual'} uppercase />
                     <span>{room.activeCount}/{room.memberCount} игроков</span>
                   </span>
                 </button>

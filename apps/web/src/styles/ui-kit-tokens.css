@@ -10,7 +10,6 @@
   --ui-canvas-vignette: 0 0 0 transparent;
 
   --ui-topbar-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.16);
-  --ui-topbar-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.16);
   --ui-surface-bg: var(--bg-surface);
   --ui-surface-border: var(--border-subtle);
   --ui-surface-radius: 14px;
@@ -46,38 +45,46 @@
   --ui-tile-done-bg: rgba(0, 0, 0, 0.24);
   --ui-tile-done-fg: rgba(255, 255, 255, 0.9);
 
+  /* Одиночный Input / Stepper / Select */
   --ui-input-bg: #121216;
   --ui-input-border: rgba(255, 255, 255, 0.12);
   --ui-input-border-hover: rgba(255, 255, 255, 0.22);
+  --ui-input-focus-border: var(--accent-brand);
   --ui-input-focus-ring: rgba(242, 242, 244, 0.18);
+  --ui-input-invalid-border: var(--team-red-text);
   --ui-input-text: var(--text-primary);
   --ui-input-placeholder: var(--text-muted);
-  --ui-input-radius: 16px;
-  --ui-input-height: 40px;
-  --ui-input-display: flex;
-  --ui-input-grid: none;
-  --ui-input-gap: 8px;
-  --ui-input-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.24);
-  --ui-input-field-bg: transparent;
-  --ui-input-field-height: 100%;
-  --ui-input-field-border: 0;
-  --ui-input-field-radius: 0;
-  --ui-input-field-padding: 0;
-  --ui-input-submit-bg: var(--accent-brand);
-  --ui-input-submit-fg: var(--accent-contrast);
-  --ui-input-submit-radius: 12px;
-  --ui-input-submit-height: 30px;
-  --ui-input-submit-padding: 0 16px;
-  --ui-input-submit-shadow: none;
-  --ui-input-submit-disabled-bg: rgba(255, 255, 255, 0.07);
-  --ui-input-submit-disabled-fg: rgba(255, 255, 255, 0.32);
-  --ui-input-submit-disabled-opacity: 1;
-  --ui-input-focus-bg: #202026;
-  --ui-input-focus-border: var(--accent-brand);
-  --ui-input-padding: 4px 5px 4px 16px;
-  --ui-input-invalid-border: var(--team-red-text);
   --ui-input-chat-field-bg: transparent;
   --ui-input-chat-field-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.2);
+
+  /* Составной ActionInput (поле подсказки «Кодика» и формы с кнопкой) */
+  --ui-action-input-bg: #1d1d22;
+  --ui-action-input-border: rgba(255, 255, 255, 0.08);
+  --ui-action-input-focus-bg: #202026;
+  --ui-action-input-focus-border: rgba(255, 255, 255, 0.2);
+  --ui-action-input-invalid-border: var(--team-red-text);
+  --ui-action-input-radius: 16px;
+  --ui-action-input-height: 40px;
+  --ui-action-input-display: flex;
+  --ui-action-input-grid: none;
+  --ui-action-input-gap: 8px;
+  --ui-action-input-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.24);
+  --ui-action-input-padding: 4px 5px 4px 16px;
+  --ui-action-input-padding-clue: 4px 5px 4px 16px;
+  --ui-action-input-field-bg: transparent;
+  --ui-action-input-field-height: 100%;
+  --ui-action-input-field-border: 0;
+  --ui-action-input-field-radius: 0;
+  --ui-action-input-field-padding: 0;
+  --ui-action-input-submit-bg: var(--accent-brand);
+  --ui-action-input-submit-fg: var(--accent-contrast);
+  --ui-action-input-submit-radius: 12px;
+  --ui-action-input-submit-height: 30px;
+  --ui-action-input-submit-padding: 0 16px;
+  --ui-action-input-submit-shadow: none;
+  --ui-action-input-submit-disabled-bg: rgba(255, 255, 255, 0.07);
+  --ui-action-input-submit-disabled-fg: rgba(255, 255, 255, 0.32);
+  --ui-action-input-submit-disabled-opacity: 1;
 
   --ui-button-bg: var(--bg-elevated);
   --ui-button-fg: var(--text-primary);
@@ -86,19 +93,14 @@
   --ui-button-radius: 8px;
   --ui-button-shadow: none;
   --ui-button-hover-bg: var(--bg-active);
-  --ui-button-primary-bg: var(--accent-brand);
-  --ui-button-primary-fg: var(--accent-contrast);
-  --ui-button-primary-border: transparent;
-  --ui-button-primary-hover-bg: var(--accent-hover);
-  --ui-button-primary-shadow: none;
   --ui-button-press: 0;
   --ui-button-icon-radius: 8px;
-
 
   --ui-btn-primary-bg: #ededef;
   --ui-btn-primary-bg-hover: #ffffff;
   --ui-btn-primary-text: #111113;
   --ui-btn-primary-border: transparent;
+  --ui-btn-primary-shadow: none;
   --ui-btn-warn-bg: rgba(232, 201, 141, 0.12);
   --ui-btn-warn-bg-hover: rgba(232, 201, 141, 0.2);
   --ui-btn-warn-text: #e8c98d;
@@ -123,6 +125,23 @@
   --ui-chip-shadow: none;
   --ui-chip-active-bg: var(--accent-brand);
   --ui-chip-active-fg: var(--accent-contrast);
+
+  --ui-checkbox-bg: var(--ui-input-bg);
+  --ui-checkbox-border: var(--ui-input-border);
+  --ui-checkbox-checked-bg: var(--ui-btn-primary-bg);
+  --ui-checkbox-checked-border: var(--ui-btn-primary-border);
+  --ui-checkbox-check: var(--ui-btn-primary-text);
+
+  --ui-slider-track-bg: rgba(255, 255, 255, 0.14);
+  --ui-slider-fill-bg: var(--accent-brand);
+  --ui-slider-thumb-bg: var(--accent-brand);
+  --ui-slider-thumb-border: var(--bg-surface);
+  --ui-slider-thumb-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+
+  --ui-status-online: #4ade80;
+  --ui-status-offline: #e5736b;
+  --ui-status-warn: var(--ui-btn-warn-text);
+  --ui-status-muted: var(--text-muted);
 
   --ui-metric-bg: transparent;
   --ui-metric-border: transparent;
@@ -162,7 +181,6 @@
   --scrollbar-thumb: color-mix(in srgb, var(--accent-brand) 36%, transparent);
   --scrollbar-thumb-hover: color-mix(in srgb, var(--accent-brand) 58%, transparent);
   --scrollbar-thumb-active: color-mix(in srgb, var(--accent-brand) 74%, transparent);
-  --ui-input-padding-clue: 4px 5px 4px 16px;
 
   --ui-switch-bg: var(--bg-canvas);
   --ui-switch-border: var(--border-subtle);
@@ -178,16 +196,33 @@
 }
 
 :root[data-theme='paper'] {
+  --ui-backdrop: rgba(40, 35, 28, 0.32);
   --ui-surface-shadow: 0 16px 34px rgba(60, 50, 40, 0.12);
+  --ui-surface-shadow-strong: 0 24px 56px rgba(60, 50, 40, 0.2);
   --ui-tile-shadow: 0 3px 0 rgba(60, 50, 40, 0.14), 0 8px 16px rgba(60, 50, 40, 0.10);
   --ui-tile-hover-shadow: 0 4px 0 rgba(60, 50, 40, 0.10), 0 11px 19px rgba(60, 50, 40, 0.09);
   --ui-tile-active-shadow: inset 0 2px 7px rgba(60, 50, 40, 0.16);
-  --ui-input-shadow: 0 6px 16px rgba(60, 50, 40, 0.10);
-  --ui-input-focus-bg: #fffdf8;
-  --ui-input-submit-disabled-bg: rgba(43, 40, 34, 0.08);
-  --ui-input-submit-disabled-fg: rgba(43, 40, 34, 0.38);
   --ui-tile-spent-bg: var(--bg-active);
   --ui-tile-spent-fg: var(--text-muted);
+
+  --ui-input-bg: #f7f2e7;
+  --ui-input-border: rgba(52, 46, 38, 0.18);
+  --ui-input-border-hover: rgba(52, 46, 38, 0.34);
+  --ui-input-focus-border: var(--accent-brand);
+  --ui-input-focus-ring: rgba(43, 40, 34, 0.16);
+  --ui-input-invalid-border: #9b463a;
+  --ui-input-text: var(--text-primary);
+  --ui-input-placeholder: var(--text-muted);
+
+  --ui-action-input-bg: var(--bg-elevated);
+  --ui-action-input-border: var(--border-subtle);
+  --ui-action-input-shadow: 0 6px 16px rgba(60, 50, 40, 0.10);
+  --ui-action-input-focus-bg: #fffdf8;
+  --ui-action-input-focus-border: var(--border-strong);
+  --ui-action-input-invalid-border: rgba(168, 52, 36, 0.55);
+  --ui-action-input-submit-disabled-bg: rgba(43, 40, 34, 0.08);
+  --ui-action-input-submit-disabled-fg: rgba(43, 40, 34, 0.38);
+
   --ui-popover-bg: #fffdf8;
   --ui-popover-border: rgba(52, 46, 38, 0.18);
   --ui-popover-shadow: 0 2px 5px rgba(48, 38, 28, 0.12), 0 18px 40px rgba(48, 38, 28, 0.16);
@@ -203,17 +238,12 @@
   --ui-menu-danger-hover: rgba(155, 70, 58, 0.1);
   --ui-menu-warn-text: #7a5a22;
   --ui-menu-warn-hover: rgba(122, 90, 34, 0.1);
-  --ui-input-bg: #f7f2e7;
-  --ui-input-border: rgba(52, 46, 38, 0.18);
-  --ui-input-border-hover: rgba(52, 46, 38, 0.34);
-  --ui-input-focus-border: var(--accent-brand);
-  --ui-input-focus-ring: rgba(43, 40, 34, 0.16);
-  --ui-input-text: var(--text-primary);
-  --ui-input-placeholder: var(--text-muted);
+
   --ui-btn-primary-bg: #2b2822;
   --ui-btn-primary-bg-hover: #3a362e;
   --ui-btn-primary-text: #faf8f3;
   --ui-btn-primary-border: transparent;
+  --ui-btn-primary-shadow: none;
   --ui-btn-warn-bg: rgba(122, 90, 34, 0.08);
   --ui-btn-warn-bg-hover: rgba(122, 90, 34, 0.14);
   --ui-btn-warn-text: #7a5a22;
@@ -228,6 +258,12 @@
   --ui-active-bg: rgba(43, 40, 34, 0.09);
   --ui-active-border: rgba(43, 40, 34, 0.30);
   --ui-active-fg: var(--accent-brand);
+
+  --ui-slider-track-bg: rgba(52, 46, 38, 0.16);
+  --ui-slider-thumb-shadow: 0 1px 4px rgba(60, 50, 40, 0.25);
+  --ui-status-online: #2f8f5b;
+  --ui-status-offline: #b8433b;
+
   --ui-switch-shadow: inset 0 1px 3px rgba(60, 50, 40, 0.1);
   --ui-switch-thumb-shadow: 0 1px 3px rgba(60, 50, 40, 0.18);
 }
@@ -237,32 +273,44 @@
   --ui-surface-shadow: 0 0 18px rgba(180, 160, 255, 0.14);
   --ui-tile-radius: 8px;
   --ui-tile-shadow: 0 3px 0 rgba(0, 0, 0, 0.16), 0 8px 18px rgba(0, 0, 0, 0.10);
-  --ui-input-radius: 0;
-  --ui-input-height: auto;
-  --ui-input-display: grid;
-  --ui-input-grid: minmax(0, 1fr) auto;
-  --ui-input-gap: 4px 8px;
-  --ui-input-bg: transparent;
-  --ui-input-border: transparent;
-  --ui-input-shadow: none;
-  --ui-input-focus-bg: transparent;
-  --ui-input-focus-border: transparent;
-  --ui-input-padding: 0;
-  --ui-input-field-bg: var(--bg-elevated);
-  --ui-input-field-height: 40px;
-  --ui-input-field-border: 1px solid var(--border-subtle);
-  --ui-input-field-radius: 8px;
-  --ui-input-field-padding: 6px 12px;
-  --ui-input-submit-bg: #d2cfc7;
-  --ui-input-submit-fg: #2f3133;
-  --ui-input-submit-radius: 8px;
-  --ui-input-submit-height: 40px;
-  --ui-input-submit-padding: 6px 16px;
-  --ui-input-submit-shadow: none;
-  --ui-input-submit-disabled-bg: #d2cfc7;
-  --ui-input-submit-disabled-fg: #2f3133;
-  --ui-input-submit-disabled-opacity: 0.38;
+
+  --ui-input-bg: #11161a;
+  --ui-input-border: rgba(180, 160, 255, 0.22);
+  --ui-input-border-hover: rgba(180, 160, 255, 0.4);
+  --ui-input-focus-border: #b4a0ff;
+  --ui-input-focus-ring: rgba(180, 160, 255, 0.18);
+  --ui-input-invalid-border: var(--team-red-text);
+  --ui-input-text: var(--text-primary);
+  --ui-input-placeholder: var(--text-muted);
+
+  --ui-action-input-radius: 0;
+  --ui-action-input-height: auto;
+  --ui-action-input-display: grid;
+  --ui-action-input-grid: minmax(0, 1fr) auto;
+  --ui-action-input-gap: 4px 8px;
+  --ui-action-input-bg: transparent;
+  --ui-action-input-border: transparent;
+  --ui-action-input-shadow: none;
+  --ui-action-input-focus-bg: transparent;
+  --ui-action-input-focus-border: transparent;
+  --ui-action-input-padding: 0;
+  --ui-action-input-field-bg: var(--bg-elevated);
+  --ui-action-input-field-height: 40px;
+  --ui-action-input-field-border: 1px solid var(--border-subtle);
+  --ui-action-input-field-radius: 8px;
+  --ui-action-input-field-padding: 6px 12px;
+  --ui-action-input-submit-bg: #d2cfc7;
+  --ui-action-input-submit-fg: #2f3133;
+  --ui-action-input-submit-radius: 8px;
+  --ui-action-input-submit-height: 40px;
+  --ui-action-input-submit-padding: 6px 16px;
+  --ui-action-input-submit-shadow: none;
+  --ui-action-input-submit-disabled-bg: #d2cfc7;
+  --ui-action-input-submit-disabled-fg: #2f3133;
+  --ui-action-input-submit-disabled-opacity: 0.38;
+
   --ui-button-radius: 8px;
+  --ui-button-hover-bg: rgba(180, 160, 255, 0.10);
   --ui-metric-bg: rgba(180, 160, 255, 0.12);
   --ui-metric-border: rgba(180, 160, 255, 0.42);
   --ui-metric-radius: 999px;
@@ -283,17 +331,12 @@
   --ui-menu-danger-hover: rgba(227, 170, 163, 0.12);
   --ui-menu-warn-text: #e8c98d;
   --ui-menu-warn-hover: rgba(232, 201, 141, 0.12);
-  --ui-input-bg: #11161a;
-  --ui-input-border: rgba(180, 160, 255, 0.22);
-  --ui-input-border-hover: rgba(180, 160, 255, 0.4);
-  --ui-input-focus-border: #b4a0ff;
-  --ui-input-focus-ring: rgba(180, 160, 255, 0.18);
-  --ui-input-text: var(--text-primary);
-  --ui-input-placeholder: var(--text-muted);
+
   --ui-btn-primary-bg: #b4a0ff;
   --ui-btn-primary-bg-hover: #c5b5ff;
   --ui-btn-primary-text: #14161a;
   --ui-btn-primary-border: rgba(180, 160, 255, 0.4);
+  --ui-btn-primary-shadow: none;
   --ui-btn-warn-bg: rgba(232, 201, 141, 0.12);
   --ui-btn-warn-bg-hover: rgba(232, 201, 141, 0.2);
   --ui-btn-warn-text: #e8c98d;
@@ -308,6 +351,12 @@
   --ui-active-bg: rgba(180, 160, 255, 0.15);
   --ui-active-border: rgba(180, 160, 255, 0.48);
   --ui-active-fg: var(--accent-brand);
+
+  --ui-slider-track-bg: rgba(180, 160, 255, 0.2);
+  --ui-slider-thumb-shadow: 0 0 8px rgba(180, 160, 255, 0.35);
+  --ui-status-online: #34d399;
+  --ui-status-offline: #e5484d;
+
   --ui-switch-thumb-bg: rgba(180, 160, 255, 0.16);
   --ui-switch-thumb-border: var(--accent-brand);
   --ui-switch-thumb-shadow: 0 0 12px rgba(180, 160, 255, 0.2);
@@ -359,22 +408,32 @@
   --ui-tile-done-bg: rgba(0, 0, 0, 0.24);
   --ui-tile-done-fg: rgba(236, 232, 222, 0.48);
 
-  --ui-input-bg: var(--bg-surface);
-  --ui-input-border: var(--border-subtle);
-  --ui-input-radius: 14px;
-  --ui-input-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(236, 232, 222, 0.04);
-  --ui-input-field-bg: transparent;
-  --ui-input-submit-bg: var(--accent-brand);
-  --ui-input-submit-fg: var(--accent-contrast);
-  --ui-input-submit-radius: 10px;
-  --ui-input-submit-shadow: 0 2px 0 #8F7748;
-  --ui-input-submit-disabled-bg: rgba(236, 232, 222, 0.07);
-  --ui-input-submit-disabled-fg: rgba(236, 232, 222, 0.32);
-  --ui-input-focus-bg: #1D2822;
-  --ui-input-focus-border: rgba(207, 175, 114, 0.52);
-  --ui-input-padding: 4px 5px 4px 16px;
+  --ui-input-bg: #131a16;
+  --ui-input-border: rgba(207, 199, 178, 0.14);
+  --ui-input-border-hover: rgba(207, 199, 178, 0.28);
+  --ui-input-focus-border: #cfaf72;
+  --ui-input-focus-ring: rgba(207, 175, 114, 0.18);
+  --ui-input-invalid-border: var(--team-red-text);
+  --ui-input-text: var(--text-primary);
+  --ui-input-placeholder: var(--text-muted);
   --ui-input-chat-field-bg: rgba(20, 28, 24, 0.55);
   --ui-input-chat-field-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.26);
+
+  --ui-action-input-bg: var(--bg-surface);
+  --ui-action-input-border: var(--border-subtle);
+  --ui-action-input-radius: 14px;
+  --ui-action-input-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(236, 232, 222, 0.04);
+  --ui-action-input-field-bg: transparent;
+  --ui-action-input-submit-bg: var(--accent-brand);
+  --ui-action-input-submit-fg: var(--accent-contrast);
+  --ui-action-input-submit-radius: 10px;
+  --ui-action-input-submit-shadow: 0 2px 0 #8F7748;
+  --ui-action-input-submit-disabled-bg: rgba(236, 232, 222, 0.07);
+  --ui-action-input-submit-disabled-fg: rgba(236, 232, 222, 0.32);
+  --ui-action-input-focus-bg: #1D2822;
+  --ui-action-input-focus-border: rgba(207, 175, 114, 0.52);
+  --ui-action-input-padding: 4px 5px 4px 16px;
+  --ui-action-input-padding-clue: 4px 5px 4px 16px;
 
   --ui-button-bg: var(--bg-elevated);
   --ui-button-fg: var(--text-primary);
@@ -383,14 +442,32 @@
   --ui-button-radius: 9px;
   --ui-button-shadow: 0 2px 0 rgba(0, 0, 0, 0.32);
   --ui-button-hover-bg: rgba(236, 232, 222, 0.06);
-  --ui-button-primary-bg: var(--accent-brand);
-  --ui-button-primary-fg: var(--accent-contrast);
-  --ui-button-primary-border: rgba(0, 0, 0, 0.18);
-  --ui-button-primary-hover-bg: var(--accent-hover);
-  --ui-button-primary-shadow: 0 2px 0 #8F7748;
   --ui-button-press: 1px;
   --ui-button-icon-radius: 8px;
 
+  --ui-btn-primary-bg: #cfaf72;
+  --ui-btn-primary-bg-hover: #d9bc85;
+  --ui-btn-primary-text: #17140f;
+  --ui-btn-primary-border: rgba(0, 0, 0, 0.18);
+  --ui-btn-primary-shadow: 0 2px 0 #8F7748;
+  --ui-btn-warn-bg: rgba(232, 201, 141, 0.12);
+  --ui-btn-warn-bg-hover: rgba(232, 201, 141, 0.2);
+  --ui-btn-warn-text: #e8c98d;
+  --ui-btn-warn-border: rgba(232, 201, 141, 0.28);
+  --ui-btn-danger-bg: rgba(217, 155, 142, 0.12);
+  --ui-btn-danger-bg-hover: rgba(217, 155, 142, 0.2);
+  --ui-btn-danger-text: var(--team-red-text);
+  --ui-btn-danger-border: rgba(217, 155, 142, 0.3);
+  --ui-btn-ghost-text: var(--text-secondary);
+  --ui-btn-ghost-hover-bg: var(--ui-menu-item-hover);
+  --ui-btn-ghost-hover-text: var(--text-primary);
+  --ui-active-bg: rgba(207, 175, 114, 0.16);
+  --ui-active-border: rgba(207, 175, 114, 0.45);
+  --ui-active-fg: var(--accent-brand);
+
+  --ui-slider-track-bg: rgba(207, 199, 178, 0.16);
+  --ui-status-online: #8db99b;
+  --ui-status-offline: #d99b8e;
 
   --ui-motion-fast: 170ms;
   --ui-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -418,7 +495,6 @@
   --ui-divider-style: dashed;
   --ui-focus-color: var(--accent-brand);
   --ui-focus-width: 1px;
-  --ui-input-padding-clue: 4px 5px 4px 16px;
 
   --ui-popover-bg: var(--bg-surface);
   --ui-popover-border: rgba(207, 199, 178, 0.2);
@@ -435,31 +511,7 @@
   --ui-menu-danger-hover: rgba(217, 155, 142, 0.12);
   --ui-menu-warn-text: #e8c98d;
   --ui-menu-warn-hover: rgba(232, 201, 141, 0.12);
-  --ui-input-bg: #131a16;
-  --ui-input-border: rgba(207, 199, 178, 0.14);
-  --ui-input-border-hover: rgba(207, 199, 178, 0.28);
-  --ui-input-focus-border: #cfaf72;
-  --ui-input-focus-ring: rgba(207, 175, 114, 0.18);
-  --ui-input-text: var(--text-primary);
-  --ui-input-placeholder: var(--text-muted);
-  --ui-btn-primary-bg: #cfaf72;
-  --ui-btn-primary-bg-hover: #d9bc85;
-  --ui-btn-primary-text: #17140f;
-  --ui-btn-primary-border: rgba(0, 0, 0, 0.18);
-  --ui-btn-warn-bg: rgba(232, 201, 141, 0.12);
-  --ui-btn-warn-bg-hover: rgba(232, 201, 141, 0.2);
-  --ui-btn-warn-text: #e8c98d;
-  --ui-btn-warn-border: rgba(232, 201, 141, 0.28);
-  --ui-btn-danger-bg: rgba(217, 155, 142, 0.12);
-  --ui-btn-danger-bg-hover: rgba(217, 155, 142, 0.2);
-  --ui-btn-danger-text: var(--team-red-text);
-  --ui-btn-danger-border: rgba(217, 155, 142, 0.3);
-  --ui-btn-ghost-text: var(--text-secondary);
-  --ui-btn-ghost-hover-bg: var(--ui-menu-item-hover);
-  --ui-btn-ghost-hover-text: var(--text-primary);
-  --ui-active-bg: rgba(207, 175, 114, 0.16);
-  --ui-active-border: rgba(207, 175, 114, 0.45);
-  --ui-active-fg: var(--accent-brand);
+
   --ui-switch-bg: linear-gradient(180deg, #121915 0%, #16201B 100%);
   --ui-switch-border: var(--border-subtle);
   --ui-switch-radius: 11px;

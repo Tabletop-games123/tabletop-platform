@@ -41,13 +41,7 @@ export function SpeakerOffIcon() {
   );
 }
 
-export function CloseIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <path d="M5 5 L15 15 M15 5 L5 15" />
-    </svg>
-  );
-}
+export { UiCloseIcon as CloseIcon } from '../components/UiIcons';
 
 export function SendIcon() {
   return (

@@ -15,42 +15,7 @@
   box-shadow: var(--ui-canvas-vignette);
 }
 
-:root[data-theme='felt'] .demo-modal.ui-surface,
-:root[data-theme='felt'] .home__card.ui-surface,
-:root[data-theme='felt'] .home__room.ui-surface,
-:root[data-theme='felt'] .lobby__member.ui-surface,
-:root[data-theme='felt'] .tt-chat.ui-surface {
-  border-radius: var(--ui-surface-radius);
-  border-color: var(--ui-surface-border);
-  background: var(--ui-surface-bg);
-  box-shadow: var(--ui-surface-shadow);
-}
-
-:root[data-theme='felt'] .demo-modal.ui-surface,
-:root[data-theme='felt'] .home__card.ui-surface,
-:root[data-theme='felt'] .home__room.ui-surface,
-:root[data-theme='felt'] .lobby__member.ui-surface {
-  position: relative;
-}
-
-:root[data-theme='felt'] .demo-modal.ui-surface::after,
-:root[data-theme='felt'] .home__card.ui-surface::after,
-:root[data-theme='felt'] .home__room.ui-surface::after,
-:root[data-theme='felt'] .lobby__member.ui-surface::after,
-:root[data-theme='felt'] .tt-chat.ui-surface::after {
-  content: '';
-  position: absolute;
-  inset: var(--ui-surface-stitch-inset);
-  border: 1px var(--ui-surface-stitch-style) var(--ui-surface-stitch-color);
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-:root[data-theme='felt'] .demo-modal.ui-surface {
-  border-radius: var(--ui-surface-radius-lg);
-  box-shadow: var(--ui-surface-shadow-strong);
-}
-
+:root[data-theme='felt'] .ui-modal.ui-surface,
 :root[data-theme='felt'] .home__card.ui-surface {
   border-radius: var(--ui-surface-radius-lg);
 }
@@ -64,10 +29,6 @@
 :root[data-theme='felt'] .tt-chat.ui-surface {
   border-radius: var(--ui-surface-radius);
   background: var(--chat-bg);
-}
-
-:root[data-theme='felt'] .demo-modal-backdrop {
-  background: var(--ui-backdrop);
 }
 
 :root[data-theme='felt'] .demo-topbar {
@@ -89,95 +50,6 @@
   box-shadow: var(--ui-chip-shadow);
 }
 
-:root[data-theme='felt'] .ui-button {
-  border-radius: var(--ui-button-radius);
-  box-shadow: var(--ui-button-shadow);
-  transition:
-    transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 170ms cubic-bezier(0.22, 1, 0.36, 1),
-    background 170ms ease,
-    border-color 170ms ease,
-    color 170ms ease;
-}
-
-:root[data-theme='felt'] .ui-button:not(:disabled):not(.ui-button--primary):not(.ui-button--ghost):hover {
-  border-color: var(--ui-button-hover-border);
-  background: var(--ui-button-hover-bg);
-}
-
-:root[data-theme='felt'] .ui-button.ui-button--primary:not(:disabled):hover,
-:root[data-theme='felt'] .home__button.ui-button--primary:not(:disabled):hover,
-:root[data-theme='felt'] .lobby__start.ui-button--primary:not(:disabled):hover {
-  border-color: var(--ui-btn-primary-border);
-  background: var(--ui-btn-primary-bg-hover);
-}
-
-:root[data-theme='felt'] .ui-button:not(:disabled):active {
-  transform: translateY(var(--ui-button-press));
-  box-shadow: none;
-}
-
-:root[data-theme='felt'] .ui-button--icon {
-  border-radius: var(--ui-button-icon-radius);
-}
-
-:root[data-theme='felt'] .home__button.ui-button--primary,
-:root[data-theme='felt'] .lobby__start.ui-button--primary,
-:root[data-theme='felt'] .demo-modal__action--accent .ui-button,
-:root[data-theme='felt'] .demo-modal__action--accent {
-  border-color: var(--ui-btn-primary-border);
-  background: var(--ui-btn-primary-bg);
-  color: var(--ui-btn-primary-text);
-  box-shadow: var(--ui-button-primary-shadow);
-}
-
-:root[data-theme='felt'] .demo-modal__action {
-  border-radius: var(--ui-button-radius);
-  background: var(--ui-button-bg);
-  box-shadow: var(--ui-button-shadow);
-}
-
-:root[data-theme='felt'] .demo-modal__action:hover {
-  filter: none;
-  background: var(--ui-surface-hover-bg);
-}
-
-:root[data-theme='felt'] .demo-modal__action.is-selected {
-  border-color: var(--ui-selection-border);
-  background: var(--ui-selection-bg);
-  color: var(--text-primary);
-}
-
-:root[data-theme='felt'] .demo-setting--toggle input {
-  accent-color: var(--ui-focus-color);
-}
-
-:root[data-theme='felt'] .demo-modal__action.demo-modal__action--accent {
-  border-color: var(--ui-btn-primary-border);
-  background: var(--ui-btn-primary-bg);
-  color: var(--ui-btn-primary-text);
-  box-shadow: var(--ui-button-primary-shadow);
-}
-
-:root[data-theme='felt'] .ui-chip {
-  border-radius: var(--ui-chip-radius);
-  border: 1px solid var(--ui-chip-border);
-  background: var(--ui-chip-bg);
-  box-shadow: var(--ui-chip-shadow);
-}
-
-:root[data-theme='felt'] .demo-modal__section.ui-divider {
-  border-top-style: var(--ui-divider-style);
-  border-top-color: var(--ui-divider-color);
-}
-
-:root[data-theme='felt'] .ui-action-input {
-  border: 1px solid var(--ui-input-border);
-  border-radius: var(--ui-input-radius);
-  background: var(--ui-input-bg);
-  box-shadow: var(--ui-input-shadow);
-}
-
 :root[data-theme='felt'] .home__join.ui-action-input {
   gap: 6px;
   padding: 4px;
@@ -190,15 +62,16 @@
   box-shadow: none;
 }
 
-:root[data-theme='felt'] .home__join .home__button.ui-button {
+:root[data-theme='felt'] .home__join .home__join-btn.ui-button {
   min-height: 36px;
+  height: 36px;
 }
 
 :root[data-theme='felt'] .tt-chat__input-shell {
   border-color: var(--ui-input-border);
   border-radius: 12px;
   background: var(--ui-input-bg);
-  box-shadow: var(--ui-input-shadow);
+  box-shadow: var(--ui-action-input-shadow);
 }
 
 :root[data-theme='felt'] .tt-chat__input-shell input {
@@ -227,12 +100,4 @@
 
 :root[data-theme='felt'] :focus-visible {
   outline-color: var(--ui-focus-color);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root[data-theme='felt'] .ui-button,
-  :root[data-theme='felt'] .ui-button:not(:disabled):active {
-    transform: none;
-    transition: none;
-  }
 }

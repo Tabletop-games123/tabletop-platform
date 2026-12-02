@@ -1,5 +1,5 @@
 import { AccountMenu, ProfileModal } from '../profile/ProfileUI';
-import { Tooltip } from '../components/ui';
+import { Tooltip, UiButton, UiChip, UiIconButton, UiStatusDot } from '../components/ui';
 import { useRef, useState } from 'react';
 
 import type { GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
@@ -66,37 +66,37 @@ export function Lobby(props: LobbyProps) {
       <header className="demo-topbar">
         <div className="demo-topbar__left">
           <strong className="demo-topbar__brand">КОДИК</strong>
-          <button
-            className={`demo-topbar__admin ui-button${rulesOpen ? ' is-active' : ''}`}
-            type="button"
+          <UiButton
+            className="demo-topbar__admin"
+            active={rulesOpen}
             onClick={() => setRulesOpen(true)}
             aria-label="Правила игры"
           >
             <RulesIcon />
             <span>Правила</span>
-          </button>
+          </UiButton>
         </div>
         <div className="demo-topbar__center">
-          <div className="demo-topbar__pill ui-chip">
-            <span className="demo-topbar__pill-mode">КОМНАТА</span>
+          <UiChip className="demo-topbar__pill">
+            <span className="demo-topbar__pill-label">КОМНАТА</span>
             <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
             <span className="demo-topbar__pill-code">{code.toUpperCase()}</span>
-          </div>
+          </UiChip>
         </div>
         <div className="demo-topbar__right">
           <div className="demo-popover-anchor">
             <Tooltip content={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}>
-              <button
+              <UiIconButton
                 ref={settingsTriggerRef}
-                className={`demo-topbar__icon-button ui-button ui-button--icon${settingsOpen ? ' is-active is-open' : ''}`}
-                type="button"
+                className={`demo-topbar__icon-button${settingsOpen ? ' is-open' : ''}`}
+                active={settingsOpen}
                 aria-expanded={viewerIsHost ? undefined : settingsOpen}
                 aria-controls={viewerIsHost ? undefined : 'room-info-popover'}
                 onClick={() => setSettingsOpen((current) => !current)}
                 aria-label={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}
               >
                 {viewerIsHost ? <SettingsIcon /> : <RoomInfoIcon />}
-              </button>
+              </UiIconButton>
             </Tooltip>
             {!viewerIsHost && (
               <RoomInfoPopover
@@ -137,7 +137,7 @@ export function Lobby(props: LobbyProps) {
                   setMenuPoint({ x: event.clientX, y: event.clientY });
                 }}
               >
-                <span className={`demo-spectator-dot${member.connected ? ' is-online' : ''}`} />
+                <UiStatusDot status={member.connected ? 'online' : 'muted'} />
                 <span className="lobby__name">
                   {member.name}{member.id === youId ? ' (вы)' : ''}{member.isHost ? ' · Хост' : ''}
                 </span>
@@ -147,9 +147,9 @@ export function Lobby(props: LobbyProps) {
           ))}
         </ul>
         {viewerIsHost && (
-          <button className="lobby__start ui-button ui-button--primary" type="button" onClick={onStart}>
+          <UiButton variant="primary" fullWidth className="lobby__start" onClick={onStart}>
             Начать партию
-          </button>
+          </UiButton>
         )}
       </div>
 

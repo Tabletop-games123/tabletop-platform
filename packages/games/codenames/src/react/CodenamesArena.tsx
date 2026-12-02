@@ -348,8 +348,8 @@ function PlayIcon() {
 
 function CheckIcon() {
   return (
-    <svg className="cn-icon" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M3.5 8.5 L6.5 11.5 L12.5 4.5" />
+    <svg className="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M4.2 12.6 L9.4 17.8 L19.8 6.4" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

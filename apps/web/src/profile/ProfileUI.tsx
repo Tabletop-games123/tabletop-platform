@@ -13,8 +13,16 @@ import {
 } from '@tabletop/shared';
 
 import { UiPopover } from '../components/UiPopover';
-import { Tooltip } from '../components/ui';
 import {
+  Tooltip,
+  UiButton,
+  UiIconButton,
+  UiInput,
+  UiModal,
+  UiSlider,
+} from '../components/ui';
+import {
+  UiCloseIcon,
   UiDiscordIcon,
   UiLogOutIcon,
   UiPencilIcon,
@@ -135,10 +143,10 @@ function ProfileHeader({
             {title && <span className="profile-title">{title}</span>}
           </div>
           {isOwn && !editing && (
-            <button type="button" className="ui-button ui-button--secondary ui-button--sm profile-edit-btn" onClick={onEdit}>
+            <UiButton variant="secondary" size="sm" className="profile-edit-btn" onClick={onEdit}>
               <UiPencilIcon />
               Редактировать
-            </button>
+            </UiButton>
           )}
         </div>
         <BadgeRow ids={profile.cosmetics.badgeIds} />
@@ -300,30 +308,33 @@ function AvatarCropDialog({
   };
 
   return (
-    <div className="avatar-crop-backdrop" onClick={(event) => event.stopPropagation()}>
-      <div className="avatar-crop ui-surface" role="dialog" aria-modal="true" aria-label="Обрезка аватарки">
-        <header className="avatar-crop__header">
-          <div>
-            <strong>Обрезка аватарки</strong>
-            <span>Квадрат 256 × 256 · JPG, PNG или WebP</span>
-          </div>
-          <button type="button" className="demo-modal__close" onClick={onCancel} aria-label="Отменить обрезку">×</button>
-        </header>
-        <div className="avatar-crop__stage">
-          <canvas ref={canvasRef} width={AVATAR_SIZE} height={AVATAR_SIZE} aria-label="Предпросмотр обрезки" />
-        </div>
-        <label className="avatar-crop__zoom">
-          <span>Масштаб</span>
-          <input type="range" min={1} max={2.4} step={0.05} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
-          <span>{Math.round(zoom * 100)}%</span>
-        </label>
-        {error && <p className="profile-error">{error}</p>}
-        <footer className="profile-modal__actions">
-          <button type="button" className="ui-button ui-button--ghost" onClick={onCancel}>Отмена</button>
-          <button type="button" className="ui-button ui-button--primary" disabled={!image || Boolean(error)} onClick={apply}>Применить</button>
-        </footer>
+    <UiModal
+      onClose={onCancel}
+      closeOnBackdrop={false}
+      closeOnEscape={false}
+      title="Обрезка аватарки"
+      subtitle="Квадрат 256 × 256 · JPG, PNG или WebP"
+      ariaLabel="Обрезка аватарки"
+      closeLabel="Отменить обрезку"
+      backdropClassName="avatar-crop-backdrop"
+      className="avatar-crop"
+      headerClassName="avatar-crop__header"
+      autoFocusClose={false}
+    >
+      <div className="avatar-crop__stage">
+        <canvas ref={canvasRef} width={AVATAR_SIZE} height={AVATAR_SIZE} aria-label="Предпросмотр обрезки" />
       </div>
-    </div>
+      <label className="avatar-crop__zoom">
+        <span>Масштаб</span>
+        <UiSlider min={1} max={2.4} step={0.05} value={zoom} onChange={setZoom} ariaLabel="Масштаб аватарки" />
+        <span>{Math.round(zoom * 100)}%</span>
+      </label>
+      {error && <p className="profile-error">{error}</p>}
+      <footer className="profile-modal__actions">
+        <UiButton variant="ghost" onClick={onCancel}>Отмена</UiButton>
+        <UiButton variant="primary" disabled={!image || Boolean(error)} onClick={apply}>Применить</UiButton>
+      </footer>
+    </UiModal>
   );
 }
 
@@ -419,7 +430,9 @@ export function ProfileModal({
         aria-label={`Профиль ${profile.displayName}`}
         onClick={(event) => event.stopPropagation()}
       >
-        <button type="button" className="profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">×</button>
+        <UiIconButton variant="close" className="profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">
+          <UiCloseIcon />
+        </UiIconButton>
         <input
           ref={avatarInputRef}
           type="file"
@@ -477,7 +490,7 @@ export function ProfileModal({
             <div className="profile-editor">
               <label className="profile-field">
                 <span>Никнейм</span>
-                <input className="ui-input" value={draftName} maxLength={24} onChange={(event) => setDraftName(event.target.value)} />
+                <UiInput value={draftName} maxLength={24} onChange={(event) => setDraftName(event.target.value)} />
               </label>
               <div className="profile-picker">
                 <span>Баннер</span>
@@ -494,10 +507,10 @@ export function ProfileModal({
               {error && <p className="profile-error">{error}</p>}
             </div>
             <footer className="profile-modal__actions">
-              <button type="button" className="ui-button ui-button--ghost" onClick={reset}>Отмена</button>
-              <button type="button" className="ui-button ui-button--primary" disabled={saving || draftName.trim().length < 2} onClick={() => void save()}>
+              <UiButton variant="ghost" onClick={reset}>Отмена</UiButton>
+              <UiButton variant="primary" disabled={saving || draftName.trim().length < 2} onClick={() => void save()}>
                 {saving ? 'Сохраняем…' : 'Сохранить'}
-              </button>
+              </UiButton>
             </footer>
           </>
         )}
@@ -508,38 +521,33 @@ export function ProfileModal({
 
 export function SiteSettingsModal({ onClose }: { onClose: () => void }) {
   const [theme, setTheme] = useUiTheme();
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
   return (
-    <div className="profile-modal-backdrop" onClick={onClose}>
-      <div className="profile-modal profile-modal--settings ui-surface" role="dialog" aria-modal="true" aria-label="Настройки сайта" onClick={(event) => event.stopPropagation()}>
-        <header className="profile-modal__header">
-          <strong>Настройки сайта</strong>
-          <button type="button" className="demo-modal__close" onClick={onClose} aria-label="Закрыть">×</button>
-        </header>
-        <div className="profile-editor">
-          <div className="profile-picker">
-            <span>Тема оформления</span>
-            <div className="profile-picker__grid profile-picker__grid--themes">
-              {UI_THEME_OPTIONS.map((option) => (
-                <button key={option.id} type="button" className={`demo-modal__action ui-button${theme === option.id ? ' is-selected' : ''}`} onClick={() => setTheme(option.id)}>
-                  <span className="demo-theme-option__swatches" aria-hidden="true">
-                    {option.swatches.map((color) => <span key={color} className="demo-theme-option__swatch" style={{ backgroundColor: color }} />)}
-                  </span>
-                  {option.label}
-                </button>
-              ))}
-            </div>
+    <UiModal
+      onClose={onClose}
+      title="Настройки сайта"
+      ariaLabel="Настройки сайта"
+      backdropClassName="profile-modal-backdrop"
+      className="profile-modal profile-modal--settings"
+      headerClassName="profile-modal__header"
+      autoFocusClose={false}
+    >
+      <div className="profile-editor profile-editor--plain">
+        <div className="profile-picker">
+          <span>Тема оформления</span>
+          <div className="profile-picker__grid profile-picker__grid--themes">
+            {UI_THEME_OPTIONS.map((option) => (
+              <UiButton key={option.id} selected={theme === option.id} onClick={() => setTheme(option.id)}>
+                <span className="demo-theme-option__swatches" aria-hidden="true">
+                  {option.swatches.map((color) => <span key={color} className="demo-theme-option__swatch" style={{ backgroundColor: color }} />)}
+                </span>
+                {option.label}
+              </UiButton>
+            ))}
           </div>
-          <p className="profile-hint">Тема сохраняется на этом устройстве и работает для гостей и авторизованных игроков.</p>
         </div>
+        <p className="profile-hint">Тема сохраняется на этом устройстве и работает для гостей и авторизованных игроков.</p>
       </div>
-    </div>
+    </UiModal>
   );
 }
 
@@ -651,10 +659,10 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
               <div className="account-menu__divider" />
               <div className="account-auth-block">
                 <p className="account-guest-hint">Баннеры, статистика и свой профиль</p>
-                <button type="button" className="ui-button ui-button--primary account-login" onClick={login}>
+                <UiButton variant="primary" fullWidth className="account-login" onClick={login}>
                   <UiDiscordIcon />
                   Войти через Discord
-                </button>
+                </UiButton>
               </div>
             </div>
           </div>

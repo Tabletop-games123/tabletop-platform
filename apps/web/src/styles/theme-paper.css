@@ -1,8 +1,7 @@
 /*
  * Светлая тема «Бумага» — стандартная пара к «Графиту» без сигнатурных элементов.
- * Токены заданы в tokens.css; здесь только места, где базовая вёрстка
- * рассчитана на тёмную подложку. Файл — временный мост до перехода
- * компонентов на полный набор семантических оверлеев.
+ * Токены заданы в tokens.css и ui-kit-tokens.css; здесь только места, где
+ * базовая вёрстка рассчитана на тёмную подложку.
  */
 
 :root[data-theme='paper'] .home {
@@ -13,62 +12,19 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 10px 30px rgba(60, 50, 40, 0.08);
 }
 
-:root[data-theme='paper'] .home__button:not(:disabled):hover {
-  background: var(--bg-active);
-}
-
-:root[data-theme='paper'] .home__button--primary:not(:disabled):hover {
-  background: var(--accent-hover);
-}
-
 :root[data-theme='paper'] .lobby__start {
   box-shadow: 0 4px 12px rgba(60, 50, 40, 0.14);
 }
 
-:root[data-theme='paper'] .net-conn.is-online,
-:root[data-theme='paper'] .demo-spectator-dot.is-online {
-  background: #2f8f5b;
-}
-
-:root[data-theme='paper'] .net-conn.is-offline {
-  background: #b8433b;
-}
-
-:root[data-theme='paper'] .demo-topbar__icon-button:not(:disabled):hover,
-:root[data-theme='paper'] .demo-topbar__admin:hover {
+:root[data-theme='paper'] .demo-topbar__icon-button.ui-button:not(:disabled):hover,
+:root[data-theme='paper'] .demo-topbar__admin.ui-button:hover {
   background: rgba(43, 40, 34, 0.06);
-}
-
-:root[data-theme='paper'] .demo-modal-backdrop {
-  background: rgba(40, 35, 28, 0.32);
-}
-
-:root[data-theme='paper'] .demo-modal {
-  box-shadow: 0 24px 56px rgba(60, 50, 40, 0.2);
-}
-
-:root[data-theme='paper'] .demo-modal__action:hover {
-  filter: brightness(0.97);
-}
-
-:root[data-theme='paper'] .demo-modal__action.is-selected {
-  border-color: rgba(43, 40, 34, 0.3);
-  background: rgba(43, 40, 34, 0.07);
-}
-
-:root[data-theme='paper'] .demo-modal__action--danger {
-  border-color: rgba(155, 70, 58, 0.35);
-  color: #8a3128;
 }
 
 :root[data-theme='paper'] .demo-modal__error {
   border-color: rgba(155, 70, 58, 0.35);
   background: #f8ece8;
   color: #8a3128;
-}
-
-:root[data-theme='paper'] .demo-setting--toggle input {
-  accent-color: var(--accent-brand);
 }
 
 :root[data-theme='paper'] .demo-theme-option__swatches {

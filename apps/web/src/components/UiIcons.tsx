@@ -155,3 +155,31 @@ export function UiBanIcon() {
 export function UiTeamDot({ team }: { team: Team }) {
   return <span className={`ui-team-dot ui-team-dot--${team}`} aria-hidden="true" />;
 }
+
+/** Универсальный крестик закрытия для модалок, чата и очистки полей. */
+export function UiCloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M6 6 L18 18 M18 6 L6 18" />
+    </svg>
+  );
+}
+
+/** Пауза таймера (для витрины и общих контролов). */
+export function UiPauseIcon() {
+  return (
+    <svg className="cn-timer-pause__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect x="7" y="5" width="3.5" height="14" rx="1" />
+      <rect x="13.5" y="5" width="3.5" height="14" rx="1" />
+    </svg>
+  );
+}
+
+/** Продолжение таймера (для витрины и общих контролов). */
+export function UiPlayIcon() {
+  return (
+    <svg className="cn-timer-pause__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M8 5.5v13l11-6.5z" />
+    </svg>
+  );
+}

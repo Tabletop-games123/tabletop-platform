@@ -6,7 +6,15 @@ import type { GameMode, TimerConfig } from '@tabletop/game-codenames/core';
 
 import { UiPopover } from '../../components/UiPopover';
 import { UiSwitch } from '../../components/UiSwitch';
-import { Stepper, Tooltip } from '../../components/ui';
+import {
+  Stepper,
+  Tooltip,
+  UiButton,
+  UiCheckbox,
+  UiModal,
+  UiModeBadge,
+  UiStatusDot,
+} from '../../components/ui';
 import { JournalIcon } from './icons';
 import type { RoomJournalItem, RoomMember, RoomSettings } from './lobby';
 
@@ -69,17 +77,8 @@ interface RoomInfoPopoverProps {
 }
 
 /** Компактная плашка параметров комнаты для всех игроков, кроме Хоста. */
-export function RoomInfoPopover({
-  open,
-  anchor,
-  settings,
-  members,
-  currentPlayerId,
-  onClose,
-}: RoomInfoPopoverProps) {
+function useCopyRoomLink() {
   const [copied, setCopied] = useState(false);
-  const timer = normalizeTimerConfig(settings.timerConfig);
-  const currentHost = members.find((member) => member.isHost) ?? null;
 
   useEffect(() => {
     if (!copied) return;
@@ -94,6 +93,21 @@ export function RoomInfoPopover({
       () => undefined,
     );
   };
+
+  return { copied, handleCopyLink };
+}
+
+export function RoomInfoPopover({
+  open,
+  anchor,
+  settings,
+  members,
+  currentPlayerId,
+  onClose,
+}: RoomInfoPopoverProps) {
+  const { copied, handleCopyLink } = useCopyRoomLink();
+  const timer = normalizeTimerConfig(settings.timerConfig);
+  const currentHost = members.find((member) => member.isHost) ?? null;
 
   return (
     <UiPopover
@@ -148,13 +162,13 @@ export function RoomInfoPopover({
       </div>
 
       <div className="demo-room-info__section ui-divider">
-        <button
-          type="button"
-          className="demo-modal__action ui-button demo-room-info__copy"
+        <UiButton
+          fullWidth
+          size="sm"
           onClick={handleCopyLink}
         >
           {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
-        </button>
+        </UiButton>
       </div>
     </UiPopover>
   );
@@ -172,14 +186,13 @@ export function HostSettings({
   onApplyTimerConfig,
   onReshuffleWords,
   onNewGame,
-  onTransferHost,
   onUnban,
   onClose,
 }: HostSettingsProps) {
   const [activeTab, setActiveTab] = useState<SettingsTabId>('game');
   const [journalViewOpen, setJournalViewOpen] = useState(false);
   const [timerDraft, setTimerDraft] = useState<TimerConfig>(settings.timerConfig);
-  const [transferTargetId, setTransferTargetId] = useState('');
+  const { copied, handleCopyLink } = useCopyRoomLink();
 
   useEffect(() => {
     setTimerDraft(settings.timerConfig);
@@ -192,28 +205,21 @@ export function HostSettings({
   }, [viewerIsHost, journalViewOpen]);
 
   useEffect(() => {
+    if (!journalViewOpen) {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') {
-        return;
-      }
-      if (journalViewOpen) {
+      if (event.key === 'Escape') {
         setJournalViewOpen(false);
-        return;
       }
-      onClose();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [journalViewOpen, onClose]);
+  }, [journalViewOpen]);
 
   const timerDirty = !areTimerConfigsEqual(timerDraft, settings.timerConfig);
   const isDefaultTimer = areTimerConfigsEqual(timerDraft, DEFAULT_TIMER_CONFIG);
-  const currentHost = members.find((member) => member.isHost) ?? null;
-  const transferableMembers = members.filter((member) => !member.isHost && member.id !== currentPlayerId);
-  const effectiveTransferId = transferableMembers.some((member) => member.id === transferTargetId)
-    ? transferTargetId
-    : (transferableMembers[0]?.id ?? '');
 
   const handleTimerSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -224,273 +230,258 @@ export function HostSettings({
   };
 
   return (
-    <div className="demo-modal-backdrop" onClick={onClose}>
-      <div
-        className="demo-modal demo-settings-modal ui-surface"
-        role="dialog"
-        aria-modal="true"
-        aria-label={journalViewOpen ? 'Журнал партии' : 'Настройки комнаты'}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="demo-modal__header">
-          <div>
-            <strong>{journalViewOpen ? 'Журнал партии' : 'Настройки комнаты'}</strong>
-          </div>
-          {journalViewOpen ? (
-            <button
-              className="demo-settings-back"
-              type="button"
-              onClick={() => setJournalViewOpen(false)}
-              autoFocus
-            >
-              ← Назад
-            </button>
-          ) : (
-            <button className="demo-modal__close" type="button" onClick={onClose} aria-label="Закрыть" autoFocus>×</button>
-          )}
-        </header>
-
-        {viewerIsHost && journalViewOpen ? (
-          <div className="demo-modal__section ui-divider">
-            <div className="demo-journal-list">
-              {journalEntries.length === 0 ? (
-                <span className="demo-modal__hint">Событий пока нет.</span>
-              ) : (
-                journalEntries.map((entry) => (
-                  <div className="demo-journal-row" key={entry.id}>
-                    <time>
-                      {new Date(entry.ts).toLocaleTimeString('ru-RU', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                      })}
-                    </time>
-                    <span>{entry.text}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        ) : viewerIsHost ? (
-          <>
-            <UiSwitch
-              options={SETTINGS_TABS}
-              value={activeTab}
-              onChange={setActiveTab}
-              ariaLabel="Разделы настроек"
-              className="demo-settings-tabs"
-            />
-
-            {activeTab === 'game' ? (
-              <>
-                <div className="demo-modal__section ui-divider">
-                  <span className="demo-modal__caption">Режим игры</span>
-                  <div className="demo-admin-grid">
-                    <button
-                      className={`demo-modal__action ui-button demo-mode-btn--casual${settings.mode === 'casual' ? ' is-selected' : ''}`}
-                      type="button"
-                      disabled={settings.mode === 'casual'}
-                      onClick={() => onChangeMode('casual')}
-                    >
-                      Casual
-                    </button>
-                    <button
-                      className={`demo-modal__action ui-button demo-mode-btn--advanced${settings.mode === 'advanced' ? ' is-selected' : ''}`}
-                      type="button"
-                      disabled={settings.mode === 'advanced'}
-                      onClick={() => onChangeMode('advanced')}
-                    >
-                      Advanced
-                    </button>
-                  </div>
-                </div>
-
-                <form className="demo-modal__section ui-divider" onSubmit={handleTimerSubmit}>
-                  <span className="demo-modal__caption">Таймеры</span>
-                  <label className="demo-setting demo-setting--toggle">
-                    <span>Таймеры хода</span>
-                    <input
-                      type="checkbox"
-                      checked={timerDraft.enabled}
-                      onChange={(event) => setTimerDraft((curr) => ({ ...curr, enabled: event.target.checked }))}
-                    />
-                  </label>
-
-                  {timerDraft.enabled && (
-                    <div className="demo-timer-grid">
-                      <div className="demo-timer-field">
-                        <span>Первый ход</span>
-                        <Stepper
-                          value={timerDraft.firstCaptainSeconds}
-                          onChange={(next) => setTimerDraft((curr) => ({ ...curr, firstCaptainSeconds: next }))}
-                          min={10}
-                          max={600}
-                          step={5}
-                          suffix="с"
-                          presets={[30, 60, 90, 120]}
-                          size="sm"
-                          ariaLabel="Первый ход"
-                        />
-                      </div>
-                      <div className="demo-timer-field">
-                        <span>Капитан</span>
-                        <Stepper
-                          value={timerDraft.captainSeconds}
-                          onChange={(next) => setTimerDraft((curr) => ({ ...curr, captainSeconds: next }))}
-                          min={10}
-                          max={600}
-                          step={5}
-                          suffix="с"
-                          presets={[30, 60, 90, 120]}
-                          size="sm"
-                          ariaLabel="Время капитана"
-                        />
-                      </div>
-                      <div className="demo-timer-field">
-                        <span>Команда</span>
-                        <Stepper
-                          value={timerDraft.guessSeconds}
-                          onChange={(next) => setTimerDraft((curr) => ({ ...curr, guessSeconds: next }))}
-                          min={10}
-                          max={600}
-                          step={5}
-                          suffix="с"
-                          presets={[30, 60, 90, 120]}
-                          size="sm"
-                          ariaLabel="Время команды"
-                        />
-                      </div>
-                      <div className="demo-timer-field">
-                        <span>Бонус</span>
-                        <Stepper
-                          value={timerDraft.correctBonusSeconds}
-                          onChange={(next) => setTimerDraft((curr) => ({ ...curr, correctBonusSeconds: next }))}
-                          min={0}
-                          max={120}
-                          step={5}
-                          suffix="с"
-                          presets={[0, 15, 30, 60]}
-                          size="sm"
-                          ariaLabel="Бонусное время"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="demo-admin-grid">
-                    <Tooltip content="Сбросить к стандарту: 120 / 60 / 60 / +15с">
-                      <button
-                        className="demo-modal__action ui-button"
-                        type="button"
-                        disabled={isDefaultTimer}
-                        onClick={() => setTimerDraft(DEFAULT_TIMER_CONFIG)}
-                      >
-                        Сбросить
-                      </button>
-                    </Tooltip>
-                    <Tooltip content="Применить таймеры и начать новую партию">
-                      <button
-                        className="demo-modal__action ui-button demo-modal__action--accent"
-                        type="submit"
-                        disabled={!timerDirty}
-                      >
-                        Применить
-                      </button>
-                    </Tooltip>
-                  </div>
-                </form>
-              </>
+    <UiModal
+      onClose={onClose}
+      closeOnEscape={!journalViewOpen}
+      title={journalViewOpen ? 'Журнал партии' : 'Настройки комнаты'}
+      ariaLabel={journalViewOpen ? 'Журнал партии' : 'Настройки комнаты'}
+      className="demo-settings-modal"
+      hideClose={journalViewOpen}
+      headerExtra={journalViewOpen ? (
+        <UiButton size="sm" autoFocus onClick={() => setJournalViewOpen(false)}>
+          ← Назад
+        </UiButton>
+      ) : viewerIsHost ? (
+        <UiButton size="sm" onClick={handleCopyLink}>
+          {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
+        </UiButton>
+      ) : undefined}
+    >
+      {viewerIsHost && journalViewOpen ? (
+        <div className="demo-modal__section ui-divider">
+          <div className="demo-journal-list">
+            {journalEntries.length === 0 ? (
+              <span className="demo-modal__hint">Событий пока нет.</span>
             ) : (
-              <>
-                <div className="demo-modal__section ui-divider">
-                  <span className="demo-modal__caption">Управление</span>
-                  <label className="demo-setting demo-setting--toggle">
-                    <span>Текстовый чат</span>
-                    <input
-                      type="checkbox"
-                      checked={settings.chatEnabled}
-                      onChange={(event) => onChangeSettings({ chatEnabled: event.target.checked })}
-                    />
-                  </label>
+              journalEntries.map((entry) => (
+                <div className="demo-journal-row" key={entry.id}>
+                  <time>
+                    {new Date(entry.ts).toLocaleTimeString('ru-RU', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                    })}
+                  </time>
+                  <span>{entry.text}</span>
                 </div>
-
-                <div className="demo-modal__section ui-divider">
-                  <span className="demo-modal__caption">Партия</span>
-                  <div className="demo-admin-grid">
-                    <Tooltip content="Обновить 25 слов на столе, сохранив команды">
-                      <button className="demo-modal__action ui-button" type="button" onClick={onReshuffleWords}>
-                        Новые слова
-                      </button>
-                    </Tooltip>
-                    <Tooltip content="Перемешать игроков и слова на столе">
-                      <button className="demo-modal__action ui-button" type="button" onClick={onNewGame}>
-                        Новая партия
-                      </button>
-                    </Tooltip>
-                  </div>
-                </div>
-
-                <div className="demo-modal__section ui-divider">
-                  <span className="demo-modal__caption">Журнал</span>
-                  <button
-                    className="demo-modal__action ui-button demo-journal-trigger"
-                    type="button"
-                    onClick={() => setJournalViewOpen(true)}
-                  >
-                    <span className="demo-journal-trigger__left">
-                      <JournalIcon />
-                      <span>Открыть журнал</span>
-                    </span>
-                    <span className="demo-journal-trigger__count">{journalEntries.length}</span>
-                  </button>
-                </div>
-
-                {bannedMembers.length > 0 && (
-                  <div className="demo-modal__section ui-divider">
-                    <span className="demo-modal__caption">Бан-лист</span>
-                    {bannedMembers.map((member) => (
-                      <div className="demo-ban-row" key={member.id}>
-                        <span>{member.name}</span>
-                        <button className="demo-modal__action ui-button" type="button" onClick={() => onUnban(member.id)}>Разбанить</button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
+              ))
             )}
-          </>
-        ) : (
-          <>
-            <div className="demo-modal__section ui-divider">
-              <span className="demo-modal__caption">Параметры комнаты</span>
-              <div className="demo-readonly-grid">
-                <div className="demo-readonly-card">
-                  <span className="demo-readonly-card__label">Режим</span>
-                  <span className={`demo-mode-badge demo-mode-badge--${settings.mode}`}>
-                    {settings.mode === 'advanced' ? 'Advanced' : 'Casual'}
-                  </span>
-                </div>
-                <div className="demo-readonly-card">
-                  <span className="demo-readonly-card__label">Таймеры</span>
-                  <strong className="demo-readonly-card__value">{formatTimerSummary(settings.timerConfig)}</strong>
-                </div>
-                <div className="demo-readonly-card">
-                  <span className="demo-readonly-card__label">Чат</span>
-                  <span className={`demo-status-tag ${settings.chatEnabled ? 'is-on' : 'is-off'}`}>
-                    {settings.chatEnabled ? 'Включён' : 'Отключён'}
-                  </span>
-                </div>
-                <div className="demo-readonly-card">
-                  <span className="demo-readonly-card__label">Слоты</span>
-                  <span className={`demo-status-tag ${settings.rolesLocked ? 'is-warn' : 'is-on'}`}>
-                    {settings.rolesLocked ? 'Закрыты' : 'Открыты'}
-                  </span>
+          </div>
+        </div>
+      ) : viewerIsHost ? (
+        <>
+          <UiSwitch
+            options={SETTINGS_TABS}
+            value={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Разделы настроек"
+            className="demo-settings-tabs"
+          />
+
+          {activeTab === 'game' ? (
+            <>
+              <div className="demo-modal__section ui-divider">
+                <span className="demo-modal__caption">Режим игры</span>
+                <div className="demo-admin-grid">
+                  <UiButton
+                    selected={settings.mode === 'casual'}
+                    className="demo-mode-btn--casual"
+                    disabled={settings.mode === 'casual'}
+                    onClick={() => onChangeMode('casual')}
+                  >
+                    Casual
+                  </UiButton>
+                  <UiButton
+                    selected={settings.mode === 'advanced'}
+                    className="demo-mode-btn--advanced"
+                    disabled={settings.mode === 'advanced'}
+                    onClick={() => onChangeMode('advanced')}
+                  >
+                    Advanced
+                  </UiButton>
                 </div>
               </div>
+
+              <form className="demo-modal__section ui-divider" onSubmit={handleTimerSubmit}>
+                <span className="demo-modal__caption">Таймеры</span>
+                <div className="demo-setting">
+                  <span>Таймеры хода</span>
+                  <UiCheckbox
+                    checked={timerDraft.enabled}
+                    ariaLabel="Таймеры хода"
+                    onChange={(enabled) => setTimerDraft((curr) => ({ ...curr, enabled }))}
+                  />
+                </div>
+
+                {timerDraft.enabled && (
+                  <div className="demo-timer-grid">
+                    <div className="demo-timer-field">
+                      <span>Первый ход</span>
+                      <Stepper
+                        value={timerDraft.firstCaptainSeconds}
+                        onChange={(next) => setTimerDraft((curr) => ({ ...curr, firstCaptainSeconds: next }))}
+                        min={10}
+                        max={600}
+                        step={5}
+                        suffix="с"
+                        presets={[30, 60, 90, 120]}
+                        size="sm"
+                        ariaLabel="Первый ход"
+                      />
+                    </div>
+                    <div className="demo-timer-field">
+                      <span>Капитан</span>
+                      <Stepper
+                        value={timerDraft.captainSeconds}
+                        onChange={(next) => setTimerDraft((curr) => ({ ...curr, captainSeconds: next }))}
+                        min={10}
+                        max={600}
+                        step={5}
+                        suffix="с"
+                        presets={[30, 60, 90, 120]}
+                        size="sm"
+                        ariaLabel="Время капитана"
+                      />
+                    </div>
+                    <div className="demo-timer-field">
+                      <span>Команда</span>
+                      <Stepper
+                        value={timerDraft.guessSeconds}
+                        onChange={(next) => setTimerDraft((curr) => ({ ...curr, guessSeconds: next }))}
+                        min={10}
+                        max={600}
+                        step={5}
+                        suffix="с"
+                        presets={[30, 60, 90, 120]}
+                        size="sm"
+                        ariaLabel="Время команды"
+                      />
+                    </div>
+                    <div className="demo-timer-field">
+                      <span>Бонус</span>
+                      <Stepper
+                        value={timerDraft.correctBonusSeconds}
+                        onChange={(next) => setTimerDraft((curr) => ({ ...curr, correctBonusSeconds: next }))}
+                        min={0}
+                        max={120}
+                        step={5}
+                        suffix="с"
+                        presets={[0, 15, 30, 60]}
+                        size="sm"
+                        ariaLabel="Бонусное время"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="demo-admin-grid">
+                  <Tooltip content="Сбросить к стандарту: 120 / 60 / 60 / +15с">
+                    <UiButton
+                      disabled={isDefaultTimer}
+                      onClick={() => setTimerDraft(DEFAULT_TIMER_CONFIG)}
+                    >
+                      Сбросить
+                    </UiButton>
+                  </Tooltip>
+                  <Tooltip content="Применить таймеры и начать новую партию">
+                    <UiButton
+                      variant="primary"
+                      type="submit"
+                      disabled={!timerDirty}
+                    >
+                      Применить
+                    </UiButton>
+                  </Tooltip>
+                </div>
+              </form>
+            </>
+          ) : (
+            <>
+              <div className="demo-modal__section ui-divider">
+                <span className="demo-modal__caption">Управление</span>
+                <div className="demo-setting">
+                  <span>Текстовый чат</span>
+                  <UiCheckbox
+                    checked={settings.chatEnabled}
+                    ariaLabel="Текстовый чат"
+                    onChange={(chatEnabled) => onChangeSettings({ chatEnabled })}
+                  />
+                </div>
+              </div>
+
+              <div className="demo-modal__section ui-divider">
+                <span className="demo-modal__caption">Партия</span>
+                <div className="demo-admin-grid">
+                  <Tooltip content="Обновить 25 слов на столе, сохранив команды">
+                    <UiButton onClick={onReshuffleWords}>
+                      Новые слова
+                    </UiButton>
+                  </Tooltip>
+                  <Tooltip content="Перемешать игроков и слова на столе">
+                    <UiButton onClick={onNewGame}>
+                      Новая партия
+                    </UiButton>
+                  </Tooltip>
+                </div>
+              </div>
+
+              <div className="demo-modal__section ui-divider">
+                <span className="demo-modal__caption">Журнал</span>
+                <UiButton
+                  className="demo-journal-trigger"
+                  onClick={() => setJournalViewOpen(true)}
+                >
+                  <span className="demo-journal-trigger__left">
+                    <JournalIcon />
+                    <span>Открыть журнал</span>
+                  </span>
+                  <span className="demo-journal-trigger__count">{journalEntries.length}</span>
+                </UiButton>
+              </div>
+
+              {bannedMembers.length > 0 && (
+                <div className="demo-modal__section ui-divider">
+                  <span className="demo-modal__caption">Бан-лист</span>
+                  {bannedMembers.map((member) => (
+                    <div className="demo-ban-row" key={member.id}>
+                      <span>{member.name}</span>
+                      <UiButton size="sm" onClick={() => onUnban(member.id)}>Разбанить</UiButton>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </>
+      ) : (
+        <div className="demo-modal__section ui-divider">
+          <span className="demo-modal__caption">Параметры комнаты</span>
+          <div className="demo-readonly-grid">
+            <div className="demo-readonly-card">
+              <span className="demo-readonly-card__label">Режим</span>
+              <UiModeBadge mode={settings.mode} />
             </div>
-          </>
-        )}
-      </div>
-    </div>
+            <div className="demo-readonly-card">
+              <span className="demo-readonly-card__label">Таймеры</span>
+              <strong className="demo-readonly-card__value">{formatTimerSummary(settings.timerConfig)}</strong>
+            </div>
+            <div className="demo-readonly-card">
+              <span className="demo-readonly-card__label">Чат</span>
+              <UiStatusDot
+                status={settings.chatEnabled ? 'online' : 'muted'}
+                label={settings.chatEnabled ? 'Включён' : 'Отключён'}
+              />
+            </div>
+            <div className="demo-readonly-card">
+              <span className="demo-readonly-card__label">Слоты</span>
+              <UiStatusDot
+                status={settings.rolesLocked ? 'warn' : 'online'}
+                label={settings.rolesLocked ? 'Закрыты' : 'Открыты'}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </UiModal>
   );
 }

@@ -6,7 +6,7 @@ import type {
 } from 'react';
 
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../lib/userText';
-import { Tooltip } from '../components/ui';
+import { Tooltip, UiButton, UiIconButton } from '../components/ui';
 import { readClearedSeq, writeClearedSeq } from './clear';
 import { colorOf, filterVisibleMessages, groupChatMessages } from './group';
 import { normalizeSlashText } from './slash';
@@ -814,7 +814,7 @@ export function ChatWindow({
       <section
         id={id}
         ref={chatRef}
-        className={`tt-chat ui-surface${mobile ? ' is-mobile' : ''}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}`}
+        className={`tt-chat${mobile ? ' is-mobile' : ''}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}`}
         style={mobile ? undefined : {
           left: layout.x,
           top: layout.y,
@@ -832,22 +832,23 @@ export function ChatWindow({
               {' '}
               {tokens.map((token, index) => `${index + 1}. ${token.label}`).join(' · ')}
             </span>
-            <button
-              type="button"
+            <UiButton
+              size="sm"
               className="tt-chat__claim-mini-send"
               disabled={tokens.length === 0 || !canSubmitTokens}
               onClick={executeTokenCommand}
             >
               Отправить
-            </button>
-            <button
-              type="button"
+            </UiButton>
+            <UiIconButton
+              variant="close"
+              size="sm"
               className="tt-chat__claim-mini-cancel"
               aria-label="Отменить клейм"
               onClick={cancelCommand}
             >
-              ×
-            </button>
+              <CloseIcon />
+            </UiIconButton>
           </div>
         )}
         <header
@@ -863,23 +864,26 @@ export function ChatWindow({
           <div className="tt-chat__header-actions">
             {onToggleSound && (
               <Tooltip content={soundMuted ? labels.unmuteSound : labels.muteSound}>
-                <button
-                  type="button"
-                  className={`tt-chat__header-btn tt-chat__header-btn--sound${soundMuted ? ' is-muted' : ''}`}
+                <UiIconButton
+                  variant="notify"
+                  muted={soundMuted}
+                  className="tt-chat__header-btn"
                   onClick={onToggleSound}
                   aria-label={soundMuted ? labels.unmuteSound : labels.muteSound}
                 >
                   {soundMuted ? <BellOffIcon /> : <BellOnIcon />}
-                </button>
+                </UiIconButton>
               </Tooltip>
             )}
             <Tooltip content={labels.close}>
-              <button
-                type="button"
-                className="tt-chat__header-btn tt-chat__header-btn--close"
+              <UiIconButton
+                variant="close"
+                className="tt-chat__header-btn"
                 onClick={onClose}
                 aria-label={labels.close}
-              >×</button>
+              >
+                <CloseIcon />
+              </UiIconButton>
             </Tooltip>
           </div>
         </header>
@@ -1057,8 +1061,9 @@ export function ChatWindow({
                   <span className="tt-chat__claim-token-index">{index + 1}</span>
                   <span className="tt-chat__claim-token-label">{token.label}</span>
                   <Tooltip content="Убрать из клейма">
-                    <button
-                      type="button"
+                    <UiIconButton
+                      variant="close"
+                      size="sm"
                       className="tt-chat__claim-token-remove"
                       aria-label={`Убрать ${token.label}`}
                       onMouseDown={(event) => event.preventDefault()}
@@ -1066,7 +1071,9 @@ export function ChatWindow({
                         event.stopPropagation();
                         removeToken(token.id);
                       }}
-                    >×</button>
+                    >
+                      <CloseIcon />
+                    </UiIconButton>
                   </Tooltip>
                 </span>
               ))}
@@ -1171,9 +1178,10 @@ export function ChatWindow({
               <EmojiIcon />
             </button>
           </div>
-          <button
+          <UiIconButton
+            variant="compact"
             type="submit"
-            className="tt-chat__send-btn ui-button ui-action-input__submit"
+            className="tt-chat__send-btn ui-action-input__submit"
             disabled={
               activeCommand
                 ? (activeCommand.argMode === 'ordered-tokens'
@@ -1184,7 +1192,7 @@ export function ChatWindow({
             aria-label={activeCommand ? 'Добавить слово' : labels.send}
           >
             <SendIcon />
-          </button>
+          </UiIconButton>
         </form>
         {!mobile && (['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
           <button

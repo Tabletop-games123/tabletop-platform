@@ -5,10 +5,26 @@ import '../../../../packages/games/codenames/src/react/styles.css';
 import '../../../../packages/games/codenames/src/react/paper.css';
 import '../../../../packages/games/codenames/src/react/felt.css';
 import '../chat/chat.css';
-import { CloseIcon, EmojiIcon, SendIcon, SpeakerIcon } from '../chat/icons';
+import { BellOffIcon, BellOnIcon, CloseIcon, EmojiIcon, SendIcon } from '../chat/icons';
+import { ChatIcon, SettingsIcon } from '../games/codenames/icons';
 import { UiMenu } from '../components/UiMenu';
 import { UiPopover } from '../components/UiPopover';
-import { Accordion, Select, Stepper, Tooltip } from '../components/ui';
+import { UiSwitch } from '../components/UiSwitch';
+import {
+  Accordion,
+  Select,
+  Stepper,
+  Tooltip,
+  UiButton,
+  UiCheckbox,
+  UiChip,
+  UiIconButton,
+  UiInput,
+  UiModal,
+  UiModeBadge,
+  UiSlider,
+  UiStatusDot,
+} from '../components/ui';
 import {
   UiBanIcon,
   UiChatOffIcon,
@@ -17,7 +33,9 @@ import {
   UiHostIcon,
   UiLogOutIcon,
   UiOperativeIcon,
+  UiPauseIcon,
   UiPencilIcon,
+  UiPlayIcon,
   UiTeamDot,
 } from '../components/UiIcons';
 import { UI_THEME_OPTIONS, useUiTheme } from '../styles/theme';
@@ -49,23 +67,6 @@ const CARD_STATES: Record<CardState, string> = {
   spent: 'сыграна',
   disabled: 'недоступна',
 };
-
-function PauseIcon() {
-  return (
-    <svg className="cn-timer-pause__icon" viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="7" y="5" width="3.5" height="14" rx="1" />
-      <rect x="13.5" y="5" width="3.5" height="14" rx="1" />
-    </svg>
-  );
-}
-
-function PlayIcon() {
-  return (
-    <svg className="cn-timer-pause__icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M8 5.5v13l11-6.5z" />
-    </svg>
-  );
-}
 
 function GameCard({
   tone,
@@ -108,7 +109,7 @@ function TimerPreview() {
     <div className="ui-kit__timer-row">
       <div className="ui-kit__timer-state">
         <div className="cn-timer-wrap ui-kit__timer">
-          <time className={`cn-timer cn-timer--red${paused ? ' is-paused' : ''}`}>1:59</time>
+          <time className={`cn-timer cn-timer--red ui-metric ui-metric--timer${paused ? ' is-paused' : ''}`}>1:59</time>
           <button
             className={`cn-timer-pause ui-button ui-button--icon${paused ? ' is-paused' : ''}`}
             type="button"
@@ -116,22 +117,22 @@ function TimerPreview() {
             aria-pressed={paused}
             onClick={() => setPaused((value) => !value)}
           >
-            {paused ? <PlayIcon /> : <PauseIcon />}
+            {paused ? <UiPlayIcon /> : <UiPauseIcon />}
           </button>
         </div>
         <div className="ui-kit__row">
-          <button className="ui-kit__timer-toggle" type="button" onClick={() => setPaused((value) => !value)}>
+          <UiButton size="sm" onClick={() => setPaused((value) => !value)}>
             {paused ? 'Продолжить' : 'Остановить'}
-          </button>
+          </UiButton>
           <span className="ui-kit__label">{paused ? 'paused' : 'running'}</span>
         </div>
       </div>
       <div className="ui-kit__timer-state">
-        <time className="cn-timer cn-timer--blue is-warning">0:29</time>
+        <time className="cn-timer cn-timer--blue ui-metric ui-metric--timer is-warning">0:29</time>
         <span className="ui-kit__label">warning</span>
       </div>
       <div className="ui-kit__timer-state">
-        <time className="cn-timer is-urgent">0:09</time>
+        <time className="cn-timer ui-metric ui-metric--timer is-urgent">0:09</time>
         <span className="ui-kit__label">urgent</span>
       </div>
     </div>
@@ -141,6 +142,13 @@ function TimerPreview() {
 function GeneralTab() {
   const [stepperValue, setStepperValue] = useState(60);
   const [selectValue, setSelectValue] = useState('casual');
+  const [switchValue, setSwitchValue] = useState<'game' | 'room' | 'access'>('game');
+  const [checkedA, setCheckedA] = useState(true);
+  const [checkedB, setCheckedB] = useState(false);
+  const [sliderValue, setSliderValue] = useState(72);
+  const [clearableText, setClearableText] = useState('дефис');
+  const [modalOpen, setModalOpen] = useState(false);
+
   return (
     <div className="ui-kit__general">
       <div className="ui-kit__layout">
@@ -180,64 +188,156 @@ function GeneralTab() {
           <div className="ui-kit__column">
             <div className="ui-kit__sample"><div className="ui-action-input">
               <input className="ui-action-input__field" defaultValue="космос 3" aria-label="Пример подсказки" />
-              <button className="ui-button ui-button--primary ui-action-input__submit" type="button">Передать</button>
+              <UiButton variant="primary" className="ui-action-input__submit">Передать</UiButton>
             </div><span className="ui-kit__label">filled</span></div>
             <div className="ui-kit__sample"><div className="ui-action-input">
               <input className="ui-action-input__field" placeholder="Подсказка и число, например: космос 3" aria-label="Пустое поле подсказки" />
-              <button className="ui-button ui-button--primary ui-action-input__submit" type="button" disabled>Передать</button>
+              <UiButton variant="primary" className="ui-action-input__submit" disabled>Передать</UiButton>
             </div><span className="ui-kit__label">empty / disabled submit</span></div>
             <div className="ui-kit__sample"><div className="ui-action-input is-focused">
               <input className="ui-action-input__field" defaultValue="Фокус" aria-label="Фокус" />
-              <button className="ui-button ui-button--primary ui-action-input__submit" type="button">Передать</button>
+              <UiButton variant="primary" className="ui-action-input__submit">Передать</UiButton>
             </div><span className="ui-kit__label">focus-within</span></div>
             <div className="ui-kit__sample"><div className="ui-action-input is-invalid">
               <input className="ui-action-input__field" defaultValue="Ошибка" aria-label="Ошибка" aria-invalid="true" />
-              <button className="ui-button ui-button--primary ui-action-input__submit" type="button">Передать</button>
+              <UiButton variant="primary" className="ui-action-input__submit">Передать</UiButton>
             </div><span className="ui-kit__label">invalid</span></div>
             <div className="ui-kit__sample"><div className="ui-action-input is-disabled">
               <input className="ui-action-input__field" defaultValue="Недоступно" aria-label="Недоступно" disabled />
-              <button className="ui-button ui-button--primary ui-action-input__submit" type="button" disabled>Передать</button>
+              <UiButton variant="primary" className="ui-action-input__submit" disabled>Передать</UiButton>
             </div><span className="ui-kit__label">disabled</span></div>
           </div>
         </section>
 
         <section className="ui-kit__section" aria-labelledby="ui-kit-input-field">
-          <h2 id="ui-kit-input-field">Input</h2>
-          <p>Стандартное поле: углублённый фон, спокойная рамка, мягкое фокусное кольцо и компактный размер для поповеров.</p>
+          <h2 id="ui-kit-input-field">UiInput</h2>
+          <p>Стандартное поле: углублённый фон, hover, фокусное кольцо, ошибка, очистка и компактный размер.</p>
           <div className="ui-kit__column ui-kit__input-demo">
-            <div className="ui-kit__sample"><input className="ui-input" defaultValue="Видимый текст" aria-label="Обычное поле" /><span className="ui-kit__label">default</span></div>
-            <div className="ui-kit__sample"><input className="ui-input is-focused" defaultValue="Фокус" aria-label="Поле в фокусе" /><span className="ui-kit__label">focused</span></div>
-            <div className="ui-kit__sample"><input className="ui-input ui-input--sm" defaultValue="Компактное поле" aria-label="Компактное поле" /><span className="ui-kit__label">sm</span></div>
-            <div className="ui-kit__sample"><input className="ui-input" defaultValue="Недоступно" aria-label="Недоступное поле" disabled /><span className="ui-kit__label">disabled</span></div>
+            <div className="ui-kit__sample"><UiInput defaultValue="Видимый текст" aria-label="Обычное поле" /><span className="ui-kit__label">default</span></div>
+            <div className="ui-kit__sample"><UiInput className="is-hover" defaultValue="Наведение" aria-label="Поле при наведении" /><span className="ui-kit__label">hover</span></div>
+            <div className="ui-kit__sample"><UiInput className="is-focused" defaultValue="Фокус" aria-label="Поле в фокусе" /><span className="ui-kit__label">focused</span></div>
+            <div className="ui-kit__sample"><UiInput invalid defaultValue="Некорректно" aria-label="Поле с ошибкой" /><span className="ui-kit__label">invalid</span></div>
+            <div className="ui-kit__sample"><UiInput size="sm" clearable value={clearableText} onChange={(e) => setClearableText(e.target.value)} onClear={() => setClearableText('')} placeholder="Поиск..." aria-label="Компактное поле с очисткой" /><span className="ui-kit__label">sm + clearable</span></div>
+            <div className="ui-kit__sample"><UiInput defaultValue="Недоступно" aria-label="Недоступное поле" disabled /><span className="ui-kit__label">disabled</span></div>
           </div>
         </section>
 
-        <section className="ui-kit__section" aria-labelledby="ui-kit-button">
-          <h2 id="ui-kit-button">Button</h2>
-          <p>Действия, иконочные кнопки и состояния.</p>
+        <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-button">
+          <h2 id="ui-kit-button">UiButton</h2>
+          <p>Все варианты, размеры и уровни семантики действий (уровень 2 — экранные кнопки, уровень 3 — финальные подтверждения).</p>
+          <div className="ui-kit__column">
+            <div className="ui-kit__row">
+              <div className="ui-kit__sample"><UiButton>Обычная</UiButton><span className="ui-kit__label">default</span></div>
+              <div className="ui-kit__sample"><UiButton className="is-hover">Hover</UiButton><span className="ui-kit__label">hover</span></div>
+              <div className="ui-kit__sample"><UiButton className="is-pressed">Pressed</UiButton><span className="ui-kit__label">pressed</span></div>
+              <div className="ui-kit__sample"><UiButton active>Active</UiButton><span className="ui-kit__label">active</span></div>
+              <div className="ui-kit__sample"><UiButton disabled>Disabled</UiButton><span className="ui-kit__label">disabled</span></div>
+              <div className="ui-kit__sample"><UiButton variant="secondary">Secondary</UiButton><span className="ui-kit__label">secondary</span></div>
+              <div className="ui-kit__sample"><UiButton variant="primary">Primary</UiButton><span className="ui-kit__label">primary</span></div>
+              <div className="ui-kit__sample"><UiButton variant="primary" className="is-hover">Primary hover</UiButton><span className="ui-kit__label">primary hover</span></div>
+              <div className="ui-kit__sample"><UiButton variant="primary" disabled>Disabled</UiButton><span className="ui-kit__label">primary disabled</span></div>
+              <div className="ui-kit__sample"><UiButton variant="ghost">Ghost</UiButton><span className="ui-kit__label">ghost</span></div>
+              <div className="ui-kit__sample"><UiButton variant="ghost" className="is-hover">Ghost hover</UiButton><span className="ui-kit__label">ghost hover</span></div>
+              <div className="ui-kit__sample"><UiButton size="sm">Small</UiButton><span className="ui-kit__label">sm</span></div>
+              <div className="ui-kit__sample"><UiButton variant="primary" size="sm">Primary sm</UiButton><span className="ui-kit__label">primary sm</span></div>
+            </div>
+            <div className="ui-kit__row">
+              <div className="ui-kit__sample"><UiButton variant="screen-warn">Отклонить</UiButton><span className="ui-kit__label">уровень 2 · screen-warn</span></div>
+              <div className="ui-kit__sample"><UiButton variant="screen-warn" className="is-hover">Отклонить</UiButton><span className="ui-kit__label">screen-warn hover</span></div>
+              <div className="ui-kit__sample"><UiButton variant="screen-danger">Штраф</UiButton><span className="ui-kit__label">уровень 2 · screen-danger</span></div>
+              <div className="ui-kit__sample"><UiButton variant="screen-danger" className="is-hover">Штраф</UiButton><span className="ui-kit__label">screen-danger hover</span></div>
+              <div className="ui-kit__sample"><UiButton variant="warn">Исключить</UiButton><span className="ui-kit__label">уровень 3 · warn</span></div>
+              <div className="ui-kit__sample"><UiButton variant="danger">Забанить</UiButton><span className="ui-kit__label">уровень 3 · danger</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="ui-kit__section" aria-labelledby="ui-kit-icon-buttons">
+          <h2 id="ui-kit-icon-buttons">UiIconButton</h2>
+          <p>Кнопки шапки/стола, с бейджем и служебные иконки 1-го уровня (× и колокольчик).</p>
           <div className="ui-kit__row">
-            <div className="ui-kit__sample"><button className="ui-button" type="button">Обычная</button><span className="ui-kit__label">default</span></div>
-            <div className="ui-kit__sample"><button className="ui-button is-hover" type="button">Hover</button><span className="ui-kit__label">hover</span></div>
-            <div className="ui-kit__sample"><button className="ui-button is-pressed" type="button">Pressed</button><span className="ui-kit__label">active</span></div>
-            <div className="ui-kit__sample"><button className="ui-button ui-button--secondary" type="button">Secondary</button><span className="ui-kit__label">secondary</span></div>
-            <div className="ui-kit__sample"><button className="ui-button ui-button--primary" type="button">Primary</button><span className="ui-kit__label">primary</span></div>
-            <div className="ui-kit__sample"><button className="ui-button ui-button--ghost" type="button">Ghost</button><span className="ui-kit__label">ghost</span></div>
-            <div className="ui-kit__sample"><button className="ui-button ui-button--sm" type="button">Small</button><span className="ui-kit__label">sm</span></div>
-            <div className="ui-kit__sample"><button className="ui-button ui-button--primary ui-button--sm" type="button">Primary sm</button><span className="ui-kit__label">primary sm</span></div>
-            <div className="ui-kit__sample"><button className="ui-button ui-button--warn" type="button">Warn</button><span className="ui-kit__label">warn</span></div>
-            <div className="ui-kit__sample"><button className="ui-button ui-button--danger" type="button">Danger</button><span className="ui-kit__label">danger</span></div>
-            <div className="ui-kit__sample"><button className="ui-button ui-button--primary" type="button" disabled>Disabled</button><span className="ui-kit__label">primary disabled</span></div>
+            <div className="ui-kit__sample"><UiIconButton aria-label="Настройки"><SettingsIcon /></UiIconButton><span className="ui-kit__label">default</span></div>
+            <div className="ui-kit__sample"><UiIconButton active aria-label="Настройки открыты"><SettingsIcon /></UiIconButton><span className="ui-kit__label">active</span></div>
+            <div className="ui-kit__sample"><UiIconButton badge="3" badgeAriaLabel="3 сообщения" aria-label="Чат"><ChatIcon /></UiIconButton><span className="ui-kit__label">badge</span></div>
+            <div className="ui-kit__sample"><UiIconButton disabled aria-label="Чат отключён"><ChatIcon /></UiIconButton><span className="ui-kit__label">disabled</span></div>
+            <div className="ui-kit__sample"><UiIconButton variant="compact" aria-label="Отправить"><SendIcon /></UiIconButton><span className="ui-kit__label">compact</span></div>
+            <div className="ui-kit__sample"><UiIconButton variant="notify" aria-label="Звук чата"><BellOnIcon /></UiIconButton><span className="ui-kit__label">notify</span></div>
+            <div className="ui-kit__sample"><UiIconButton variant="notify" muted aria-label="Звук чата выключен"><BellOffIcon /></UiIconButton><span className="ui-kit__label">notify muted</span></div>
+            <div className="ui-kit__sample"><UiIconButton variant="notify" className="is-hover" aria-label="Наведение на колокольчик"><BellOnIcon /></UiIconButton><span className="ui-kit__label">notify hover</span></div>
+            <div className="ui-kit__sample"><UiIconButton variant="close" aria-label="Закрыть"><CloseIcon /></UiIconButton><span className="ui-kit__label">close</span></div>
+            <div className="ui-kit__sample"><UiIconButton variant="close" className="is-hover" aria-label="Наведение на закрытие"><CloseIcon /></UiIconButton><span className="ui-kit__label">close hover</span></div>
           </div>
         </section>
 
         <section className="ui-kit__section" aria-labelledby="ui-kit-chip">
-          <h2 id="ui-kit-chip">Chip / Badge</h2>
-          <p>Код комнаты, режим и статус хода.</p>
-          <div className="ui-kit__row">
-            <div className="ui-kit__sample"><span className="ui-chip">CASUAL · DEMO</span><span className="ui-kit__label">default</span></div>
-            <div className="ui-kit__sample"><span className="ui-chip is-active">ХОД</span><span className="ui-kit__label">active</span></div>
-            <div className="ui-kit__sample"><span className="ui-chip">CODE · ABC123</span><span className="ui-kit__label">meta</span></div>
+          <h2 id="ui-kit-chip">UiChip &amp; UiModeBadge</h2>
+          <p>Код комнаты, режим игры, статус хода и точки соединения.</p>
+          <div className="ui-kit__column">
+            <div className="ui-kit__row">
+              <div className="ui-kit__sample"><UiChip>CASUAL · DEMO</UiChip><span className="ui-kit__label">default</span></div>
+              <div className="ui-kit__sample"><UiChip active>ХОД</UiChip><span className="ui-kit__label">active</span></div>
+              <div className="ui-kit__sample"><UiChip muted size="sm">Архив</UiChip><span className="ui-kit__label">muted sm</span></div>
+              <div className="ui-kit__sample"><UiModeBadge mode="casual" /><span className="ui-kit__label">Casual</span></div>
+              <div className="ui-kit__sample"><UiModeBadge mode="advanced" /><span className="ui-kit__label">Advanced</span></div>
+            </div>
+            <div className="ui-kit__row">
+              <div className="ui-kit__sample"><UiStatusDot status="online" label="Онлайн" /><span className="ui-kit__label">online</span></div>
+              <div className="ui-kit__sample"><UiStatusDot status="offline" pulse label="Оффлайн" /><span className="ui-kit__label">offline + pulse</span></div>
+              <div className="ui-kit__sample"><UiStatusDot status="warn" label="Закрыты" /><span className="ui-kit__label">warn</span></div>
+              <div className="ui-kit__sample"><UiStatusDot status="muted" label="Отключён" /><span className="ui-kit__label">muted</span></div>
+            </div>
           </div>
+        </section>
+
+        <section className="ui-kit__section" aria-labelledby="ui-kit-switch-controls">
+          <h2 id="ui-kit-switch-controls">UiSwitch · UiCheckbox · UiSlider · UiModal</h2>
+          <p>Плавный переключатель вкладок, чекбокс, слайдер громкости и обёртка модального окна.</p>
+          <div className="ui-kit__column">
+            <div className="ui-kit__sample">
+              <UiSwitch
+                options={[
+                  { id: 'game', label: 'Игра' },
+                  { id: 'room', label: 'Комната' },
+                  { id: 'access', label: 'Заблокировано', disabled: true },
+                ]}
+                value={switchValue}
+                onChange={setSwitchValue}
+                ariaLabel="Пример переключателя"
+              />
+              <span className="ui-kit__label">UiSwitch</span>
+            </div>
+            <div className="ui-kit__row">
+              <UiCheckbox checked={checkedA} onChange={setCheckedA} label="Включён" />
+              <UiCheckbox checked={checkedB} onChange={setCheckedB} label="Выключен" />
+              <UiCheckbox checked disabled onChange={() => undefined} label="Disabled" />
+            </div>
+            <div className="ui-kit__sample ui-kit__input-demo">
+              <UiSlider value={sliderValue} onChange={setSliderValue} ariaLabel="Пример ползунка" />
+              <span className="ui-kit__label">UiSlider · {sliderValue}%</span>
+            </div>
+            <div className="ui-kit__row">
+              <UiButton onClick={() => setModalOpen(true)}>Открыть UiModal</UiButton>
+            </div>
+          </div>
+          <UiModal
+            open={modalOpen}
+            onClose={() => setModalOpen(false)}
+            title="Пример UiModal"
+            subtitle="Единая шапка, закрытие по Escape и клику снаружи"
+            ariaLabel="Демонстрационное модальное окно"
+            headerExtra={<UiModeBadge mode="casual" />}
+          >
+            <div className="ui-modal__section">
+              <span className="ui-modal__caption">Содержимое</span>
+              <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                Общая обёртка используется для «Правил», «Настроек», «Споров», «Демо-панели» и профиля.
+              </p>
+            </div>
+            <div className="ui-kit__popover-actions">
+              <UiButton variant="ghost" size="sm" onClick={() => setModalOpen(false)}>Отмена</UiButton>
+              <UiButton variant="primary" size="sm" onClick={() => setModalOpen(false)}>Понятно</UiButton>
+            </div>
+          </UiModal>
         </section>
 
         <section className="ui-kit__section" aria-labelledby="ui-kit-metric">
@@ -262,7 +362,7 @@ function GeneralTab() {
           <div className="ui-kit__control-demo">
             <div className="ui-kit__sample">
               <Tooltip content="Настройки комнаты" shortcut="⌘,">
-                <button className="ui-button ui-button--ghost" type="button">Наведи на кнопку</button>
+                <UiButton variant="ghost">Наведи на кнопку</UiButton>
               </Tooltip>
               <span className="ui-kit__label">tooltip</span>
             </div>
@@ -404,8 +504,8 @@ function PopoverSection() {
       <header className="member-menu-confirm__title">Забанить · Аня</header>
       <p className="member-menu-confirm__description">Игрок не сможет вернуться в комнату, пока вы не разбаните его в настройках.</p>
       <div className="member-menu-confirm__actions">
-        <button className="ui-button ui-button--ghost ui-button--sm" type="button" autoFocus onClick={() => setConfirmView('menu')}>Назад</button>
-        <button className="ui-button ui-button--danger ui-button--sm" type="submit">Забанить</button>
+        <UiButton variant="ghost" size="sm" autoFocus onClick={() => setConfirmView('menu')}>Назад</UiButton>
+        <UiButton variant="danger" size="sm" type="submit">Забанить</UiButton>
       </div>
     </form>
   );
@@ -417,15 +517,15 @@ function PopoverSection() {
       <div className="ui-kit__popover-demo">
         <div className="ui-kit__popover-example">
           <span className="ui-kit__label">UiMenu · триггер</span>
-          <button
+          <UiButton
             ref={menuTriggerRef}
-            className={`ui-button${menuOpen ? ' is-active is-open' : ''}`}
-            type="button"
+            active={menuOpen}
+            className={menuOpen ? 'is-open' : undefined}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((current) => !current)}
           >
             Действия игрока
-          </button>
+          </UiButton>
           <UiMenu
             open={menuOpen}
             onClose={() => setMenuOpen(false)}
@@ -496,24 +596,24 @@ function PopoverSection() {
         <div className="ui-kit__popover-example">
           <span className="ui-kit__label">1-click · два popover</span>
           <div className="ui-kit__popover-trigger-row">
-            <button
+            <UiButton
               ref={popoverARef}
-              type="button"
-              className={`ui-button${openPopover === 'a' ? ' is-active is-open' : ''}`}
+              active={openPopover === 'a'}
+              className={openPopover === 'a' ? 'is-open' : undefined}
               aria-expanded={openPopover === 'a'}
               onClick={() => setOpenPopover((current) => (current === 'a' ? null : 'a'))}
             >
               Поповер A
-            </button>
-            <button
+            </UiButton>
+            <UiButton
               ref={popoverBRef}
-              type="button"
-              className={`ui-button${openPopover === 'b' ? ' is-active is-open' : ''}`}
+              active={openPopover === 'b'}
+              className={openPopover === 'b' ? 'is-open' : undefined}
               aria-expanded={openPopover === 'b'}
               onClick={() => setOpenPopover((current) => (current === 'b' ? null : 'b'))}
             >
               Поповер B
-            </button>
+            </UiButton>
           </div>
           <UiPopover
             open={openPopover === 'a'}
@@ -540,11 +640,11 @@ function PopoverSection() {
               <strong>Поповер B</strong>
               <label className="ui-kit__popover-field">
                 <span className="ui-kit__label">Ник</span>
-                <input className="ui-input ui-input--sm" defaultValue="Аня" aria-label="Ник в компактной форме" />
+                <UiInput size="sm" defaultValue="Аня" aria-label="Ник в компактной форме" />
               </label>
               <div className="ui-kit__popover-actions">
-                <button className="ui-button ui-button--ghost ui-button--sm" type="button">Назад</button>
-                <button className="ui-button ui-button--primary ui-button--sm" type="button">Сохранить</button>
+                <UiButton variant="ghost" size="sm">Назад</UiButton>
+                <UiButton variant="primary" size="sm">Сохранить</UiButton>
               </div>
             </div>
           </UiPopover>
@@ -552,10 +652,10 @@ function PopoverSection() {
 
         <div className="ui-kit__popover-example">
           <span className="ui-kit__label">inline confirm · UiMenu</span>
-          <button
+          <UiButton
             ref={confirmTriggerRef}
-            type="button"
-            className={`ui-button${confirmOpen ? ' is-active is-open' : ''}`}
+            active={confirmOpen}
+            className={confirmOpen ? 'is-open' : undefined}
             aria-expanded={confirmOpen}
             onClick={() => {
               if (confirmOpen) closeConfirm();
@@ -566,7 +666,7 @@ function PopoverSection() {
             }}
           >
             Забанить игрока
-          </button>
+          </UiButton>
           <UiMenu
             open={confirmOpen}
             onClose={closeConfirm}
@@ -615,21 +715,21 @@ function CodenamesTab() {
             <div className="ui-kit__sample">
               <form className="cn-clue-form ui-action-input" onSubmit={(event) => event.preventDefault()}>
                 <input className="ui-action-input__field" placeholder="Подсказка и число, например: космос 3" aria-label="Пустая подсказка" />
-                <button className="cn-primary-button ui-button ui-button--primary ui-action-input__submit" type="submit" disabled>Передать</button>
+                <UiButton variant="primary" className="cn-primary-button ui-action-input__submit" type="submit" disabled>Передать</UiButton>
               </form>
               <span className="ui-kit__label">empty</span>
             </div>
             <div className="ui-kit__sample">
               <form className="cn-clue-form ui-action-input" onSubmit={(event) => event.preventDefault()}>
                 <input className="ui-action-input__field" defaultValue="космос 3" aria-label="Заполненная подсказка" />
-                <button className="cn-primary-button ui-button ui-button--primary ui-action-input__submit" type="submit">Передать</button>
+                <UiButton variant="primary" className="cn-primary-button ui-action-input__submit" type="submit">Передать</UiButton>
               </form>
               <span className="ui-kit__label">filled</span>
             </div>
             <div className="ui-kit__sample">
               <form className="cn-clue-form ui-action-input is-invalid" onSubmit={(event) => event.preventDefault()}>
                 <input className="ui-action-input__field" defaultValue="космос" aria-label="Ошибочная подсказка" aria-invalid="true" />
-                <button className="cn-primary-button ui-button ui-button--primary ui-action-input__submit" type="submit">Передать</button>
+                <UiButton variant="primary" className="cn-primary-button ui-action-input__submit" type="submit">Передать</UiButton>
               </form>
               <span className="ui-kit__label">invalid</span>
             </div>
@@ -693,20 +793,36 @@ function CodenamesTab() {
 }
 
 function ChatTab() {
+  const [chatMuted, setChatMuted] = useState(false);
+  const [draft, setDraft] = useState('');
+
   return (
     <div className="ui-kit__layout">
       <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-chat">
         <h2 id="ui-kit-chat">Чат</h2>
-        <p>Вынесенный модуль: системное сообщение, обычные сообщения, claim и композер с командами.</p>
+        <p>Вынесенный модуль 1-в-1 с окном чата в игре: колокольчик уведомлений, крестик, сообщения, claim и композер.</p>
         <div className="tt-chat ui-surface ui-kit__chat">
           <div className="tt-chat__header">
             <div>
               <strong>Чат</strong>
-              <span>Комната · DEMO</span>
             </div>
             <div className="tt-chat__header-actions">
-              <button className="tt-chat__header-btn tt-chat__header-btn--sound" type="button" aria-label="Звук уведомлений"><SpeakerIcon /></button>
-              <button className="tt-chat__header-btn tt-chat__header-btn--close" type="button" aria-label="Закрыть чат"><CloseIcon /></button>
+              <UiIconButton
+                variant="notify"
+                muted={chatMuted}
+                className="tt-chat__header-btn"
+                aria-label={chatMuted ? 'Включить звук сообщений' : 'Отключить звук сообщений'}
+                onClick={() => setChatMuted((value) => !value)}
+              >
+                {chatMuted ? <BellOffIcon /> : <BellOnIcon />}
+              </UiIconButton>
+              <UiIconButton
+                variant="close"
+                className="tt-chat__header-btn"
+                aria-label="Закрыть чат"
+              >
+                <CloseIcon />
+              </UiIconButton>
             </div>
           </div>
 
@@ -747,11 +863,25 @@ function ChatTab() {
 
           <form className="tt-chat__form" onSubmit={(event) => event.preventDefault()}>
             <div className="tt-chat__input-shell">
-              <input className="ui-action-input__field" placeholder="Сообщение..." aria-label="Сообщение" />
+              <input
+                className="ui-action-input__field"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="Сообщение…"
+                aria-label="Сообщение"
+              />
               <button className="tt-chat__slash-btn tt-chat__composer-btn" type="button" aria-label="Команды">/</button>
               <button className="tt-chat__emoji-btn tt-chat__composer-btn" type="button" aria-label="Эмодзи"><EmojiIcon /></button>
             </div>
-            <button className="tt-chat__send-btn ui-button ui-action-input__submit" type="submit" aria-label="Отправить"><SendIcon /></button>
+            <UiIconButton
+              variant="compact"
+              type="submit"
+              className="tt-chat__send-btn ui-action-input__submit"
+              disabled={!draft.trim()}
+              aria-label="Отправить"
+            >
+              <SendIcon />
+            </UiIconButton>
           </form>
         </div>
       </section>
@@ -771,33 +901,23 @@ export function UIKitPage() {
           <p>Примитивы, игровые элементы и модули. Тема меняется только через data-theme.</p>
         </div>
         <div className="ui-kit__controls">
-          <div className="ui-kit__tabs" role="tablist" aria-label="Раздел UI-кита">
-            {TABS.map((item) => (
-              <button
-                key={item.id}
-                className={`ui-kit__tab${tab === item.id ? ' is-active' : ''}`}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                aria-controls={`ui-kit-panel-${item.id}`}
-                id={`ui-kit-tab-${item.id}`}
-                onClick={() => setTab(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <UiSwitch
+            options={TABS}
+            value={tab}
+            onChange={setTab}
+            ariaLabel="Раздел UI-кита"
+          />
           <div className="ui-kit__themes" role="group" aria-label="Тема UI-кита">
             {UI_THEME_OPTIONS.map((option) => (
-              <button
+              <UiButton
                 key={option.id}
-                className={`ui-kit__theme-btn${theme === option.id ? ' is-active' : ''}`}
-                type="button"
+                size="sm"
+                active={theme === option.id}
                 aria-pressed={theme === option.id}
                 onClick={() => setTheme(option.id)}
               >
                 {option.label}
-              </button>
+              </UiButton>
             ))}
           </div>
         </div>

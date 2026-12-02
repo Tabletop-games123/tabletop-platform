@@ -1,4 +1,4 @@
-import { Tooltip } from '../../components/ui';
+import { Tooltip, UiIconButton } from '../../components/ui';
 import { ChatIcon, LockSlotsIcon, NewGameDiceIcon, ReshuffleCardsIcon } from './icons';
 
 interface HostTableActionsProps {
@@ -18,25 +18,33 @@ export function HostTableActions({
   return (
     <>
       <Tooltip content={rolesLocked ? 'Слоты закрыты (нажмите, чтобы открыть)' : 'Закрыть переходы по слотам'}>
-        <button
-          className={`cn-table-icon-btn ui-button ui-button--icon${rolesLocked ? ' is-active' : ''}`}
-          type="button"
+        <UiIconButton
+          className="cn-table-icon-btn"
+          active={rolesLocked}
           aria-pressed={rolesLocked}
           aria-label={rolesLocked ? 'Открыть переходы по слотам' : 'Закрыть переходы по слотам'}
           onClick={onToggleLock}
         >
           <LockSlotsIcon locked={rolesLocked} />
-        </button>
+        </UiIconButton>
       </Tooltip>
       <Tooltip content="Новые слова (сохранить команды)">
-        <button className="cn-table-icon-btn ui-button ui-button--icon" type="button" aria-label="Новые слова (решафл)" onClick={onReshuffleWords}>
+        <UiIconButton
+          className="cn-table-icon-btn"
+          aria-label="Новые слова (решафл)"
+          onClick={onReshuffleWords}
+        >
           <ReshuffleCardsIcon />
-        </button>
+        </UiIconButton>
       </Tooltip>
       <Tooltip content="Новая партия (перемешать игроков и слова)">
-        <button className="cn-table-icon-btn ui-button ui-button--icon" type="button" aria-label="Новая партия (перемешать игроков и слова)" onClick={onNewGame}>
+        <UiIconButton
+          className="cn-table-icon-btn"
+          aria-label="Новая партия (перемешать игроков и слова)"
+          onClick={onNewGame}
+        >
           <NewGameDiceIcon />
-        </button>
+        </UiIconButton>
       </Tooltip>
     </>
   );
@@ -58,9 +66,9 @@ export function ChatTableAction({
 }: ChatTableActionProps) {
   return (
     <Tooltip content={!chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
-      <button
-        className={`cn-table-icon-btn ui-button ui-button--icon${chatOpen && chatEnabled ? ' is-active' : ''}`}
-        type="button"
+      <UiIconButton
+        className="cn-table-icon-btn"
+        active={chatOpen && chatEnabled}
         disabled={!chatEnabled}
         aria-expanded={chatOpen && chatEnabled}
         aria-controls="room-chat"
@@ -71,15 +79,13 @@ export function ChatTableAction({
               ? 'Скрыть чат'
               : 'Открыть чат'
         }
+        badge={chatEnabled && !chatOpen && unreadCount > 0 ? (unreadCount > 9 ? '9+' : unreadCount) : null}
+        badgeAriaLabel={`Непрочитанных сообщений: ${unreadCount}`}
+        badgeClassName="cn-table-icon-btn__badge ui-chip"
         onClick={onToggle}
       >
         <ChatIcon />
-        {chatEnabled && !chatOpen && unreadCount > 0 && (
-          <span className="cn-table-icon-btn__badge ui-chip" aria-label={`Непрочитанных сообщений: ${unreadCount}`}>
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
-        )}
-      </button>
+      </UiIconButton>
     </Tooltip>
   );
 }

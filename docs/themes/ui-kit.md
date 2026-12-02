@@ -13,8 +13,9 @@
 | Файл | Ответственность |
 | --- | --- |
 | `apps/web/src/styles/ui-kit-tokens.css` | контракт `--ui-*`: базовые значения `graphite` + переопределения `paper`, `felt`, `neon` |
-| `apps/web/src/styles/ui-kit.css` | эталонные стили восьми `.ui-*` примитивов и Popover/Menu для `/ui-kit`; читает только токены |
-| `apps/web/src/components/UiPopover.tsx`, `UiMenu.tsx` | portal-примитивы контекстных окон и меню |
+| `apps/web/src/styles/ui-kit.css` | глобальные стили примитивов `.ui-*`, модалок, контролов и Popover/Menu; читает только токены |
+| `apps/web/src/components/ui/` | универсальные компоненты: `UiButton`, `UiIconButton`, `UiInput`, `UiModal`, `UiChip`, `UiModeBadge`, `UiCheckbox`, `UiSlider`, `UiStatusDot`, `Accordion`, `Select`, `Stepper`, `Tooltip` |
+| `apps/web/src/components/UiPopover.tsx`, `UiMenu.tsx`, `UiSwitch.tsx` | portal-примитивы контекстных окон, меню и плавного переключателя вкладок |
 | `apps/web/src/ui/popoverPosition.ts`, `popoverManager.ts` | чистая математика позиционирования и координатор одного активного окна |
 | `apps/web/src/styles/ui-kit-contract.ts` | список обязательных токенов для теста и ревью |
 | `apps/web/tests/ui-kit.test.ts` | проверяет, что базовый слой определяет контракт, а `felt` задаёт свою морфологию |
@@ -44,9 +45,12 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Canvas | `--ui-canvas-bg`, `--ui-canvas-glow`, `--ui-canvas-noise`, `--ui-canvas-vignette` |
 | Surface | `--ui-surface-bg`, `--ui-surface-border`, `--ui-surface-radius`, `--ui-surface-shadow`, `--ui-surface-stitch-*` |
 | GameTile | `--ui-tile-bg`, `--ui-tile-radius`, `--ui-tile-shadow`, `--ui-tile-hover-lift`, `--ui-tile-press`, `--ui-tile-frame-*`, `--ui-tile-spent-*` |
-| Input / ActionInput | `--ui-input-bg`, `--ui-input-border`, `--ui-input-border-hover`, `--ui-input-focus-border`, `--ui-input-focus-ring`, `--ui-input-text`, `--ui-input-placeholder`, `--ui-input-radius`, `--ui-input-shadow`, `--ui-input-submit-*` |
-| Button | `--ui-button-bg`, `--ui-button-radius`, `--ui-button-shadow`, `--ui-button-press`, `--ui-btn-primary-*`, `--ui-btn-ghost-*`, `--ui-btn-warn-*`, `--ui-btn-danger-*` |
-| Chip / Badge | `--ui-chip-bg`, `--ui-chip-fg`, `--ui-chip-border`, `--ui-chip-shadow`, `--ui-chip-active-*` |
+| Input | `--ui-input-bg`, `--ui-input-border`, `--ui-input-border-hover`, `--ui-input-focus-border`, `--ui-input-focus-ring`, `--ui-input-invalid-border`, `--ui-input-text`, `--ui-input-placeholder` |
+| ActionInput | `--ui-action-input-bg`, `--ui-action-input-border`, `--ui-action-input-focus-bg`, `--ui-action-input-focus-border`, `--ui-action-input-radius`, `--ui-action-input-height`, `--ui-action-input-shadow`, `--ui-action-input-submit-*` |
+| Button | `--ui-button-bg`, `--ui-button-fg`, `--ui-button-border`, `--ui-button-radius`, `--ui-button-shadow`, `--ui-button-press`, `--ui-btn-primary-*`, `--ui-btn-ghost-*`, `--ui-btn-warn-*`, `--ui-btn-danger-*`, `--ui-active-*` |
+| Chip / Badge | `--ui-chip-bg`, `--ui-chip-fg`, `--ui-chip-border`, `--ui-chip-radius`, `--ui-chip-shadow`, `--ui-chip-active-*`, `--mode-casual-*`, `--mode-advanced-*` |
+| Checkbox / Slider / Status | `--ui-checkbox-*`, `--ui-slider-*`, `--ui-status-online/offline/warn/muted` |
+| Switch | `--ui-switch-bg`, `--ui-switch-border`, `--ui-switch-radius`, `--ui-switch-shadow`, `--ui-switch-thumb-*`, `--ui-switch-*fg` |
 | Metric | `--ui-metric-bg`, `--ui-metric-border`, `--ui-metric-shadow`, `--ui-metric-padding`, `--ui-metric-score-*` |
 | Divider / Focus | `--ui-divider-color`, `--ui-divider-style`, `--ui-focus-color`, `--ui-focus-width` |
 | Popover / Menu | `--ui-popover-*`, `--ui-menu-item-*`, `--ui-menu-separator`, `--ui-menu-danger-*`, `--ui-menu-warn-*` |
@@ -67,6 +71,8 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Chip / Badge | компактный статус: код, режим, «ХОД» | default, active, muted |
 | Metric | таймер, счётчик: окно/типографика | default, warning, urgent; score |
 | Divider / Focus | разделитель и focus-ring | solid/dashed, focus-visible |
+| UiModal | общая обёртка модального окна (backdrop, шапка, `UiIconButton` закрытия) | open, backdrop click, Escape |
+| UiSwitch / UiCheckbox / UiSlider / UiStatusDot | переключатель вкладок, чекбокс, ползунок громкости/масштаба, точка статуса | default, checked, disabled, online/offline/warn/muted, pulse |
 | Popover / Menu | контекстное окно и меню действий | open, closing, hover, focus-visible, active, disabled, warn, danger, mobile sheet |
 | Tooltip | portal-подсказка с задержкой и flip/shift | delayed, open, focus-visible, disabled, touch-safe |
 | Stepper | число с кнопками `−`/`+`, пресетами и ручным вводом | default, focus-within, hold, min/max, disabled |
@@ -187,9 +193,9 @@ menu → confirm_ban
 
 В шапке `/ui-kit` три вкладки:
 
-- **Общие** — восемь примитивов и Popover/Menu; GameTile и ActionInput показаны на реальных классах «Кодика»; внизу — секции Popover/Menu и Scrollbars с passport состояний;
-- **«Кодик»** — реальные карточки (капитан/полевой игрок, красные/синие/нейтральные/убийца, раскрытые, выбор/волна, недоступные) и таймер с интерактивной паузой;
-- **Чат** — реальные `tt-chat`-классы: системное сообщение, обычные сообщения, claim и композер.
+- **Общие** — глобальные примитивы и универсальные компоненты платформы (`UiInput`, `UiButton`, `UiIconButton`, `UiChip`, `UiModeBadge`, `UiSwitch`, `UiCheckbox`, `UiSlider`, `UiModal`, `UiStatusDot`, `Accordion`, `Stepper`, `Select`, `Tooltip`, `Popover/Menu`, `Scrollbars`);
+- **«Кодик»** — реальные карточки (капитан/полевой игрок, красные/синие/нейтральные/убийца, раскрытые, выбор/волна, недоступные), поле подсказки и таймер с интерактивной паузой на `UiButton`;
+- **Чат** — реальные `tt-chat`-классы 1-в-1 с окном чата в игре: колокольчик (`BellOnIcon`/`BellOffIcon` с `UiIconButton`), крестик закрытия, системное сообщение, обычные сообщения, claim и интерактивный композер.
 
 ### «Кодик»
 

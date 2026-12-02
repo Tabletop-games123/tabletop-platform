@@ -13,13 +13,14 @@ import {
 
 import { UiPopover } from '../components/UiPopover';
 import {
+  UiDiscordIcon,
   UiLogOutIcon,
   UiPencilIcon,
   UiSettingsIcon,
   UiUserIcon,
 } from '../components/UiIcons';
 import { useUiTheme, UI_THEME_OPTIONS } from '../styles/theme';
-import { discordLoginUrl, getAuthUser, getSession, logoutAccount, patchProfile } from '../network/api';
+import { discordLoginUrl, getAuthUser, getSession, guestAvatarUrl, logoutAccount, patchProfile } from '../network/api';
 import type { SessionInfo } from '../network/api';
 
 const BADGE_ICONS: Record<string, string> = {
@@ -132,6 +133,27 @@ export function ProfileMenuHeader({
       </span>
       {badge && <span className="ui-menu__header-badge member-profile-head__badge">{badge}</span>}
     </button>
+  );
+}
+
+export function GuestMenuHeader({
+  name,
+  seed,
+  badge,
+}: {
+  name: string;
+  seed: string;
+  badge?: string | undefined;
+}) {
+  return (
+    <div className="guest-menu-head">
+      <img className="guest-avatar guest-avatar--md" src={guestAvatarUrl(seed)} alt="" />
+      <span className="guest-menu-head__text">
+        <strong>{name}</strong>
+        <span>ГОСТЬ</span>
+      </span>
+      {badge && <span className="ui-menu__header-badge">{badge}</span>}
+    </div>
   );
 }
 
@@ -378,6 +400,7 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [siteSettings, setSiteSettings] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const guestSeed = session?.playerId ?? session?.nickname ?? 'guest';
 
   useEffect(() => {
     let active = true;
@@ -408,9 +431,17 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
           <Avatar profile={user} size="sm" />
         </button>
       ) : (
-        <button ref={setAnchor} type="button" className="account-trigger account-trigger--guest ui-button ui-button--sm" aria-expanded={open} onClick={() => setOpen((current) => !current)} disabled={loading}>
-          <UiUserIcon />
-          <span>Войти</span>
+        <button
+          ref={setAnchor}
+          type="button"
+          className="account-trigger account-trigger--guest-avatar"
+          aria-label="Гость · Настройки и вход"
+          title="Гость · Настройки и вход"
+          aria-expanded={open}
+          onClick={() => setOpen((current) => !current)}
+          disabled={loading}
+        >
+          <img src={guestAvatarUrl(guestSeed)} alt="" />
         </button>
       )}
       <UiPopover open={open} onClose={closeMenu} anchor={anchor} placement="bottom-end" ariaLabel="Аккаунт" id="account-popover" className="account-popover">
@@ -427,13 +458,19 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
         ) : (
           <div className="account-menu account-menu--guest">
             <div className="account-guest-head">
-              <span className="account-guest-head__icon"><UiUserIcon /></span>
+              <img className="guest-avatar guest-avatar--md" src={guestAvatarUrl(guestSeed)} alt="" />
               <span><strong>{session?.nickname ?? 'Гость'}</strong><small>ГОСТЬ</small></span>
             </div>
-            <p className="account-guest-hint">Баннеры, статистика и свой профиль</p>
-            <button type="button" className="ui-button ui-button--primary account-login" onClick={login}>Войти через Discord</button>
             <div className="account-menu__items">
               <AccountItem icon={<UiSettingsIcon />} onClick={() => { closeMenu(); setSiteSettings(true); }}>Настройки сайта</AccountItem>
+              <div className="account-menu__divider" />
+              <div className="account-auth-block">
+                <p className="account-guest-hint">Баннеры, статистика и свой профиль</p>
+                <button type="button" className="ui-button ui-button--primary account-login" onClick={login}>
+                  <UiDiscordIcon />
+                  Войти через Discord
+                </button>
+              </div>
             </div>
           </div>
         )}

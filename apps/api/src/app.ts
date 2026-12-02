@@ -130,7 +130,7 @@ export async function createBaseApp(config: AppConfig): Promise<FastifyInstance>
 
   // Ответы API не должны попадать в общий кэш (в них сессия и состояние комнаты).
   app.addHook('onSend', async (request, reply, payload) => {
-    if (request.url.startsWith('/api/')) {
+    if (request.url.startsWith('/api/') && !request.url.startsWith('/api/avatars/')) {
       void reply.header('cache-control', 'no-store');
     }
     return payload;

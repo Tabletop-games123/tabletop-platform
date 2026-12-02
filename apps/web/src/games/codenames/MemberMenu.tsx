@@ -20,7 +20,7 @@ import {
   UiTeamDot,
   UiUserIcon,
 } from '../../components/UiIcons';
-import { ProfileMenuHeader } from '../../profile/ProfileUI';
+import { GuestMenuHeader, ProfileMenuHeader } from '../../profile/ProfileUI';
 
 type MemberMenuView =
   | 'menu'
@@ -289,9 +289,9 @@ export function MemberMenu({
           onOpen={() => onOpenProfile?.(member.profile!)}
         />
       ) : (
-        <UiMenu.Header
-          title={member.name}
-          subtitle={`${roleLabel} · ${teamLabel(member.team)}`}
+        <GuestMenuHeader
+          name={member.name}
+          seed={member.id}
           badge={member.isHost ? 'ХОСТ' : 'ГОСТЬ'}
         />
       )}

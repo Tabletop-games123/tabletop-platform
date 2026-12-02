@@ -702,3 +702,91 @@
 .ui-popover--member-profile .ui-menu__separator {
   margin: 4px 0;
 }
+
+.account-trigger--guest-avatar {
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  cursor: pointer;
+}
+
+.account-trigger--guest-avatar img,
+.guest-avatar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.guest-avatar--md {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+}
+
+.account-guest-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 1px 1px 8px;
+}
+
+.account-guest-head .guest-avatar {
+  flex: 0 0 32px;
+}
+
+.account-auth-block {
+  display: grid;
+  gap: 8px;
+  padding: 7px 4px 3px;
+}
+
+.account-auth-block .account-guest-hint {
+  margin: 0;
+}
+
+.account-login {
+  width: 100%;
+}
+
+.account-login svg {
+  width: 16px;
+  height: 16px;
+  margin-right: 7px;
+}
+
+.guest-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 9px 10px 8px;
+  border-bottom: 1px solid var(--ui-menu-separator);
+}
+
+.guest-menu-head__text {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.guest-menu-head__text strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guest-menu-head__text span {
+  color: var(--text-muted);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.guest-menu-head > .ui-menu__header-badge {
+  margin-left: auto;
+}

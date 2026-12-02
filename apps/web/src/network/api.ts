@@ -91,3 +91,8 @@ export async function logoutAccount(): Promise<void> {
 export function discordLoginUrl(returnTo = window.location.pathname): string {
   return `/api/auth/discord?returnTo=${encodeURIComponent(returnTo)}`;
 }
+
+
+export function guestAvatarUrl(seed: string): string {
+  return `/api/avatars/guest/${encodeURIComponent(seed.trim() || 'guest')}.svg`;
+}

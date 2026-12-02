@@ -1,3 +1,5 @@
+import { createAvatar } from '@dicebear/core';
+import { notionistsNeutral } from '@dicebear/collection';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 
@@ -88,6 +90,26 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     persistence: deps.persistence.mode,
     now: Date.now(),
   }));
+
+  app.get<{ Params: { seed: string } }>('/api/avatars/guest/:seed.svg', async (request, reply) => {
+    let seed = request.params.seed;
+    try {
+      seed = decodeURIComponent(seed);
+    } catch {
+      // Fastify already decodes path params; malformed escapes stay as-is.
+    }
+    seed = seed.trim().slice(0, 64) || 'guest';
+    const avatar = createAvatar(notionistsNeutral, {
+      seed,
+      size: 96,
+      radius: 50,
+      backgroundColor: ['e8dfd5', 'dbe4ee', 'e2e8d5', 'f2dfd7', 'e5dcf0', 'f0e6cc'],
+    });
+    reply.header('Content-Type', 'image/svg+xml; charset=utf-8');
+    reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+    reply.header('X-Content-Type-Options', 'nosniff');
+    return reply.send(avatar.toString());
+  });
 
   app.get('/api/session/me', async (request) => {
     const token = request.cookies[deps.config.sessionCookie];

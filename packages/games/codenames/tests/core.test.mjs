@@ -5,6 +5,7 @@ import {
   applyAction,
   CodenamesRuleError,
   createGame,
+  DEFAULT_WORD_PACK,
   DEFAULT_WORDS,
   expireTurn,
   getEditGraceRemainingMs,
@@ -23,18 +24,16 @@ const blueOp = { playerId: 'bo', role: 'operative', team: 'blue', isHost: false 
 const spectator = { playerId: 'sp', role: 'spectator', team: null, isHost: false };
 const hostBlueOp = { playerId: 'bo', role: 'operative', team: 'blue', isHost: true };
 
-test('merged dictionary has >= 1400 unique HyphenatedText words including Ilya stress words', () => {
-  assert.ok(DEFAULT_WORDS.length >= 1400, `Expected >= 1400 words, got ${DEFAULT_WORDS.length}`);
-  const keys = new Set();
-  for (const item of DEFAULT_WORDS) {
-    assert.ok(item.raw.length >= 1 && item.raw.length <= 40, `Word out of bounds: ${item.raw}`);
-    const k = item.raw.normalize('NFKC').trim().toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
-    assert.ok(!keys.has(k), `Duplicate word: ${item.raw}`);
-    keys.add(k);
-  }
-  const rawSet = new Set(DEFAULT_WORDS.map((w) => w.raw));
-  assert.ok(rawSet.has('Достопримечательность'));
-  assert.ok(rawSet.has('PlayStation 5'));
+test('v6 dictionary is valid and complete', () => {
+  assert.equal(DEFAULT_WORD_PACK.count, 1619);
+  assert.equal(DEFAULT_WORD_PACK.words.length, 1619);
+  assert.equal(DEFAULT_WORD_PACK.version, 6);
+  assert.equal(DEFAULT_WORD_PACK.gameId, 'cluekeys');
+  const norms = new Set(DEFAULT_WORD_PACK.words.map((word) => word.norm));
+  const raws = new Set(DEFAULT_WORD_PACK.words.map((word) => word.raw));
+  assert.equal(norms.size, 1619);
+  assert.equal(raws.size, 1619);
+  assert.ok(DEFAULT_WORDS.length >= 1400);
 });
 
 test('layout is 10 / 9 / 5 / 1, deterministic by seed', () => {

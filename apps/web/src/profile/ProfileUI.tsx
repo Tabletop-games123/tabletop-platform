@@ -6,6 +6,7 @@ import {
   BANNER_CATALOG,
   FRAME_CATALOG,
   TITLE_CATALOG,
+  gameTitle,
   winRate,
   type PublicProfile,
   type UserCosmetics,
@@ -44,6 +45,29 @@ function profileTitle(profile: PublicProfile): string {
 
 function profileHandle(profile: PublicProfile): string {
   return `@${profile.displayName.replace(/\s+/g, '').toLocaleLowerCase('ru-RU')}`;
+}
+
+function formatHours(seconds: number): string {
+  const hours = Math.max(0, seconds) / 3600;
+  if (hours < 0.1) {
+    return '<0,1 ч';
+  }
+  return `${hours.toFixed(1).replace('.', ',')} ч`;
+}
+
+function plural(count: number, one: string, few: string, many: string): string {
+  const mod100 = Math.abs(count) % 100;
+  const mod10 = mod100 % 10;
+  if (mod100 >= 11 && mod100 <= 14) {
+    return many;
+  }
+  if (mod10 === 1) {
+    return one;
+  }
+  if (mod10 >= 2 && mod10 <= 4) {
+    return few;
+  }
+  return many;
 }
 
 function Avatar({
@@ -425,6 +449,28 @@ export function ProfileModal({
               <div><strong>{profile.stats.captainGames}</strong><span>капитаном</span></div>
               <div><strong>{profile.stats.guesserGames}</strong><span>отгадывающим</span></div>
             </div>
+            {Object.entries(profile.stats.byGame ?? {}).length > 0 && (
+              <div className="profile-games">
+                <h3 className="profile-games__title">По играм</h3>
+                <div className="profile-games__list">
+                  {Object.entries(profile.stats.byGame)
+                    .sort(([, left], [, right]) => right.secondsPlayed - left.secondsPlayed)
+                    .map(([gameId, stats]) => (
+                      <div className="profile-game" key={gameId}>
+                        <strong>{gameTitle(gameId)}</strong>
+                        <span>
+                          {stats.gamesPlayed} {plural(stats.gamesPlayed, 'игра', 'игры', 'игр')}
+                          {' · '}
+                          {formatHours(stats.secondsPlayed)}
+                        </span>
+                        <span>
+                          {stats.wins} {plural(stats.wins, 'победа', 'победы', 'побед')}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <>

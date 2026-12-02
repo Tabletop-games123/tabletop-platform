@@ -535,6 +535,8 @@ export function RoomInner({ code }: { code: string }) {
 
   const settings = {
     mode: state.room.mode,
+    generationMode: state.room.generationMode,
+    packSlugs: state.room.packSlugs,
     timerConfig: state.room.timerConfig,
     rolesLocked: state.room.rolesLocked,
     chatEnabled: state.room.chatEnabled,
@@ -861,6 +863,7 @@ export function RoomInner({ code }: { code: string }) {
           currentPlayerId={you.playerId}
           onChangeSettings={(patch) => room.sendSettings(patch)}
           onChangeMode={handleChangeMode}
+          onChangeGenerationMode={(mode) => room.sendSettings({ generationMode: mode })}
           onApplyTimerConfig={handleApplyTimerConfig}
           onReshuffleWords={() => {
             room.sendHostAction({ action: 'reshuffle_words' });

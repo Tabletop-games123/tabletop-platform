@@ -16,6 +16,8 @@ export interface RoomMember {
 
 export interface RoomSettings {
   mode: GameMode;
+  generationMode: 'casual' | 'advanced';
+  packSlugs: string[];
   timerConfig: TimerConfig;
   rolesLocked: boolean;
   chatEnabled: boolean;

@@ -64,6 +64,8 @@ export interface RoomCreateOptions {
   code: string;
   host: { playerId: string; nickname: string };
   mode: 'casual' | 'advanced';
+  generationMode?: 'casual' | 'advanced';
+  packSlugs?: readonly string[];
   timerConfig: TimerConfigDTO;
   privacy: 'public' | 'unlisted' | 'private';
 }
@@ -125,6 +127,8 @@ export class RoomActor {
         hostPlayerId: options.host.playerId,
         status: 'lobby',
         mode: options.mode,
+        generationMode: options.generationMode ?? DEFAULT_ROOM_SETTINGS.generationMode,
+        packSlugs: [...(options.packSlugs ?? DEFAULT_ROOM_SETTINGS.packSlugs)],
         timerConfig: options.timerConfig,
         rolesLocked: DEFAULT_ROOM_SETTINGS.rolesLocked,
         chatEnabled: DEFAULT_ROOM_SETTINGS.chatEnabled,
@@ -356,6 +360,9 @@ export class RoomActor {
       const now = clock(this.deps);
 
       const modeChanged = update.mode !== undefined && update.mode !== this.meta.mode;
+      const generationChanged = update.generationMode !== undefined && update.generationMode !== this.meta.generationMode;
+      const packsChanged = update.packSlugs !== undefined
+        && update.packSlugs.join('\u0000') !== this.meta.packSlugs.join('\u0000');
       const timerChanged = update.timerConfig !== undefined;
 
       let meta = { ...this.meta };
@@ -371,6 +378,8 @@ export class RoomActor {
       meta = {
         ...meta,
         mode: update.mode ?? meta.mode,
+        generationMode: update.generationMode ?? meta.generationMode,
+        packSlugs: update.packSlugs ? [...update.packSlugs] : meta.packSlugs,
         timerConfig: update.timerConfig
           ? {
               enabled: update.timerConfig.enabled ?? meta.timerConfig.enabled,
@@ -387,7 +396,7 @@ export class RoomActor {
       };
 
       // Смена mode/timerConfig начинает новую партию с сохранением составов.
-      const shouldRestart = modeChanged || timerChanged;
+      const shouldRestart = modeChanged || generationChanged || packsChanged || timerChanged;
 
       let snapshot: RoomSnapshot;
       if (shouldRestart && this.meta.status !== 'lobby') {
@@ -1239,7 +1248,17 @@ export class RoomActor {
   private startNewGameState(now: number, mode: RoomMetaDTO['mode'], timerConfig: TimerConfigDTO) {
     const seed = randomInt(1, 2_147_483_647);
     const matchId = randomUUID();
-    const state = this.deps.runtime.create({ seed, now, mode, timerConfig });
+    const previous = this.gameState as { recentNorms?: string[]; usedNorms?: string[] } | null;
+    const state = this.deps.runtime.create({
+      seed,
+      now,
+      mode,
+      generationMode: this.meta.generationMode,
+      packSlugs: this.meta.packSlugs,
+      recentNorms: previous?.recentNorms ?? [],
+      usedNorms: previous?.usedNorms ?? [],
+      timerConfig,
+    });
     return { seed, matchId, state };
   }
 
@@ -1251,7 +1270,13 @@ export class RoomActor {
 
   private beginMatch(seed: number, mode: RoomMetaDTO['mode'], timerConfig: TimerConfigDTO, now: number): void {
     this.startedAt = now;
-    this.initialSnapshot = { seed, mode, timerConfig };
+    this.initialSnapshot = {
+      seed,
+      mode,
+      generationMode: this.meta.generationMode,
+      packSlugs: this.meta.packSlugs,
+      timerConfig,
+    };
     this.actions = [];
   }
 
@@ -1337,9 +1362,13 @@ export class RoomActor {
   }
 
   private hydrate(snapshot: RoomSnapshot): void {
-    this.meta = snapshot.meta.gameId === 'codenames'
-      ? { ...snapshot.meta, gameId: this.deps.runtime.id }
-      : snapshot.meta;
+    const legacyMeta = snapshot.meta as Partial<RoomMetaDTO> & typeof snapshot.meta;
+    this.meta = {
+      ...snapshot.meta,
+      gameId: snapshot.meta.gameId === 'codenames' ? this.deps.runtime.id : snapshot.meta.gameId,
+      generationMode: legacyMeta.generationMode ?? DEFAULT_ROOM_SETTINGS.generationMode,
+      packSlugs: legacyMeta.packSlugs ?? [...DEFAULT_ROOM_SETTINGS.packSlugs],
+    };
     this.members = new Map(snapshot.members.map((member) => [member.playerId, member]));
     this.bannedIds = new Set(snapshot.bannedIds);
     this.lobbyJournal = snapshot.lobbyJournal ?? [];

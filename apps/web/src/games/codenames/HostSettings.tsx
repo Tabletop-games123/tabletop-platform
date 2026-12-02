@@ -25,6 +25,7 @@ interface HostSettingsProps {
   currentPlayerId: string;
   onChangeSettings: (patch: Partial<RoomSettings>) => void;
   onChangeMode: (mode: GameMode) => void;
+  onChangeGenerationMode: (mode: RoomSettings['generationMode']) => void;
   onApplyTimerConfig: (config: TimerConfig) => void;
   onReshuffleWords: () => void;
   onNewGame: () => void;
@@ -67,6 +68,7 @@ export function HostSettings({
   currentPlayerId,
   onChangeSettings,
   onChangeMode,
+  onChangeGenerationMode,
   onApplyTimerConfig,
   onReshuffleWords,
   onNewGame,
@@ -222,6 +224,31 @@ export function HostSettings({
             {activeTab === 'game' ? (
               <>
                 {themeSection}
+
+                <div className="demo-modal__section ui-divider">
+                  <span className="demo-modal__caption">Режим генерации</span>
+                  <div className="demo-admin-grid">
+                    <button
+                      className={`demo-modal__action ui-button${settings.generationMode === 'casual' ? ' is-selected' : ''}`}
+                      type="button"
+                      disabled={settings.generationMode === 'casual'}
+                      onClick={() => onChangeGenerationMode('casual')}
+                    >
+                      Обычный
+                    </button>
+                    <button
+                      className={`demo-modal__action ui-button${settings.generationMode === 'advanced' ? ' is-selected' : ''}`}
+                      type="button"
+                      disabled={settings.generationMode === 'advanced'}
+                      onClick={() => onChangeGenerationMode('advanced')}
+                    >
+                      Профи
+                    </button>
+                  </div>
+                  <span className="demo-modal__hint">
+                    Обычный балансирует кластеры, Профи использует чистый случайный расклад.
+                  </span>
+                </div>
 
                 <div className="demo-modal__section ui-divider">
                   <span className="demo-modal__caption">Режим игры</span>

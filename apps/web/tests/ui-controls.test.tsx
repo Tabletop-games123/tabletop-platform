@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { Tooltip, TooltipProvider, Stepper, Select } from '../src/components/ui';
+import { Accordion, Tooltip, TooltipProvider, Stepper, Select } from '../src/components/ui';
 
 afterEach(cleanup);
 
@@ -122,5 +122,27 @@ describe('Select', () => {
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('Accordion', () => {
+  const items = [
+    { id: 'a', title: 'Первый', content: <p>Содержимое A</p> },
+    { id: 'b', title: 'Второй', badge: 'Бан', badgeTone: 'ban' as const, content: <p>Содержимое B</p> },
+  ];
+
+  it('поддерживает single и multiple раскрытие', () => {
+    const { rerender } = render(<Accordion items={items} type="single" defaultOpenIds={['a']} />);
+    expect(screen.getByRole('button', { name: /Первый/ }).getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: /Второй/ }));
+    expect(screen.getByRole('button', { name: /Второй/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: /Первый/ }).getAttribute('aria-expanded')).toBe('false');
+
+    rerender(<Accordion key="multiple" items={items} type="multiple" />);
+    fireEvent.click(screen.getByRole('button', { name: /Первый/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Второй/ }));
+    expect(screen.getByRole('button', { name: /Первый/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: /Второй/ }).getAttribute('aria-expanded')).toBe('true');
   });
 });

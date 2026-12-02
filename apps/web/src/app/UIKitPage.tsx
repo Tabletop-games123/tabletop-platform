@@ -8,7 +8,7 @@ import '../chat/chat.css';
 import { CloseIcon, EmojiIcon, SendIcon, SpeakerIcon } from '../chat/icons';
 import { UiMenu } from '../components/UiMenu';
 import { UiPopover } from '../components/UiPopover';
-import { Select, Stepper, Tooltip } from '../components/ui';
+import { Accordion, Select, Stepper, Tooltip } from '../components/ui';
 import {
   UiBanIcon,
   UiChatOffIcon,
@@ -293,6 +293,39 @@ function GeneralTab() {
               <span className="ui-kit__label">select</span>
             </div>
           </div>
+        </section>
+
+        <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-accordion">
+          <h2 id="ui-kit-accordion">Accordion</h2>
+          <p>Одиночное или множественное раскрытие, бейдж справа и плавная анимация панели.</p>
+          <Accordion
+            type="multiple"
+            defaultOpenIds={['one']}
+            ariaLabel="Демонстрация аккордеона"
+            items={[
+              {
+                id: 'one',
+                title: 'Как играть',
+                badge: 'Правило',
+                badgeTone: 'default',
+                content: <p>Открывайте слова своей команды, пока не ошибётесь или не завершите ход.</p>,
+              },
+              {
+                id: 'two',
+                title: 'Запреты шифров',
+                badge: 'Бан',
+                badgeTone: 'ban',
+                content: <p>Нельзя использовать закрытые слова с поля в подсказке.</p>,
+              },
+              {
+                id: 'three',
+                title: 'Таймеры и споры',
+                badge: 'Штраф',
+                badgeTone: 'penalty',
+                content: <p>Спор ставит таймер на паузу до решения Хоста.</p>,
+              },
+            ]}
+          />
         </section>
 
         <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-scrollbars">

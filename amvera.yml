@@ -1,0 +1,12 @@
+meta:
+  environment: node
+  toolchain:
+    name: pnpm
+    version: 22
+
+build:
+  additionalCommands: "corepack enable && pnpm install --frozen-lockfile && pnpm run build"
+
+run:
+  command: NODE_ENV=production PERSISTENCE=external PORT=3001 TRUST_PROXY=1 pnpm run start
+  containerPort: 3001

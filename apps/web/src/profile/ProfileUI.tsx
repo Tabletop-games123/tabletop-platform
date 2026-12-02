@@ -49,6 +49,7 @@ import type { SessionInfo } from '../network/api';
 import type { ProfileCommentDTO } from '@tabletop/shared';
 import { FriendButton, RemoveFriendButton } from '../social/FriendButton';
 import { useSocial } from '../social/SocialProvider';
+import { AvatarImage } from './AvatarImage';
 
 const BADGE_ICONS: Record<string, string> = {
   discord: '◉',
@@ -107,9 +108,7 @@ function Avatar({
   const src = profile.avatarUrl;
   return (
     <span className={`profile-avatar profile-avatar--${size} ${frameClass(frameId)}`}>
-      {src
-        ? <img src={src} alt="" />
-        : <span aria-hidden="true">{profile.displayName.slice(0, 1).toUpperCase()}</span>}
+      <AvatarImage src={src} seed={profile.id} alt="" />
     </span>
   );
 }
@@ -503,9 +502,7 @@ function commentDate(value: string): string {
 function CommentAvatar({ comment }: { comment: ProfileCommentDTO }) {
   return (
     <span className={`profile-avatar profile-avatar--sm ${frameClass(comment.author.frameId)}`}>
-      {comment.author.avatarUrl
-        ? <img src={comment.author.avatarUrl} alt="" />
-        : <span aria-hidden="true">{comment.author.displayName.slice(0, 1).toUpperCase()}</span>}
+      <AvatarImage src={comment.author.avatarUrl} seed={comment.author.id} alt="" />
     </span>
   );
 }

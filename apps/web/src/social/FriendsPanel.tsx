@@ -29,15 +29,14 @@ import {
   searchUsers,
 } from '../network/api';
 import { ProfileModal } from '../profile/ProfileUI';
+import { AvatarImage } from '../profile/AvatarImage';
 import { FriendButton, RemoveFriendButton } from './FriendButton';
 import { useSocial } from './SocialProvider';
 
 function MiniAvatar({ user, size = 'sm' }: { user: SocialUserDTO; size?: 'sm' | 'md' }) {
   return (
     <span className={`profile-avatar profile-avatar--${size} profile-avatar--frame-${user.frameId}`}>
-      {user.avatarUrl
-        ? <img src={user.avatarUrl} alt="" />
-        : <span aria-hidden="true">{user.displayName.slice(0, 1).toUpperCase()}</span>}
+      <AvatarImage src={user.avatarUrl} seed={user.id} alt="" />
     </span>
   );
 }

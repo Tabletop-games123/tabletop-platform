@@ -440,6 +440,12 @@
   object-fit: cover;
 }
 
+.profile-avatar__fallback {
+  width: 54%;
+  height: 54%;
+  color: var(--text-muted);
+}
+
 .profile-avatar--sm {
   width: 28px;
   height: 28px;

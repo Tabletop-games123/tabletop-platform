@@ -458,7 +458,10 @@ function TeamPanel({
           className="cn-player__select"
           type="button"
           disabled={!onPlayerClick}
-          onClick={(event) => onPlayerClick?.(member.id, event.currentTarget)}
+          onClick={(event) => onPlayerClick?.(
+            member.id,
+            event.currentTarget.parentElement ?? event.currentTarget,
+          )}
           onContextMenu={(event) => {
             if (!onPlayerClick) return;
             event.preventDefault();

@@ -303,6 +303,7 @@ export function MemberMenu({
       onClose={onClose}
       anchor={point ?? anchor}
       placement={placement}
+      offset={10}
       ariaLabel={view === 'menu' ? `Участник ${member.name}` : `${confirm?.title ?? 'Сменить ник'}: ${member.name}`}
       id="room-member-menu"
       variant={view === 'menu' ? 'menu' : 'dialog'}

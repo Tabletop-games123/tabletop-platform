@@ -164,6 +164,7 @@
   --ui-popover-radius: 12px;
   --ui-popover-padding: 5px;
   --ui-popover-backdrop: rgba(0, 0, 0, 0.58);
+  --ui-lightbox-backdrop: rgba(0, 0, 0, 0.8);
   --ui-menu-item-radius: 7px;
   --ui-menu-item-hover: rgba(255, 255, 255, 0.06);
   --ui-menu-item-active: rgba(255, 255, 255, 0.1);
@@ -230,6 +231,7 @@
   --ui-popover-radius: 12px;
   --ui-popover-padding: 5px;
   --ui-popover-backdrop: rgba(48, 38, 28, 0.35);
+  --ui-lightbox-backdrop: rgba(30, 24, 18, 0.72);
   --ui-menu-item-radius: 7px;
   --ui-menu-item-hover: rgba(43, 40, 34, 0.06);
   --ui-menu-item-active: rgba(43, 40, 34, 0.1);
@@ -323,6 +325,7 @@
   --ui-popover-radius: 10px;
   --ui-popover-padding: 5px;
   --ui-popover-backdrop: rgba(8, 7, 14, 0.6);
+  --ui-lightbox-backdrop: rgba(8, 7, 14, 0.84);
   --ui-menu-item-radius: 5px;
   --ui-menu-item-hover: rgba(180, 160, 255, 0.1);
   --ui-menu-item-active: rgba(180, 160, 255, 0.16);
@@ -503,6 +506,7 @@
   --ui-popover-radius: 14px;
   --ui-popover-padding: 5px;
   --ui-popover-backdrop: rgba(8, 12, 9, 0.6);
+  --ui-lightbox-backdrop: rgba(8, 12, 9, 0.84);
   --ui-menu-item-radius: 9px;
   --ui-menu-item-hover: rgba(207, 175, 114, 0.1);
   --ui-menu-item-active: rgba(207, 175, 114, 0.16);

@@ -22,6 +22,7 @@ import {
   UiUserIcon,
 } from '../../components/UiIcons';
 import { GuestMenuHeader, ProfileMenuHeader } from '../../profile/ProfileUI';
+import { FriendButton } from '../../social/FriendButton';
 
 type MemberMenuView =
   | 'menu'
@@ -297,6 +298,12 @@ export function MemberMenu({
           avatarUrl={member.avatarUrl}
           badge={member.isHost ? 'ХОСТ' : 'ГОСТЬ'}
         />
+      )}
+
+      {member.profile && !isSelf && (
+        <div className="member-menu-friend">
+          <FriendButton targetUserId={member.profile.id} />
+        </div>
       )}
 
       {playerActions && (

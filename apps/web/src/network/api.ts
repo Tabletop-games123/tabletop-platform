@@ -1,4 +1,12 @@
-import type { PublicProfile, RoomSummaryDTO, UpdateProfileInput } from '@tabletop/shared';
+import type {
+  FriendsResponse,
+  ProfileCommentsResponse,
+  ProfileCommentDTO,
+  PublicProfile,
+  RoomSummaryDTO,
+  SocialUserDTO,
+  UpdateProfileInput,
+} from '@tabletop/shared';
 
 export interface SessionInfo {
   playerId: string;
@@ -85,6 +93,95 @@ export async function logoutAccount(): Promise<void> {
   const response = await fetch('/api/auth/logout', {
     method: 'POST',
     credentials: 'include',
+  });
+  await parse<{ ok: boolean }>(response);
+}
+
+export async function getProfileComments(
+  userId: string,
+  limit = 20,
+  offset = 0,
+): Promise<ProfileCommentsResponse> {
+  const response = await fetch(
+    `/api/profiles/${encodeURIComponent(userId)}/comments?limit=${limit}&offset=${offset}`,
+    { credentials: 'include' },
+  );
+  return parse<ProfileCommentsResponse>(response);
+}
+
+export async function createProfileComment(userId: string, content: string): Promise<ProfileCommentDTO> {
+  const response = await fetch(`/api/profiles/${encodeURIComponent(userId)}/comments`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ content }),
+  });
+  const data = await parse<{ comment: ProfileCommentDTO }>(response);
+  return data.comment;
+}
+
+export async function deleteProfileComment(userId: string, commentId: string): Promise<void> {
+  const response = await fetch(
+    `/api/profiles/${encodeURIComponent(userId)}/comments/${encodeURIComponent(commentId)}`,
+    { method: 'DELETE', credentials: 'include' },
+  );
+  await parse<{ ok: boolean }>(response);
+}
+
+export async function getFriends(): Promise<FriendsResponse> {
+  const response = await fetch('/api/friends', { credentials: 'include' });
+  return parse<FriendsResponse>(response);
+}
+
+export async function searchUsers(query: string): Promise<SocialUserDTO[]> {
+  const response = await fetch(`/api/users/search?q=${encodeURIComponent(query)}`, {
+    credentials: 'include',
+  });
+  const data = await parse<{ users: SocialUserDTO[] }>(response);
+  return data.users;
+}
+
+export async function requestFriend(targetUserId: string): Promise<'pending' | 'accepted' | 'already_friends'> {
+  const response = await fetch('/api/friends/request', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ targetUserId }),
+  });
+  const data = await parse<{ status: 'pending' | 'accepted' | 'already_friends' }>(response);
+  return data.status;
+}
+
+export async function acceptFriend(requestId: string): Promise<void> {
+  const response = await fetch(`/api/friends/${encodeURIComponent(requestId)}/accept`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+  await parse<{ ok: boolean }>(response);
+}
+
+export async function declineFriend(requestId: string): Promise<void> {
+  const response = await fetch(`/api/friends/${encodeURIComponent(requestId)}/decline`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+  await parse<{ ok: boolean }>(response);
+}
+
+export async function removeFriend(friendUserId: string): Promise<void> {
+  const response = await fetch(`/api/friends/${encodeURIComponent(friendUserId)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  await parse<{ ok: boolean }>(response);
+}
+
+export async function inviteFriend(roomCode: string, targetUserId: string): Promise<void> {
+  const response = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}/invite`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ targetUserId, roomCode }),
   });
   await parse<{ ok: boolean }>(response);
 }

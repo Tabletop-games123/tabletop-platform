@@ -112,6 +112,38 @@ export function UiUserIcon() {
   );
 }
 
+/** Друзья: два силуэта. */
+export function UiFriendsIcon() {
+  return (
+    <IconFrame>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3.5 19 C4.3 15.8 6.3 14.1 9 14.1 C11.7 14.1 13.7 15.8 14.5 19" />
+      <path d="M15.5 6.2 C17.1 6.4 18.2 7.6 18.2 9.2 C18.2 10.8 17.1 12 15.5 12.2" />
+      <path d="M16.2 14.4 C18.5 14.8 20 16.4 20.6 19" />
+    </IconFrame>
+  );
+}
+
+/** Корзина для удаления пользовательского контента. */
+export function UiTrashIcon() {
+  return (
+    <IconFrame>
+      <path d="M4.5 7 H19.5 M9 7 V4.5 H15 V7 M6.5 7 L7.4 20 H16.6 L17.5 7" />
+      <path d="M10 10.5 V16.5 M14 10.5 V16.5" />
+    </IconFrame>
+  );
+}
+
+/** Лупа поиска. */
+export function UiSearchIcon() {
+  return (
+    <IconFrame>
+      <circle cx="10.5" cy="10.5" r="5.8" />
+      <path d="M15 15 L20 20" />
+    </IconFrame>
+  );
+}
+
 /** Упрощённый знак Discord для кнопки входа. */
 export function UiDiscordIcon() {
   return (

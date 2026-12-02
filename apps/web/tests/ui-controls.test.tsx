@@ -13,18 +13,20 @@ import {
   UiChip,
   UiIconButton,
   UiInput,
+  UiLightbox,
   UiModal,
   UiModeBadge,
   UiSlider,
   UiStatusDot,
+  UiToast,
 } from '../src/components/ui';
 
 afterEach(cleanup);
 
-function renderTooltip(content = 'Подсказка') {
+function renderTooltip(content = 'Подсказка', delay = 0) {
   return render(
     <TooltipProvider>
-      <Tooltip content={content}>
+      <Tooltip content={content} delay={delay}>
         <button type="button">Кнопка</button>
       </Tooltip>
     </TooltipProvider>,
@@ -52,6 +54,32 @@ describe('Tooltip', () => {
       </TooltipProvider>,
     );
     expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+});
+
+describe('Lightbox и Toast', () => {
+  it('Lightbox закрывается только по своему Escape', () => {
+    const onClose = vi.fn();
+    render(<UiLightbox open src="/avatar.png" onClose={onClose} />);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog', { name: 'Просмотр аватарки' })).toBeTruthy();
+  });
+
+  it('Toast показывает действия и закрывается', () => {
+    const onClose = vi.fn();
+    render(
+      <UiToast
+        open
+        title="Приглашение"
+        description="Комната ABC123"
+        onClose={onClose}
+        actions={<button type="button">Войти</button>}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toContain('Приглашение');
+    fireEvent.click(screen.getByRole('button', { name: 'Скрыть уведомление' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 

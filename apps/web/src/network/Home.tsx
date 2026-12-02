@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { RoomSummaryDTO } from '@tabletop/shared';
 
 import { AccountMenu } from '../profile/ProfileUI';
+import { FriendsButton } from '../social/FriendsPanel';
 import { UiButton, UiInput, UiModeBadge } from '../components/ui';
 
 import { createRoom, createSession, getSession, listRooms } from './api';
@@ -84,7 +85,10 @@ export function Home() {
       <header className="home__header">
         <strong className="home__brand">КОДИК</strong>
         <span className="home__subtitle">Командные ассоциации 5×5</span>
-        <AccountMenu />
+        <div className="home__actions">
+          <FriendsButton />
+          <AccountMenu />
+        </div>
       </header>
 
       {!sessionReady && (

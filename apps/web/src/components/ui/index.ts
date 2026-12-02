@@ -22,3 +22,7 @@ export { UiSlider } from './UiSlider';
 export type { UiSliderProps } from './UiSlider';
 export { UiStatusDot } from './UiStatusDot';
 export type { UiStatusDotProps, UiStatusTone } from './UiStatusDot';
+export { UiLightbox } from './UiLightbox';
+export type { UiLightboxProps } from './UiLightbox';
+export { UiToast } from './UiToast';
+export type { UiToastProps } from './UiToast';

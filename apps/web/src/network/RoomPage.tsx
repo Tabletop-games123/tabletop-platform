@@ -52,6 +52,7 @@ import {
   UiStatusDot,
 } from '../components/ui';
 import { AccountMenu, ProfileModal } from '../profile/ProfileUI';
+import { FriendsButton } from '../social/FriendsPanel';
 import {
   formatCoreJournalEntry,
   teamLabelRu,
@@ -73,6 +74,7 @@ import {
 import { useRoom } from './useRoom';
 import { useSession } from './useSession';
 import { Lobby } from './Lobby';
+import { getPublicProfile } from './api';
 
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
@@ -818,6 +820,7 @@ export function RoomInner({ code }: { code: string }) {
               <ChatIcon />
             </UiIconButton>
           </Tooltip>
+          <FriendsButton />
           <span className="demo-topbar__account-divider" aria-hidden="true" />
           <AccountMenu />
         </div>
@@ -950,7 +953,16 @@ export function RoomInner({ code }: { code: string }) {
       )}
 
       {rulesOpen && <RulesModal mode={view.mode} onClose={() => setRulesOpen(false)} />}
-      {profileModal && <ProfileModal profile={profileModal} isOwn={false} onClose={() => setProfileModal(null)} />}
+      {profileModal && (
+        <ProfileModal
+          profile={profileModal}
+          isOwn={false}
+          onClose={() => setProfileModal(null)}
+          onOpenProfile={(id) => {
+            void getPublicProfile(id).then(setProfileModal).catch(() => undefined);
+          }}
+        />
+      )}
     </div>
   );
 }

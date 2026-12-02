@@ -1,0 +1,145 @@
+.friends-trigger.ui-button {
+  margin-inline-end: 2px;
+}
+
+.friends-panel.ui-modal {
+  width: min(430px, calc(100vw - 24px));
+  max-height: min(720px, calc(100dvh - 24px));
+  padding: 0;
+}
+
+.friends-panel .ui-modal__header {
+  padding: 14px 16px;
+}
+
+.friends-panel__tabs {
+  display: flex;
+  gap: 4px;
+  padding: 10px 12px 0;
+  border-bottom: 1px solid var(--ui-surface-border);
+}
+
+.friends-panel__tabs .ui-button {
+  gap: 6px;
+  border-radius: 8px 8px 0 0;
+}
+
+.friends-panel__tabs .ui-chip {
+  min-width: 17px;
+  padding-inline: 5px;
+}
+
+.friends-panel__search {
+  display: flex;
+  gap: 6px;
+  padding: 12px 14px 8px;
+}
+
+.friends-panel__search .ui-input {
+  min-width: 0;
+  flex: 1;
+}
+
+.friends-panel__section {
+  display: grid;
+  gap: 6px;
+  padding: 4px 14px 14px;
+}
+
+.friends-panel__section h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 2px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.friends-panel__section h3 span {
+  color: var(--text-muted);
+}
+
+.friends-panel__list {
+  max-height: min(390px, 48dvh);
+  overflow-y: auto;
+}
+
+.friends-panel__empty,
+.friends-panel__error {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.friends-panel__error {
+  padding: 0 14px 6px;
+  color: var(--ui-menu-danger-text);
+}
+
+.social-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 1px solid var(--ui-surface-border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ui-surface-bg) 86%, var(--bg-elevated));
+}
+
+.social-card__person {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.social-card__person:hover strong {
+  color: var(--accent-brand);
+}
+
+.social-card__name {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.social-card__name strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.social-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.friends-panel__request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+@media (max-width: 560px) {
+  .friends-panel.ui-modal {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+}

@@ -113,6 +113,7 @@ export const UI_KIT_CONTRACT = [
   '--ui-popover-radius',
   '--ui-popover-padding',
   '--ui-popover-backdrop',
+  '--ui-lightbox-backdrop',
   '--ui-menu-item-radius',
   '--ui-menu-item-hover',
   '--ui-menu-item-active',

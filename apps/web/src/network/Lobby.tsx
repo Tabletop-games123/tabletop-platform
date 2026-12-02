@@ -1,5 +1,7 @@
 import { AccountMenu, ProfileModal } from '../profile/ProfileUI';
+import { FriendsButton } from '../social/FriendsPanel';
 import { Tooltip, UiButton, UiChip, UiIconButton, UiStatusDot } from '../components/ui';
+import { getPublicProfile } from './api';
 import { useRef, useState } from 'react';
 
 import type { GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
@@ -109,6 +111,7 @@ export function Lobby(props: LobbyProps) {
               />
             )}
           </div>
+          <FriendsButton />
           <span className="demo-topbar__account-divider" aria-hidden="true" />
           <AccountMenu />
         </div>
@@ -195,7 +198,16 @@ export function Lobby(props: LobbyProps) {
       )}
 
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
-      {profileModal && <ProfileModal profile={profileModal} isOwn={false} onClose={() => setProfileModal(null)} />}
+      {profileModal && (
+        <ProfileModal
+          profile={profileModal}
+          isOwn={false}
+          onClose={() => setProfileModal(null)}
+          onOpenProfile={(id) => {
+            void getPublicProfile(id).then(setProfileModal).catch(() => undefined);
+          }}
+        />
+      )}
     </div>
   );
 }

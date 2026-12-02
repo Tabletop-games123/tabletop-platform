@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { UiButton } from '../components/ui';
+import { UiButton, UiChip } from '../components/ui';
 import { acceptFriend, requestFriend } from '../network/api';
 import { useSocial } from './SocialProvider';
 
@@ -37,10 +37,10 @@ export function FriendButton({
   }
 
   if (friend) {
-    return <UiButton size="sm" variant="secondary" className={className} disabled>В друзьях</UiButton>;
+    return <UiChip size="sm" muted className={className}>✓ В друзьях</UiChip>;
   }
   if (outgoing) {
-    return <UiButton size="sm" variant="secondary" className={className} disabled>Заявка отправлена</UiButton>;
+    return <UiChip size="sm" muted className={className}>Заявка отправлена</UiChip>;
   }
   if (incoming) {
     return (

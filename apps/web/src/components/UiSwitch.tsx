@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 
 export interface UiSwitchOption<T extends string> {
   id: T;
-  label: string;
+  label: ReactNode;
+  badge?: number | string;
   disabled?: boolean;
 }
 
@@ -123,7 +124,10 @@ export function UiSwitch<T extends string>({
             }}
             {...roleProps}
           >
-            {option.label}
+            <span className="ui-switch__label">{option.label}</span>
+            {option.badge !== undefined && option.badge !== null && option.badge !== '' && (
+              <span className="ui-switch__badge">{option.badge}</span>
+            )}
           </button>
         );
       })}

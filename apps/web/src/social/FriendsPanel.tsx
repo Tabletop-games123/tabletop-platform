@@ -16,7 +16,9 @@ import {
   UiInput,
   UiModal,
   UiStatusDot,
+  UiSwitch,
 } from '../components/ui';
+import type { UiSwitchOption } from '../components/ui';
 import { UiFriendsIcon, UiSearchIcon } from '../components/UiIcons';
 import {
   acceptFriend,
@@ -24,10 +26,10 @@ import {
   getFriends,
   getPublicProfile,
   inviteFriend,
-  requestFriend,
   searchUsers,
 } from '../network/api';
 import { ProfileModal } from '../profile/ProfileUI';
+import { FriendButton } from './FriendButton';
 import { useSocial } from './SocialProvider';
 
 function MiniAvatar({ user, size = 'sm' }: { user: SocialUserDTO; size?: 'sm' | 'md' }) {
@@ -73,10 +75,10 @@ function FriendCard({
         <MiniAvatar user={friend.user} />
         <span className="social-card__name">
           <strong>{friend.user.displayName}</strong>
-          <span className="social-card__status">
-            <UiStatusDot status={friend.status === 'offline' ? 'offline' : 'online'} />
+          <UiChip size="sm" muted={friend.status === 'offline'} className="social-status-chip">
+            <UiStatusDot status={friend.status === 'offline' ? 'muted' : 'online'} />
             {statusLabel(friend)}
-          </span>
+          </UiChip>
         </span>
       </button>
       <UiButton
@@ -122,13 +124,12 @@ function RequestCard({
 }
 
 export function FriendsPanel({ onClose }: { onClose: () => void }) {
-  const { user, friends: contextFriends, refreshFriends } = useSocial();
+  const { friends: contextFriends, refreshFriends } = useSocial();
   const location = useLocation();
   const [tab, setTab] = useState<'friends' | 'requests'>('friends');
   const [data, setData] = useState(contextFriends);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SocialUserDTO[]>([]);
-  const [searching, setSearching] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [invitingId, setInvitingId] = useState<string | null>(null);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
@@ -156,6 +157,10 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
 
   const incomingCount = data?.incoming.length ?? 0;
   const accepted = data?.friends ?? [];
+  const switchOptions: UiSwitchOption<'friends' | 'requests'>[] = [
+    { id: 'friends', label: 'Друзья' },
+    { id: 'requests', label: 'Заявки', ...(incomingCount > 0 ? { badge: incomingCount } : {}) },
+  ];
   const requests = useMemo(
     () => [...(data?.incoming ?? []), ...(data?.outgoing ?? [])],
     [data],
@@ -178,20 +183,28 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const search = async () => {
-    if (query.trim().length < 2) {
+  const search = async (value: string) => {
+    if (value.length < 2) {
       setResults([]);
       return;
     }
-    setSearching(true);
     try {
-      setResults(await searchUsers(query.trim()));
+      setResults(await searchUsers(value));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Поиск не удался');
-    } finally {
-      setSearching(false);
     }
   };
+
+  useEffect(() => {
+    const value = query.trim();
+    if (value.length < 2) {
+      setResults([]);
+      return;
+    }
+    const timer = window.setTimeout(() => { void search(value); }, 250);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   return (
     <>
@@ -206,27 +219,13 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
         closeOnEscape={!profile}
         closeOnBackdrop={!profile}
       >
-        <div className="friends-panel__tabs" role="tablist" aria-label="Разделы друзей">
-          <UiButton
-            role="tab"
-            size="sm"
-            selected={tab === 'friends'}
-            aria-selected={tab === 'friends'}
-            onClick={() => setTab('friends')}
-          >
-            <UiFriendsIcon />
-            Друзья
-          </UiButton>
-          <UiButton
-            role="tab"
-            size="sm"
-            selected={tab === 'requests'}
-            aria-selected={tab === 'requests'}
-            onClick={() => setTab('requests')}
-          >
-            Заявки
-            {incomingCount > 0 && <UiChip size="sm" active>{incomingCount}</UiChip>}
-          </UiButton>
+        <div className="friends-panel__switch">
+          <UiSwitch
+            options={switchOptions}
+            value={tab}
+            onChange={setTab}
+            ariaLabel="Разделы друзей"
+          />
         </div>
 
         <div className="friends-panel__search">
@@ -234,14 +233,11 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
             value={query}
             placeholder="Найти игрока по нику"
             aria-label="Поиск игроков"
+            clearable
+            onClear={() => setQuery('')}
+            leadingIcon={<UiSearchIcon />}
             onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') void search();
-            }}
           />
-          <UiIconButton aria-label="Найти" onClick={() => void search()} disabled={searching}>
-            <UiSearchIcon />
-          </UiIconButton>
         </div>
 
         {error && <p className="friends-panel__error">{error}</p>}
@@ -255,19 +251,7 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
                   <MiniAvatar user={found} />
                   <span className="social-card__name"><strong>{found.displayName}</strong></span>
                 </button>
-                <UiButton
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    setQuery('');
-                    setResults([]);
-                    void run(`search-${found.id}`, async () => {
-                      await requestFriend(found.id);
-                    });
-                  }}
-                >
-                  Добавить
-                </UiButton>
+                <FriendButton targetUserId={found.id} />
               </div>
             ))}
           </section>
@@ -335,7 +319,6 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
       {profile && (
         <ProfileModal
           profile={profile}
-          isOwn={profile.id === user?.id}
           onClose={() => setProfile(null)}
           onOpenProfile={(id) => openProfile(id)}
         />

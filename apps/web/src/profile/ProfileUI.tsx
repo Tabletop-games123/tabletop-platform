@@ -171,9 +171,11 @@ function ProfileHeader({
       <div className={`profile-hero__banner ${bannerClass(profile.cosmetics.bannerId)}`} />
       <div className="profile-hero__body">
         {editing ? (
-          <button type="button" className="profile-avatar-edit" aria-label="Изменить аватар" onClick={onEditAvatar}>
-            <Avatar profile={profile} size="lg" />
-          </button>
+          <Tooltip content="Загрузить аватарку">
+            <button type="button" className="profile-avatar-edit" aria-label="Загрузить аватарку" onClick={onEditAvatar}>
+              <Avatar profile={profile} size="lg" />
+            </button>
+          </Tooltip>
         ) : (
           <button
             type="button"
@@ -583,17 +585,16 @@ function ProfileComments({
 
 export function ProfileModal({
   profile,
-  isOwn,
   onClose,
   onSaved,
   onOpenProfile,
 }: {
   profile: PublicProfile;
-  isOwn: boolean;
   onClose: () => void;
   onSaved?: (profile: PublicProfile) => void;
   onOpenProfile?: ((userId: string) => void) | undefined;
 }) {
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.displayName);
   const [draftCosmetics, setDraftCosmetics] = useState<UserCosmetics>(profile.cosmetics);
@@ -603,6 +604,14 @@ export function ProfileModal({
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getAuthUser().then((user) => {
+      if (active) setCurrentUserId(user?.id ?? null);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     setDraftName(profile.displayName);
@@ -616,6 +625,7 @@ export function ProfileModal({
     avatarUrl: draftAvatarUrl,
     cosmetics: draftCosmetics,
   }), [profile, draftName, draftAvatarUrl, draftCosmetics]);
+  const isOwnProfile = profile.id === currentUserId;
 
   const reset = () => {
     setDraftName(profile.displayName);
@@ -685,7 +695,7 @@ export function ProfileModal({
         />
         <ProfileHeader
           profile={preview}
-          isOwn={isOwn}
+          isOwn={isOwnProfile}
           editing={editing}
           onEdit={() => setEditing(true)}
           onEditAvatar={() => avatarInputRef.current?.click()}
@@ -927,7 +937,6 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
       {profileOpen && user && (
         <ProfileModal
           profile={user}
-          isOwn
           onClose={() => setProfileOpen(false)}
           onSaved={(next) => setUser(next)}
           onOpenProfile={(id) => {
@@ -939,7 +948,6 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
       {openedProfile && (
         <ProfileModal
           profile={openedProfile}
-          isOwn={openedProfile.id === user?.id}
           onClose={() => setOpenedProfile(null)}
           onOpenProfile={(id) => {
             void getPublicProfile(id).then(setOpenedProfile).catch(() => undefined);

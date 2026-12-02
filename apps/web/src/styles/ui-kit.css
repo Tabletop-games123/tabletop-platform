@@ -501,6 +501,7 @@ hr.ui-divider {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
   min-height: 30px;
   padding: 5px 8px;
   border: 0;
@@ -514,6 +515,34 @@ hr.ui-divider {
   line-height: 1.2;
   text-align: center;
   transition: color 160ms ease;
+}
+
+.ui-switch__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-switch__badge {
+  display: inline-grid;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  place-items: center;
+  border: 1px solid var(--ui-chip-border);
+  border-radius: 999px;
+  background: var(--ui-chip-bg);
+  color: var(--ui-chip-fg);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ui-switch__option.is-active .ui-switch__badge {
+  border-color: transparent;
+  background: var(--ui-chip-active-bg);
+  color: var(--ui-chip-active-fg);
 }
 
 .ui-switch__option:not(.is-active):not(:disabled):hover {
@@ -1303,6 +1332,28 @@ hr.ui-divider {
   padding-right: 32px;
 }
 
+.ui-input--leading {
+  padding-left: 32px;
+}
+
+.ui-input__leading {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  display: grid;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  color: var(--ui-input-placeholder);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.ui-input__leading svg {
+  width: 15px;
+  height: 15px;
+}
+
 .ui-input__clear {
   position: absolute;
   right: 5px;
@@ -1990,21 +2041,32 @@ hr.ui-divider {
 .ui-lightbox__stage img {
   width: 100%;
   height: 100%;
-  border: 1px solid var(--ui-popover-border);
   border-radius: 18px;
-  background: var(--ui-popover-bg);
-  box-shadow: var(--ui-popover-shadow);
+  background: transparent;
   object-fit: cover;
 }
 
 .ui-lightbox__close.ui-button {
-  position: absolute;
-  top: -12px;
-  right: -12px;
+  position: fixed;
+  z-index: 1;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
   border: 1px solid var(--ui-popover-border);
-  background: var(--ui-popover-bg);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ui-popover-bg) 88%, transparent);
   color: var(--text-primary);
   box-shadow: var(--ui-popover-shadow);
+}
+
+.ui-lightbox__close.ui-button:not(:disabled):hover,
+.ui-lightbox__close.ui-button:not(:disabled):focus-visible {
+  border-color: var(--ui-popover-border);
+  background: var(--ui-popover-bg);
+  color: var(--text-primary);
 }
 
 /* === Toast === */
@@ -2069,13 +2131,6 @@ hr.ui-divider {
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@media (max-width: 560px) {
-  .ui-lightbox__close.ui-button {
-    top: -10px;
-    right: -10px;
   }
 }
 

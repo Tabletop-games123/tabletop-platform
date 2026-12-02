@@ -201,7 +201,6 @@ export function Lobby(props: LobbyProps) {
       {profileModal && (
         <ProfileModal
           profile={profileModal}
-          isOwn={false}
           onClose={() => setProfileModal(null)}
           onOpenProfile={(id) => {
             void getPublicProfile(id).then(setProfileModal).catch(() => undefined);

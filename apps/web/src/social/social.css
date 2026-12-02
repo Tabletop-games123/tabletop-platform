@@ -12,21 +12,12 @@
   padding: 14px 16px;
 }
 
-.friends-panel__tabs {
-  display: flex;
-  gap: 4px;
-  padding: 10px 12px 0;
-  border-bottom: 1px solid var(--ui-surface-border);
+.friends-panel__switch {
+  padding: 12px 14px 0;
 }
 
-.friends-panel__tabs .ui-button {
-  gap: 6px;
-  border-radius: 8px 8px 0 0;
-}
-
-.friends-panel__tabs .ui-chip {
-  min-width: 17px;
-  padding-inline: 5px;
+.friends-panel__switch .ui-switch {
+  width: 100%;
 }
 
 .friends-panel__search {
@@ -129,6 +120,26 @@
   font-size: 10px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.social-status-chip.ui-chip {
+  width: fit-content;
+  min-height: 18px;
+  padding: 1px 6px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.social-status-chip .ui-status-dot {
+  width: 6px;
+  height: 6px;
 }
 
 .friends-panel__request-actions {

@@ -827,12 +827,12 @@
 .member-profile-head {
   position: relative;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 10px;
   width: 100%;
   min-width: 0;
-  min-height: 104px;
-  padding: 68px 10px 10px;
+  min-height: 0;
+  padding: 88px 10px 10px;
   overflow: hidden;
   border: 0;
   background: transparent;

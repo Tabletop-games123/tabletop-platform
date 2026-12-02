@@ -26,3 +26,5 @@ export { UiLightbox } from './UiLightbox';
 export type { UiLightboxProps } from './UiLightbox';
 export { UiToast } from './UiToast';
 export type { UiToastProps } from './UiToast';
+export { UiSwitch } from '../UiSwitch';
+export type { UiSwitchOption } from '../UiSwitch';

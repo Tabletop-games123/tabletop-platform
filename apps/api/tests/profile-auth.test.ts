@@ -124,6 +124,14 @@ describe('Discord OAuth и профиль', () => {
     });
     expect(invalid.statusCode).toBe(400);
 
+    const invalidAvatar = await app.inject({
+      method: 'PATCH',
+      url: '/api/profile',
+      headers: { cookie: sessionCookie ?? '', 'content-type': 'application/json' },
+      payload: { avatarDataUrl: 'data:text/html;base64,PHNjcmlwdD4=' },
+    });
+    expect(invalidAvatar.statusCode).toBe(400);
+
     const invalidName = await app.inject({
       method: 'PATCH',
       url: '/api/profile',
@@ -136,12 +144,19 @@ describe('Discord OAuth и профиль', () => {
       method: 'PATCH',
       url: '/api/profile',
       headers: { cookie: sessionCookie ?? '', 'content-type': 'application/json' },
-      payload: { displayName: 'Новый ник', avatarSeed: 'ink-2', bannerId: 'ocean', frameId: 'gold', titleId: 'captain' },
+      payload: {
+        displayName: 'Новый ник',
+        avatarDataUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+        bannerId: 'ocean',
+        frameId: 'gold',
+        titleId: 'captain',
+      },
     });
     expect(patch.statusCode).toBe(200);
     expect(patch.json().profile).toMatchObject({
       displayName: 'Новый ник',
-      cosmetics: { avatarSeed: 'ink-2', bannerId: 'ocean', frameId: 'gold', titleId: 'captain' },
+      avatarUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+      cosmetics: { bannerId: 'ocean', frameId: 'gold', titleId: 'captain' },
     });
     expect(updateProfileForUser).toHaveBeenCalled();
     await app.close();

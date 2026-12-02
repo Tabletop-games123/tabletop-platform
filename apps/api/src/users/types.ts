@@ -15,7 +15,7 @@ export interface DiscordUserInput {
 
 export interface ProfilePatch {
   displayName?: string | undefined;
-  avatarSeed?: string | null | undefined;
+  avatarUrl?: string | null | undefined;
   bannerId?: string | undefined;
   frameId?: string | undefined;
   titleId?: string | null | undefined;
@@ -47,7 +47,6 @@ export function mergeCosmetics(
 ): UserCosmetics {
   return {
     ...current,
-    ...(patch.avatarSeed !== undefined ? { avatarSeed: patch.avatarSeed } : {}),
     ...(patch.bannerId !== undefined ? { bannerId: patch.bannerId } : {}),
     ...(patch.frameId !== undefined ? { frameId: patch.frameId } : {}),
     ...(patch.titleId !== undefined ? { titleId: patch.titleId } : {}),

@@ -200,8 +200,11 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       unauthorized(reply);
       return;
     }
-    const input = UpdateProfileSchema.parse(request.body ?? {});
-    const updated = await deps.persistence.users.updateProfile(session.userId, input);
+    const { avatarDataUrl, ...input } = UpdateProfileSchema.parse(request.body ?? {});
+    const updated = await deps.persistence.users.updateProfile(session.userId, {
+      ...input,
+      ...(avatarDataUrl !== undefined ? { avatarUrl: avatarDataUrl } : {}),
+    });
     if (!updated) {
       void reply.code(404);
       return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };

@@ -49,7 +49,7 @@ export class PostgresUserStore implements UserStore {
     if (existing) {
       const [row] = await this.db.update(users).set({
         discordUsername: input.discordUsername,
-        avatarUrl: input.avatarUrl,
+        avatarUrl: existing.avatarUrl?.startsWith('data:image/') ? existing.avatarUrl : input.avatarUrl,
         updatedAt: now,
       }).where(eq(users.id, existing.id)).returning();
       if (!row) throw new Error('Failed to update user');
@@ -74,6 +74,7 @@ export class PostgresUserStore implements UserStore {
     const cosmetics = mergeCosmetics(current.cosmetics, patch);
     const [row] = await this.db.update(users).set({
       ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}),
+      ...(patch.avatarUrl !== undefined ? { avatarUrl: patch.avatarUrl } : {}),
       cosmetics,
       updatedAt: new Date(),
     }).where(eq(users.id, id)).returning();

@@ -26,7 +26,7 @@ export class MemoryUserStore implements UserStore {
       const updated: UserRecord = {
         ...existing,
         discordUsername: input.discordUsername,
-        avatarUrl: input.avatarUrl,
+        avatarUrl: existing.avatarUrl?.startsWith('data:image/') ? existing.avatarUrl : input.avatarUrl,
         updatedAt: now,
       };
       this.users.set(updated.id, updated);
@@ -53,6 +53,7 @@ export class MemoryUserStore implements UserStore {
     const updated: UserRecord = {
       ...current,
       ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}),
+      ...(patch.avatarUrl !== undefined ? { avatarUrl: patch.avatarUrl } : {}),
       cosmetics: mergeCosmetics(current.cosmetics, patch),
       updatedAt: new Date().toISOString(),
     };

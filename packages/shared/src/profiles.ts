@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 export interface UserCosmetics {
-  avatarSeed: string | null;
   bannerId: string;
   frameId: string;
   titleId: string | null;
@@ -86,7 +85,6 @@ export const TITLE_IDS = TITLE_CATALOG.map((item) => item.id) as [string | null,
 export const TITLE_VALUES = ['captain', 'spy', 'associations_master', 'night_player'] as [string, ...string[]];
 
 export const DEFAULT_COSMETICS: UserCosmetics = {
-  avatarSeed: null,
   bannerId: 'default',
   frameId: 'none',
   titleId: null,
@@ -109,10 +107,12 @@ const displayNameSchema = z
     message: 'Ник содержит недопустимые символы',
   });
 
+const AVATAR_DATA_URL = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+
 export const UpdateProfileSchema = z
   .strictObject({
     displayName: displayNameSchema.optional(),
-    avatarSeed: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9_-]+$/).nullable().optional(),
+    avatarDataUrl: z.string().max(700_000).regex(AVATAR_DATA_URL, 'Недопустимый формат аватарки').optional(),
     bannerId: z.enum(BANNER_IDS).optional(),
     frameId: z.enum(FRAME_IDS).optional(),
     titleId: z.enum(TITLE_VALUES).nullable().optional(),

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import {
@@ -55,9 +55,7 @@ function Avatar({
   size?: 'sm' | 'md' | 'lg';
   frameId?: string;
 }) {
-  const src = profile.cosmetics.avatarSeed
-    ? guestAvatarUrl(profile.cosmetics.avatarSeed)
-    : profile.avatarUrl;
+  const src = profile.avatarUrl;
   return (
     <span className={`profile-avatar profile-avatar--${size} ${frameClass(frameId)}`}>
       {src
@@ -220,39 +218,85 @@ function TitlePicker({ selected, onSelect }: { selected: string | null; onSelect
   );
 }
 
-const AVATAR_SEEDS = ['ink-1', 'ink-2', 'ink-3', 'ink-4', 'ink-5', 'ink-6', 'ink-7', 'ink-8'];
+const AVATAR_MAX_FILE_BYTES = 5 * 1024 * 1024;
+const AVATAR_MAX_OUTPUT_BYTES = 680 * 1024;
+const AVATAR_SIZE = 256;
 
-function AvatarPicker({
-  profile,
-  selected,
-  onSelect,
+function AvatarCropDialog({
+  file,
+  onCancel,
+  onApply,
 }: {
-  profile: PublicProfile;
-  selected: string | null;
-  onSelect: (seed: string | null) => void;
+  file: File;
+  onCancel: () => void;
+  onApply: (dataUrl: string) => void;
 }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const next = new Image();
+      next.onload = () => setImage(next);
+      next.onerror = () => setError('Не удалось прочитать изображение');
+      next.src = String(reader.result);
+    };
+    reader.onerror = () => setError('Не удалось прочитать изображение');
+    reader.readAsDataURL(file);
+    return () => reader.abort();
+  }, [file]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !image) return;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    const scale = Math.max(AVATAR_SIZE / image.width, AVATAR_SIZE / image.height) * zoom;
+    const width = image.width * scale;
+    const height = image.height * scale;
+    context.fillStyle = '#171614';
+    context.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
+    context.drawImage(image, (AVATAR_SIZE - width) / 2, (AVATAR_SIZE - height) / 2, width, height);
+  }, [image, zoom]);
+
+  const apply = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    if (dataUrl.length > AVATAR_MAX_OUTPUT_BYTES) {
+      setError('Аватарка получилась слишком большой, попробуйте другое фото');
+      return;
+    }
+    onApply(dataUrl);
+  };
+
   return (
-    <div className="profile-avatar-picker" role="group" aria-label="Выбор аватарки">
-      <button
-        type="button"
-        className={`profile-avatar-picker__choice${selected === null ? ' is-selected' : ''}`}
-        aria-pressed={selected === null}
-        onClick={() => onSelect(null)}
-      >
-        <Avatar profile={{ ...profile, cosmetics: { ...profile.cosmetics, avatarSeed: null } }} size="sm" />
-        <span>Discord</span>
-      </button>
-      {AVATAR_SEEDS.map((seed) => (
-        <button
-          key={seed}
-          type="button"
-          className={`profile-avatar-picker__choice${selected === seed ? ' is-selected' : ''}`}
-          aria-pressed={selected === seed}
-          onClick={() => onSelect(seed)}
-        >
-          <Avatar profile={{ ...profile, cosmetics: { ...profile.cosmetics, avatarSeed: seed } }} size="sm" />
-        </button>
-      ))}
+    <div className="avatar-crop-backdrop" onClick={(event) => event.stopPropagation()}>
+      <div className="avatar-crop ui-surface" role="dialog" aria-modal="true" aria-label="Обрезка аватарки">
+        <header className="avatar-crop__header">
+          <div>
+            <strong>Обрезка аватарки</strong>
+            <span>Квадрат 256 × 256 · JPG, PNG или WebP</span>
+          </div>
+          <button type="button" className="demo-modal__close" onClick={onCancel} aria-label="Отменить обрезку">×</button>
+        </header>
+        <div className="avatar-crop__stage">
+          <canvas ref={canvasRef} width={AVATAR_SIZE} height={AVATAR_SIZE} aria-label="Предпросмотр обрезки" />
+        </div>
+        <label className="avatar-crop__zoom">
+          <span>Масштаб</span>
+          <input type="range" min={1} max={2.4} step={0.05} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
+          <span>{Math.round(zoom * 100)}%</span>
+        </label>
+        {error && <p className="profile-error">{error}</p>}
+        <footer className="profile-modal__actions">
+          <button type="button" className="ui-button ui-button--ghost" onClick={onCancel}>Отмена</button>
+          <button type="button" className="ui-button ui-button--primary" disabled={!image || Boolean(error)} onClick={apply}>Применить</button>
+        </footer>
+      </div>
     </div>
   );
 }
@@ -273,11 +317,14 @@ export function ProfileModal({
   const [draftCosmetics, setDraftCosmetics] = useState<UserCosmetics>(profile.cosmetics);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [draftAvatarUrl, setDraftAvatarUrl] = useState<string | null>(profile.avatarUrl);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setDraftName(profile.displayName);
-    setDraftCosmetics({ ...profile.cosmetics, avatarSeed: profile.cosmetics.avatarSeed ?? null });
+    setDraftCosmetics(profile.cosmetics);
+    setDraftAvatarUrl(profile.avatarUrl);
   }, [profile]);
 
   useEffect(() => {
@@ -291,15 +338,30 @@ export function ProfileModal({
   const preview = useMemo<PublicProfile>(() => ({
     ...profile,
     displayName: draftName.trim() || profile.displayName,
+    avatarUrl: draftAvatarUrl,
     cosmetics: draftCosmetics,
-  }), [profile, draftName, draftCosmetics]);
+  }), [profile, draftName, draftAvatarUrl, draftCosmetics]);
 
   const reset = () => {
     setDraftName(profile.displayName);
-    setDraftCosmetics({ ...profile.cosmetics, avatarSeed: profile.cosmetics.avatarSeed ?? null });
+    setDraftCosmetics(profile.cosmetics);
+    setDraftAvatarUrl(profile.avatarUrl);
     setEditing(false);
-    setAvatarPickerOpen(false);
     setError(null);
+  };
+
+  const handleAvatarFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Подойдёт JPG, PNG или WebP');
+      return;
+    }
+    if (file.size > AVATAR_MAX_FILE_BYTES) {
+      setError('Файл больше 5 МБ — выберите изображение поменьше');
+      return;
+    }
+    setError(null);
+    setCropFile(file);
   };
 
   const save = async () => {
@@ -308,7 +370,7 @@ export function ProfileModal({
     try {
       const updated = await patchProfile({
         displayName: preview.displayName,
-        avatarSeed: preview.cosmetics.avatarSeed ?? null,
+        ...(draftAvatarUrl?.startsWith('data:image/') ? { avatarDataUrl: draftAvatarUrl } : {}),
         bannerId: preview.cosmetics.bannerId,
         frameId: preview.cosmetics.frameId,
         titleId: preview.cosmetics.titleId,
@@ -332,18 +394,27 @@ export function ProfileModal({
         onClick={(event) => event.stopPropagation()}
       >
         <button type="button" className="profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">×</button>
-        <ProfileHeader profile={preview} isOwn={isOwn} editing={editing} onEdit={() => setEditing(true)} onEditAvatar={() => setAvatarPickerOpen((current) => !current)} />
-        {avatarPickerOpen && editing && (
-          <AvatarPicker
-            profile={preview}
-            selected={preview.cosmetics.avatarSeed ?? null}
-            onSelect={(seed) => {
-              setDraftCosmetics((current) => ({ ...current, avatarSeed: seed }));
-              setAvatarPickerOpen(false);
+        <input
+          ref={avatarInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          hidden
+          onChange={(event) => {
+            handleAvatarFile(event.target.files?.[0]);
+            event.target.value = '';
+          }}
+        />
+        <ProfileHeader profile={preview} isOwn={isOwn} editing={editing} onEdit={() => setEditing(true)} onEditAvatar={() => avatarInputRef.current?.click()} />
+        {cropFile && (
+          <AvatarCropDialog
+            file={cropFile}
+            onCancel={() => setCropFile(null)}
+            onApply={(dataUrl) => {
+              setDraftAvatarUrl(dataUrl);
+              setCropFile(null);
             }}
           />
         )}
-
         {!editing ? (
           <div className="profile-overview">
             <div className="profile-stats">

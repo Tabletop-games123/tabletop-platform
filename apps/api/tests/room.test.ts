@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { CodenamesView } from '@tabletop/game-codenames/core';
 import { DEFAULT_TIMER_CONFIG } from '@tabletop/shared';
@@ -78,6 +78,20 @@ function safeClueWord(actor: RoomActor, playerId: string): string {
 }
 
 describe('RoomActor', () => {
+  it('не пересоздаёт setTimeout, если ближайший дедлайн не изменился', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+
+    const setTimeoutSpy = vi.spyOn(global, 'setTimeout');
+    actor.schedule();
+    actor.schedule();
+    expect(setTimeoutSpy).not.toHaveBeenCalled();
+
+    setTimeoutSpy.mockRestore();
+    await actor.close();
+  });
+
   it('создаёт комнату, рассаживает игроков и стартует матч', async () => {
     const { actor } = makeActor();
     await seatFullLobby(actor);

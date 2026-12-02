@@ -99,6 +99,7 @@ export class RoomActor {
   private queue: Promise<void> = Promise.resolve();
   private pendingOperations = 0;
   private deadlineTimer: NodeJS.Timeout | null = null;
+  private deadlineAt: number | null = null;
   private deadlineToken = 0;
   private disconnectGraceTimers = new Map<string, NodeJS.Timeout>();
   private disconnectingPlayerIds = new Set<string>();
@@ -981,18 +982,34 @@ export class RoomActor {
   // ── Таймеры ─────────────────────────────────────────────────────────────
 
   schedule(): void {
-    if (this.deadlineTimer) {
-      clearTimeout(this.deadlineTimer);
-      this.deadlineTimer = null;
-    }
     if (this.closed || this.meta.status !== 'active' || !this.gameState) {
+      if (this.deadlineTimer) {
+        clearTimeout(this.deadlineTimer);
+        this.deadlineTimer = null;
+      }
+      this.deadlineAt = null;
       return;
     }
     const now = clock(this.deps);
     const wakeAt = this.deps.runtime.nextWakeAt(this.gameState, now);
     if (wakeAt === null) {
+      if (this.deadlineTimer) {
+        clearTimeout(this.deadlineTimer);
+        this.deadlineTimer = null;
+      }
+      this.deadlineAt = null;
       return;
     }
+    // Большинство команд не меняет ближайший дедлайн. Не пересоздаём
+    // setTimeout без необходимости: иначе каждый ход даёт лишний churn.
+    if (this.deadlineTimer && this.deadlineAt === wakeAt) {
+      return;
+    }
+    if (this.deadlineTimer) {
+      clearTimeout(this.deadlineTimer);
+      this.deadlineTimer = null;
+    }
+    this.deadlineAt = wakeAt;
     const delay = Math.max(0, wakeAt - now);
     this.deadlineToken += 1;
     const token = this.deadlineToken;
@@ -1013,6 +1030,7 @@ export class RoomActor {
       clearTimeout(this.deadlineTimer);
       this.deadlineTimer = null;
     }
+    this.deadlineAt = null;
     if (this.hostTransferTimer) {
       clearTimeout(this.hostTransferTimer);
       this.hostTransferTimer = null;

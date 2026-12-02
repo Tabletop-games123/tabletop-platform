@@ -137,16 +137,22 @@
 }
 
 .friend-remove-icon.ui-button {
-  border-color: color-mix(in srgb, var(--ui-btn-danger-border) 48%, transparent);
+  border: 0;
   background: transparent;
-  color: var(--ui-btn-danger-text);
+  color: var(--text-muted);
 }
 
 .friend-remove-icon.ui-button:not(:disabled):hover,
 .friend-remove-icon.ui-button:not(:disabled):focus-visible {
-  border-color: var(--ui-btn-danger-border);
-  background: var(--ui-menu-danger-hover);
+  border: 0;
+  background: var(--ui-menu-item-hover);
   color: var(--ui-btn-danger-text);
+}
+
+.friend-remove-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
 }
 
 .friend-remove-confirm-icon.ui-button {
@@ -159,32 +165,35 @@
 
 .friend-remove-confirm-icon.ui-button:not(:disabled):hover,
 .friend-remove-confirm-icon.ui-button:not(:disabled):focus-visible {
-  background: var(--ui-menu-danger-hover);
+  background: var(--ui-menu-item-hover);
   color: var(--ui-btn-danger-text);
 }
 
 .friend-request-accept.ui-button,
 .friend-request-decline.ui-button {
-  border-color: transparent;
+  border: 0;
   background: transparent;
   color: var(--text-muted);
 }
 
-.friend-request-accept.ui-button {
-  color: var(--ui-status-online);
+.friend-request-accept svg,
+.friend-request-decline svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
 }
 
 .friend-request-accept.ui-button:not(:disabled):hover,
 .friend-request-accept.ui-button:not(:disabled):focus-visible {
-  border-color: color-mix(in srgb, var(--ui-status-online) 45%, transparent);
-  background: color-mix(in srgb, var(--ui-status-online) 12%, transparent);
+  border: 0;
+  background: var(--ui-menu-item-hover);
   color: var(--ui-status-online);
 }
 
 .friend-request-decline.ui-button:not(:disabled):hover,
 .friend-request-decline.ui-button:not(:disabled):focus-visible {
-  border-color: var(--ui-btn-danger-border);
-  background: var(--ui-menu-danger-hover);
+  border: 0;
+  background: var(--ui-menu-item-hover);
   color: var(--ui-btn-danger-text);
 }
 

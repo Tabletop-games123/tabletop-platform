@@ -123,6 +123,15 @@ export function UiUserPlusIcon() {
   );
 }
 
+/** Галочка подтверждения. */
+export function UiCheckIcon() {
+  return (
+    <IconFrame>
+      <path d="M4.5 12.5 L9.5 17.5 L19.5 6.5" />
+    </IconFrame>
+  );
+}
+
 /** Друзья: два силуэта. */
 export function UiFriendsIcon() {
   return (

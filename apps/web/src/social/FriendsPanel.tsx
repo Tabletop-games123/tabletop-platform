@@ -19,7 +19,7 @@ import {
   UiSwitch,
 } from '../components/ui';
 import type { UiSwitchOption } from '../components/ui';
-import { UiFriendsIcon, UiSearchIcon } from '../components/UiIcons';
+import { UiCheckIcon, UiCloseIcon, UiFriendsIcon, UiSearchIcon } from '../components/UiIcons';
 import {
   acceptFriend,
   declineFriend,
@@ -127,7 +127,7 @@ function RequestCard({
               disabled={busy}
               onClick={onAccept}
             >
-              ✓
+              <UiCheckIcon />
             </UiIconButton>
           </Tooltip>
           <Tooltip content="Отклонить">
@@ -139,7 +139,7 @@ function RequestCard({
               disabled={busy}
               onClick={onDecline}
             >
-              ×
+              <UiCloseIcon />
             </UiIconButton>
           </Tooltip>
         </span>

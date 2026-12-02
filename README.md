@@ -19,6 +19,7 @@
 
 ## Куда идти
 
+- [История изменений](CHANGELOG.md)
 - [Обязательная навигация по документации](docs/README.md)
 - [Видение продукта](docs/product/VISION.md)
 - [Разбор Master Spec v3.0 и предложения](docs/reviews/SPEC_REVIEW_V3.md)

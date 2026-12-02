@@ -12,6 +12,7 @@ import './app/demo.css';
 import './styles/theme-paper.css';
 import './styles/theme-felt.css';
 import './styles/scrollbars.css';
+import './profile/profile.css';
 
 initUiTheme();
 

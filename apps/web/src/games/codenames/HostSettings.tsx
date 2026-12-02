@@ -5,14 +5,13 @@ import { DEFAULT_TIMER_CONFIG, normalizeTimerConfig } from '@tabletop/game-coden
 import type { GameMode, TimerConfig } from '@tabletop/game-codenames/core';
 
 import { UiSwitch } from '../../components/UiSwitch';
-import { UI_THEME_OPTIONS, useUiTheme } from '../../styles/theme';
 import { JournalIcon } from './icons';
 import type { RoomJournalItem, RoomMember, RoomSettings } from './lobby';
 
 type SettingsTabId = 'game' | 'room';
 
 const SETTINGS_TABS: readonly { id: SettingsTabId; label: string }[] = [
-  { id: 'game', label: 'Игра и тема' },
+  { id: 'game', label: 'Игра' },
   { id: 'room', label: 'Комната и права' },
 ];
 
@@ -74,7 +73,6 @@ export function HostSettings({
   onUnban,
   onClose,
 }: HostSettingsProps) {
-  const [uiTheme, setUiTheme] = useUiTheme();
   const [activeTab, setActiveTab] = useState<SettingsTabId>('game');
   const [journalViewOpen, setJournalViewOpen] = useState(false);
   const [timerDraft, setTimerDraft] = useState<TimerConfig>(settings.timerConfig);
@@ -122,38 +120,6 @@ export function HostSettings({
     onApplyTimerConfig(normalizeTimerConfig(timerDraft));
   };
 
-  const themeSection = (
-    <div className="demo-modal__section ui-divider">
-      <span className="demo-modal__caption">Тема оформления</span>
-      <div className="demo-theme-grid" role="radiogroup" aria-label="Тема оформления">
-        {UI_THEME_OPTIONS.map((option) => (
-          <button
-            key={option.id}
-            className={`demo-modal__action ui-button demo-theme-option${uiTheme === option.id ? ' is-selected' : ''}`}
-            type="button"
-            role="radio"
-            aria-checked={uiTheme === option.id}
-            onClick={() => setUiTheme(option.id)}
-          >
-            <span className="demo-theme-option__swatches" aria-hidden="true">
-              {option.swatches.map((color) => (
-                <span
-                  key={color}
-                  className="demo-theme-option__swatch"
-                  style={{ backgroundColor: color }}
-                />
-              ))}
-            </span>
-            <span className="demo-theme-option__text">
-              <strong>{option.label}</strong>
-              <span>{option.description}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-
   return (
     <div className="demo-modal-backdrop" onClick={onClose}>
       <div
@@ -171,7 +137,7 @@ export function HostSettings({
                 ? 'Ключевые события и действия хоста'
                 : viewerIsHost
                   ? 'Настройка комнаты'
-                  : 'Тема и параметры'}
+                  : 'Параметры комнаты'}
             </span>
           </div>
           {journalViewOpen ? (
@@ -221,8 +187,6 @@ export function HostSettings({
 
             {activeTab === 'game' ? (
               <>
-                {themeSection}
-
                 <div className="demo-modal__section ui-divider">
                   <span className="demo-modal__caption">Режим игры</span>
                   <div className="demo-admin-grid">
@@ -449,8 +413,6 @@ export function HostSettings({
           </>
         ) : (
           <>
-            {themeSection}
-
             <div className="demo-modal__section ui-divider">
               <span className="demo-modal__caption">Параметры комнаты</span>
               <div className="demo-readonly-grid">

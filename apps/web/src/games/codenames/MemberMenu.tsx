@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 
 import type { Team } from '@tabletop/game-codenames/core';
+import type { PublicProfile } from '@tabletop/shared';
 
 import type { RoomMember, RoomRole } from './lobby';
 import type { PopoverPlacement } from '../../ui/popoverPosition';
@@ -18,6 +19,7 @@ import {
   UiPencilIcon,
   UiTeamDot,
 } from '../../components/UiIcons';
+import { ProfileMenuHeader } from '../../profile/ProfileUI';
 
 type MemberMenuView =
   | 'menu'
@@ -39,6 +41,7 @@ interface MemberMenuProps {
   onToggleMute?: () => void;
   onTransferHost?: () => void;
   onWatch?: () => void;
+  onOpenProfile?: (profile: PublicProfile) => void;
   onClose: () => void;
   onRole: (role: RoomRole) => void;
   onTeam: (team: Team) => void;
@@ -64,6 +67,7 @@ export function MemberMenu({
   onToggleMute,
   onTransferHost,
   onWatch,
+  onOpenProfile,
   onClose,
   onRole,
   onTeam,
@@ -78,7 +82,7 @@ export function MemberMenu({
   const trimmedName = nameDraft.trim();
   const renameDisabled = !trimmedName || trimmedName === member.name;
   const canEditRoles = viewerIsHost || (isSelf && !rolesLocked);
-  const canRename = isSelf;
+  const canRename = isSelf && !member.isAuthenticated;
   const showMute = Boolean(!isSelf && chatEnabled && onToggleMute);
   const showRoleActions = isSelf ? (canEditRoles || rolesLocked) : viewerIsHost;
   const showHostTools = viewerIsHost && !isSelf;
@@ -262,7 +266,7 @@ export function MemberMenu({
     );
   })();
 
-  const playerActions = Boolean(onWatch) || canRename || showMute;
+  const playerActions = Boolean(onWatch) || canRename || showMute || Boolean(member.profile && onOpenProfile);
   const content = view === 'rename' ? renameForm : confirmForm;
 
   return (
@@ -277,14 +281,25 @@ export function MemberMenu({
       content={content ?? undefined}
       className="ui-popover--member-menu"
     >
-      <UiMenu.Header
-        title={member.name}
-        subtitle={`${roleLabel} · ${teamLabel(member.team)}`}
-        badge={member.isHost ? 'ХОСТ' : undefined}
-      />
+      {member.profile ? (
+        <ProfileMenuHeader
+          profile={member.profile}
+          badge={member.isHost ? 'ХОСТ' : undefined}
+          onOpen={() => onOpenProfile?.(member.profile!)}
+        />
+      ) : (
+        <UiMenu.Header
+          title={member.name}
+          subtitle={`${roleLabel} · ${teamLabel(member.team)}`}
+          badge={member.isHost ? 'ХОСТ' : 'ГОСТЬ'}
+        />
+      )}
 
       {playerActions && (
         <UiMenu.Group>
+          {member.profile && onOpenProfile && (
+            <UiMenu.Item onSelect={() => onOpenProfile(member.profile!)}>Открыть профиль</UiMenu.Item>
+          )}
           {onWatch && <UiMenu.Item icon={<UiEyeIcon />} onSelect={onWatch}>Смотреть от этого игрока</UiMenu.Item>}
           {canRename && (
             <UiMenu.Item icon={<UiPencilIcon />} closeOnSelect={false} onSelect={() => setView('rename')}>

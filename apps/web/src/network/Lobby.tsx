@@ -1,3 +1,4 @@
+import { AccountMenu, ProfileModal } from '../profile/ProfileUI';
 import { useState } from 'react';
 
 import type { GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
@@ -7,6 +8,7 @@ import { MemberMenu } from '../games/codenames/MemberMenu';
 import { RulesModal } from '../games/codenames/RoomModals';
 import { RulesIcon, SettingsIcon } from '../games/codenames/icons';
 import type { RoomMember, RoomRole, RoomSettings } from '../games/codenames/lobby';
+import type { PublicProfile } from '@tabletop/shared';
 
 function roleLabel(member: RoomMember): string {
   return member.role === 'captain' ? 'Капитан' : member.role === 'operative' ? 'Отгадывающий' : 'Зритель';
@@ -50,6 +52,7 @@ export function Lobby(props: LobbyProps) {
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
+  const [profileModal, setProfileModal] = useState<PublicProfile | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
 
@@ -88,6 +91,7 @@ export function Lobby(props: LobbyProps) {
           >
             <SettingsIcon />
           </button>
+          <AccountMenu />
         </div>
       </header>
 
@@ -143,6 +147,7 @@ export function Lobby(props: LobbyProps) {
           muted={mutedIds.includes(menuMember.id)}
           onToggleMute={() => onToggleMute(menuMember.id)}
           onTransferHost={() => { onTransferHost(menuMember.id); setMenuMemberId(null); }}
+          onOpenProfile={(profile) => { setProfileModal(profile); setMenuMemberId(null); }}
           onClose={() => setMenuMemberId(null)}
           onRole={(role) => { onSeatRole(menuMember.id, role); setMenuMemberId(null); }}
           onTeam={(team) => { onSeatTeam(menuMember.id, team); setMenuMemberId(null); }}
@@ -171,6 +176,7 @@ export function Lobby(props: LobbyProps) {
       )}
 
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
+      {profileModal && <ProfileModal profile={profileModal} isOwn={false} onClose={() => setProfileModal(null)} />}
     </div>
   );
 }

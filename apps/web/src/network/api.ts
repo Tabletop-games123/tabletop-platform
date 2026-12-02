@@ -1,4 +1,4 @@
-import type { RoomSummaryDTO } from '@tabletop/shared';
+import type { PublicProfile, RoomSummaryDTO, UpdateProfileInput } from '@tabletop/shared';
 
 export interface SessionInfo {
   playerId: string;
@@ -54,4 +54,40 @@ export async function getRoomSummary(code: string): Promise<RoomSummaryDTO> {
   const response = await fetch(`/api/rooms/${encodeURIComponent(code)}`, { credentials: 'include' });
   const data = await parse<{ room: RoomSummaryDTO }>(response);
   return data.room;
+}
+
+
+export async function getAuthUser(): Promise<PublicProfile | null> {
+  const response = await fetch('/api/auth/me', { credentials: 'include' });
+  const data = await parse<{ user: PublicProfile | null }>(response);
+  return data.user;
+}
+
+export async function getPublicProfile(id: string): Promise<PublicProfile> {
+  const response = await fetch(`/api/profiles/${encodeURIComponent(id)}`, { credentials: 'include' });
+  const data = await parse<{ profile: PublicProfile }>(response);
+  return data.profile;
+}
+
+export async function patchProfile(input: UpdateProfileInput): Promise<PublicProfile> {
+  const response = await fetch('/api/profile', {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = await parse<{ profile: PublicProfile }>(response);
+  return data.profile;
+}
+
+export async function logoutAccount(): Promise<void> {
+  const response = await fetch('/api/auth/logout', {
+    method: 'POST',
+    credentials: 'include',
+  });
+  await parse<{ ok: boolean }>(response);
+}
+
+export function discordLoginUrl(returnTo = window.location.pathname): string {
+  return `/api/auth/discord?returnTo=${encodeURIComponent(returnTo)}`;
 }

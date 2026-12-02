@@ -102,6 +102,16 @@ export function UiHostIcon() {
   );
 }
 
+/** Профиль пользователя. */
+export function UiUserIcon() {
+  return (
+    <IconFrame>
+      <circle cx="12" cy="8" r="3.4" />
+      <path d="M5.2 19.4 C6.2 15.8 8.7 14 12 14 C15.3 14 17.8 15.8 18.8 19.4" />
+    </IconFrame>
+  );
+}
+
 /** Выход из комнаты: дверь + стрелка наружу. */
 export function UiLogOutIcon() {
   return (

@@ -50,6 +50,7 @@ import {
 } from './icons';
 import { SoundPopover } from './SoundPopover';
 import { UiPopover } from '../../components/UiPopover';
+import { AccountMenu } from '../../profile/ProfileUI';
 import {
   addRandomMember,
   assignRole,
@@ -999,6 +1000,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           >
             <SettingsIcon />
           </button>
+          <AccountMenu />
           <SoundPopover
             muted={soundMuted}
             volume={soundVolume}

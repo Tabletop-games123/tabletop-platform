@@ -10,6 +10,7 @@ import type {
 import { getRemainingTimerMs, isTimerPaused } from '@tabletop/game-codenames/core';
 import type {
   LobbyJournalEntryDTO,
+  PublicProfile,
   RoomMemberDTO,
 } from '@tabletop/shared';
 
@@ -39,6 +40,7 @@ import {
 } from '../games/codenames/icons';
 import { SoundPopover } from '../games/codenames/SoundPopover';
 import { UiPopover } from '../components/UiPopover';
+import { AccountMenu, ProfileModal } from '../profile/ProfileUI';
 import {
   formatCoreJournalEntry,
   teamLabelRu,
@@ -74,6 +76,8 @@ function toRoomMember(member: RoomMemberDTO): RoomMember {
     connected: member.connected,
     isHost: member.isHost,
     color: member.color,
+    isAuthenticated: member.isAuthenticated ?? false,
+    profile: member.profile ?? null,
   };
 }
 
@@ -117,6 +121,7 @@ export function RoomInner({ code }: { code: string }) {
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
+  const [profileModal, setProfileModal] = useState<PublicProfile | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [spectatorsOpen, setSpectatorsOpen] = useState(false);
@@ -735,6 +740,7 @@ export function RoomInner({ code }: { code: string }) {
           >
             <SettingsIcon />
           </button>
+          <AccountMenu />
           <SoundPopover
             muted={soundMuted}
             volume={soundVolume}
@@ -894,6 +900,7 @@ export function RoomInner({ code }: { code: string }) {
               : [...current, menuMember.id]
           ))}
           onTransferHost={() => handleTransferHost(menuMember.id)}
+          onOpenProfile={(profile) => { setProfileModal(profile); setMenuMemberId(null); }}
           onClose={() => setMenuMemberId(null)}
           onRole={(role) => handleRole(menuMember.id, role)}
           onTeam={(team) => handleTeam(menuMember.id, team)}
@@ -904,6 +911,7 @@ export function RoomInner({ code }: { code: string }) {
       )}
 
       {rulesOpen && <RulesModal mode={view.mode} onClose={() => setRulesOpen(false)} />}
+      {profileModal && <ProfileModal profile={profileModal} isOwn={false} onClose={() => setProfileModal(null)} />}
     </div>
   );
 }

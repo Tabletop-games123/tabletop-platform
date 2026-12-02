@@ -1,4 +1,5 @@
 import type { CodenamesJournalEntry, GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
+import type { PublicProfile } from '@tabletop/shared';
 
 import { sanitizeUserText } from '../../lib/userText';
 
@@ -11,6 +12,8 @@ export interface RoomMember {
   team: Team | null;
   connected: boolean;
   isHost: boolean;
+  isAuthenticated?: boolean | undefined;
+  profile?: PublicProfile | null;
   color?: string;
 }
 

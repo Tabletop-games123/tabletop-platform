@@ -1218,6 +1218,46 @@ hr.ui-divider {
   padding-inline: 12px;
 }
 
+.ui-popover--host-confirm {
+  width: 248px;
+  max-width: calc(100vw - 20px);
+  padding: 0;
+}
+
+.host-confirm {
+  display: grid;
+  min-width: 0;
+  gap: 0;
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.host-confirm__title {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.host-confirm__hint {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.host-confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.host-confirm__actions .ui-button {
+  height: 32px;
+  min-height: 32px;
+}
+
 .member-menu-rename__header {
   display: flex;
   width: 100%;

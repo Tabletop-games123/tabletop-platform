@@ -132,6 +132,16 @@ export function UiCheckIcon() {
   );
 }
 
+/** Ссылка / копирование. */
+export function UiLinkIcon() {
+  return (
+    <IconFrame>
+      <path d="M10 13.5 A4.5 4.5 0 0 0 16.3 13.5 L19 10.8 A4.5 4.5 0 0 0 12.7 4.5 L11.5 5.7" />
+      <path d="M14 10.5 A4.5 4.5 0 0 0 7.7 10.5 L5 13.2 A4.5 4.5 0 0 0 11.3 19.5 L12.5 18.3" />
+    </IconFrame>
+  );
+}
+
 /** Пользователь уже в друзьях. */
 export function UiUserCheckIcon() {
   return (

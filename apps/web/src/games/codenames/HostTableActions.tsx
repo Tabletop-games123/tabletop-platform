@@ -90,14 +90,20 @@ export function HostTableActions({
         anchor={confirmAction === 'reshuffle' ? reshuffleRef.current : newGameRef.current}
         placement="bottom-start"
         mobileMode="popover"
+        className="ui-popover--host-confirm"
         ariaLabel={confirmAction === 'reshuffle' ? 'Подтвердить замену слов' : 'Подтвердить новую партию'}
       >
-        <div className="member-menu-confirm">
-          <p className="member-menu-confirm__text">
-            {confirmAction === 'reshuffle' ? 'Заменить слова на поле?' : 'Начать новую партию?'}
+        <div className="host-confirm">
+          <strong className="host-confirm__title">
+            {confirmAction === 'reshuffle' ? 'Заменить слова?' : 'Начать новую партию?'}
+          </strong>
+          <p className="host-confirm__hint">
+            {confirmAction === 'reshuffle'
+              ? 'На поле появятся новые 25 слов.'
+              : 'Текущий раунд сбросится, роли сохранятся.'}
           </p>
-          <div className="member-menu-confirm__actions">
-            <UiButton size="sm" onClick={() => setConfirmAction(null)}>
+          <div className="host-confirm__actions">
+            <UiButton size="sm" variant="ghost" onClick={() => setConfirmAction(null)}>
               Отмена
             </UiButton>
             <UiButton size="sm" variant="primary" onClick={handleConfirm}>

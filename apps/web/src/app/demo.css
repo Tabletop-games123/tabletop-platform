@@ -247,6 +247,29 @@
   width: min(560px, calc(100vw - 32px));
 }
 
+.demo-settings-modal .ui-modal__header {
+  align-items: center;
+}
+
+.demo-settings-copy.ui-button {
+  height: 32px;
+  min-height: 32px;
+  gap: 6px;
+}
+
+.demo-settings-copy svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+
+.demo-settings-modal .ui-modal__header .ui-button--icon-close {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+}
+
 .demo-rules-modal {
   width: min(760px, calc(100vw - 32px));
   height: min(680px, calc(100dvh - 48px));
@@ -1055,5 +1078,4 @@
     grid-template-columns: 1fr;
   }
 }
-
 

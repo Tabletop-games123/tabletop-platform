@@ -16,6 +16,7 @@ import {
   UiModeBadge,
   UiStatusDot,
 } from '../../components/ui';
+import { UiCheckIcon, UiLinkIcon } from '../../components/UiIcons';
 import { JournalIcon } from './icons';
 import type { RoomJournalItem, RoomMember, RoomSettings } from './lobby';
 
@@ -83,19 +84,43 @@ function useCopyRoomLink() {
 
   useEffect(() => {
     if (!copied) return;
-    const id = window.setTimeout(() => setCopied(false), 1800);
+    const id = window.setTimeout(() => setCopied(false), 1500);
     return () => window.clearTimeout(id);
   }, [copied]);
 
   const handleCopyLink = () => {
     if (typeof window === 'undefined') return;
-    navigator.clipboard?.writeText(window.location.href).then(
-      () => {
+    const copy = async (text: string): Promise<boolean> => {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {
+          // HTTP/LAN не даёт Clipboard API — используем legacy-путь ниже.
+        }
+      }
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      try {
+        return document.execCommand('copy');
+      } catch {
+        return false;
+      } finally {
+        area.remove();
+      }
+    };
+
+    void copy(window.location.href).then((ok) => {
+      if (ok) {
         playUiSound('confirm');
         setCopied(true);
-      },
-      () => undefined,
-    );
+      }
+    });
   };
 
   return { copied, handleCopyLink };
@@ -171,7 +196,7 @@ export function RoomInfoPopover({
           size="sm"
           onClick={handleCopyLink}
         >
-          {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
+          {copied ? <><UiCheckIcon /> Скопировано</> : <><UiLinkIcon /> Скопировать ссылку</>}
         </UiButton>
       </div>
     </UiPopover>
@@ -247,8 +272,8 @@ export function HostSettings({
           ← Назад
         </UiButton>
       ) : viewerIsHost ? (
-        <UiButton size="sm" onClick={handleCopyLink}>
-          {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
+        <UiButton size="sm" variant="secondary" className="demo-settings-copy" onClick={handleCopyLink}>
+          {copied ? <><UiCheckIcon /> Скопировано</> : <><UiLinkIcon /> Скопировать ссылку</>}
         </UiButton>
       ) : undefined}
     >

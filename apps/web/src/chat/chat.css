@@ -1264,8 +1264,8 @@
 
 .tt-chat__coin {
   display: inline-block;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
 }
 
 .tt-chat__coin-inner {
@@ -1286,28 +1286,29 @@
   inset: 0;
   display: grid;
   place-items: center;
-  border: 2px solid var(--claim-badge-border);
+  border: 1.5px solid var(--border-subtle);
   border-radius: 50%;
+  background: var(--bg-elevated);
   transform: translateZ(1px);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 
 .tt-chat__coin-face--heads {
-  border-color: #f0d27a;
-  background: linear-gradient(145deg, #f8e3a4, #d9a83f 55%, #a9741f);
-  color: #3a2708;
+  border-color: color-mix(in srgb, #d9b36a 58%, var(--border-subtle));
+  background: color-mix(in srgb, #d9b36a 12%, var(--bg-elevated));
+  color: #d9b36a;
 }
 
 .tt-chat__coin-face--tails {
-  border-color: #d7e0ea;
-  background: linear-gradient(145deg, #eef3f9, #aeb9c8 55%, #778595);
-  color: #1d2733;
+  border-color: color-mix(in srgb, #9fb0c2 58%, var(--border-subtle));
+  background: color-mix(in srgb, #9fb0c2 12%, var(--bg-elevated));
+  color: #aab8c7;
 }
 
 .tt-chat__coin-face svg {
-  width: 27px;
-  height: 27px;
+  width: 28px;
+  height: 28px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
@@ -1322,13 +1323,13 @@
 }
 
 .tt-chat__coin-ring {
-  stroke-width: 1.2;
-  opacity: 0.75;
+  stroke-width: 1.4;
+  opacity: 0.7;
 }
 
 .tt-chat__coin-inner-ring {
-  stroke-width: 1;
-  opacity: 0.55;
+  stroke-width: 1.1;
+  opacity: 0.45;
 }
 
 .tt-chat__coin-face--tails {

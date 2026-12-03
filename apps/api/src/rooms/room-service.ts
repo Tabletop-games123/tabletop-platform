@@ -163,6 +163,7 @@ export class RoomService {
       memberCount: actor.memberList.length,
       activeCount: actor.activeCount,
       hostNickname: host?.nickname ?? '—',
+      ruleTags: actor.roomMeta.ruleTags ?? [],
     };
   }
 

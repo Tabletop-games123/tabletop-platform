@@ -24,6 +24,7 @@ export interface RoomSettings {
   timerConfig: TimerConfig;
   rolesLocked: boolean;
   chatEnabled: boolean;
+  ruleTags: string[];
 }
 
 export interface RoomJournalItem {

@@ -1,35 +1,74 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import type { GameMode } from '@tabletop/game-codenames/core';
 
-export interface UiChipProps extends HTMLAttributes<HTMLSpanElement> {
+export interface UiChipProps extends Omit<HTMLAttributes<HTMLElement>, 'onClick'> {
   active?: boolean;
+  selected?: boolean;
   muted?: boolean;
+  disabled?: boolean;
   size?: 'md' | 'sm';
+  onClick?: () => void;
+  onRemove?: () => void;
+  removeLabel?: string;
   children: ReactNode;
 }
 
-/** Универсальный компактный бейдж / чип статуса. */
+/** Универсальный компактный бейдж / чип статуса и тегов. */
 export function UiChip({
   active = false,
+  selected = false,
   muted = false,
+  disabled = false,
   size = 'md',
+  onClick,
+  onRemove,
+  removeLabel = 'Удалить',
   className,
   children,
   ...rest
 }: UiChipProps) {
+  const interactive = Boolean(onClick) && !onRemove;
   const classes = [
     'ui-chip',
     size === 'sm' ? 'ui-chip--sm' : '',
     active ? 'is-active' : '',
+    selected ? 'is-selected' : '',
     muted ? 'is-muted' : '',
+    interactive ? 'is-interactive' : '',
+    disabled ? 'is-disabled' : '',
     className ?? '',
   ]
     .filter(Boolean)
     .join(' ');
 
+  if (interactive) {
+    return (
+      <button
+        type="button"
+        className={classes}
+        disabled={disabled}
+        onClick={onClick}
+        {...rest}
+      >
+        {children}
+      </button>
+    );
+  }
+
   return (
     <span className={classes} {...rest}>
-      {children}
+      {onRemove ? <span className="ui-chip__text">{children}</span> : children}
+      {onRemove && (
+        <button
+          type="button"
+          className="ui-chip__remove"
+          disabled={disabled}
+          aria-label={removeLabel}
+          onClick={onRemove}
+        >
+          ×
+        </button>
+      )}
     </span>
   );
 }

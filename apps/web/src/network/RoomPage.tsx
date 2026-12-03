@@ -546,6 +546,7 @@ export function RoomInner({ code }: { code: string }) {
     timerConfig: state.room.timerConfig,
     rolesLocked: state.room.rolesLocked,
     chatEnabled: state.room.chatEnabled,
+    ruleTags: state.room.ruleTags ?? [],
   };
 
   const handleRole = (memberId: string, role: RoomRole) => {
@@ -757,6 +758,9 @@ export function RoomInner({ code }: { code: string }) {
                 aria-label={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}
               >
                 {viewerIsHost ? <SettingsIcon /> : <RoomInfoIcon />}
+                {!viewerIsHost && settings.ruleTags.length > 0 && (
+                  <span className="demo-topbar__info-dot" aria-hidden="true" />
+                )}
               </UiIconButton>
             </Tooltip>
             {!viewerIsHost && (

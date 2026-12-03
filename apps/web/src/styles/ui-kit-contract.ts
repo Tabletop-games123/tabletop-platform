@@ -3,6 +3,9 @@
  * (или унаследовать их от :root), иначе примитивы развалятся.
  */
 export const UI_KIT_CONTRACT = [
+  '--ui-font-heading',
+  '--ui-font-body',
+  '--ui-font-mono',
   '--ui-canvas-bg',
   '--ui-canvas-glow',
   '--ui-canvas-noise',

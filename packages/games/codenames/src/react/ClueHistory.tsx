@@ -290,7 +290,7 @@ export function ClueHistory({
             && phase !== 'finished'
             && viewer.role !== 'spectator'
             && record.disputeStatus === 'none'
-            && totalTurnLogLength - record.turn < 2,
+            && isLatestOfTeam,
           );
           const statusText = disputeStatusLabel(record.disputeStatus);
           const canEdit = canCaptainEdit || canHostEdit;

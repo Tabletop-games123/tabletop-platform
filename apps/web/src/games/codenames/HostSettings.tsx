@@ -1,9 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { playUiSound } from './sound';
 
 import { DEFAULT_TIMER_CONFIG, normalizeTimerConfig } from '@tabletop/game-codenames/core';
 import type { GameMode, TimerConfig } from '@tabletop/game-codenames/core';
+import {
+  RULE_TAG_MAX_LENGTH,
+  RULE_TAG_PRESETS,
+  RULE_TAGS_MAX_COUNT,
+  normalizeRuleTags,
+} from '@tabletop/shared';
 
 import { UiPopover } from '../../components/UiPopover';
 import { UiSwitch } from '../../components/UiSwitch';
@@ -11,10 +17,12 @@ import {
   Stepper,
   Tooltip,
   UiButton,
-  UiCheckbox,
+  UiChip,
+  UiInput,
   UiModal,
   UiModeBadge,
   UiStatusDot,
+  UiToggle,
 } from '../../components/ui';
 import { UiCheckIcon, UiLinkIcon } from '../../components/UiIcons';
 import { JournalIcon } from './icons';
@@ -190,6 +198,19 @@ export function RoomInfoPopover({
         </div>
       </div>
 
+      {settings.ruleTags.length > 0 && (
+        <div className="demo-room-info__section ui-divider">
+          <span className="demo-room-info__caption">Правила компании</span>
+          <div className="demo-rule-tags">
+            {settings.ruleTags.map((tag) => (
+              <UiChip key={tag} size="sm" selected>
+                {tag}
+              </UiChip>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="demo-room-info__section ui-divider">
         <UiButton
           fullWidth
@@ -221,6 +242,10 @@ export function HostSettings({
   const [activeTab, setActiveTab] = useState<SettingsTabId>('game');
   const [journalViewOpen, setJournalViewOpen] = useState(false);
   const [timerDraft, setTimerDraft] = useState<TimerConfig>(settings.timerConfig);
+  const [confirmMode, setConfirmMode] = useState<GameMode | null>(null);
+  const [customTagInput, setCustomTagInput] = useState('');
+  const casualBtnRef = useRef<HTMLButtonElement | null>(null);
+  const advancedBtnRef = useRef<HTMLButtonElement | null>(null);
   const { copied, handleCopyLink } = useCopyRoomLink();
 
   useEffect(() => {
@@ -314,31 +339,62 @@ export function HostSettings({
                 <span className="demo-modal__caption">Режим игры</span>
                 <div className="demo-admin-grid">
                   <UiButton
+                    ref={casualBtnRef}
                     selected={settings.mode === 'casual'}
                     className="demo-mode-btn--casual"
                     disabled={settings.mode === 'casual'}
-                    onClick={() => onChangeMode('casual')}
+                    onClick={() => setConfirmMode('casual')}
                   >
                     Casual
                   </UiButton>
                   <UiButton
+                    ref={advancedBtnRef}
                     selected={settings.mode === 'advanced'}
                     className="demo-mode-btn--advanced"
                     disabled={settings.mode === 'advanced'}
-                    onClick={() => onChangeMode('advanced')}
+                    onClick={() => setConfirmMode('advanced')}
                   >
                     Advanced
                   </UiButton>
                 </div>
+                <UiPopover
+                  open={confirmMode !== null}
+                  onClose={() => setConfirmMode(null)}
+                  anchor={confirmMode === 'casual' ? casualBtnRef.current : advancedBtnRef.current}
+                  mobileMode="popover"
+                  ariaLabel="Подтвердить смену режима игры"
+                >
+                  <div className="member-menu-confirm">
+                    <p className="member-menu-confirm__text">
+                      Переключить режим на {confirmMode === 'casual' ? 'Casual' : 'Advanced'}?
+                    </p>
+                    <div className="member-menu-confirm__actions">
+                      <UiButton size="sm" onClick={() => setConfirmMode(null)}>
+                        Отмена
+                      </UiButton>
+                      <UiButton
+                        size="sm"
+                        variant="primary"
+                        onClick={() => {
+                          if (confirmMode) {
+                            onChangeMode(confirmMode);
+                          }
+                          setConfirmMode(null);
+                        }}
+                      >
+                        Переключить
+                      </UiButton>
+                    </div>
+                  </div>
+                </UiPopover>
               </div>
 
               <form className="demo-modal__section ui-divider" onSubmit={handleTimerSubmit}>
-                <span className="demo-modal__caption">Таймеры</span>
-                <div className="demo-setting">
-                  <span>Таймеры хода</span>
-                  <UiCheckbox
+                <div className="demo-modal__caption-row">
+                  <span className="demo-modal__caption">Таймер</span>
+                  <UiToggle
                     checked={timerDraft.enabled}
-                    ariaLabel="Таймеры хода"
+                    ariaLabel="Таймер"
                     onChange={(enabled) => setTimerDraft((curr) => ({ ...curr, enabled }))}
                   />
                 </div>
@@ -431,12 +487,88 @@ export function HostSettings({
                 <span className="demo-modal__caption">Управление</span>
                 <div className="demo-setting">
                   <span>Текстовый чат</span>
-                  <UiCheckbox
+                  <UiToggle
                     checked={settings.chatEnabled}
                     ariaLabel="Текстовый чат"
                     onChange={(chatEnabled) => onChangeSettings({ chatEnabled })}
                   />
                 </div>
+              </div>
+
+              <div className="demo-modal__section ui-divider">
+                <div className="demo-modal__caption-row">
+                  <span className="demo-modal__caption">Правила компании</span>
+                  <span className="demo-rule-tags__counter">
+                    {settings.ruleTags.length} / {RULE_TAGS_MAX_COUNT}
+                  </span>
+                </div>
+                {settings.ruleTags.length > 0 && (
+                  <div className="demo-rule-tags">
+                    {settings.ruleTags.map((tag) => (
+                      <UiChip
+                        key={tag}
+                        size="sm"
+                        selected
+                        removeLabel={`Убрать тег «${tag}»`}
+                        onRemove={() => {
+                          onChangeSettings({
+                            ruleTags: settings.ruleTags.filter((item) => item !== tag),
+                          });
+                        }}
+                      >
+                        {tag}
+                      </UiChip>
+                    ))}
+                  </div>
+                )}
+                <div className="demo-rule-tags demo-rule-tags--presets">
+                  {RULE_TAG_PRESETS.filter(
+                    (preset) => !settings.ruleTags.some((t) => t.toLocaleLowerCase('ru-RU') === preset.toLocaleLowerCase('ru-RU')),
+                  ).map((preset) => (
+                    <UiChip
+                      key={preset}
+                      size="sm"
+                      disabled={settings.ruleTags.length >= RULE_TAGS_MAX_COUNT}
+                      onClick={() => {
+                        const next = normalizeRuleTags([...settings.ruleTags, preset]);
+                        onChangeSettings({ ruleTags: next });
+                      }}
+                    >
+                      + {preset}
+                    </UiChip>
+                  ))}
+                </div>
+                <form
+                  className="demo-rule-tags__form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const next = normalizeRuleTags([...settings.ruleTags, customTagInput]);
+                    if (next.length !== settings.ruleTags.length) {
+                      onChangeSettings({ ruleTags: next });
+                    }
+                    setCustomTagInput('');
+                  }}
+                >
+                  <UiInput
+                    size="sm"
+                    value={customTagInput}
+                    maxLength={RULE_TAG_MAX_LENGTH}
+                    disabled={settings.ruleTags.length >= RULE_TAGS_MAX_COUNT}
+                    placeholder="Своё правило…"
+                    aria-label="Своё правило компании"
+                    onChange={(event) => setCustomTagInput(event.target.value)}
+                  />
+                  <UiButton
+                    type="submit"
+                    size="sm"
+                    disabled={
+                      settings.ruleTags.length >= RULE_TAGS_MAX_COUNT
+                      || customTagInput.trim().length === 0
+                    }
+                  >
+                    Добавить
+                  </UiButton>
+                </form>
               </div>
 
               <div className="demo-modal__section ui-divider">
@@ -503,11 +635,18 @@ export function HostSettings({
               />
             </div>
             <div className="demo-readonly-card">
-              <span className="demo-readonly-card__label">Слоты</span>
-              <UiStatusDot
-                status={settings.rolesLocked ? 'warn' : 'online'}
-                label={settings.rolesLocked ? 'Закрыты' : 'Открыты'}
-              />
+              <span className="demo-readonly-card__label">Правила компании</span>
+              {settings.ruleTags.length > 0 ? (
+                <div className="demo-rule-tags">
+                  {settings.ruleTags.map((tag) => (
+                    <UiChip key={tag} size="sm" selected>
+                      {tag}
+                    </UiChip>
+                  ))}
+                </div>
+              ) : (
+                <strong className="demo-readonly-card__value">Стандартные</strong>
+              )}
             </div>
           </div>
         </div>

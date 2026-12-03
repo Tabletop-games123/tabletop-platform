@@ -16,7 +16,12 @@ import type {
   TimerConfigDTO,
   UpdateSettings,
 } from '@tabletop/shared';
-import { DEFAULT_ROOM_SETTINGS, NicknameSchema, PlayerColorSchema } from '@tabletop/shared';
+import {
+  DEFAULT_ROOM_SETTINGS,
+  NicknameSchema,
+  PlayerColorSchema,
+  normalizeRuleTags,
+} from '@tabletop/shared';
 
 import { AppError } from '../errors';
 import type { GameActor, GameRuntime, GameStepContext } from '../games/types';
@@ -137,6 +142,7 @@ export class RoomActor {
         timerConfig: options.timerConfig,
         rolesLocked: DEFAULT_ROOM_SETTINGS.rolesLocked,
         chatEnabled: DEFAULT_ROOM_SETTINGS.chatEnabled,
+        ruleTags: [...DEFAULT_ROOM_SETTINGS.ruleTags],
         privacy: options.privacy,
         hasPassword: false,
         createdAt: now,
@@ -432,6 +438,7 @@ export class RoomActor {
           : meta.timerConfig,
         rolesLocked: update.rolesLocked ?? meta.rolesLocked,
         chatEnabled: update.chatEnabled ?? meta.chatEnabled,
+        ruleTags: update.ruleTags !== undefined ? normalizeRuleTags(update.ruleTags) : (meta.ruleTags ?? []),
         privacy: update.privacy ?? meta.privacy,
         updatedAt: now,
       };
@@ -1423,6 +1430,7 @@ export class RoomActor {
       ...snapshot.meta,
       gameId: snapshot.meta.gameId === 'codenames' ? this.deps.runtime.id : snapshot.meta.gameId,
       packSlugs: legacyMeta.packSlugs ?? [...DEFAULT_ROOM_SETTINGS.packSlugs],
+      ruleTags: normalizeRuleTags(legacyMeta.ruleTags ?? []),
     };
     this.members = new Map(snapshot.members.map((member) => [member.playerId, member]));
     this.bannedIds = new Set(snapshot.bannedIds);

@@ -188,4 +188,18 @@ describe('RoomActor', () => {
     await matches.persistMatchFinish(input);
     expect(matches.finished.size).toBe(1);
   });
+
+  it('разрешает только Хосту менять ruleTags без перезапуска партии', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    const matchIdBefore = actor.snapshotFor('p1').matchId;
+
+    await expect(actor.updateSettings('p2', { ruleTags: ['Без мата'] }))
+      .rejects.toMatchObject({ code: 'ERR_HOST_ONLY' });
+
+    await actor.updateSettings('p1', { ruleTags: ['  Без мата ', 'без мата', 'Быстрая игра'] });
+    expect(actor.roomMeta.ruleTags).toEqual(['Без мата', 'Быстрая игра']);
+    expect(actor.snapshotFor('p1').matchId).toBe(matchIdBefore);
+  });
 });

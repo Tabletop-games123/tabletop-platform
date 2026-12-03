@@ -276,6 +276,9 @@ function GeneralTab() {
             <div className="ui-kit__row">
               <div className="ui-kit__sample"><UiChip>CASUAL · DEMO</UiChip><span className="ui-kit__label">default</span></div>
               <div className="ui-kit__sample"><UiChip active>ХОД</UiChip><span className="ui-kit__label">active</span></div>
+              <div className="ui-kit__sample"><UiChip selected>Без мата</UiChip><span className="ui-kit__label">selected</span></div>
+              <div className="ui-kit__sample"><UiChip selected onRemove={() => undefined}>Можно мемы</UiChip><span className="ui-kit__label">removable</span></div>
+              <div className="ui-kit__sample"><UiChip onClick={() => undefined}>+ Быстрая игра</UiChip><span className="ui-kit__label">interactive</span></div>
               <div className="ui-kit__sample"><UiChip muted size="sm">Архив</UiChip><span className="ui-kit__label">muted sm</span></div>
               <div className="ui-kit__sample"><UiModeBadge mode="casual" /><span className="ui-kit__label">Casual</span></div>
               <div className="ui-kit__sample"><UiModeBadge mode="advanced" /><span className="ui-kit__label">Advanced</span></div>

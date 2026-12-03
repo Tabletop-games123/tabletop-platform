@@ -20,6 +20,7 @@ import type {
   TimerConfig,
 } from '@tabletop/game-codenames/core';
 
+import { normalizeRuleTags } from '@tabletop/shared';
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
 import { AdminPanel } from './AdminPanel';
 import { ChatWindow } from '../../chat/ChatWindow';
@@ -113,6 +114,7 @@ const INITIAL_SETTINGS: RoomSettings = {
   timerConfig: DEFAULT_TIMER_CONFIG,
   rolesLocked: false,
   chatEnabled: true,
+  ruleTags: [],
 };
 
 function nextRandomSeed(): number {
@@ -448,7 +450,11 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         patch.chatEnabled ? 'Хост включил текстовый чат в комнате.' : 'Хост отключил текстовый чат в комнате.',
       );
     }
-    setSettings((current) => ({ ...current, ...patch }));
+    setSettings((current) => ({
+      ...current,
+      ...patch,
+      ...(patch.ruleTags !== undefined ? { ruleTags: normalizeRuleTags(patch.ruleTags) } : {}),
+    }));
   };
 
   const handleChangeMode = (mode: GameMode) => {
@@ -934,6 +940,9 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
                 aria-label={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}
               >
                 {viewerIsHost ? <SettingsIcon /> : <RoomInfoIcon />}
+                {!viewerIsHost && settings.ruleTags.length > 0 && (
+                  <span className="demo-topbar__info-dot" aria-hidden="true" />
+                )}
               </UiIconButton>
             </Tooltip>
             {!viewerIsHost && (

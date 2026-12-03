@@ -292,6 +292,14 @@ test('dispute pauses timer, Host uphold skips turn & grants strictly own-color b
   state = expireTurn(state, { now: 43_500 });
   state = applyAction(state, blueCap, { type: 'submit_clue', word: 'четвёртый', count: 1 }, { now: 44_000 });
   assert.equal(isClueDisputable(state, 'clue-2'), false);
+  // Если красные пропускают ход по таймауту (не дав подсказку), а синие дают новую,
+  // то предыдущая подсказка синих (clue-4) перестаёт быть доступной для жалобы
+  state = applyAction(state, blueOp, { type: 'end_turn' }, { now: 45_000 });
+  state = expireTurn(state, { now: 46_500 });
+  state = expireTurn(state, { now: 180_000 });
+  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'пятый', count: 1 }, { now: 181_000 });
+  assert.equal(isClueDisputable(state, 'clue-4'), false);
+  assert.equal(isClueDisputable(state, 'clue-5'), true);
 });
 
 test('clean journal omits turn swaps, timeouts, and regular card reveals', () => {

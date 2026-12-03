@@ -18,6 +18,8 @@ export { UiChip, UiModeBadge } from './UiChip';
 export type { UiChipProps, UiModeBadgeProps } from './UiChip';
 export { UiCheckbox } from './UiCheckbox';
 export type { UiCheckboxProps } from './UiCheckbox';
+export { UiToggle } from './UiToggle';
+export type { UiToggleProps } from './UiToggle';
 export { UiSlider } from './UiSlider';
 export type { UiSliderProps } from './UiSlider';
 export { UiStatusDot } from './UiStatusDot';

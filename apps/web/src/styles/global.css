@@ -6,7 +6,7 @@
 
 html {
   background: var(--bg-canvas);
-  font-family: 'Golos Text', system-ui, sans-serif;
+  font-family: var(--ui-font-body);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
@@ -17,6 +17,12 @@ body {
   min-height: 100dvh;
   background: var(--bg-canvas);
   color: var(--text-primary);
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--ui-font-mono);
 }
 
 button,

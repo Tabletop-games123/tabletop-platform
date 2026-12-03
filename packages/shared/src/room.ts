@@ -37,21 +37,36 @@ export const DEFAULT_TIMER_CONFIG: TimerConfigDTO = {
   correctBonusSeconds: 15,
 };
 
+export const RULE_TAG_MAX_LENGTH = 24;
+export const RULE_TAGS_MAX_COUNT = 5;
+export const RULE_TAG_PRESETS = [
+  'Без мата',
+  'Можно мемы',
+  'Свои шутки',
+  'Для новичков',
+  'Без душнильства',
+  'Быстрая игра',
+  'Голос в Discord',
+  '18+',
+] as const;
+
 export const RoomSettingsSchema = z.strictObject({
   mode: GameModeSchema,
   packSlugs: z.array(WordPackSlugSchema).min(1).max(8),
   timerConfig: TimerConfigSchema,
   rolesLocked: z.boolean(),
   chatEnabled: z.boolean(),
+  ruleTags: z.array(z.string()).optional(),
 });
 export type RoomSettingsDTO = z.infer<typeof RoomSettingsSchema>;
 
-export const DEFAULT_ROOM_SETTINGS: RoomSettingsDTO = {
+export const DEFAULT_ROOM_SETTINGS: RoomSettingsDTO & { ruleTags: string[] } = {
   mode: 'casual',
   packSlugs: [...DEFAULT_PACK_SLUGS],
   timerConfig: DEFAULT_TIMER_CONFIG,
   rolesLocked: false,
   chatEnabled: true,
+  ruleTags: [],
 };
 
 /** Доступ к комнате: публичная в индексе, по ссылке или по ссылке+паролю. */
@@ -93,6 +108,28 @@ export function normalizeUserText(value: string, maxLength: number): string {
     .slice(0, maxLength)
     .join('')
     .trimEnd();
+}
+
+/** Нормализация и валидация тегов правил комнаты: 1..24 символа, до 5 тегов, без дублей (без учёта регистра). */
+export function normalizeRuleTags(rawTags: readonly string[]): string[] {
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of rawTags) {
+    const clean = normalizeUserText(String(raw ?? ''), RULE_TAG_MAX_LENGTH);
+    if (!clean) {
+      continue;
+    }
+    const key = clean.toLocaleLowerCase('ru-RU');
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    result.push(clean);
+    if (result.length >= RULE_TAGS_MAX_COUNT) {
+      break;
+    }
+  }
+  return result;
 }
 
 export const NicknameSchema = z
@@ -138,6 +175,7 @@ export interface RoomMetaDTO {
   timerConfig: TimerConfigDTO;
   rolesLocked: boolean;
   chatEnabled: boolean;
+  ruleTags?: string[];
   privacy: RoomPrivacy;
   hasPassword: boolean;
   createdAt: number;
@@ -162,6 +200,7 @@ export interface RoomSummaryDTO {
   memberCount: number;
   activeCount: number;
   hostNickname: string;
+  ruleTags?: string[];
 }
 
 /** Типизированные события лобби. Сервер не шлёт готовые строки — только коды и данные. */

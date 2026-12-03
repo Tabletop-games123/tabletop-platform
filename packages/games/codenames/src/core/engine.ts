@@ -166,6 +166,19 @@ export function hasPendingDispute(state: CodenamesState): boolean {
   return state.disputes.some((dispute) => dispute.status === 'pending');
 }
 
+function isLatestClueOfTeam(state: CodenamesState, clueId: string): boolean {
+  const record = state.turnLog.find((entry) => entry.id === clueId);
+  if (!record) {
+    return false;
+  }
+  for (let i = state.turnLog.length - 1; i >= 0; i -= 1) {
+    if (state.turnLog[i]?.team === record.team) {
+      return state.turnLog[i]?.id === record.id;
+    }
+  }
+  return false;
+}
+
 export function isClueDisputable(state: CodenamesState, clueId: string): boolean {
   if (state.phase === 'finished' || hasPendingDispute(state)) {
     return false;
@@ -174,7 +187,7 @@ export function isClueDisputable(state: CodenamesState, clueId: string): boolean
   if (!record || record.disputeStatus !== 'none') {
     return false;
   }
-  return state.turnLog.length - record.turn < 2;
+  return isLatestClueOfTeam(state, clueId);
 }
 
 function syntheticPack(words: readonly HyphenatedText[]): WordPack {
@@ -691,12 +704,11 @@ function transitionToNextCaptain(state: CodenamesState, atMs: number, nextTeam?:
 }
 
 function expireOldDisputes(state: CodenamesState, now: number): CodenamesState {
-  const currentCluesCount = state.turnLog.length;
   let nextState = state;
   let changed = false;
 
   const updatedDisputes = nextState.disputes.map((dispute) => {
-    if (dispute.status === 'pending' && currentCluesCount - dispute.clueTurn >= 2) {
+    if (dispute.status === 'pending' && !isLatestClueOfTeam(nextState, dispute.clueId)) {
       changed = true;
       return { ...dispute, status: 'expired' as const };
     }
@@ -1418,7 +1430,7 @@ function resolveDispute(
   if (dispute.status !== 'pending') {
     throw new CodenamesRuleError('ERR_DISPUTE_ALREADY_RESOLVED');
   }
-  if (state.turnLog.length - dispute.clueTurn >= 2) {
+  if (!isLatestClueOfTeam(state, dispute.clueId)) {
     throw new CodenamesRuleError('ERR_DISPUTE_EXPIRED');
   }
 

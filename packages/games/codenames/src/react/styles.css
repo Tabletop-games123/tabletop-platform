@@ -23,7 +23,7 @@
     transparent 78%
   );
   color: var(--cn-text-primary);
-  font-family: 'Golos Text', system-ui, sans-serif;
+  font-family: var(--ui-font-body, 'Golos Text', system-ui, sans-serif);
 }
 
 :root[data-theme='graphite'] .cn-arena {
@@ -209,7 +209,7 @@
 
 .cn-team-panel__header strong {
   overflow: hidden;
-  font-family: 'Inter Tight', sans-serif;
+  font-family: var(--ui-font-heading, 'Manrope', 'Golos Text', sans-serif);
   font-size: 16px;
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -231,7 +231,7 @@
   min-height: 0;
   padding: 3px 8px;
   border-radius: 999px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -369,7 +369,7 @@
 }
 
 .cn-team-panel__turn {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -569,7 +569,7 @@
 }
 
 .cn-team-panel__count strong {
-  font-family: 'Inter Tight', sans-serif;
+  font-family: var(--ui-font-heading, 'Manrope', 'Golos Text', sans-serif);
   font-size: clamp(52px, 5.4vw, 78px);
   font-weight: 600;
   letter-spacing: -0.06em;
@@ -847,7 +847,7 @@
 
 .cn-clue-log__grace {
   color: var(--cn-warning-text);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 10px;
 }
 
@@ -1027,7 +1027,7 @@
 .cn-clue-log__word {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-family: 'Inter Tight', sans-serif;
+  font-family: var(--ui-font-heading, 'Manrope', 'Golos Text', sans-serif);
   font-weight: 600;
   hyphens: manual;
   line-height: 1.25;
@@ -1056,7 +1056,7 @@
   border-radius: 5px;
   background: rgba(255, 255, 255, 0.05);
   color: var(--cn-text-primary);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 11px;
   font-weight: 600;
 }
@@ -1240,7 +1240,7 @@
   background: var(--cn-bg-elevated);
   box-shadow: 0 8px 20px var(--cn-tooltip-shadow);
   color: var(--cn-text-primary);
-  font-family: 'Golos Text', system-ui, sans-serif;
+  font-family: var(--ui-font-body, 'Golos Text', system-ui, sans-serif);
   font-size: 11px;
   line-height: 1.3;
   text-transform: uppercase;
@@ -1422,7 +1422,7 @@
   background: transparent;
   box-shadow: none;
   color: var(--cn-text-primary, #efece6);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 24px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -1565,7 +1565,7 @@
   border-radius: 999px;
   background: var(--accent-brand, #efece6);
   color: var(--accent-contrast, #151817);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 9px;
   font-weight: 700;
   line-height: 1;
@@ -1601,7 +1601,7 @@
   border-radius: 999px;
   background: var(--mode-casual-bg, var(--cn-bg-surface));
   color: var(--mode-casual-fg, var(--cn-text-secondary));
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -2307,7 +2307,7 @@
 }
 
 .cn-end-turn-btn__count {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 11px;
   font-weight: 700;
   opacity: 0.9;
@@ -2381,7 +2381,7 @@
 
 .cn-dispute-bar__clue {
   flex: 0 0 auto;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 12px;
   font-weight: 700;
 }
@@ -2408,7 +2408,7 @@
   border-radius: 999px;
   background: var(--cn-bg-surface);
   color: var(--cn-text-secondary);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 11px;
   font-weight: 600;
 }
@@ -2769,7 +2769,7 @@
 .cn-selection > strong {
   min-width: 0;
   overflow: hidden;
-  font-family: 'Inter Tight', sans-serif;
+  font-family: var(--ui-font-heading, 'Manrope', 'Golos Text', sans-serif);
   font-size: 18px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -2980,7 +2980,7 @@
   border-radius: 7px;
   background: var(--cn-bg-elevated);
   color: var(--cn-text-primary);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 12px;
   text-transform: uppercase;
 }
@@ -3315,7 +3315,7 @@
   background: var(--cn-accent, #efece6);
   box-shadow: 0 0 0 2px rgba(21, 24, 23, 0.65);
   color: var(--cn-accent-contrast, #151817);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
   font-size: 12px;
   font-weight: 700;
   line-height: 1;

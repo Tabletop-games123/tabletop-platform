@@ -42,6 +42,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 
 | Группа | Примеры |
 | --- | --- |
+| Типографика | `--ui-font-heading` (`Manrope`), `--ui-font-body` (`Golos Text`), `--ui-font-mono` (`JetBrains Mono`) — шрифт карточек слов в Codenames (`Rubik`) изолирован и не наследует `--ui-font-body` |
 | Canvas | `--ui-canvas-bg`, `--ui-canvas-glow`, `--ui-canvas-noise`, `--ui-canvas-vignette` |
 | Surface | `--ui-surface-bg`, `--ui-surface-border`, `--ui-surface-radius`, `--ui-surface-shadow`, `--ui-surface-stitch-*` |
 | GameTile | `--ui-tile-bg`, `--ui-tile-radius`, `--ui-tile-shadow`, `--ui-tile-hover-lift`, `--ui-tile-press`, `--ui-tile-frame-*`, `--ui-tile-spent-*` |
@@ -68,7 +69,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | GameTile | реальная карточка «Кодика»: `cn-card`, цвета ролей и состояния | default, hover, active/pressed, selected, disabled, played/spent |
 | ActionInput | поле + submit в формате игрового поля | default, focus-within, invalid, disabled; split-вариант для neon |
 | Button | действие/иконка: фон, рамка, кромка, нажатие | default, hover, focus-visible, active, disabled, primary |
-| Chip / Badge | компактный статус: код, режим, «ХОД» | default, active, muted |
+| Chip / Badge | компактный статус и теги правил: код, режим, «ХОД», теги компании | default, active, selected (`--ui-active-*`), interactive, removable (`×` по правилу 1), muted |
 | Metric | таймер, счётчик: окно/типографика | default, warning, urgent; score |
 | Divider / Focus | разделитель и focus-ring | solid/dashed, focus-visible |
 | UiModal | общая обёртка модального окна (backdrop, шапка, `UiIconButton` закрытия) | open, backdrop click, Escape |

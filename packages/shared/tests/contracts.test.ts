@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GameActionSchema } from '../src/actions';
 import { CommandEnvelopeSchema } from '../src/protocol';
-import { NicknameSchema, normalizeUserText, TimerConfigSchema } from '../src/room';
+import { NicknameSchema, normalizeRuleTags, normalizeUserText, TimerConfigSchema } from '../src/room';
 
 describe('GameActionSchema', () => {
   it('принимает все 12 действий', () => {
@@ -100,5 +100,29 @@ describe('TimerConfigSchema', () => {
       guessSeconds: 60,
       correctBonusSeconds: 121,
     })).toThrow();
+  });
+});
+
+describe('normalizeRuleTags', () => {
+  it('обрезает пробелы, удаляет дубли без учёта регистра, режет до 24 символов и ограничивает 5 тегами', () => {
+    const tags = normalizeRuleTags([
+      '  Без   мата  ',
+      'без мата',
+      '',
+      '   ',
+      'Можно мемы',
+      'Очень длинный тег правила более двадцати четырех символов',
+      'Свои шутки',
+      'Быстрая игра',
+      'Лишний шестой тег',
+    ]);
+    expect(tags).toEqual([
+      'Без мата',
+      'Можно мемы',
+      'Очень длинный тег правил',
+      'Свои шутки',
+      'Быстрая игра',
+    ]);
+    expect(tags[2]).toHaveLength(24);
   });
 });

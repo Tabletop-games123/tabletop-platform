@@ -3,6 +3,10 @@
  * Базовые значения — «Графит»; темы переопределяют слой, не компоненты.
  */
 :root {
+  --ui-font-heading: 'Manrope', 'Golos Text', system-ui, -apple-system, sans-serif;
+  --ui-font-body: 'Golos Text', system-ui, -apple-system, sans-serif;
+  --ui-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
   --ui-canvas-bg: var(--bg-canvas);
   --ui-canvas-glow: none;
   --ui-canvas-noise: none;

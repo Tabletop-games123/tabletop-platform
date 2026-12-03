@@ -35,7 +35,7 @@
 }
 
 .home__brand {
-  font-family: 'Inter Tight', sans-serif;
+  font-family: var(--ui-font-heading);
   font-size: 32px;
   letter-spacing: 0.14em;
   font-weight: 800;
@@ -131,7 +131,7 @@
 }
 
 .home__room-code {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--ui-font-mono);
   font-weight: 700;
   letter-spacing: 0.12em;
 }
@@ -157,7 +157,7 @@
 
 .lobby__title {
   margin: 0;
-  font-family: 'Inter Tight', sans-serif;
+  font-family: var(--ui-font-heading);
   font-size: 20px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -212,4 +212,12 @@
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.03em;
+}
+
+.home__room-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin-top: 2px;
 }

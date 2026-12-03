@@ -5,7 +5,7 @@ import type { RoomSummaryDTO } from '@tabletop/shared';
 
 import { AccountMenu } from '../profile/ProfileUI';
 import { FriendsButton } from '../social/FriendsPanel';
-import { UiButton, UiInput, UiModeBadge } from '../components/ui';
+import { UiButton, UiChip, UiInput, UiModeBadge } from '../components/ui';
 
 import { createRoom, createSession, getSession, listRooms } from './api';
 
@@ -158,6 +158,20 @@ export function Home() {
                     <UiModeBadge mode={room.mode === 'advanced' ? 'advanced' : 'casual'} uppercase />
                     <span>{room.activeCount}/{room.memberCount} игроков</span>
                   </span>
+                  {(room.ruleTags?.length ?? 0) > 0 && (
+                    <span className="home__room-tags">
+                      {room.ruleTags!.slice(0, 3).map((tag) => (
+                        <UiChip key={tag} size="sm" selected>
+                          {tag}
+                        </UiChip>
+                      ))}
+                      {room.ruleTags!.length > 3 && (
+                        <UiChip size="sm" muted>
+                          +{room.ruleTags!.length - 3}
+                        </UiChip>
+                      )}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}

@@ -69,6 +69,7 @@ export const UpdateSettingsSchema = z
     timerConfig: TimerConfigSchema.partial().optional(),
     rolesLocked: z.boolean().optional(),
     chatEnabled: z.boolean().optional(),
+    ruleTags: z.array(z.string()).optional(),
     privacy: RoomPrivacySchema.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, 'Пустой набор настроек');

@@ -64,6 +64,7 @@ import { AccountMenu } from '../../profile/ProfileUI';
 import {
   addRandomMember,
   assignRole,
+  assignSlot,
   assignTeam,
   formatCoreJournalEntry,
   freeCaptainSlot,
@@ -1021,11 +1022,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
               ) : undefined}
               onJoinSlot={(team, role) => {
                 playUiSound('tap', soundMuted);
-                setMembers((curr) => assignRole(
-                  assignTeam(curr, currentPlayerId, team).members,
-                  currentPlayerId,
-                  role,
-                ).members);
+                setMembers((curr) => assignSlot(curr, currentPlayerId, team, role).members);
               }}
               onAction={handleAction}
               claimPick={claimBridge}

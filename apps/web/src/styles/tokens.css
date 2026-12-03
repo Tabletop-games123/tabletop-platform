@@ -62,6 +62,8 @@
   --claim-wave-glow: rgba(237, 237, 239, 0.2);
   --claim-index-badge-bg: #f2f2f4;
   --claim-index-badge-fg: #111113;
+  --coin-heads-color: #d9b36a;
+  --coin-tails-color: #9fb0c2;
 }
 
 :root[data-theme='felt'] {
@@ -125,6 +127,8 @@
   --claim-wave-glow: rgba(207, 175, 114, 0.20);
   --claim-index-badge-bg: #CFAF72;
   --claim-index-badge-fg: #17140F;
+  --coin-heads-color: #cfaf72;
+  --coin-tails-color: #9dbfd2;
 }
 
 :root[data-theme='paper'] {
@@ -190,6 +194,8 @@
   --claim-wave-glow: rgba(43, 40, 34, 0.16);
   --claim-index-badge-bg: #2b2822;
   --claim-index-badge-fg: #faf8f3;
+  --coin-heads-color: #8a6420;
+  --coin-tails-color: #34556d;
 }
 
 :root[data-theme='neon'] {
@@ -253,4 +259,6 @@
   --claim-wave-glow: rgba(180, 160, 255, 0.35);
   --claim-index-badge-bg: #b4a0ff;
   --claim-index-badge-fg: #111318;
+  --coin-heads-color: #d6b26c;
+  --coin-tails-color: #93b7d8;
 }

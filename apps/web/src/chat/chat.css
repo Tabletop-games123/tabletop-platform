@@ -1286,7 +1286,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  border: 1.5px solid var(--border-subtle);
+  border: 1.5px solid color-mix(in srgb, var(--coin-heads-color, #d9b36a) 55%, var(--border-subtle));
   border-radius: 50%;
   background: var(--bg-elevated);
   transform: translateZ(1px);
@@ -1295,15 +1295,15 @@
 }
 
 .tt-chat__coin-face--heads {
-  border-color: color-mix(in srgb, #d9b36a 58%, var(--border-subtle));
-  background: color-mix(in srgb, #d9b36a 12%, var(--bg-elevated));
-  color: #d9b36a;
+  border-color: color-mix(in srgb, var(--coin-heads-color, #d9b36a) 55%, var(--border-subtle));
+  background: color-mix(in srgb, var(--coin-heads-color, #d9b36a) 10%, var(--bg-elevated));
+  color: var(--coin-heads-color, #d9b36a);
 }
 
 .tt-chat__coin-face--tails {
-  border-color: color-mix(in srgb, #9fb0c2 58%, var(--border-subtle));
-  background: color-mix(in srgb, #9fb0c2 12%, var(--bg-elevated));
-  color: #aab8c7;
+  border-color: color-mix(in srgb, var(--coin-tails-color, #9fb0c2) 55%, var(--border-subtle));
+  background: color-mix(in srgb, var(--coin-tails-color, #9fb0c2) 10%, var(--bg-elevated));
+  color: var(--coin-tails-color, #9fb0c2);
 }
 
 .tt-chat__coin-face svg {

@@ -430,6 +430,58 @@ function TeamPanel({
   rolesLocked,
   onJoinSlot,
 }: TeamPanelProps) {
+  const joiningRef = useRef(false);
+  const counterHighlightRef = useRef(onCounterHighlight);
+  counterHighlightRef.current = onCounterHighlight;
+  const hoverHighlightTimerRef = useRef<number | null>(null);
+  const highlightActiveRef = useRef(false);
+  const highlightCooldownRef = useRef(0);
+
+  const clearHoverHighlight = () => {
+    if (hoverHighlightTimerRef.current !== null) {
+      window.clearTimeout(hoverHighlightTimerRef.current);
+      hoverHighlightTimerRef.current = null;
+    }
+  };
+  const stopCounterHighlight = () => {
+    clearHoverHighlight();
+    if (!highlightActiveRef.current) return;
+    highlightActiveRef.current = false;
+    highlightCooldownRef.current = Date.now() + 600;
+    counterHighlightRef.current(team, false);
+  };
+  const scheduleCounterHighlight = () => {
+    if (Date.now() < highlightCooldownRef.current || highlightActiveRef.current) return;
+    clearHoverHighlight();
+    hoverHighlightTimerRef.current = window.setTimeout(() => {
+      hoverHighlightTimerRef.current = null;
+      if (Date.now() < highlightCooldownRef.current) return;
+      highlightActiveRef.current = true;
+      counterHighlightRef.current(team, true);
+    }, 230);
+  };
+  const clickCounterHighlight = () => {
+    if (highlightActiveRef.current || Date.now() < highlightCooldownRef.current) return;
+    clearHoverHighlight();
+    highlightActiveRef.current = true;
+    counterHighlightRef.current(team, true);
+    window.setTimeout(() => stopCounterHighlight(), 1200);
+  };
+
+  useEffect(() => () => {
+    clearHoverHighlight();
+    if (highlightActiveRef.current) {
+      highlightActiveRef.current = false;
+      counterHighlightRef.current(team, false);
+    }
+  }, [team]);
+
+  const joinSlot = (team: Team, role: 'captain' | 'operative') => {
+    if (joiningRef.current || !onJoinSlot) return;
+    joiningRef.current = true;
+    onJoinSlot(team, role);
+    window.setTimeout(() => { joiningRef.current = false; }, 500);
+  };
   const members = players.filter((player) => player.team === team);
   const captain = members.find((member) => member.role === 'captain');
   const operatives = members.filter((member) => member.role !== 'captain');
@@ -535,7 +587,7 @@ function TeamPanel({
               <button
                 className="cn-player-group__join"
                 type="button"
-                onClick={() => onJoinSlot(team, 'captain')}
+                onClick={() => joinSlot(team, 'captain')}
               >
                 {labels.joinCaptain}
               </button>
@@ -552,7 +604,7 @@ function TeamPanel({
               <button
                 className="cn-player-group__join"
                 type="button"
-                onClick={() => onJoinSlot(team, 'operative')}
+                onClick={() => joinSlot(team, 'operative')}
               >
                 {labels.joinOperative}
               </button>
@@ -566,12 +618,19 @@ function TeamPanel({
         </div>
       </div>
 
-      <div
-        className="cn-team-panel__count"
-        onMouseEnter={() => onCounterHighlight(team, true)}
-        onMouseLeave={() => onCounterHighlight(team, false)}
-      >
-        <strong className="ui-metric ui-metric--score">{view.remaining[team]}</strong>
+      <div className="cn-team-panel__count">
+        <button
+          type="button"
+          className="cn-team-panel__count-trigger"
+          onMouseEnter={scheduleCounterHighlight}
+          onMouseLeave={stopCounterHighlight}
+          onFocus={scheduleCounterHighlight}
+          onBlur={stopCounterHighlight}
+          onClick={clickCounterHighlight}
+          aria-label={`${labels.wordsLeft}: ${view.remaining[team]}. Подсветить слова команды`}
+        >
+          <strong className="ui-metric ui-metric--score">{view.remaining[team]}</strong>
+        </button>
         <span>{labels.wordsLeft}</span>
       </div>
 

@@ -48,6 +48,12 @@ export type GameAction = z.infer<typeof GameActionSchema>;
 
 /** Рассадка: роль, команда, освобождение слота капитана. */
 export const SeatChangeSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('set_slot'),
+    targetPlayerId,
+    team: TeamSchema,
+    role: z.enum(['captain', 'operative']),
+  }),
   z.strictObject({ action: z.literal('set_role'), targetPlayerId, role: PlayerRoleSchema }),
   z.strictObject({ action: z.literal('set_team'), targetPlayerId, team: TeamSchema }),
   z.strictObject({ action: z.literal('free_captain'), team: TeamSchema }),

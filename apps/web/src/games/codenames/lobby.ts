@@ -97,6 +97,36 @@ export function freeCaptainSlot(members: RoomMember[], team: Team): LobbyActionR
   };
 }
 
+/** Атомарно занимает слот: команда и роль меняются одним обновлением. */
+export function assignSlot(
+  members: RoomMember[],
+  memberId: string,
+  team: Team,
+  role: 'captain' | 'operative',
+): LobbyActionResult {
+  if (!members.some((member) => member.id === memberId)) {
+    return { ok: false, members, error: 'Участник не найден.' };
+  }
+  if (role === 'captain') {
+    const existingCaptain = members.find(
+      (member) => member.id !== memberId && member.role === 'captain' && member.team === team,
+    );
+    if (existingCaptain) {
+      return {
+        ok: false,
+        members,
+        error: `Слот капитана (${teamLabelRu(team)}) уже занят игроком ${existingCaptain.name}. Сначала освободите слот.`,
+      };
+    }
+  }
+  return {
+    ok: true,
+    members: members.map((member) => (
+      member.id === memberId ? { ...member, team, role } : member
+    )),
+  };
+}
+
 export function assignTeam(members: RoomMember[], memberId: string, team: Team): LobbyActionResult {
   const target = members.find((member) => member.id === memberId);
   if (!target) {

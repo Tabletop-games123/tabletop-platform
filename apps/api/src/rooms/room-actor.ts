@@ -421,6 +421,23 @@ export class RoomActor {
         throw new AppError('ERR_ROLES_LOCKED', 'Слоты закрыты, роли меняет только хост');
       }
 
+      if (change.action === 'set_slot') {
+        const seat = resolveSeat(this.memberList, change.targetPlayerId, change.role, change.team);
+        const now = clock(this.deps);
+        const members = this.memberList.map((member) => (
+          member.playerId === change.targetPlayerId
+            ? { ...member, role: seat.role, team: seat.team }
+            : member
+        ));
+        await this.commit(this.buildSnapshot({
+          meta: { ...this.meta, updatedAt: now },
+          members,
+          revision: this.revision + 1,
+        }), 'seat');
+        await this.resyncGame(now);
+        return this.snapshotFor(change.targetPlayerId, 'seat');
+      }
+
       if (change.action === 'set_role') {
         return this.setRole(change.targetPlayerId, change.role);
       }

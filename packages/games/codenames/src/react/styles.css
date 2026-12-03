@@ -568,6 +568,23 @@
   color: var(--cn-text-muted);
 }
 
+.cn-team-panel__count-trigger {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cn-team-panel__count-trigger:focus-visible {
+  outline: 1px solid var(--cn-accent);
+  outline-offset: 2px;
+}
+
 .cn-team-panel__count strong {
   font-family: var(--ui-font-heading, 'Manrope', 'Golos Text', sans-serif);
   font-size: clamp(52px, 5.4vw, 78px);

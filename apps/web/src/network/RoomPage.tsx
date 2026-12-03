@@ -1046,8 +1046,7 @@ export function RoomInner({ code }: { code: string }) {
               ) : undefined}
               onJoinSlot={(team, role) => {
                 playUiSound('tap', soundMuted);
-                room.sendSeat({ action: 'set_team', targetPlayerId: you.playerId, team });
-                room.sendSeat({ action: 'set_role', targetPlayerId: you.playerId, role });
+                room.sendSeat({ action: 'set_slot', targetPlayerId: you.playerId, team, role });
               }}
               onAction={handleGameAction}
               claimPick={claimBridge}

@@ -680,6 +680,12 @@ export function CodenamesArena({
   const claimActive = claimPick?.activeCommand === 'claim';
   const effectiveHoveredCardId = externalHoveredCardId ?? hoveredCardId;
   const isCaptainHighlightActive = captainWaveActive || counterHighlightActive;
+  const boardDealKey = useMemo(
+    () => `${gameId}:${view.cards.map((card) => card.text.raw).join('|')}`,
+    [gameId, view.cards],
+  );
+  const [boardReadyKey, setBoardReadyKey] = useState<string | null>(null);
+  const boardReadyTimerRef = useRef<number | null>(null);
   const isActivePlayer = viewer.team === view.activeTeam && viewer.role !== 'spectator';
   const canGiveClue = viewer.role === 'captain' && isActivePlayer && view.phase === 'clue';
   const isWaitingClueOvertime = view.phase === 'clue' && view.timer.stage === 'guessers_waiting_clue';
@@ -1015,10 +1021,33 @@ export function CodenamesArena({
   }, [editTarget, disputeTarget]);
 
   useEffect(() => {
+    if (boardReadyTimerRef.current !== null) {
+      window.clearTimeout(boardReadyTimerRef.current);
+      boardReadyTimerRef.current = null;
+    }
+    setBoardReadyKey(null);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setBoardReadyKey(boardDealKey);
+      return;
+    }
+    boardReadyTimerRef.current = window.setTimeout(() => {
+      setBoardReadyKey(boardDealKey);
+      boardReadyTimerRef.current = null;
+    }, 620);
+    return () => {
+      if (boardReadyTimerRef.current !== null) {
+        window.clearTimeout(boardReadyTimerRef.current);
+        boardReadyTimerRef.current = null;
+      }
+    };
+  }, [boardDealKey]);
+
+  useEffect(() => {
     cancelCaptainWave();
     setCounterHighlightActive(false);
 
-    if (!isCaptain || !viewer.team) {
+    if (!isCaptain || !viewer.team || boardReadyKey !== boardDealKey) {
       return;
     }
 
@@ -1031,14 +1060,24 @@ export function CodenamesArena({
       captainWaveSeenRef.current.add(waveKey);
       setCaptainWaveActive(true);
       captainWaveStartRef.current = null;
-    }, 250);
+    }, 120);
     captainWaveEndRef.current = window.setTimeout(() => {
       setCaptainWaveActive(false);
       captainWaveEndRef.current = null;
     }, 1950);
 
     return clearCaptainWaveTimers;
-  }, [gameId, viewer.playerId, viewer.role, viewer.team, isCaptain, cancelCaptainWave, clearCaptainWaveTimers]);
+  }, [
+    gameId,
+    viewer.playerId,
+    viewer.role,
+    viewer.team,
+    isCaptain,
+    boardDealKey,
+    boardReadyKey,
+    cancelCaptainWave,
+    clearCaptainWaveTimers,
+  ]);
 
   const handleCounterHighlight = (team: Team, active: boolean) => {
     if (!isCaptain || viewer.team !== team) {
@@ -1318,7 +1357,6 @@ export function CodenamesArena({
               style={{ transform: `scale(${boardScale})` }}
             >
               {(() => {
-                const boardDealKey = `${gameId}:${view.cards.map((c) => c.text.raw).join('|')}`;
                 return view.cards.map((card, index) => {
                 const visibleKind = viewer.role === 'captain' || card.revealed || view.phase === 'finished'
                   ? card.role ?? null
@@ -1360,7 +1398,6 @@ export function CodenamesArena({
                   && card.id !== effectiveHoveredCardId;
                 const classes = [
                   'cn-card',
-                  'cn-card--deal',
                   'ui-game-tile',
                   `cn-card--${visibleKind ?? 'closed'}`,
                   `cn-card--text-${textSize}`,
@@ -1382,7 +1419,7 @@ export function CodenamesArena({
 
                 return (
                   <div
-                    className={classes}
+                    className="cn-card-deal"
                     role="gridcell"
                     key={`${boardDealKey}:${card.id}`}
                     style={{
@@ -1402,6 +1439,7 @@ export function CodenamesArena({
                       }
                     }}
                   >
+                    <div className={classes} aria-hidden="true">
                     {cardPingFx.length > 0 && (
                       <span className="cn-card__ping-layer" aria-hidden="true">
                         {cardPingFx.map((fx) => (
@@ -1459,6 +1497,7 @@ export function CodenamesArena({
                         })}
                       </span>
                     )}
+                    </div>
                   </div>
                 );
               });

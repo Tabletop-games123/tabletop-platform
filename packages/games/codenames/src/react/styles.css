@@ -1782,13 +1782,26 @@
   }
 }
 
-.cn-card--deal {
+.cn-card-deal {
+  position: relative;
+  width: 196px;
+  height: 118px;
   animation: cn-card-deal 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: calc((var(--row, 0) + var(--col, 0)) * 28ms);
 }
 
+.cn-card-deal > .cn-card {
+  width: 100%;
+  height: 100%;
+}
+
+.cn-card-deal:focus-visible > .cn-card {
+  outline: 1px solid var(--cn-accent);
+  outline-offset: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .cn-card--deal {
+  .cn-card-deal {
     animation: none;
   }
 }
@@ -2142,12 +2155,10 @@
 
 @keyframes cn-reveal {
   0% {
-    transform: scale(0.94);
     filter: brightness(1.28);
   }
 
   100% {
-    transform: scale(1);
     filter: brightness(1);
   }
 }

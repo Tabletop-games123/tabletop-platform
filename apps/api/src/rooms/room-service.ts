@@ -17,6 +17,7 @@ import type {
 } from '@tabletop/shared';
 import { normalizeRoomKey } from '@tabletop/shared';
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
+import type { FastifyBaseLogger } from 'fastify';
 
 import type { RoomLifecycleConfig, SecurityConfig } from '../config';
 import type { StoredSession } from '../auth/session';
@@ -25,6 +26,7 @@ import type { GameRuntime } from '../games/types';
 import type { Persistence } from '../persistence';
 import { publicProfile } from '../users/types';
 import { SlidingWindowLimiter } from '../security/rate-limit';
+import { serverMetrics } from '../observability';
 import { RoomActor, type RoomActorDeps } from './room-actor';
 
 export interface SocketData {
@@ -32,6 +34,8 @@ export interface SocketData {
   roomCode?: string;
   /** hash(ip) текущего соединения; не покидает сервер. */
   ipHash?: string;
+  /** hash(сессионного токена) для банов; не покидает сервер. */
+  sessionHash?: string;
 }
 
 export type GameSocket = Socket<
@@ -54,6 +58,7 @@ export interface RoomServiceOptions {
   io: GameServer;
   security: SecurityConfig;
   lifecycle: RoomLifecycleConfig;
+  logger?: FastifyBaseLogger;
   now?: () => number;
 }
 
@@ -124,7 +129,7 @@ export class RoomService {
       }
       const actor = RoomActor.create(
         { code, host: { ...host, creatorKey }, ...settings },
-        this.actorDeps(),
+        this.actorDeps(code),
       );
       this.actors.set(code, actor);
       await actor.join(
@@ -135,6 +140,10 @@ export class RoomService {
         host.avatarUrl ?? null,
       );
       await this.syncPublicRoom(actor);
+      this.options.logger?.child({ roomKey: code, gameId: actor.roomMeta.gameId }).info(
+        { creatorKey: host.creatorKey ?? host.playerId },
+        'room created',
+      );
       return actor;
     }
     throw new AppError('ERR_ROOM_CODE_EXHAUSTED', 'Не удалось создать комнату, попробуйте ещё раз', 503);
@@ -167,7 +176,7 @@ export class RoomService {
     if (this.actors.size >= this.options.security.limits.maxRooms) {
       throw new AppError('ERR_RATE_LIMITED', 'Сервер перегружен, попробуйте позже', 503);
     }
-    const actor = new RoomActor(snapshot, this.actorDeps());
+    const actor = new RoomActor(snapshot, this.actorDeps(normalized));
     this.actors.set(normalized, actor);
     actor.schedule();
     return actor;
@@ -218,6 +227,7 @@ export class RoomService {
     ipHash?: string,
     profile?: import('@tabletop/shared').PublicProfile | null,
     avatarUrl?: string | null,
+    sessionHash?: string,
   ): Promise<{ state: RoomStateMessage; chat: ChatMessageDTO[] }> {
     const actor = await this.getRoom(code);
     if (socket.data.roomCode && socket.data.roomCode !== actor.code) {
@@ -228,7 +238,7 @@ export class RoomService {
     }
     // Сначала проверяем членство/бан в акторе: забаненный или лишний сокет
     // не должен попасть в Socket.IO-комнату и получать её broadcast.
-    const state = await actor.join(playerId, nickname, ipHash, profile ?? null, avatarUrl);
+    const state = await actor.join(playerId, nickname, ipHash, profile ?? null, avatarUrl, sessionHash);
     socket.data.roomCode = actor.code;
     this.registerSocket(playerId, socket);
     this.cancelUnload(actor.code);
@@ -356,6 +366,25 @@ export class RoomService {
     return { activeMatches };
   }
 
+  metrics(): { roomsByGame: Record<string, number>; totalRooms: number; activeRooms: number } {
+    const roomsByGame: Record<string, number> = {};
+    let activeRooms = 0;
+    for (const actor of this.actors.values()) {
+      const gameId = actor.roomMeta.gameId;
+      roomsByGame[gameId] = (roomsByGame[gameId] ?? 0) + 1;
+      if (actor.status === 'active') activeRooms += 1;
+    }
+    return { roomsByGame, totalRooms: this.actors.size, activeRooms };
+  }
+
+  liveSocketCount(): number {
+    let count = 0;
+    for (const set of this.sockets.values()) {
+      count += set.size;
+    }
+    return count;
+  }
+
   sendState(code: string, reason: RoomStateReason): void {
     const actor = this.actors.get(code);
     if (!actor) {
@@ -408,6 +437,7 @@ export class RoomService {
 
     if (total === 0) {
       if (idleMs >= lifecycle.emptyUnloadMs) {
+        serverMetrics.recordRoomClosure('empty');
         await this.unloadRoom(actor.code);
       }
       return;
@@ -424,6 +454,7 @@ export class RoomService {
         this.emitIdleWarning(actor, now, 'solo', lifecycle.soloCloseMs);
       }
       if (idleMs >= lifecycle.soloCloseMs) {
+        serverMetrics.recordRoomClosure('solo');
         await this.deleteRoom(actor.code);
       }
       return;
@@ -435,6 +466,7 @@ export class RoomService {
         this.emitIdleWarning(actor, now, 'lobby', lifecycle.lobbyCloseMs);
       }
       if (idleMs >= lifecycle.lobbyCloseMs) {
+        serverMetrics.recordRoomClosure('lobby');
         await this.deleteRoom(actor.code);
       }
       return;
@@ -446,6 +478,7 @@ export class RoomService {
       this.emitIdleWarning(actor, now, 'stuck_game', lifecycle.stuckGameCloseMs);
     }
     if (idleMs >= lifecycle.stuckGameCloseMs) {
+      serverMetrics.recordRoomClosure('stuck_game');
       await this.deleteRoom(actor.code);
     }
   }
@@ -503,12 +536,13 @@ export class RoomService {
   private async closeCreatorOrphans(creatorKey: string): Promise<void> {
     for (const actor of [...this.actors.values()]) {
       if (actor.creatorKey === creatorKey && actor.memberCount <= 1) {
+        serverMetrics.recordRoomClosure('creator_orphan');
         await this.deleteRoom(actor.code);
       }
     }
   }
 
-  private actorDeps(): RoomActorDeps {
+  private actorDeps(code: string): RoomActorDeps {
     const persistence = this.options.persistence;
     return {
       runtime: this.options.runtime,
@@ -531,6 +565,9 @@ export class RoomService {
       banIpCooldownMs: this.options.security.banIpCooldownSeconds * 1000,
       commandQueueLimit: this.options.security.limits.commandQueue,
       slotReleaseMs: this.options.lifecycle.slotReleaseMs,
+      ...(this.options.logger
+        ? { logger: this.options.logger.child({ roomKey: code, gameId: this.options.runtime.id }) }
+        : {}),
       ...(this.options.now ? { now: this.options.now } : {}),
     };
   }

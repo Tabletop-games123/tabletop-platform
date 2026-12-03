@@ -82,6 +82,8 @@ export interface AppConfig {
   webDist: string | undefined;
   nodeEnv: 'development' | 'test' | 'production';
   bodyLimitBytes: number;
+  /** Максимальный размер входящего WS-сообщения. */
+  wsMaxPayloadBytes: number;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
   logFile: string | undefined;
   security: SecurityConfig;
@@ -194,6 +196,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webDist: env.WEB_DIST,
     nodeEnv,
     bodyLimitBytes: int(env.BODY_LIMIT_BYTES, 64 * 1024),
+    wsMaxPayloadBytes: int(env.WS_MAX_PAYLOAD_BYTES, 32 * 1024),
     logLevel: logLevel(env.LOG_LEVEL, nodeEnv === 'production' ? 'info' : 'debug'),
     logFile: env.LOG_FILE?.trim() || undefined,
     security: {

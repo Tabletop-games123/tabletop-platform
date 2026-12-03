@@ -77,6 +77,9 @@ export interface RoomPolicyDTO {
   allowPause: boolean;
   allowHostOverride: boolean;
   isolateSpectatorChat: boolean;
+  /** Абстрактные флаги прав пользователя (без привязки к платёжке). */
+  hasPlus: boolean;
+  unlockedDecks: string[];
 }
 
 export const DEFAULT_ROOM_POLICY: RoomPolicyDTO = {
@@ -86,6 +89,8 @@ export const DEFAULT_ROOM_POLICY: RoomPolicyDTO = {
   allowPause: true,
   allowHostOverride: true,
   isolateSpectatorChat: false,
+  hasPlus: false,
+  unlockedDecks: [],
 };
 
 export const NICKNAME_MAX_LENGTH = 20;

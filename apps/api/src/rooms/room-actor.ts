@@ -1,5 +1,7 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 
+import type { FastifyBaseLogger } from 'fastify';
+
 import type {
   ChatClearedEvent,
   ChatMessageDTO,
@@ -37,6 +39,7 @@ import type {
 } from './types';
 import { activeMembers, resolveSeat, validateStart } from './validation';
 import { isHost } from './permissions';
+import { entitlementsForProfile } from '../users/entitlements';
 
 const DISCONNECT_GRACE_MS = 3_000;
 const HOST_TRANSFER_MS = 60_000;
@@ -68,6 +71,8 @@ export interface RoomActorDeps {
   commandQueueLimit?: number;
   /** Через сколько после обрыва освобождать слот (grace для возврата). */
   slotReleaseMs?: number;
+  /** Дочерний Pino-логгер с roomKey/gameId. */
+  logger?: FastifyBaseLogger;
 }
 
 export interface RoomCreateOptions {
@@ -97,8 +102,14 @@ export class RoomActor {
   private meta!: RoomMetaDTO;
   private members = new Map<string, RoomMemberDTO>();
   private bannedIds = new Set<string>();
+  private bannedUserIds = new Set<string>();
+  private bannedSessionHashes = new Set<string>();
+  private bannedUserIdsByPlayer = new Map<string, string>();
+  private bannedSessionHashesByPlayer = new Map<string, string>();
   private ipBans = new Map<string, number>();
   private memberIpHashes = new Map<string, string>();
+  private memberUserIds = new Map<string, string>();
+  private memberSessionHashes = new Map<string, string>();
   private lobbyJournal: LobbyJournalEntryDTO[] = [];
   private matchId!: string | null;
   private seed = 0;
@@ -248,11 +259,18 @@ export class RoomActor {
     ipHash?: string,
     profile?: PublicProfile | null,
     avatarUrl?: string | null,
+    sessionHash?: string,
   ): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       const now = clock(this.deps);
       this.pruneIpBans(now);
       if (this.bannedIds.has(playerId)) {
+        throw new AppError('ERR_BANNED', 'Вы забанены в этой комнате');
+      }
+      if (profile?.id && this.bannedUserIds.has(profile.id)) {
+        throw new AppError('ERR_BANNED', 'Вы забанены в этой комнате');
+      }
+      if (sessionHash && this.bannedSessionHashes.has(sessionHash)) {
         throw new AppError('ERR_BANNED', 'Вы забанены в этой комнате');
       }
       if (ipHash) {
@@ -264,6 +282,12 @@ export class RoomActor {
           this.ipBans.delete(ipHash);
         }
         this.memberIpHashes.set(playerId, ipHash);
+      }
+      if (profile?.id) {
+        this.memberUserIds.set(playerId, profile.id);
+      }
+      if (sessionHash) {
+        this.memberSessionHashes.set(playerId, sessionHash);
       }
 
       this.cancelDisconnectGrace(playerId);
@@ -549,14 +573,30 @@ export class RoomActor {
         }
         const members = this.memberList.filter((entry) => entry.playerId !== action.targetPlayerId);
         let bannedIds = [...this.bannedIds];
+        let bannedUserIds = [...this.bannedUserIds];
+        let bannedSessionHashes = [...this.bannedSessionHashes];
         if (action.action === 'ban') {
           if (!bannedIds.includes(action.targetPlayerId)) {
             bannedIds.push(action.targetPlayerId);
+          }
+          const targetUserId = target.profile?.id ?? this.memberUserIds.get(action.targetPlayerId);
+          const targetSessionHash = this.memberSessionHashes.get(action.targetPlayerId);
+          if (targetUserId) {
+            if (!bannedUserIds.includes(targetUserId)) bannedUserIds.push(targetUserId);
+            this.bannedUserIdsByPlayer.set(action.targetPlayerId, targetUserId);
+          }
+          if (targetSessionHash) {
+            if (!bannedSessionHashes.includes(targetSessionHash)) {
+              bannedSessionHashes.push(targetSessionHash);
+            }
+            this.bannedSessionHashesByPlayer.set(action.targetPlayerId, targetSessionHash);
           }
           this.recordIpBan(action.targetPlayerId, now);
         } else {
           this.memberIpHashes.delete(action.targetPlayerId);
         }
+        this.memberUserIds.delete(action.targetPlayerId);
+        this.memberSessionHashes.delete(action.targetPlayerId);
         this.lastPingAt.delete(action.targetPlayerId);
         const code = action.action === 'kick' ? 'MEMBER_KICKED' : 'MEMBER_BANNED';
         const lobbyJournal = this.appendJournal(this.lobbyJournal, code, { nickname: target.nickname }, now);
@@ -564,6 +604,8 @@ export class RoomActor {
           meta: { ...this.meta, updatedAt: now },
           members,
           bannedIds,
+          bannedUserIds,
+          bannedSessionHashes,
           lobbyJournal,
           revision: this.revision + 1,
         });
@@ -578,6 +620,16 @@ export class RoomActor {
         }
         const bannedIds = this.bannedIds;
         bannedIds.delete(action.targetPlayerId);
+        const bannedUserId = this.bannedUserIdsByPlayer.get(action.targetPlayerId);
+        if (bannedUserId) {
+          this.bannedUserIds.delete(bannedUserId);
+          this.bannedUserIdsByPlayer.delete(action.targetPlayerId);
+        }
+        const bannedSessionHash = this.bannedSessionHashesByPlayer.get(action.targetPlayerId);
+        if (bannedSessionHash) {
+          this.bannedSessionHashes.delete(bannedSessionHash);
+          this.bannedSessionHashesByPlayer.delete(action.targetPlayerId);
+        }
         this.releaseIpBan(action.targetPlayerId);
         this.memberIpHashes.delete(action.targetPlayerId);
         const lobbyJournal = this.appendJournal(this.lobbyJournal, 'MEMBER_UNBANNED', { playerId: action.targetPlayerId }, now);
@@ -743,6 +795,10 @@ export class RoomActor {
       };
 
       this.touchActivity(now);
+      this.deps.logger?.child({ userId: member.profile?.id ?? playerId }).debug(
+        { roomKey: this.code, gameId: this.meta.gameId, actionType },
+        'game action',
+      );
       const snapshot = this.buildSnapshot({
         meta: nextMeta,
         gameState: nextGameState,
@@ -999,6 +1055,11 @@ export class RoomActor {
   // ── Чтение ──────────────────────────────────────────────────────────────
 
   snapshotFor(playerId: string, reason: RoomStateReason = 'resync'): RoomStateMessage {
+    return this.serializeRoomForPlayer(playerId, reason);
+  }
+
+  /** Контракт проекции: единственная точка сериализации состояния под viewer. */
+  serializeRoomForPlayer(playerId: string, reason: RoomStateReason = 'resync'): RoomStateMessage {
     const member = this.members.get(playerId);
     if (!member) {
       throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
@@ -1013,6 +1074,7 @@ export class RoomActor {
     const view = this.gameState
       ? this.deps.runtime.project(this.gameState, actor)
       : null;
+    const entitlements = entitlementsForProfile(member.profile);
     return {
       protocolVersion: 1,
       serverNow: clock(this.deps),
@@ -1026,6 +1088,8 @@ export class RoomActor {
         allowPause: true,
         allowHostOverride: true,
         isolateSpectatorChat: false,
+        hasPlus: entitlements.hasPlus,
+        unlockedDecks: entitlements.unlockedDecks,
       },
       members: this.memberList,
       you: member,
@@ -1086,6 +1150,10 @@ export class RoomActor {
 
   async close(): Promise<void> {
     this.closed = true;
+    this.deps.logger?.info(
+      { roomKey: this.code, gameId: this.meta.gameId },
+      'room unloaded from memory',
+    );
     if (this.deadlineTimer) {
       clearTimeout(this.deadlineTimer);
       this.deadlineTimer = null;
@@ -1520,6 +1588,10 @@ export class RoomActor {
       meta: this.meta,
       members: this.memberList,
       bannedIds: [...this.bannedIds],
+      bannedUserIds: [...this.bannedUserIds],
+      bannedSessionHashes: [...this.bannedSessionHashes],
+      bannedUserIdsByPlayer: Object.fromEntries(this.bannedUserIdsByPlayer),
+      bannedSessionHashesByPlayer: Object.fromEntries(this.bannedSessionHashesByPlayer),
       lobbyJournal: this.lobbyJournal,
       matchId: this.matchId,
       seed: this.seed,
@@ -1532,6 +1604,8 @@ export class RoomActor {
       chatSeq: this.chatSeq,
       ipBans: Object.fromEntries(this.ipBans),
       memberIpHashes: Object.fromEntries(this.memberIpHashes),
+      memberUserIds: Object.fromEntries(this.memberUserIds),
+      memberSessionHashes: Object.fromEntries(this.memberSessionHashes),
       lastActivityAt: this.lastActivityAt,
       creatorKey: this._creatorKey,
       ...overrides,
@@ -1550,6 +1624,10 @@ export class RoomActor {
     };
     this.members = new Map(snapshot.members.map((member) => [member.playerId, member]));
     this.bannedIds = new Set(snapshot.bannedIds);
+    this.bannedUserIds = new Set(snapshot.bannedUserIds ?? []);
+    this.bannedSessionHashes = new Set(snapshot.bannedSessionHashes ?? []);
+    this.bannedUserIdsByPlayer = new Map(Object.entries(snapshot.bannedUserIdsByPlayer ?? {}));
+    this.bannedSessionHashesByPlayer = new Map(Object.entries(snapshot.bannedSessionHashesByPlayer ?? {}));
     this.lobbyJournal = snapshot.lobbyJournal ?? [];
     this.matchId = snapshot.matchId;
     this.seed = snapshot.seed;
@@ -1562,6 +1640,8 @@ export class RoomActor {
     this.chatSeq = snapshot.chatSeq ?? 0;
     this.ipBans = new Map(Object.entries(snapshot.ipBans ?? {}));
     this.memberIpHashes = new Map(Object.entries(snapshot.memberIpHashes ?? {}));
+    this.memberUserIds = new Map(Object.entries(snapshot.memberUserIds ?? {}));
+    this.memberSessionHashes = new Map(Object.entries(snapshot.memberSessionHashes ?? {}));
     this.lastActivityAt = snapshot.lastActivityAt ?? this.meta.updatedAt;
     this._creatorKey = snapshot.creatorKey ?? '';
   }
@@ -1581,6 +1661,10 @@ export class RoomActor {
       throw new AppError('ERR_INTERNAL', 'Конфликт версии комнаты', 500);
     }
     this.hydrate(snapshot);
+    this.deps.logger?.debug(
+      { roomKey: this.code, gameId: this.meta.gameId, revision: snapshot.revision, reason },
+      'room committed',
+    );
     this.deps.broadcast(this.code, reason);
     this.schedule();
   }

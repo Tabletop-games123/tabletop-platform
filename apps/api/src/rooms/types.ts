@@ -26,6 +26,14 @@ export interface RoomSnapshot {
   lastActivityAt?: number;
   /** Неизменный ключ создателя: userId или session playerId (server-only). */
   creatorKey?: string;
+  /** Баны по стабильным идентификаторам, помимо playerId/IP. */
+  bannedUserIds?: string[];
+  bannedSessionHashes?: string[];
+  bannedUserIdsByPlayer?: Record<string, string>;
+  bannedSessionHashesByPlayer?: Record<string, string>;
+  /** userId и hash сессии участников: только серверу, для анти-обхода бана. */
+  memberUserIds?: Record<string, string>;
+  memberSessionHashes?: Record<string, string>;
 }
 
 export interface SnapshotStore {

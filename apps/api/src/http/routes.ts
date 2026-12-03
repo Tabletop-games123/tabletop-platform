@@ -41,6 +41,7 @@ import type { PresenceService } from '../social/presence';
 import { socialUser } from '../social/types';
 import { SlidingWindowLimiter } from '../security/rate-limit';
 import { hashIp } from '../security/network';
+import { serverMetrics } from '../observability';
 import {
   commentCache,
   commentCacheKey,
@@ -73,12 +74,23 @@ function unauthorized(reply: FastifyReply): void {
   });
 }
 
+function bearerTokenOf(request: FastifyRequest): string | null {
+  const header = request.headers.authorization;
+  if (!header) return null;
+  const [scheme, value] = header.split(' ');
+  return scheme?.toLowerCase() === 'bearer' && value ? value : null;
+}
+
+function sessionTokenOf(request: FastifyRequest, deps: RouteDeps): string | null {
+  return bearerTokenOf(request) ?? request.cookies[deps.config.sessionCookie] ?? null;
+}
+
 async function requireSession(
   request: FastifyRequest,
   reply: FastifyReply,
   deps: RouteDeps,
 ): Promise<{ token: string; session: StoredSession } | null> {
-  const token = request.cookies[deps.config.sessionCookie];
+  const token = sessionTokenOf(request, deps);
   if (!token) {
     unauthorized(reply);
     return null;
@@ -92,7 +104,7 @@ async function requireSession(
 }
 
 async function currentUser(request: FastifyRequest, deps: RouteDeps) {
-  const token = request.cookies[deps.config.sessionCookie];
+  const token = sessionTokenOf(request, deps);
   if (!token) return null;
   const session = await deps.persistence.sessions.get(token);
   if (!session?.userId) return null;
@@ -136,6 +148,21 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     return { ok: true, activeMatches };
   });
 
+  app.get('/internal/metrics', { config: { rateLimit: false } }, async (request, reply) => {
+    const secret = request.headers['x-internal-secret'];
+    if (!deps.config.internalSecret || secret !== deps.config.internalSecret) {
+      void reply.code(404);
+      return { error: { code: 'ERR_NOT_FOUND', message: 'Маршрут не найден' } };
+    }
+    return {
+      ok: true,
+      uptimeSeconds: Math.round(process.uptime()),
+      liveSockets: deps.service.liveSocketCount(),
+      ...deps.service.metrics(),
+      ...serverMetrics.snapshot(),
+    };
+  });
+
   app.get<{ Params: { seed: string } }>('/api/avatars/guest/:seed.svg', async (request, reply) => {
     let seed = request.params.seed;
     try {
@@ -157,7 +184,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
   });
 
   app.get('/api/session/me', async (request) => {
-    const token = request.cookies[deps.config.sessionCookie];
+    const token = sessionTokenOf(request, deps);
     const session = token ? await deps.persistence.sessions.get(token) : null;
     return {
       session: session ? sessionView(session, deps.config) : null,
@@ -221,7 +248,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
   });
 
   app.post('/api/auth/logout', async (request, reply) => {
-    const token = request.cookies[deps.config.sessionCookie];
+    const token = sessionTokenOf(request, deps);
     if (token) await deps.persistence.sessions.remove(token);
     reply.clearCookie(deps.config.sessionCookie, { path: '/' });
     return { ok: true };
@@ -515,7 +542,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
   });
 
   app.post('/api/session/logout', async (request, reply) => {
-    const token = request.cookies[deps.config.sessionCookie];
+    const token = sessionTokenOf(request, deps);
     if (token) {
       await deps.persistence.sessions.remove(token);
     }

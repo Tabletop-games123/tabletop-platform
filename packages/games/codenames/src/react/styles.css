@@ -2049,12 +2049,18 @@
   top: 6px;
   right: 6px;
   display: grid;
-  width: 20px;
-  height: 20px;
+  width: 26px;
+  height: 26px;
   place-items: center;
+  border: 1px solid var(--ui-active-border, rgba(246, 193, 119, 0.45));
   border-radius: 50%;
-  background: rgba(20, 22, 24, 0.42);
-  color: #f6c177;
+  background: var(--ui-active-bg, rgba(20, 22, 24, 0.56));
+  color: var(--ui-active-fg, #f6c177);
+}
+
+.cn-card__bonus-tag .cn-icon--star {
+  width: 15px;
+  height: 15px;
 }
 
 .cn-icon--star {

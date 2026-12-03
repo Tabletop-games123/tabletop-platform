@@ -297,10 +297,6 @@ export function HostSettings({
         <UiButton size="sm" autoFocus onClick={() => setJournalViewOpen(false)}>
           ← Назад
         </UiButton>
-      ) : viewerIsHost ? (
-        <UiButton size="sm" variant="secondary" className="demo-settings-copy" onClick={handleCopyLink}>
-          {copied ? <><UiCheckIcon /> Скопировано</> : <><UiLinkIcon /> Скопировать ссылку</>}
-        </UiButton>
       ) : undefined}
     >
       {viewerIsHost && journalViewOpen ? (

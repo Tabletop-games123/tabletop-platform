@@ -1,8 +1,11 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 
+import { and, eq, gt, lt } from 'drizzle-orm';
 import type { SessionDTO } from '@tabletop/shared';
 
 import type { AppConfig } from '../config';
+import type { Database } from '../db/client';
+import { sessions } from '../db/schema';
 
 export interface StoredSession extends SessionDTO {
   createdAt: number;
@@ -164,6 +167,105 @@ export class RedisSessionStore implements SessionStore {
 
   async close(): Promise<void> {
     return undefined;
+  }
+}
+
+export class PostgresSessionStore implements SessionStore {
+  private readonly cleanupTimer: NodeJS.Timeout;
+
+  constructor(
+    private readonly db: Database,
+    private readonly ttlSeconds: number,
+  ) {
+    this.cleanupTimer = setInterval(() => {
+      void this.db.delete(sessions).where(lt(sessions.expiresAt, new Date())).catch(() => undefined);
+    }, 10 * 60 * 1000);
+    this.cleanupTimer.unref?.();
+  }
+
+  async get(token: string): Promise<StoredSession | null> {
+    const now = new Date();
+    const [row] = await this.db
+      .select()
+      .from(sessions)
+      .where(and(eq(sessions.token, token), gt(sessions.expiresAt, now)))
+      .limit(1);
+    if (!row) {
+      return null;
+    }
+    const ttlMs = this.ttlSeconds * 1000;
+    if (row.expiresAt.getTime() - now.getTime() < ttlMs / 2) {
+      await this.db.update(sessions)
+        .set({ expiresAt: new Date(now.getTime() + ttlMs) })
+        .where(eq(sessions.id, row.id));
+    }
+    return {
+      playerId: row.playerId,
+      nickname: row.nickname,
+      createdAt: row.createdAt.getTime(),
+      ...(row.userId ? { userId: row.userId } : {}),
+      ...(row.avatarUrl ? { avatarUrl: row.avatarUrl } : {}),
+      ...(row.ipHash ? { ipHash: row.ipHash } : {}),
+    };
+  }
+
+  async create(nickname: string, ipHash?: string, avatarUrl?: string): Promise<{ token: string; session: StoredSession }> {
+    return this.insert(randomUUID(), nickname, null, ipHash, avatarUrl);
+  }
+
+  async createAuthenticated(input: {
+    playerId?: string | undefined;
+    userId: string;
+    nickname: string;
+    ipHash?: string | undefined;
+    avatarUrl?: string | undefined;
+  }): Promise<{ token: string; session: StoredSession }> {
+    return this.insert(
+      input.playerId ?? randomUUID(),
+      input.nickname,
+      input.userId,
+      input.ipHash,
+      input.avatarUrl,
+    );
+  }
+
+  async remove(token: string): Promise<void> {
+    await this.db.delete(sessions).where(eq(sessions.token, token));
+  }
+
+  async close(): Promise<void> {
+    clearInterval(this.cleanupTimer);
+  }
+
+  private async insert(
+    playerId: string,
+    nickname: string,
+    userId: string | null,
+    ipHash?: string,
+    avatarUrl?: string,
+  ): Promise<{ token: string; session: StoredSession }> {
+    const token = newToken();
+    const now = new Date();
+    await this.db.insert(sessions).values({
+      token,
+      playerId,
+      userId,
+      nickname,
+      avatarUrl: avatarUrl ?? null,
+      ipHash: ipHash ?? null,
+      expiresAt: new Date(now.getTime() + this.ttlSeconds * 1000),
+    });
+    return {
+      token,
+      session: {
+        playerId,
+        nickname,
+        createdAt: now.getTime(),
+        ...(userId ? { userId } : {}),
+        ...(avatarUrl ? { avatarUrl } : {}),
+        ...(ipHash ? { ipHash } : {}),
+      },
+    };
   }
 }
 

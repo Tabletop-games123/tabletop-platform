@@ -21,6 +21,24 @@ export const users = pgTable('users', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    token: text('token').notNull().unique(),
+    playerId: text('player_id').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    nickname: text('nickname').notNull(),
+    avatarUrl: text('avatar_url'),
+    ipHash: text('ip_hash'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('sessions_expires_at_idx').on(table.expiresAt),
+  ],
+);
+
 export const contentPacks = pgTable('content_packs', {
   id: uuid('id').primaryKey().defaultRandom(),
   gameId: text('game_id').notNull(),

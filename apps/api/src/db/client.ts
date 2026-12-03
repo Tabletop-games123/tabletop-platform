@@ -67,6 +67,17 @@ CREATE TABLE IF NOT EXISTS content_packs (
   payload JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE TABLE IF NOT EXISTS sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  token TEXT NOT NULL UNIQUE,
+  player_id TEXT NOT NULL,
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  nickname TEXT NOT NULL,
+  avatar_url TEXT,
+  ip_hash TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL
+);
 CREATE TABLE IF NOT EXISTS match_summaries (
   id UUID PRIMARY KEY,
   room_code TEXT NOT NULL,
@@ -114,6 +125,7 @@ CREATE TABLE IF NOT EXISTS friendships (
   CHECK (status IN ('pending', 'accepted'))
 );
 CREATE INDEX IF NOT EXISTS match_facts_match_id_idx ON match_facts (match_id);
+CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions (expires_at);
 CREATE INDEX IF NOT EXISTS match_summaries_finished_at_idx ON match_summaries (finished_at);
 CREATE INDEX IF NOT EXISTS profile_comments_profile_created_idx ON profile_comments (profile_user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS friendships_addressee_status_idx ON friendships (addressee_id, status);

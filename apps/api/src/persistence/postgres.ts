@@ -1,5 +1,6 @@
 import { createDb, createPool, ensureSchema, PostgresMatchRepository } from '../db/client';
 import { PostgresUserStore } from '../db/users';
+import { PostgresSessionStore } from '../auth/session';
 import { PostgresCommentStore, PostgresFriendStore } from '../social/postgres';
 import { memoryPersistence, type Persistence } from './memory';
 
@@ -18,10 +19,12 @@ export async function postgresPersistence(
   await ensureSchema(pool);
   const db = createDb(pool);
   const memory = memoryPersistence(config);
+  const sessionStore = new PostgresSessionStore(db, config.sessionTtlSeconds);
 
   return {
     ...memory,
     mode: 'postgres',
+    sessions: sessionStore,
     matches: new PostgresMatchRepository(db),
     users: new PostgresUserStore(db),
     comments: new PostgresCommentStore(db),
@@ -31,6 +34,7 @@ export async function postgresPersistence(
       return { ok, postgres: ok };
     },
     async close() {
+      await sessionStore.close();
       await memory.close();
       await pool.end().catch(() => undefined);
     },

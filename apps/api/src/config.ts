@@ -173,6 +173,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     // для стабильных банов между рестартами — предупреждаем в лог при старте.
     console.warn('[security] IP_HASH_SECRET не задан: хеши IP нестабильны между рестартами');
   }
+  if (nodeEnv === 'production' && !env.SESSION_SECRET) {
+    console.warn('[security] SESSION_SECRET не задан: используется стабильный dev-секрет, задайте его в окружении');
+  }
 
   return {
     host: env.HOST ?? '0.0.0.0',

@@ -37,7 +37,6 @@ import {
   createProfileComment,
   deleteProfileComment,
   discordLoginUrl,
-  getAuthUser,
   getProfileComments,
   getSession,
   guestAvatarUrl,
@@ -50,11 +49,13 @@ import {
   cachedProfileComments,
   invalidateCommentsCache,
   invalidateProfileCache,
+  peekProfileComments,
 } from '../network/cache';
 import type { ProfileCommentDTO } from '@tabletop/shared';
 import { FriendButton, RemoveFriendButton } from '../social/FriendButton';
 import { useSocial } from '../social/SocialProvider';
 import { AvatarImage } from './AvatarImage';
+import { useAuth } from '../auth/AuthProvider';
 
 const BADGE_ICONS: Record<string, string> = {
   discord: '◉',
@@ -516,10 +517,11 @@ function ProfileComments({
   profile: PublicProfile;
   onOpenProfile?: ((userId: string) => void) | undefined;
 }) {
-  const [viewer, setViewer] = useState<PublicProfile | null>(null);
-  const [comments, setComments] = useState<ProfileCommentDTO[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const { user: viewer, loading: authLoading } = useAuth();
+  const initialComments = peekProfileComments(profile.id);
+  const [comments, setComments] = useState<ProfileCommentDTO[]>(initialComments?.comments ?? []);
+  const [total, setTotal] = useState(initialComments?.total ?? 0);
+  const [loading, setLoading] = useState(!initialComments);
   const [loadingMore, setLoadingMore] = useState(false);
   const [sending, setSending] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -527,12 +529,13 @@ function ProfileComments({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let active = true;
-    void getAuthUser().then((user) => { if (active) setViewer(user); }).catch(() => undefined);
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
+    const cached = peekProfileComments(profile.id);
+    if (cached) {
+      setComments(cached.comments);
+      setTotal(cached.total);
+      setLoading(false);
+      return;
+    }
     let active = true;
     setLoading(true);
     setComments([]);
@@ -551,6 +554,7 @@ function ProfileComments({
   }, [profile.id]);
 
   const loadMore = async () => {
+    if (loadingMore) return;
     setLoadingMore(true);
     try {
       const page = await getProfileComments(profile.id, 20, comments.length);
@@ -669,6 +673,8 @@ function ProfileComments({
             {sending ? '…' : 'Отправить'}
           </UiButton>
         </form>
+      ) : authLoading ? (
+        <p className="profile-comments__guest">Проверяем вход…</p>
       ) : (
         <p className="profile-comments__guest">
           <a href={discordLoginUrl()}>Войдите через Discord</a>, чтобы оставить комментарий
@@ -690,7 +696,7 @@ export function ProfileModal({
   onSaved?: (profile: PublicProfile) => void;
   onOpenProfile?: ((userId: string) => void) | undefined;
 }) {
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const { user: authUser } = useAuth();
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.displayName);
   const [draftCosmetics, setDraftCosmetics] = useState<UserCosmetics>(profile.cosmetics);
@@ -700,14 +706,6 @@ export function ProfileModal({
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void getAuthUser().then((user) => {
-      if (active) setCurrentUserId(user?.id ?? null);
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, []);
 
   useEffect(() => {
     setDraftName(profile.displayName);
@@ -721,7 +719,7 @@ export function ProfileModal({
     avatarUrl: draftAvatarUrl,
     cosmetics: draftCosmetics,
   }), [profile, draftName, draftAvatarUrl, draftCosmetics]);
-  const isOwnProfile = profile.id === currentUserId;
+  const isOwnProfile = profile.id === authUser?.id;
 
   const reset = () => {
     setDraftName(profile.displayName);
@@ -946,9 +944,8 @@ function AccountItem({
 }
 
 export function AccountMenu({ returnTo }: { returnTo?: string }) {
-  const [user, setUser] = useState<PublicProfile | null>(null);
+  const { user, loading, updateUser } = useAuth();
   const [session, setSession] = useState<SessionInfo | null>(null);
-  const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [siteSettings, setSiteSettings] = useState(false);
@@ -959,12 +956,9 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getAuthUser(), getSession().catch(() => null)]).then(([nextUser, nextSession]) => {
-      if (!active) return;
-      setUser(nextUser);
-      setSession(nextSession);
-      setLoading(false);
-    }).catch(() => { if (active) setLoading(false); });
+    void getSession().then((nextSession) => {
+      if (active) setSession(nextSession);
+    }).catch(() => undefined);
     return () => { active = false; };
   }, []);
 
@@ -981,7 +975,9 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
 
   return (
     <>
-      {user ? (
+      {loading && !user ? (
+        <span className="account-trigger account-trigger--loading" aria-label="Проверяем вход" />
+      ) : user ? (
         <button ref={setAnchor} type="button" className="account-trigger account-trigger--auth" aria-label="Аккаунт" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
           <Avatar profile={user} size="sm" />
         </button>
@@ -1035,7 +1031,7 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
         <ProfileModal
           profile={user}
           onClose={() => setProfileOpen(false)}
-          onSaved={(next) => setUser(next)}
+          onSaved={updateUser}
           onOpenProfile={(id) => {
             if (id === user.id) return;
             void cachedPublicProfile(id).then(setOpenedProfile).catch(() => undefined);

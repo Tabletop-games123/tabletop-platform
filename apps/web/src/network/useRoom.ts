@@ -6,7 +6,9 @@ import type {
   ChatMessageDTO,
   GameAction,
   HostAction,
+  IdleWarningEvent,
   MemberUpdate,
+  RoomMigrateEvent,
   RoomStateMessage,
   SeatChange,
   UpdateSettings,
@@ -47,6 +49,10 @@ export interface RoomState {
   errorCode: string | null;
   removed: 'kicked' | 'banned' | null;
   connected: boolean;
+  connectionError: boolean;
+  idleWarning: IdleWarningEvent | null;
+  migrateTo: RoomMigrateEvent | null;
+  clearMigrate: () => void;
   serverTimeOffset: number;
   sendGameAction: (action: GameAction) => void;
   sendSeat: (change: SeatChange) => void;
@@ -58,6 +64,7 @@ export interface RoomState {
   sendRoll: (sides: import('@tabletop/shared').DiceSides, count: number) => Promise<{ ok: boolean; message?: string }>;
   sendFlip: () => Promise<{ ok: boolean; message?: string }>;
   sendFullClear: () => void;
+  sendExtendIdle: () => void;
   clearError: () => void;
 }
 
@@ -68,6 +75,9 @@ export function useRoom(code: string | null): RoomState {
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [removed, setRemoved] = useState<'kicked' | 'banned' | null>(null);
   const [connected, setConnected] = useState(false);
+  const [connectionError, setConnectionError] = useState(false);
+  const [idleWarning, setIdleWarning] = useState<IdleWarningEvent | null>(null);
+  const [migrateTo, setMigrateTo] = useState<RoomMigrateEvent | null>(null);
   const [serverTimeOffset, setServerTimeOffset] = useState(0);
 
   const socketRef = useRef<Socket | null>(null);
@@ -82,6 +92,9 @@ export function useRoom(code: string | null): RoomState {
     setClearedBeforeSeq(null);
     setErrorCode(null);
     setRemoved(null);
+    setIdleWarning(null);
+    setMigrateTo(null);
+    setConnectionError(false);
   }, [code]);
 
   useEffect(() => {
@@ -133,10 +146,21 @@ export function useRoom(code: string | null): RoomState {
 
     socket.on('connect', () => {
       setConnected(true);
+      setConnectionError(false);
       join();
     });
     socket.on('room:state', (message: RoomStateMessage) => {
+      if (revisionRef.current >= 0 && message.revision > revisionRef.current + 1) {
+        join();
+        return;
+      }
       applyState(message as RoomStateMessage<CodenamesView>);
+    });
+    socket.on('room:idle_warning', (event) => {
+      setIdleWarning(event);
+    });
+    socket.on('room:migrate', (event) => {
+      setMigrateTo(event);
     });
     socket.on('chat:message', (message: ChatMessageDTO) => {
       setChat((current) => {
@@ -167,9 +191,9 @@ export function useRoom(code: string | null): RoomState {
       }
       setErrorCode(error.code);
     });
-    socket.on('connect_error', (error) => {
+    socket.on('connect_error', () => {
       setConnected(false);
-      setErrorCode(error.message || 'ERR_CONNECT');
+      setConnectionError(true);
     });
     socket.on('disconnect', () => {
       setConnected(false);
@@ -187,6 +211,7 @@ export function useRoom(code: string | null): RoomState {
 
     return () => {
       document.removeEventListener('visibilitychange', resync);
+      socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
     };
@@ -316,7 +341,20 @@ export function useRoom(code: string | null): RoomState {
     });
   }, []);
 
+  const sendExtendIdle = useCallback(() => {
+    const socket = socketRef.current;
+    if (!socket) return;
+    socket.emit('room:extend_idle', (result: { ok: boolean; code?: string }) => {
+      if (result?.ok) {
+        setIdleWarning(null);
+      } else if (result?.code) {
+        setErrorCode(result.code);
+      }
+    });
+  }, []);
+
   const clearError = useCallback(() => setErrorCode(null), []);
+  const clearMigrate = useCallback(() => setMigrateTo(null), []);
 
   return {
     state,
@@ -325,6 +363,10 @@ export function useRoom(code: string | null): RoomState {
     errorCode,
     removed,
     connected,
+    connectionError,
+    idleWarning,
+    migrateTo,
+    clearMigrate,
     serverTimeOffset,
     sendGameAction,
     sendSeat,
@@ -336,6 +378,7 @@ export function useRoom(code: string | null): RoomState {
     sendRoll,
     sendFlip,
     sendFullClear,
+    sendExtendIdle,
     clearError,
   };
 }

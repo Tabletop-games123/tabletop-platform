@@ -53,6 +53,7 @@
 }
 
 .friends-panel__list {
+  min-height: 140px;
   max-height: min(390px, 48dvh);
   overflow-y: auto;
 }

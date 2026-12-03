@@ -225,7 +225,18 @@ function useLocalNow(enabled: boolean, serverTimeOffset = 0): number {
     // Интервал не пересоздаётся при смене offset — читаем актуальный сдвиг на каждом тике,
     // чтобы таймер не дёргался при каждом room:state.
     const interval = window.setInterval(() => setNow(Date.now() + offsetRef.current), 250);
-    return () => window.clearInterval(interval);
+    const sync = () => {
+      if (document.visibilityState === 'visible') {
+        setNow(Date.now() + offsetRef.current);
+      }
+    };
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('focus', sync);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('focus', sync);
+    };
   }, [enabled]);
 
   return now;
@@ -632,10 +643,12 @@ export function CodenamesArena({
   const [boardScale, setBoardScale] = useState(1);
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
   const [clueText, setClueText] = useState('');
+  const clueSubmittingRef = useRef(false);
   const [clueInputError, setClueInputError] = useState<ClueInputError | null>(null);
 
   const [editTarget, setEditTarget] = useState<{ record: ClueDTO; mode: 'captain' | 'host' } | null>(null);
   const [editDraft, setEditDraft] = useState('');
+  const editSubmittingRef = useRef(false);
   const [editInputError, setEditInputError] = useState<ClueInputError | null>(null);
 
   const [disputeTarget, setDisputeTarget] = useState<ClueDTO | null>(null);
@@ -1085,6 +1098,7 @@ export function CodenamesArena({
 
   const handleClueSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (clueSubmittingRef.current) return;
     const parsed = parseClueInput(clueText, view.mode, remainingTeamWords);
 
     if (parsed.error) {
@@ -1092,6 +1106,7 @@ export function CodenamesArena({
       return;
     }
 
+    clueSubmittingRef.current = true;
     const accepted = onAction({
       type: 'submit_clue',
       word: parsed.value.word,
@@ -1101,6 +1116,7 @@ export function CodenamesArena({
       setClueText('');
       setClueInputError(null);
     }
+    window.setTimeout(() => { clueSubmittingRef.current = false; }, 600);
   };
 
   const openEditDialog = (record: ClueDTO, mode: 'captain' | 'host') => {
@@ -1111,7 +1127,7 @@ export function CodenamesArena({
 
   const handleEditSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!editTarget) {
+    if (!editTarget || editSubmittingRef.current) {
       return;
     }
     const maxCount = editTarget.mode === 'captain' ? view.remaining[editTarget.record.team] : 10;
@@ -1121,6 +1137,7 @@ export function CodenamesArena({
       return;
     }
 
+    editSubmittingRef.current = true;
     const accepted = editTarget.mode === 'captain'
       ? onAction({ type: 'captain_edit_clue', clueId: editTarget.record.id, word: parsed.value.word, count: parsed.value.count })
       : onAction({ type: 'host_edit_clue', clueId: editTarget.record.id, word: parsed.value.word, count: parsed.value.count });
@@ -1129,6 +1146,7 @@ export function CodenamesArena({
       setEditTarget(null);
       setEditInputError(null);
     }
+    window.setTimeout(() => { editSubmittingRef.current = false; }, 600);
   };
 
   const openDisputeDialog = (record: ClueDTO) => {

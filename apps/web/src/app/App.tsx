@@ -6,6 +6,7 @@ import { TooltipProvider } from '../components/ui';
 import { Home } from '../network/Home';
 import { RoomPage } from '../network/RoomPage';
 import { SocialProvider } from '../social/SocialProvider';
+import { AuthProvider } from '../auth/AuthProvider';
 import '../network/network.css';
 
 const UIKitPage = lazy(() => import('./UIKitPage').then((module) => ({ default: module.UIKitPage })));
@@ -24,7 +25,8 @@ export function App() {
   return (
     <TooltipProvider>
       <BrowserRouter>
-        <SocialProvider>
+        <AuthProvider>
+          <SocialProvider>
           <Routes>
           <Route
             path="/"
@@ -34,7 +36,8 @@ export function App() {
           <Route path="/ui-kit" element={<Suspense fallback={<div className="ui-kit-loading">Загрузка UI-кита…</div>}><UIKitPage /></Suspense>} />
           <Route path="*" element={<Navigate to={isFrontendOnly ? '/room/DEMO' : '/'} replace />} />
           </Routes>
-        </SocialProvider>
+          </SocialProvider>
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   );

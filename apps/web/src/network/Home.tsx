@@ -7,24 +7,35 @@ import { AccountMenu } from '../profile/ProfileUI';
 import { FriendsButton } from '../social/FriendsPanel';
 import { UiButton, UiChip, UiInput, UiModeBadge } from '../components/ui';
 
-import { createRoom, createSession, getSession, listRooms } from './api';
+import { createRoom, createSession, getSession } from './api';
+import { cachedRooms, peekRooms } from './cache';
+import { normalizeRoomKey } from '@tabletop/shared';
 
 export function Home() {
   const navigate = useNavigate();
   const [nickname, setNickname] = useState('');
   const [sessionReady, setSessionReady] = useState(false);
-  const [rooms, setRooms] = useState<RoomSummaryDTO[]>([]);
+  const [rooms, setRooms] = useState<RoomSummaryDTO[]>(() => peekRooms() ?? []);
+  const [roomsLoading, setRoomsLoading] = useState(!peekRooms());
   const [joinCode, setJoinCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     void getSession().then((session) => {
+      if (cancelled) return;
       setSessionReady(Boolean(session));
       if (session) {
-        void listRooms().then(setRooms).catch(() => undefined);
+        void cachedRooms()
+          .then((next) => { if (!cancelled) setRooms(next); })
+          .catch(() => undefined)
+          .finally(() => { if (!cancelled) setRoomsLoading(false); });
+      } else {
+        setRoomsLoading(false);
       }
-    });
+    }).catch(() => { if (!cancelled) setRoomsLoading(false); });
+    return () => { cancelled = true; };
   }, []);
 
   const ensureSession = useCallback(async (): Promise<boolean> => {
@@ -49,6 +60,7 @@ export function Home() {
   }, [nickname]);
 
   const handleCreate = async () => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -64,9 +76,10 @@ export function Home() {
   };
 
   const handleJoin = async () => {
-    const code = joinCode.trim().toUpperCase();
-    if (!/^[A-Z0-9]{6}$/.test(code)) {
-      setError('Код комнаты — 6 латинских букв или цифр');
+    if (busy) return;
+    const code = normalizeRoomKey(joinCode);
+    if (!/^[A-Za-z0-9_-]{4,32}$/.test(code)) {
+      setError('Код комнаты — 4–32 латинских букв, цифр, «-» или «_»');
       return;
     }
     setBusy(true);
@@ -123,7 +136,7 @@ export function Home() {
             <input
               className="home__input ui-action-input__field"
               value={joinCode}
-              maxLength={6}
+              maxLength={32}
               placeholder="Код комнаты"
               onChange={(event) => setJoinCode(event.target.value)}
             />
@@ -177,6 +190,9 @@ export function Home() {
             ))}
           </ul>
         </section>
+      )}
+      {!roomsLoading && sessionReady && rooms.length === 0 && (
+        <p className="home__subtitle">Публичных комнат пока нет.</p>
       )}
     </div>
   );

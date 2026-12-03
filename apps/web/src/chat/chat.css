@@ -1119,16 +1119,32 @@
 .tt-chat__scroll-bottom.ui-button {
   position: absolute;
   right: 12px;
-  bottom: 54px;
+  bottom: 62px;
   z-index: 9;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
   border: 1px solid var(--ui-popover-border);
-  border-radius: 999px;
+  border-radius: 50%;
   background: var(--ui-popover-bg);
   box-shadow: var(--ui-popover-shadow);
+  color: var(--text-primary);
+}
+
+.tt-chat__scroll-bottom.ui-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.tt-chat__scroll-badge {
+  background: var(--accent-brand, #efece6);
+  color: var(--accent-contrast, #151817);
 }
 
 .tt-chat__scroll-bottom.ui-button.has-mention {
   border-color: var(--ui-active-border, var(--accent-brand));
+  background: var(--ui-active-bg, var(--ui-popover-bg));
   color: var(--ui-active-fg, var(--text-primary));
 }
 

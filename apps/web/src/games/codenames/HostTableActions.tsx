@@ -88,7 +88,7 @@ export function HostTableActions({
         open={confirmAction !== null}
         onClose={() => setConfirmAction(null)}
         anchor={confirmAction === 'reshuffle' ? reshuffleRef.current : newGameRef.current}
-        placement="bottom-start"
+        placement="bottom"
         mobileMode="popover"
         className="ui-popover--host-confirm"
         ariaLabel={confirmAction === 'reshuffle' ? 'Подтвердить замену слов' : 'Подтвердить новую партию'}

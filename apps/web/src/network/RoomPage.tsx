@@ -996,7 +996,7 @@ export function RoomInner({ code }: { code: string }) {
               aria-expanded={chatOpen && settings.chatEnabled}
               aria-controls="room-chat"
               aria-label={!settings.chatEnabled ? 'Чат отключён хостом' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}
-              badge={settings.chatEnabled && !chatOpen && unreadChatCount > 0 ? (unreadMention ? `@${unreadChatCount > 9 ? '9+' : unreadChatCount}` : unreadChatCount > 9 ? '9+' : unreadChatCount) : null}
+              badge={settings.chatEnabled && !chatOpen && unreadChatCount > 0 ? (unreadMention ? '@' : unreadChatCount > 9 ? '9+' : unreadChatCount) : null}
               badgeAriaLabel={`Непрочитанных сообщений: ${unreadChatCount}`}
               badgeClassName={`demo-topbar__badge ui-chip${unreadMention ? ' is-mention' : ''}`}
               onClick={() => setChatOpen((current) => !current)}

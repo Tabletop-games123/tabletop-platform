@@ -1461,9 +1461,11 @@ hr.ui-divider {
 .ui-input-wrap > .ui-input__clear.ui-button--icon {
   position: absolute;
   right: 5px;
-  top: 50%;
+  top: 0;
+  bottom: 0;
   margin: 0;
-  transform: translateY(-50%);
+  margin-block: auto;
+  transform: none;
 }
 
 /* Кастомный крестик не должен дублироваться нативным у type="search". */

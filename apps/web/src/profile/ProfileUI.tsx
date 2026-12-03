@@ -39,13 +39,18 @@ import {
   discordLoginUrl,
   getAuthUser,
   getProfileComments,
-  getPublicProfile,
   getSession,
   guestAvatarUrl,
   logoutAccount,
   patchProfile,
 } from '../network/api';
 import type { SessionInfo } from '../network/api';
+import {
+  cachedPublicProfile,
+  cachedProfileComments,
+  invalidateCommentsCache,
+  invalidateProfileCache,
+} from '../network/cache';
 import type { ProfileCommentDTO } from '@tabletop/shared';
 import { FriendButton, RemoveFriendButton } from '../social/FriendButton';
 import { useSocial } from '../social/SocialProvider';
@@ -532,7 +537,7 @@ function ProfileComments({
     setLoading(true);
     setComments([]);
     setTotal(0);
-    void getProfileComments(profile.id, 20, 0)
+    void cachedProfileComments(profile.id)
       .then((page) => {
         if (!active) return;
         setComments(page.comments);
@@ -565,6 +570,7 @@ function ProfileComments({
     setError(null);
     try {
       const comment = await createProfileComment(profile.id, content);
+      invalidateCommentsCache(profile.id);
       setComments((current) => [comment, ...current]);
       setTotal((current) => current + 1);
       setDraft('');
@@ -580,6 +586,7 @@ function ProfileComments({
     setError(null);
     try {
       await deleteProfileComment(profile.id, commentId);
+      invalidateCommentsCache(profile.id);
       setComments((current) => current.filter((comment) => comment.id !== commentId));
       setTotal((current) => Math.max(0, current - 1));
     } catch (err) {
@@ -749,6 +756,7 @@ export function ProfileModal({
         frameId: preview.cosmetics.frameId,
         titleId: preview.cosmetics.titleId,
       });
+      invalidateProfileCache(updated.id);
       onSaved?.(updated);
       setEditing(false);
     } catch (err) {
@@ -1030,7 +1038,7 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
           onSaved={(next) => setUser(next)}
           onOpenProfile={(id) => {
             if (id === user.id) return;
-            void getPublicProfile(id).then(setOpenedProfile).catch(() => undefined);
+            void cachedPublicProfile(id).then(setOpenedProfile).catch(() => undefined);
           }}
         />
       )}
@@ -1039,7 +1047,7 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
           profile={openedProfile}
           onClose={() => setOpenedProfile(null)}
           onOpenProfile={(id) => {
-            void getPublicProfile(id).then(setOpenedProfile).catch(() => undefined);
+            void cachedPublicProfile(id).then(setOpenedProfile).catch(() => undefined);
           }}
         />
       )}

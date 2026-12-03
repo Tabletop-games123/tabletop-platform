@@ -15,6 +15,10 @@ export class MemoryUserStore implements UserStore {
     return this.users.get(id) ?? null;
   }
 
+  async getByIds(ids: readonly string[]): Promise<UserRecord[]> {
+    return ids.map((id) => this.users.get(id)).filter((user): user is UserRecord => Boolean(user));
+  }
+
   async getByDiscordId(discordId: string): Promise<UserRecord | null> {
     return [...this.users.values()].find((user) => user.discordId === discordId) ?? null;
   }

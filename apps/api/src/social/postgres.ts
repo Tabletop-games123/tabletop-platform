@@ -1,4 +1,4 @@
-import { and, count, desc, eq, or } from 'drizzle-orm';
+import { and, count, desc, eq, lt, or } from 'drizzle-orm';
 
 import type { ProfileCommentDTO, UserCosmetics } from '@tabletop/shared';
 
@@ -46,7 +46,20 @@ function userFromRow(row: {
 export class PostgresCommentStore implements CommentStore {
   constructor(private readonly db: Database) {}
 
-  async list(profileUserId: string, limit: number, offset: number) {
+  async list(profileUserId: string, limit: number, offset: number, cursor?: string) {
+    const cursorParts = cursor ? cursor.split('__') : null;
+    const cursorCreatedAt = cursorParts?.[0] ? new Date(cursorParts[0]) : null;
+    const cursorId = cursorParts?.[1] ?? null;
+    const where = cursorCreatedAt && cursorId
+      ? and(
+        eq(profileComments.profileUserId, profileUserId),
+        or(
+          lt(profileComments.createdAt, cursorCreatedAt),
+          and(eq(profileComments.createdAt, cursorCreatedAt), lt(profileComments.id, cursorId)),
+        ),
+      )
+      : eq(profileComments.profileUserId, profileUserId);
+
     const rows = await this.db
       .select({
         id: profileComments.id,
@@ -60,7 +73,7 @@ export class PostgresCommentStore implements CommentStore {
       })
       .from(profileComments)
       .innerJoin(users, eq(profileComments.authorUserId, users.id))
-      .where(eq(profileComments.profileUserId, profileUserId))
+      .where(where)
       .orderBy(desc(profileComments.createdAt))
       .limit(limit)
       .offset(offset);
@@ -82,7 +95,13 @@ export class PostgresCommentStore implements CommentStore {
       content: row.content,
       createdAt: iso(row.createdAt),
     }));
-    return { comments, total: Number(totalRow?.value ?? 0) };
+    const hasMore = rows.length === limit && rows.length > 0;
+    const nextCursor = hasMore
+      ? `${iso(rows[rows.length - 1]!.createdAt)}__${rows[rows.length - 1]!.id}`
+      : undefined;
+    return nextCursor
+      ? { comments, total: Number(totalRow?.value ?? 0), nextCursor }
+      : { comments, total: Number(totalRow?.value ?? 0) };
   }
 
   async create(profileUserId: string, authorUserId: string, content: string): Promise<ProfileCommentDTO | null> {

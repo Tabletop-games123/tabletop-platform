@@ -1,4 +1,4 @@
-import { and, eq, ilike, ne, or } from 'drizzle-orm';
+import { and, eq, ilike, inArray, ne, or } from 'drizzle-orm';
 
 import {
   DEFAULT_COSMETICS,
@@ -37,6 +37,12 @@ export class PostgresUserStore implements UserStore {
   async getById(id: string): Promise<UserRecord | null> {
     const [row] = await this.db.select().from(users).where(eq(users.id, id)).limit(1);
     return row ? toRecord(row) : null;
+  }
+
+  async getByIds(ids: readonly string[]): Promise<UserRecord[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db.select().from(users).where(inArray(users.id, [...ids]));
+    return rows.map(toRecord);
   }
 
   async getByDiscordId(discordId: string): Promise<UserRecord | null> {

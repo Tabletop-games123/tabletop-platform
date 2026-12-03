@@ -77,7 +77,7 @@ import { useCodenamesAudio } from '../games/codenames/useCodenamesAudio';
 import { useRoom } from './useRoom';
 import { useSession } from './useSession';
 import { Lobby } from './Lobby';
-import { getPublicProfile } from './api';
+import { cachedPublicProfile } from './cache';
 
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
@@ -974,7 +974,7 @@ export function RoomInner({ code }: { code: string }) {
           profile={profileModal}
           onClose={() => setProfileModal(null)}
           onOpenProfile={(id) => {
-            void getPublicProfile(id).then(setProfileModal).catch(() => undefined);
+            void cachedPublicProfile(id).then(setProfileModal).catch(() => undefined);
           }}
         />
       )}

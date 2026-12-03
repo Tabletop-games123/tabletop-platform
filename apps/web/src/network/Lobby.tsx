@@ -1,7 +1,7 @@
 import { AccountMenu, ProfileModal } from '../profile/ProfileUI';
 import { FriendsButton } from '../social/FriendsPanel';
 import { Tooltip, UiButton, UiChip, UiIconButton, UiStatusDot } from '../components/ui';
-import { getPublicProfile } from './api';
+import { cachedPublicProfile } from './cache';
 import { useRef, useState } from 'react';
 
 import type { GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
@@ -214,7 +214,7 @@ export function Lobby(props: LobbyProps) {
           profile={profileModal}
           onClose={() => setProfileModal(null)}
           onOpenProfile={(id) => {
-            void getPublicProfile(id).then(setProfileModal).catch(() => undefined);
+            void cachedPublicProfile(id).then(setProfileModal).catch(() => undefined);
           }}
         />
       )}

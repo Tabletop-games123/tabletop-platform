@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { DiceSides } from '@tabletop/shared';
 
 const playedAnimationIds = new Set<string>();
@@ -78,12 +79,12 @@ export function DiceRollView({
     }
     const interval = window.setInterval(() => {
       setPreview(results.map(() => Math.floor(Math.random() * sides) + 1));
-    }, 85);
+    }, 55);
     const done = window.setTimeout(() => {
       window.clearInterval(interval);
       setPreview(results);
       setRolling(false);
-    }, 700);
+    }, 520);
     return () => {
       window.clearInterval(interval);
       window.clearTimeout(done);
@@ -103,6 +104,7 @@ export function DiceRollView({
             <span
               key={index}
               className={`tt-chat__die${isCritMax ? ' is-crit-max' : ''}${isCritMin ? ' is-crit-min' : ''}`}
+              style={{ '--die-index': index } as CSSProperties}
             >
               <DiceShape sides={sides} />
               <span className="tt-chat__die-value">{value}</span>
@@ -145,8 +147,17 @@ export function CoinFlipView({
 
   return (
     <div className={`tt-chat__rng tt-chat__rng--coin${flipping ? ' is-flipping' : ''}`}>
-      <span className={`tt-chat__coin is-${result}`} aria-hidden="true">
-        {result === 'heads' ? 'О' : 'Р'}
+      <span className={`tt-chat__coin${flipping ? ' is-flipping' : ''}`} aria-hidden="true">
+        <span
+          className={`tt-chat__coin-inner is-${result}`}
+          style={{
+            '--coin-angle': `${result === 'heads' ? 0 : 180}deg`,
+            '--coin-spin-end': `${result === 'heads' ? 1080 : 900}deg`,
+          } as CSSProperties}
+        >
+          <span className="tt-chat__coin-face tt-chat__coin-face--heads">О</span>
+          <span className="tt-chat__coin-face tt-chat__coin-face--tails">Р</span>
+        </span>
       </span>
       <span className="tt-chat__coin-label">{flipping ? 'Бросок…' : label}</span>
     </div>

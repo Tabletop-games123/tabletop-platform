@@ -37,7 +37,7 @@ export const CHAT_COMMANDS: readonly ChatCommandDefinition[] = [
   {
     name: 'roll',
     aliases: ['r'],
-    usage: '/r [грани] [кол-во]',
+    usage: '/roll [формат]',
     description: 'Бросить 1–3 кубика (d4, d6, d8, d10, d12, d20)',
     scope: 'global',
     execution: 'server',

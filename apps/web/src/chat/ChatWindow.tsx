@@ -23,6 +23,7 @@ import type {
   ChatClaimMessage,
   ChatClaimWave,
   ChatEphemeralMessage,
+  ChatEphemeralLine,
   ChatMember,
   ChatMessage,
   ChatPickBridge,
@@ -33,6 +34,61 @@ import type {
   ClaimEditRequest,
   SlashTokenSuggestion,
 } from './types';
+
+function EphemeralNotice({
+  ephemeral,
+  onDismiss,
+}: {
+  ephemeral: ChatEphemeralMessage;
+  onDismiss: (id: string) => void;
+}) {
+  const [paused, setPaused] = useState(false);
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
+
+  useEffect(() => {
+    if (paused) return undefined;
+    const timer = window.setTimeout(() => dismissRef.current(ephemeral.id), 6_000);
+    return () => window.clearTimeout(timer);
+  }, [ephemeral.id, paused]);
+
+  return (
+    <article
+      className={`tt-chat__ephemeral${ephemeral.tone === 'error' ? ' is-error' : ''}`}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <div className="tt-chat__ephemeral-head">
+        <span>Видно только вам</span>
+        <button
+          type="button"
+          className="tt-chat__ephemeral-close"
+          aria-label="Скрыть уведомление"
+          onClick={() => onDismiss(ephemeral.id)}
+        >
+          ×
+        </button>
+      </div>
+      {ephemeral.lines ? (
+        <>
+          <p className="tt-chat__ephemeral-text">{ephemeral.text}</p>
+          <div className="tt-chat__help-list">
+            {ephemeral.lines.map((line) => (
+              <div className="tt-chat__help-row" key={line.command}>
+                <span className="tt-chat__help-command">{line.command}</span>
+                {line.aliases && <span className="tt-chat__help-aliases">{line.aliases}</span>}
+                {line.note && <span className="tt-chat__help-note">({line.note})</span>}
+                <span className="tt-chat__help-desc">{line.description}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <p className="tt-chat__ephemeral-text">{ephemeral.text}</p>
+      )}
+    </article>
+  );
+}
 import './chat.css';
 import { ArrowDownIcon, BellOffIcon, BellOnIcon, CloseIcon, EmojiIcon, SendIcon, SpeakerOffIcon } from './icons';
 
@@ -281,6 +337,7 @@ export function ChatWindow({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [clearedSeq, setClearedSeq] = useState(() => readClearedSeq(clearKey));
   const [menuIndex, setMenuIndex] = useState(0);
+  const [argIndex, setArgIndex] = useState(0);
   const [mentionIndex, setMentionIndex] = useState(0);
   const [trackedMentions, setTrackedMentions] = useState<MentionDraftEntry[]>([]);
   const [localEphemerals, setLocalEphemerals] = useState<ChatEphemeralMessage[]>([]);
@@ -310,10 +367,20 @@ export function ChatWindow({
   const prevVisibleCountRef = useRef(0);
   layoutRef.current = layout;
 
-  const pushLocalEphemeral = useCallback((text: string, tone: 'info' | 'error' = 'info') => {
+  const pushLocalEphemeral = useCallback((
+    text: string,
+    tone: 'info' | 'error' = 'info',
+    lines?: ChatEphemeralLine[],
+  ) => {
     setLocalEphemerals((current) => [
       ...current.slice(-4),
-      { id: `eph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ts: Date.now(), text, tone },
+      {
+        id: `eph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        ts: Date.now(),
+        text,
+        tone,
+        ...(lines ? { lines } : {}),
+      },
     ]);
   }, []);
 
@@ -349,10 +416,13 @@ export function ChatWindow({
     argMode: 'none',
     isAvailable: () => true,
     onExecute: () => {
-      const list = commandsRef.current
-        .map((cmd) => `${cmd.usage ?? `/${cmd.name}`}${cmd.aliases?.length ? ` (${cmd.aliases.map((a) => `/${a}`).join(', ')})` : ''} — ${cmd.description}`)
-        .join('\n');
-      pushLocalEphemeral(`Доступные команды:\n${list}`, 'info');
+      const lines: ChatEphemeralLine[] = commandsRef.current.map((cmd) => ({
+        command: cmd.usage ?? `/${cmd.name}`,
+        ...(cmd.aliases?.length ? { aliases: cmd.aliases.map((alias) => `/${alias}`).join(' · ') } : {}),
+        description: cmd.description,
+        ...(cmd.name === 'fullclear' ? { note: 'хост' } : {}),
+      }));
+      pushLocalEphemeral('Доступные команды', 'info', lines);
     },
   }), [pushLocalEphemeral]);
 
@@ -394,6 +464,24 @@ export function ChatWindow({
         || command.name.toLowerCase().includes(menuQuery)
         || (command.aliases?.some((alias) => alias.toLowerCase().includes(menuQuery)) ?? false)
         || command.description.toLowerCase().includes(menuQuery)
+      ))
+    : [];
+
+  const argMatch = useMemo(() => {
+    if (activeCommand || menuOpen) return null;
+    const match = /^\/([^\s]+)\s(.*)$/.exec(trimmedLeftDraft);
+    if (!match) return null;
+    const token = match[1]!.toLowerCase();
+    const command = commands.find(
+      (candidate) => candidate.name.toLowerCase() === token
+        || (candidate.aliases?.some((alias) => alias.toLowerCase() === token) ?? false),
+    );
+    if (!command || command.argMode !== 'args' || !command.argPresets?.length) return null;
+    return { command, prefix: `/${match[1]} `, query: match[2]!.trim().toLowerCase() };
+  }, [activeCommand, commands, menuOpen, trimmedLeftDraft]);
+  const argSuggestions = argMatch
+    ? argMatch.command.argPresets!.filter((preset) => (
+        !argMatch.query || preset.toLowerCase().startsWith(argMatch.query)
       ))
     : [];
 
@@ -525,6 +613,10 @@ export function ChatWindow({
   useEffect(() => {
     setMenuIndex(0);
   }, [menuQuery]);
+
+  useEffect(() => {
+    setArgIndex(0);
+  }, [argMatch?.query]);
 
   useEffect(() => {
     setTokenIndex(0);
@@ -870,6 +962,11 @@ export function ChatWindow({
       }
       return;
     }
+    if (argMatch) {
+      const selected = argSuggestions[Math.min(argIndex, argSuggestions.length - 1)];
+      executeSlashInput(selected ? `${argMatch.prefix}${selected}` : draft);
+      return;
+    }
     if (!activeCommand && draft.trimStart().startsWith('/')) {
       if (menuOpen && menuItems.length > 0) {
         const exactMatch = commands.find((cmd) => {
@@ -971,6 +1068,24 @@ export function ChatWindow({
           event.preventDefault();
           startCommand(selected);
         }
+        return;
+      }
+    }
+
+    if (argMatch) {
+      if (argSuggestions.length > 0 && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+        setArgIndex((current) => (
+          event.key === 'ArrowDown'
+            ? (current + 1) % argSuggestions.length
+            : (current - 1 + argSuggestions.length) % argSuggestions.length
+        ));
+        return;
+      }
+      if (event.key === 'Tab' || event.key === 'Enter') {
+        event.preventDefault();
+        const selected = argSuggestions[Math.min(argIndex, argSuggestions.length - 1)];
+        executeSlashInput(selected ? `${argMatch.prefix}${selected}` : draft);
         return;
       }
     }
@@ -1422,23 +1537,11 @@ export function ChatWindow({
             );
           })}
           {[...externalEphemerals, ...localEphemerals].map((ephemeral) => (
-            <article
+            <EphemeralNotice
               key={ephemeral.id}
-              className={`tt-chat__ephemeral${ephemeral.tone === 'error' ? ' is-error' : ''}`}
-            >
-              <div className="tt-chat__ephemeral-head">
-                <span>Видно только вам</span>
-                <button
-                  type="button"
-                  className="tt-chat__ephemeral-close"
-                  aria-label="Скрыть уведомление"
-                  onClick={() => dismissLocalEphemeral(ephemeral.id)}
-                >
-                  ×
-                </button>
-              </div>
-              <p className="tt-chat__ephemeral-text">{ephemeral.text}</p>
-            </article>
+              ephemeral={ephemeral}
+              onDismiss={dismissLocalEphemeral}
+            />
           ))}
         </div>
         {!isNearBottom && (
@@ -1510,6 +1613,31 @@ export function ChatWindow({
                   <span className="tt-chat__slash-name">{suggestion.label}</span>
                 </button>
               ))}
+            </div>
+          )}
+          {argMatch && (
+            <div
+              className="tt-chat__slash-list tt-chat__arg-list"
+              role="listbox"
+              aria-label="Аргументы команды"
+              style={{ maxHeight: popupMaxHeight }}
+            >
+              <div className="tt-chat__arg-hint">Формат: d20 или 2d6</div>
+              <div className="tt-chat__arg-presets">
+                {argSuggestions.map((preset, index) => (
+                  <button
+                    type="button"
+                    key={preset}
+                    className={`tt-chat__arg-preset${index === argIndex ? ' is-active' : ''}`}
+                    role="option"
+                    aria-selected={index === argIndex}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => executeSlashInput(`${argMatch.prefix}${preset}`)}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           {menuOpen && menuItems.length > 0 && (

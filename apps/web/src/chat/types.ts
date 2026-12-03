@@ -72,6 +72,14 @@ export interface ChatEphemeralMessage {
   ts: number;
   text: string;
   tone?: 'info' | 'error';
+  lines?: ChatEphemeralLine[];
+}
+
+export interface ChatEphemeralLine {
+  command: string;
+  aliases?: string;
+  description: string;
+  note?: string;
 }
 
 export interface ChatMember {
@@ -104,6 +112,8 @@ export interface ChatSlashCommand {
   description: string;
   priority: number;
   argMode: 'none' | 'ordered-tokens' | 'args';
+  /** Кликабельные пресеты аргументов для argMode === 'args'. */
+  argPresets?: readonly string[];
   maxTokens?: number;
   isAvailable: () => boolean;
   getSuggestions?: (query: string, selectedIds: readonly string[]) => SlashTokenSuggestion[];

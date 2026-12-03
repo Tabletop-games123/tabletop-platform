@@ -315,10 +315,11 @@ export function RoomInner({ code }: { code: string }) {
   const rollCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'roll',
     aliases: ['r'],
-    usage: '/r [грани] [кол-во]',
-    description: 'Бросить 1–3 кубика (d4, d6, d8, d10, d12, d20)',
+    usage: '/roll [формат]',
+    description: 'Бросить 1–3 кубика: d20, 2d6 и т.п. (d4, d6, d8, d10, d12, d20)',
     priority: 45,
     argMode: 'args',
+    argPresets: ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', '2d6', '3d20'],
     isAvailable: () => true,
     onExecute: ({ argsText }) => {
       const parsed = parseRollArgs(argsText ?? '');

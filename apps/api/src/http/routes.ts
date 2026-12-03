@@ -117,6 +117,16 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     };
   });
 
+  app.post('/internal/drain', { config: { rateLimit: false } }, async (request, reply) => {
+    const secret = request.headers['x-internal-secret'];
+    if (!deps.config.internalSecret || secret !== deps.config.internalSecret) {
+      void reply.code(404);
+      return { error: { code: 'ERR_NOT_FOUND', message: 'Маршрут не найден' } };
+    }
+    const { activeMatches } = deps.service.beginDrain();
+    return { ok: true, activeMatches };
+  });
+
   app.get<{ Params: { seed: string } }>('/api/avatars/guest/:seed.svg', async (request, reply) => {
     let seed = request.params.seed;
     try {

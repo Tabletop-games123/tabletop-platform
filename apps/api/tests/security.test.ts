@@ -62,8 +62,9 @@ describe('network helpers', () => {
 describe('валидация пользовательского ввода', () => {
   it('код комнаты отсекает SQL/инъекции и мусор', () => {
     expect(RoomCodeSchema.safeParse("ABC123'; DROP TABLE matches; --").success).toBe(false);
-    expect(RoomCodeSchema.safeParse('ABC12').success).toBe(false);
+    expect(RoomCodeSchema.safeParse('ABC').success).toBe(false);
     expect(RoomCodeSchema.safeParse('abc123').success).toBe(true);
+    expect(RoomCodeSchema.safeParse('official-chill').success).toBe(true);
   });
 
   it('чат ограничен длиной и не пропускает пустые сообщения', () => {

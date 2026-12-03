@@ -38,7 +38,13 @@ async function main(): Promise<void> {
     pingInterval: 25_000,
   });
 
-  const service = new RoomService({ runtime, persistence, io, security: config.security });
+  const service = new RoomService({
+    runtime,
+    persistence,
+    io,
+    security: config.security,
+    lifecycle: config.lifecycle,
+  });
   const presence = new PresenceService(persistence.friends, io);
 
   await installHttp(app, { config, service, persistence, presence });

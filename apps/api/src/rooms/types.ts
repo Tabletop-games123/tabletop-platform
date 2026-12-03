@@ -22,6 +22,8 @@ export interface RoomSnapshot {
   ipBans?: Record<string, number>;
   /** hash(ip) участников: нужен только серверу для анти-обхода бана. */
   memberIpHashes?: Record<string, string>;
+  /** Время последнего осмысленного действия (не пинги/реконнекты). */
+  lastActivityAt?: number;
 }
 
 export interface SnapshotStore {

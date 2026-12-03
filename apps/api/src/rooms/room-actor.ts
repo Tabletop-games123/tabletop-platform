@@ -36,10 +36,12 @@ import type {
   SnapshotStore,
 } from './types';
 import { activeMembers, resolveSeat, validateStart } from './validation';
+import { isHost } from './permissions';
 
-const DISCONNECT_GRACE_MS = 2_800;
+const DISCONNECT_GRACE_MS = 3_000;
 const HOST_TRANSFER_MS = 60_000;
 const COMMAND_CACHE_LIMIT = 200;
+const ACTIONS_LIMIT = 500;
 const PING_MIN_INTERVAL_MS = 300;
 
 const MEMBER_COLORS = [
@@ -64,6 +66,8 @@ export interface RoomActorDeps {
   banIpCooldownMs?: number;
   /** Предел операций в очереди актора до ERR_RATE_LIMITED. */
   commandQueueLimit?: number;
+  /** Через сколько после обрыва освобождать слот (grace для возврата). */
+  slotReleaseMs?: number;
 }
 
 export interface RoomCreateOptions {
@@ -109,7 +113,10 @@ export class RoomActor {
   private disconnectGraceTimers = new Map<string, NodeJS.Timeout>();
   private disconnectingPlayerIds = new Set<string>();
   private hostTransferTimer: NodeJS.Timeout | null = null;
+  private disconnectSlotReleaseTimers = new Map<string, NodeJS.Timeout>();
   private lastPingAt = new Map<string, number>();
+  private lastActivityAt = 0;
+  private idleExtensions = 0;
   private startedAt = 0;
   private initialSnapshot: unknown = null;
   private actions: unknown[] = [];
@@ -137,6 +144,8 @@ export class RoomActor {
         gameId: deps.runtime.id,
         hostPlayerId: options.host.playerId,
         status: 'lobby',
+        kind: 'ephemeral',
+        pinPriority: 0,
         mode: options.mode,
         packSlugs: [...(options.packSlugs ?? DEFAULT_ROOM_SETTINGS.packSlugs)],
         timerConfig: options.timerConfig,
@@ -169,6 +178,7 @@ export class RoomActor {
       revision: 1,
       persistedMatchFinished: false,
       commandCache: {},
+      lastActivityAt: now,
     };
     return new RoomActor(snapshot, deps);
   }
@@ -195,6 +205,32 @@ export class RoomActor {
 
   get connectedSocketCount(): number {
     return this.memberList.filter((member) => member.connected).length;
+  }
+
+  get idleSince(): number {
+    return this.lastActivityAt;
+  }
+
+  get idleExtensionCount(): number {
+    return this.idleExtensions;
+  }
+
+  get memberCount(): number {
+    return this.members.size;
+  }
+
+  get connectedMemberCount(): number {
+    return this.memberList.filter((member) => member.connected).length;
+  }
+
+  /** Продлевает бездействующую комнату. Возвращает, можно ли продлить ещё раз. */
+  extendIdle(now: number, maxExtensions: number): { ok: boolean; extendable: boolean; expiresAt: number } {
+    if (this.idleExtensions >= maxExtensions) {
+      return { ok: false, extendable: false, expiresAt: this.lastActivityAt };
+    }
+    this.idleExtensions += 1;
+    this.lastActivityAt = now;
+    return { ok: true, extendable: this.idleExtensions < maxExtensions, expiresAt: now };
   }
 
   // ── Мутации ─────────────────────────────────────────────────────────────
@@ -224,6 +260,7 @@ export class RoomActor {
       }
 
       this.cancelDisconnectGrace(playerId);
+      this.cancelSlotRelease(playerId);
       this.disconnectingPlayerIds.delete(playerId);
 
       const existing = this.members.get(playerId);
@@ -314,6 +351,7 @@ export class RoomActor {
       });
       await this.commit(snapshot, 'presence');
       this.scheduleDisconnectGrace(playerId);
+      this.scheduleSlotRelease(playerId);
       this.scheduleHostTransfer();
     });
   }
@@ -321,11 +359,12 @@ export class RoomActor {
   async seat(playerId: string, change: SeatChange): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       const actor = this.requireMember(playerId);
-      const isHost = actor.playerId === this.meta.hostPlayerId;
+      this.touchActivity(clock(this.deps));
+      const isHostPlayer = isHost(actor, this.meta.hostPlayerId);
       const selfTarget = change.action !== 'free_captain' && change.targetPlayerId === playerId;
 
       if (change.action === 'free_captain') {
-        if (!isHost) {
+        if (!isHostPlayer) {
           if (this.meta.rolesLocked) {
             throw new AppError('ERR_ROLES_LOCKED', 'Слоты закрыты, роли меняет только хост');
           }
@@ -341,10 +380,10 @@ export class RoomActor {
         throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
       }
 
-      if (!isHost && !selfTarget) {
+      if (!isHostPlayer && !selfTarget) {
         throw new AppError('ERR_FORBIDDEN', 'Менять роль другого игрока может только хост');
       }
-      if (!isHost && this.meta.rolesLocked) {
+      if (!isHostPlayer && this.meta.rolesLocked) {
         throw new AppError('ERR_ROLES_LOCKED', 'Слоты закрыты, роли меняет только хост');
       }
 
@@ -358,6 +397,7 @@ export class RoomActor {
   async updateMember(playerId: string, update: MemberUpdate): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       this.requireMember(playerId);
+      this.touchActivity(clock(this.deps));
       const selfTarget = update.targetPlayerId === playerId;
       // Ник и цвет меняет только сам игрок, даже если он хост.
       if (!selfTarget) {
@@ -406,6 +446,7 @@ export class RoomActor {
   async updateSettings(playerId: string, update: UpdateSettings): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       this.requireHost(playerId);
+      this.touchActivity(clock(this.deps));
       const now = clock(this.deps);
 
       const modeChanged = update.mode !== undefined && update.mode !== this.meta.mode;
@@ -475,10 +516,11 @@ export class RoomActor {
   async hostAction(playerId: string, action: HostAction): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       const actor = this.requireMember(playerId);
-      if (actor.playerId !== this.meta.hostPlayerId) {
+      if (!isHost(actor, this.meta.hostPlayerId)) {
         throw new AppError('ERR_FORBIDDEN', 'Это действие доступно только хосту');
       }
       const now = clock(this.deps);
+      this.touchActivity(now);
 
       if (action.action === 'transfer_host') {
         if (action.targetPlayerId === playerId) {
@@ -693,6 +735,7 @@ export class RoomActor {
         updatedAt: now,
       };
 
+      this.touchActivity(now);
       const snapshot = this.buildSnapshot({
         meta: nextMeta,
         gameState: nextGameState,
@@ -718,6 +761,7 @@ export class RoomActor {
   async sendTextChat(playerId: string, text: string): Promise<ChatMessageDTO> {
     return this.enqueueExternal(async () => {
       const member = this.requireMember(playerId);
+      this.touchActivity(clock(this.deps));
       if (!this.meta.chatEnabled) {
         throw new AppError('ERR_CHAT_DISABLED', 'Чат отключён хостом');
       }
@@ -744,6 +788,7 @@ export class RoomActor {
     messageId?: string,
   ): Promise<ChatMessageDTO> {
     return this.enqueueExternal(async () => {
+      this.touchActivity(clock(this.deps));
       const cacheKey = `claim:${playerId}:${commandId}`;
       const hash = createHash('sha256')
         .update(JSON.stringify({ matchId, cardIds, messageId: messageId ?? null }))
@@ -862,6 +907,7 @@ export class RoomActor {
 
   async fullClearChat(playerId: string, commandId: string): Promise<ChatClearedEvent> {
     return this.enqueueExternal(async () => {
+      this.touchActivity(clock(this.deps));
       const cacheKey = `fullclear:${playerId}:${commandId}`;
       const cached = this.chatCommands.get(cacheKey);
       if (cached?.cleared) {
@@ -1046,6 +1092,10 @@ export class RoomActor {
       clearTimeout(timer);
     }
     this.disconnectGraceTimers.clear();
+    for (const timer of this.disconnectSlotReleaseTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.disconnectSlotReleaseTimers.clear();
     await this.persistQuietly();
   }
 
@@ -1186,6 +1236,45 @@ export class RoomActor {
     }
   }
 
+  private scheduleSlotRelease(playerId: string): void {
+    this.cancelSlotRelease(playerId);
+    const delay = this.deps.slotReleaseMs ?? 30_000;
+    const timer = setTimeout(() => {
+      void this.enqueue(async () => {
+        this.disconnectSlotReleaseTimers.delete(playerId);
+        const member = this.members.get(playerId);
+        if (!member || member.connected) {
+          return;
+        }
+        const now = clock(this.deps);
+        const members = this.memberList.map((entry) => (
+          entry.playerId === playerId
+            ? { ...entry, role: 'spectator' as PlayerRole, team: null }
+            : entry
+        ));
+        const snapshot = this.buildSnapshot({
+          meta: { ...this.meta, updatedAt: now },
+          members,
+          revision: this.revision + 1,
+        });
+        await this.commit(snapshot, 'presence');
+        if (playerId === this.meta.hostPlayerId) {
+          await this.transferHostToNextConnected();
+        }
+      });
+    }, delay);
+    this.disconnectSlotReleaseTimers.set(playerId, timer);
+    timer.unref?.();
+  }
+
+  private cancelSlotRelease(playerId: string): void {
+    const timer = this.disconnectSlotReleaseTimers.get(playerId);
+    if (timer) {
+      clearTimeout(timer);
+      this.disconnectSlotReleaseTimers.delete(playerId);
+    }
+  }
+
   private scheduleHostTransfer(): void {
     if (this.hostTransferTimer) {
       clearTimeout(this.hostTransferTimer);
@@ -1213,6 +1302,17 @@ export class RoomActor {
       });
     }, HOST_TRANSFER_MS);
     this.hostTransferTimer.unref?.();
+  }
+
+  private async transferHostToNextConnected(): Promise<void> {
+    const next = this.memberList.find(
+      (member) => member.connected && member.playerId !== this.meta.hostPlayerId,
+    );
+    if (!next) {
+      this.scheduleHostTransfer();
+      return;
+    }
+    await this.transferHostTo(next.playerId, 'HOST_AUTO_TRANSFERRED');
   }
 
   private async transferHostTo(targetId: string, code: 'HOST_TRANSFERRED' | 'HOST_AUTO_TRANSFERRED'): Promise<RoomStateMessage> {
@@ -1377,9 +1477,14 @@ export class RoomActor {
 
   private requireHost(playerId: string): void {
     const member = this.requireMember(playerId);
-    if (member.playerId !== this.meta.hostPlayerId) {
+    if (!isHost(member, this.meta.hostPlayerId)) {
       throw new AppError('ERR_HOST_ONLY', 'Это действие доступно только хосту');
     }
+  }
+
+  /** Реальное действие игрока — обновляем метку активности (не пинги/реконнекты). */
+  private touchActivity(now: number): void {
+    this.lastActivityAt = now;
   }
 
   private appendJournal(
@@ -1420,6 +1525,7 @@ export class RoomActor {
       chatSeq: this.chatSeq,
       ipBans: Object.fromEntries(this.ipBans),
       memberIpHashes: Object.fromEntries(this.memberIpHashes),
+      lastActivityAt: this.lastActivityAt,
       ...overrides,
     };
   }
@@ -1429,6 +1535,8 @@ export class RoomActor {
     this.meta = {
       ...snapshot.meta,
       gameId: snapshot.meta.gameId === 'codenames' ? this.deps.runtime.id : snapshot.meta.gameId,
+      kind: snapshot.meta.kind ?? 'ephemeral',
+      pinPriority: snapshot.meta.pinPriority ?? 0,
       packSlugs: legacyMeta.packSlugs ?? [...DEFAULT_ROOM_SETTINGS.packSlugs],
       ruleTags: normalizeRuleTags(legacyMeta.ruleTags ?? []),
     };
@@ -1446,6 +1554,7 @@ export class RoomActor {
     this.chatSeq = snapshot.chatSeq ?? 0;
     this.ipBans = new Map(Object.entries(snapshot.ipBans ?? {}));
     this.memberIpHashes = new Map(Object.entries(snapshot.memberIpHashes ?? {}));
+    this.lastActivityAt = snapshot.lastActivityAt ?? this.meta.updatedAt;
   }
 
   private async commit(snapshot: RoomSnapshot, reason: RoomStateReason): Promise<void> {
@@ -1541,6 +1650,9 @@ export class RoomActor {
 
   private async appendAction(action: unknown): Promise<void> {
     this.actions.push(action);
+    if (this.actions.length > ACTIONS_LIMIT) {
+      this.actions.splice(0, this.actions.length - ACTIONS_LIMIT);
+    }
     try {
       await this.deps.actions.appendAction(this.code, action);
     } catch {

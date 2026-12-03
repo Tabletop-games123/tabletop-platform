@@ -45,6 +45,25 @@ export interface SecurityConfig {
   limits: SecurityLimits;
 }
 
+export interface RoomLifecycleConfig {
+  /** Пустая комната (0 игроков) выгружается из RAM. */
+  emptyUnloadMs: number;
+  /** Одиночная комната скрывается из публичного лобби. */
+  soloHideMs: number;
+  /** Одиночная комната закрывается. */
+  soloCloseMs: number;
+  /** Лобби с 2+ игроками закрывается. */
+  lobbyCloseMs: number;
+  /** Застывшая партия закрывается. */
+  stuckGameCloseMs: number;
+  /** За сколько до закрытия слать idle_warning. */
+  idleWarnBeforeMs: number;
+  /** Лимит продлений для одиночной комнаты. */
+  soloExtendLimit: number;
+  /** Через сколько после обрыва освобождать слот (grace для возврата). */
+  slotReleaseMs: number;
+}
+
 export interface AppConfig {
   host: string;
   port: number;
@@ -66,6 +85,9 @@ export interface AppConfig {
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
   logFile: string | undefined;
   security: SecurityConfig;
+  lifecycle: RoomLifecycleConfig;
+  /** Секрет внутренних эндпоинтов (/internal/*); пусто — эндпоинты выключены. */
+  internalSecret: string;
 }
 
 const DEFAULT_SECURITY_LIMITS: SecurityLimits = {
@@ -198,5 +220,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         publicRoomList: int(env.PUBLIC_ROOM_LIST_LIMIT, DEFAULT_SECURITY_LIMITS.publicRoomList),
       },
     },
+    lifecycle: {
+      emptyUnloadMs: int(env.ROOM_EMPTY_UNLOAD_MS, 4 * 60 * 1000),
+      soloHideMs: int(env.ROOM_SOLO_HIDE_MS, 5 * 60 * 1000),
+      soloCloseMs: int(env.ROOM_SOLO_CLOSE_MS, 13 * 60 * 1000),
+      lobbyCloseMs: int(env.ROOM_LOBBY_CLOSE_MS, 25 * 60 * 1000),
+      stuckGameCloseMs: int(env.ROOM_STUCK_GAME_CLOSE_MS, 50 * 60 * 1000),
+      idleWarnBeforeMs: int(env.ROOM_IDLE_WARN_BEFORE_MS, 2 * 60 * 1000),
+      soloExtendLimit: int(env.ROOM_SOLO_EXTEND_LIMIT, 2),
+      slotReleaseMs: int(env.ROOM_SLOT_RELEASE_MS, 30_000),
+    },
+    internalSecret: env.INTERNAL_SECRET ?? '',
   };
 }

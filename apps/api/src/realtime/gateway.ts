@@ -11,6 +11,7 @@ import {
   InviteToRoomSchema,
   MemberUpdateSchema,
   normalizeUserText,
+  normalizeRoomKey,
   RoomCodeSchema,
   SeatChangeSchema,
   TimePingSchema,
@@ -177,7 +178,7 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
       if (!current) {
         throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
       }
-      if (current.toUpperCase() !== roomCode.trim().toUpperCase()) {
+      if (current !== normalizeRoomKey(roomCode)) {
         throw new AppError('ERR_NOT_IN_ROOM', 'Команда относится к другой комнате');
       }
       return current;
@@ -317,6 +318,25 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
     socket.on('room:host_action', onCommand(HostActionSchema, async (roomCode, payload) => {
       await service.hostAction(roomCode, playerId, payload as HostAction);
     }));
+
+    socket.on('room:extend_idle', (ack) => {
+      void (async () => {
+        try {
+          if (!eventAllowed()) {
+            safeAck(ack, fail(new AppError('ERR_RATE_LIMITED', 'Слишком много запросов', 429)));
+            return;
+          }
+          const roomCode = socket.data.roomCode;
+          if (!roomCode) {
+            throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
+          }
+          await service.extendIdle(roomCode, playerId);
+          safeAck(ack, { ok: true });
+        } catch (error) {
+          safeAck(ack, fail(error));
+        }
+      })();
+    });
 
     socket.on('chat:send', (payload, ack) => {
       void (async () => {

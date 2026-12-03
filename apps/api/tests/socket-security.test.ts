@@ -40,7 +40,13 @@ async function startHarness(): Promise<Harness> {
     cors: { origin: config.security.allowedOrigins, credentials: true },
   });
   const persistence = memoryPersistence({ sessionTtlSeconds: 300 });
-  const service = new RoomService({ runtime, persistence, io, security: config.security });
+  const service = new RoomService({
+    runtime,
+    persistence,
+    io,
+    security: config.security,
+    lifecycle: config.lifecycle,
+  });
   setupRealtimeGateway({ io, service, sessions: persistence.sessions, config });
 
   await app.listen({ host: '127.0.0.1', port: 0 });

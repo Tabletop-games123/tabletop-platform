@@ -39,7 +39,12 @@ function DiceShape({ sides }: { sides: DiceSides }) {
     case 10:
       return (
         <svg viewBox="0 0 36 36" aria-hidden="true">
-          <polygon points="18,3 32,15 18,33 4,15" />
+          <polygon points="18,2 31,12 25,24 18,34 11,24 5,12" />
+          <path
+            d="M18 2 V34 M5 12 L18 18 L31 12 M11 24 L18 18 L25 24"
+            fill="none"
+            strokeLinejoin="round"
+          />
         </svg>
       );
     case 12:

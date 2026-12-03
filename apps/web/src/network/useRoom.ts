@@ -232,7 +232,7 @@ export function useRoom(code: string | null): RoomState {
       payload,
     };
     socket.emit(event, envelope, (ack: CommandAckLike | undefined) => {
-      if (ack?.status === 'rejected' && ack.errorCode) {
+      if (ack?.status === 'rejected' && ack.errorCode && ack.errorCode !== 'ERR_RATE_LIMITED') {
         setErrorCode(ack.errorCode);
       } else if (ack?.status === 'accepted' || ack?.status === 'duplicate') {
         setErrorCode(null);
@@ -267,8 +267,10 @@ export function useRoom(code: string | null): RoomState {
     }
     return new Promise((resolve) => {
       socket.emit('chat:send', { text }, (result: { ok: boolean; code?: string; message?: string }) => {
-        if (result && !result.ok && result.code) {
-          setErrorCode(result.code);
+        if (result && !result.ok) {
+          if (result.code && result.code !== 'ERR_RATE_LIMITED') {
+            setErrorCode(result.code);
+          }
           resolve({ ok: false, ...(result.message ? { message: result.message } : {}) });
           return;
         }
@@ -323,7 +325,7 @@ export function useRoom(code: string | null): RoomState {
       cardIds,
       ...(messageId ? { messageId } : {}),
     }, (result: { ok: boolean; code?: string }) => {
-      if (result && !result.ok && result.code) {
+        if (result && !result.ok && result.code && result.code !== 'ERR_RATE_LIMITED') {
         setErrorCode(result.code);
       }
     });
@@ -335,7 +337,7 @@ export function useRoom(code: string | null): RoomState {
       return;
     }
     socket.emit('chat:fullclear', { commandId: newCommandId() }, (result: { ok: boolean; code?: string }) => {
-      if (result && !result.ok && result.code) {
+        if (result && !result.ok && result.code && result.code !== 'ERR_RATE_LIMITED') {
         setErrorCode(result.code);
       }
     });
@@ -347,7 +349,7 @@ export function useRoom(code: string | null): RoomState {
     socket.emit('room:extend_idle', (result: { ok: boolean; code?: string }) => {
       if (result?.ok) {
         setIdleWarning(null);
-      } else if (result?.code) {
+      } else if (result?.code && result.code !== 'ERR_RATE_LIMITED') {
         setErrorCode(result.code);
       }
     });

@@ -608,7 +608,7 @@
 .tt-chat__slash-item {
   display: flex;
   min-width: 0;
-  overflow: hidden;
+  flex: 0 0 auto;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
@@ -641,6 +641,7 @@
   font-size: 10.5px;
   min-width: 0;
   overflow-wrap: anywhere;
+  line-height: 1.35;
   white-space: normal;
 }
 

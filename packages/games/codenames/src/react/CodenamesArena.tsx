@@ -746,7 +746,10 @@ export function CodenamesArena({
             ? labels.cluePhase
             : labels.guessPhase;
 
-  const errorMessage = errorCode ? labels.errors[errorCode] ?? errorCode : null;
+  // Rate-limit чата показываем локально в чате, а не глобальной полосой.
+  const errorMessage = errorCode && errorCode !== 'ERR_RATE_LIMITED'
+    ? labels.errors[errorCode] ?? errorCode
+    : null;
   const teamLabel = (team: Team) => (team === 'red' ? labels.redTeam : labels.blueTeam);
   const playerName = (playerId: string) => players.find((p) => p.id === playerId)?.name ?? playerId;
   const displayPlayers = draftColor

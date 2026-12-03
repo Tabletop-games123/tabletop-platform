@@ -196,10 +196,15 @@ export function RoomInner({ code }: { code: string }) {
   const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(loadChatSoundMuted);
 
   const pushEphemeral = useCallback((text: string, tone: 'info' | 'error' = 'info') => {
-    setEphemeralMessages((current) => [
-      ...current.slice(-4),
-      { id: `srv-eph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ts: Date.now(), text, tone },
-    ]);
+    setEphemeralMessages((current) => {
+      if (current.some((entry) => entry.text === text && entry.tone === tone)) {
+        return current;
+      }
+      return [
+        ...current.slice(-4),
+        { id: `srv-eph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ts: Date.now(), text, tone },
+      ];
+    });
   }, []);
 
   const chatSendingRef = useRef(false);

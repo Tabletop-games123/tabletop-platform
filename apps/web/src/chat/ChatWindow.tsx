@@ -615,8 +615,18 @@ export function ChatWindow({
   }, [menuQuery]);
 
   useEffect(() => {
-    setArgIndex(0);
-  }, [argMatch?.query]);
+    if (!argMatch) {
+      setArgIndex(0);
+      return;
+    }
+    if (argMatch.query) {
+      setArgIndex(0);
+      return;
+    }
+    const presets = argMatch.command.argPresets ?? [];
+    const d6Index = presets.indexOf('d6');
+    setArgIndex(d6Index >= 0 ? d6Index : 0);
+  }, [argMatch?.command.name, argMatch?.query]);
 
   useEffect(() => {
     setTokenIndex(0);

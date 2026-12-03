@@ -88,10 +88,10 @@
 }
 
 .ui-stepper--sm .ui-stepper__button {
-  width: 32px;
-  min-width: 32px;
-  height: 34px;
-  font-size: 16px;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  font-size: 15px;
 }
 
 .ui-stepper__button:hover:not(:disabled) {
@@ -135,8 +135,32 @@
 }
 
 .ui-stepper--sm .ui-stepper__input {
-  height: 32px;
+  width: 4ch;
+  min-width: 4ch;
+  height: 30px;
   font-size: 12px;
+  flex: 0 0 4ch;
+}
+
+.ui-stepper--sm {
+  width: 120px;
+  gap: 5px;
+}
+
+.ui-stepper--sm .ui-stepper__value {
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.ui-stepper--sm .ui-stepper__suffix {
+  font-size: 10.5px;
+}
+
+.ui-stepper__prefix {
+  flex: 0 0 auto;
+  color: var(--ui-input-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .ui-stepper__input:focus,

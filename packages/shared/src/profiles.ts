@@ -40,6 +40,8 @@ export interface PublicProfile {
   cosmetics: UserCosmetics;
   stats: UserStats;
   createdAt: string;
+  /** Вычисляется сервером только в /api/auth/me; клиентам не доверяем. */
+  isAdmin?: boolean;
 }
 
 export interface BannerOption {

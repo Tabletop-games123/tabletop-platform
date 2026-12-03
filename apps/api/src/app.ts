@@ -11,6 +11,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 
 import type { AppConfig } from './config';
 import { registerHttpRoutes } from './http/routes';
+import { registerAdminRoutes } from './admin/routes';
 import type { Persistence } from './persistence';
 import type { RoomService } from './rooms/room-service';
 import type { PresenceService } from './social/presence';
@@ -172,6 +173,7 @@ export async function createBaseApp(config: AppConfig): Promise<FastifyInstance>
 
 export async function installHttp(app: FastifyInstance, deps: AppDeps): Promise<void> {
   registerHttpRoutes(app, deps);
+  registerAdminRoutes(app, deps);
 
   const webRoot = deps.config.webDist
     ? path.resolve(process.cwd(), deps.config.webDist)

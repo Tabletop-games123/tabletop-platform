@@ -28,6 +28,7 @@ function toRecord(row: typeof users.$inferSelect): UserRecord {
     stats: normalizeUserStats(row.stats as UserStats),
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
+    isBanned: row.isBanned,
   };
 }
 

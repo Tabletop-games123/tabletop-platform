@@ -210,6 +210,11 @@ export function RoomInner({ code }: { code: string }) {
   const chatSendingRef = useRef(false);
 
   useEffect(() => {
+    if (!room.notice) return;
+    pushEphemeral(room.notice.text, room.notice.tone === 'warning' ? 'error' : 'info');
+  }, [pushEphemeral, room.notice]);
+
+  useEffect(() => {
     setLocalClearedSeq(readClearedSeq(clearKey));
     setUnreadChatCount(0);
     setUnreadMention(false);

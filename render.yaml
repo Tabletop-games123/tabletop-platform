@@ -30,6 +30,8 @@ services:
         generateValue: true
       - key: IP_HASH_SECRET
         generateValue: true
+      - key: ADMIN_DISCORD_IDS
+        sync: false
       - key: DISCORD_CLIENT_ID
         sync: false
       - key: DISCORD_CLIENT_SECRET

@@ -90,6 +90,8 @@ export interface AppConfig {
   lifecycle: RoomLifecycleConfig;
   /** Секрет внутренних эндпоинтов (/internal/*); пусто — эндпоинты выключены. */
   internalSecret: string;
+  /** Discord ID администраторов; пусто — админка закрыта для всех. */
+  adminDiscordIds: string[];
 }
 
 const DEFAULT_SECURITY_LIMITS: SecurityLimits = {
@@ -237,5 +239,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       slotReleaseMs: int(env.ROOM_SLOT_RELEASE_MS, 30_000),
     },
     internalSecret: env.INTERNAL_SECRET ?? '',
+    adminDiscordIds: (env.ADMIN_DISCORD_IDS ?? '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean),
   };
 }

@@ -9,6 +9,8 @@ export interface UserRecord extends PublicProfile {
   discordId: string;
   discordUsername: string;
   updatedAt: string;
+  /** Только серверное поле модерации; в PublicProfile не отдаётся. */
+  isBanned?: boolean;
 }
 
 export interface DiscordUserInput {

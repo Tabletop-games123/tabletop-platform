@@ -386,6 +386,52 @@ export class RoomService {
     return count;
   }
 
+  adminRooms() {
+    return [...this.actors.values()].map((actor) => ({
+      key: actor.code,
+      gameId: actor.roomMeta.gameId,
+      status: actor.status,
+      kind: actor.roomMeta.kind,
+      privacy: actor.roomMeta.privacy,
+      memberCount: actor.memberCount,
+      connectedCount: actor.connectedMemberCount,
+      hostNickname: actor.memberList.find((member) => member.isHost)?.nickname ?? '—',
+      lastActivityAt: actor.idleSince,
+      createdAt: actor.roomMeta.createdAt,
+      pinPriority: actor.roomMeta.pinPriority,
+    }));
+  }
+
+  adminRoomMembers(code: string) {
+    const actor = this.actors.get(code);
+    if (!actor) return null;
+    return {
+      key: actor.code,
+      gameId: actor.roomMeta.gameId,
+      members: actor.memberList,
+    };
+  }
+
+  async adminCloseRoom(code: string): Promise<void> {
+    await this.deleteRoom(code);
+  }
+
+  async adminModerate(code: string, targetPlayerId: string, action: 'kick' | 'ban'): Promise<void> {
+    const actor = this.actors.get(code);
+    if (!actor) {
+      throw new AppError('ERR_ROOM_NOT_FOUND', 'Комната не найдена', 404);
+    }
+    await actor.adminModerate(targetPlayerId, action);
+  }
+
+  broadcast(text: string, tone: 'info' | 'warning'): void {
+    this.options.io.emit('system:notice', {
+      id: `notice-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      text,
+      tone,
+    });
+  }
+
   async sendRoll(
     code: string,
     playerId: string,

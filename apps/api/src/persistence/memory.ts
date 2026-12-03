@@ -5,6 +5,7 @@ import { MemoryCommentStore, MemoryFriendStore } from '../social/memory';
 import type { CommentStore, FriendStore } from '../social/types';
 import { MemoryUserStore } from '../users/memory';
 import type { UserStore } from '../users/types';
+import { MemoryAdminStore, type AdminStore } from '../admin/store';
 import { MemorySessionStore } from '../auth/session';
 import {
   MemoryMatchRepository,
@@ -29,6 +30,7 @@ export interface Persistence {
   users: UserStore;
   comments: CommentStore;
   friends: FriendStore;
+  admin: AdminStore;
   health(): Promise<{ ok: boolean; redis?: boolean; postgres?: boolean }>;
   close(): Promise<void>;
 }
@@ -147,6 +149,7 @@ export function memoryPersistence(config: { sessionTtlSeconds: number }): Persis
     users,
     comments,
     friends,
+    admin: new MemoryAdminStore(),
     async health() {
       return { ok: true };
     },

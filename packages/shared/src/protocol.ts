@@ -126,6 +126,12 @@ export interface RoomMigrateEvent {
   reason: string;
 }
 
+export interface SystemNoticeEvent {
+  id: string;
+  text: string;
+  tone: 'info' | 'warning';
+}
+
 export interface ErrorPayload {
   code: ErrorCode;
   message?: string;
@@ -171,4 +177,5 @@ export interface ServerToClientEvents {
   'room:invite': (invite: RoomInviteDTO) => void;
   'room:idle_warning': (event: IdleWarningEvent) => void;
   'room:migrate': (event: RoomMigrateEvent) => void;
+  'system:notice': (event: SystemNoticeEvent) => void;
 }

@@ -226,6 +226,10 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       avatarUrl: discordAvatarUrl(profile),
       displayName: discordDisplayName(profile),
     });
+    if (user.isBanned) {
+      void reply.code(403);
+      return { error: { code: 'ERR_BANNED', message: 'Аккаунт заблокирован администратором' } };
+    }
     const oldToken = request.cookies[deps.config.sessionCookie];
     const oldSession = oldToken ? await deps.persistence.sessions.get(oldToken) : null;
     const playerId = oldSession && !oldSession.userId ? oldSession.playerId : undefined;
@@ -244,7 +248,14 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
 
   app.get('/api/auth/me', async (request) => {
     const user = await currentUser(request, deps);
-    return { user: user ? publicProfile(user) : null };
+    return {
+      user: user
+        ? {
+            ...publicProfile(user),
+            isAdmin: deps.config.adminDiscordIds.includes(user.discordId),
+          }
+        : null,
+    };
   });
 
   app.post('/api/auth/logout', async (request, reply) => {

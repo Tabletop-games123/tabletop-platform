@@ -1,4 +1,5 @@
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -17,6 +18,9 @@ export const users = pgTable('users', {
   displayName: text('display_name').notNull(),
   cosmetics: jsonb('cosmetics').notNull(),
   stats: jsonb('stats').notNull(),
+  entitlements: jsonb('entitlements'),
+  isBanned: boolean('is_banned').notNull().default(false),
+  banReason: text('ban_reason'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -38,6 +42,33 @@ export const sessions = pgTable(
     index('sessions_expires_at_idx').on(table.expiresAt),
   ],
 );
+
+export const adminAuditLogs = pgTable(
+  'admin_audit_logs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    adminUserId: uuid('admin_user_id').references(() => users.id, { onDelete: 'set null' }),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id'),
+    payload: jsonb('payload'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('admin_audit_logs_created_idx').on(table.createdAt),
+  ],
+);
+
+export const badges = pgTable('badges', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull().unique(),
+  type: text('type').notNull(),
+  label: text('label').notNull(),
+  variant: text('variant').notNull().default('neutral'),
+  description: text('description').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const contentPacks = pgTable('content_packs', {
   id: uuid('id').primaryKey().defaultRandom(),

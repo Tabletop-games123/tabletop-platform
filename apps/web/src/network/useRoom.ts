@@ -11,6 +11,7 @@ import type {
   RoomMigrateEvent,
   RoomStateMessage,
   SeatChange,
+  SystemNoticeEvent,
   UpdateSettings,
 } from '@tabletop/shared';
 
@@ -52,6 +53,7 @@ export interface RoomState {
   connectionError: boolean;
   idleWarning: IdleWarningEvent | null;
   migrateTo: RoomMigrateEvent | null;
+  notice: SystemNoticeEvent | null;
   clearMigrate: () => void;
   serverTimeOffset: number;
   sendGameAction: (action: GameAction) => void;
@@ -78,6 +80,7 @@ export function useRoom(code: string | null): RoomState {
   const [connectionError, setConnectionError] = useState(false);
   const [idleWarning, setIdleWarning] = useState<IdleWarningEvent | null>(null);
   const [migrateTo, setMigrateTo] = useState<RoomMigrateEvent | null>(null);
+  const [notice, setNotice] = useState<SystemNoticeEvent | null>(null);
   const [serverTimeOffset, setServerTimeOffset] = useState(0);
 
   const socketRef = useRef<Socket | null>(null);
@@ -161,6 +164,9 @@ export function useRoom(code: string | null): RoomState {
     });
     socket.on('room:migrate', (event) => {
       setMigrateTo(event);
+    });
+    socket.on('system:notice', (event) => {
+      setNotice(event);
     });
     socket.on('chat:message', (message: ChatMessageDTO) => {
       setChat((current) => {
@@ -368,6 +374,7 @@ export function useRoom(code: string | null): RoomState {
     connectionError,
     idleWarning,
     migrateTo,
+    notice,
     clearMigrate,
     serverTimeOffset,
     sendGameAction,

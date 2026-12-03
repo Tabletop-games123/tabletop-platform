@@ -701,6 +701,55 @@ export class RoomActor {
     });
   }
 
+  /** Модерация из админки: без проверки хоста. */
+  async adminModerate(targetPlayerId: string, action: 'kick' | 'ban'): Promise<void> {
+    await this.enqueueExternal(async () => {
+      const target = this.members.get(targetPlayerId);
+      if (!target) {
+        throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
+      }
+      const now = clock(this.deps);
+      const members = this.memberList.filter((entry) => entry.playerId !== targetPlayerId);
+      let bannedIds = [...this.bannedIds];
+      let bannedUserIds = [...this.bannedUserIds];
+      let bannedSessionHashes = [...this.bannedSessionHashes];
+      if (action === 'ban') {
+        if (!bannedIds.includes(targetPlayerId)) bannedIds.push(targetPlayerId);
+        const userId = target.profile?.id ?? this.memberUserIds.get(targetPlayerId);
+        const sessionHash = this.memberSessionHashes.get(targetPlayerId);
+        if (userId) {
+          if (!bannedUserIds.includes(userId)) bannedUserIds.push(userId);
+          this.bannedUserIdsByPlayer.set(targetPlayerId, userId);
+        }
+        if (sessionHash) {
+          if (!bannedSessionHashes.includes(sessionHash)) bannedSessionHashes.push(sessionHash);
+          this.bannedSessionHashesByPlayer.set(targetPlayerId, sessionHash);
+        }
+        this.recordIpBan(targetPlayerId, now);
+      }
+      this.memberUserIds.delete(targetPlayerId);
+      this.memberSessionHashes.delete(targetPlayerId);
+      this.memberIpHashes.delete(targetPlayerId);
+      this.lastPingAt.delete(targetPlayerId);
+      const lobbyJournal = this.appendJournal(
+        this.lobbyJournal,
+        action === 'ban' ? 'MEMBER_BANNED' : 'MEMBER_KICKED',
+        { nickname: target.nickname },
+        now,
+      );
+      await this.commit(this.buildSnapshot({
+        meta: { ...this.meta, updatedAt: now },
+        members,
+        bannedIds,
+        bannedUserIds,
+        bannedSessionHashes,
+        lobbyJournal,
+        revision: this.revision + 1,
+      }), 'presence');
+      this.deps.onMemberRemoved?.(targetPlayerId, action === 'ban' ? 'banned' : 'kicked');
+    });
+  }
+
   async act(
     playerId: string,
     matchId: string,

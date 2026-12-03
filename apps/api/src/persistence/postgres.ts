@@ -2,6 +2,7 @@ import { createDb, createPool, ensureSchema, PostgresMatchRepository } from '../
 import { PostgresUserStore } from '../db/users';
 import { PostgresSessionStore } from '../auth/session';
 import { PostgresCommentStore, PostgresFriendStore } from '../social/postgres';
+import { PostgresAdminStore } from '../admin/store';
 import { memoryPersistence, type Persistence } from './memory';
 
 /**
@@ -29,6 +30,7 @@ export async function postgresPersistence(
     users: new PostgresUserStore(db),
     comments: new PostgresCommentStore(db),
     friends: new PostgresFriendStore(db),
+    admin: new PostgresAdminStore(db),
     async health() {
       const ok = await pool.query('SELECT 1').then(() => true).catch(() => false);
       return { ok, postgres: ok };

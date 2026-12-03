@@ -52,9 +52,15 @@ CREATE TABLE IF NOT EXISTS users (
   display_name TEXT NOT NULL,
   cosmetics JSONB NOT NULL,
   stats JSONB NOT NULL,
+  entitlements JSONB,
+  is_banned BOOLEAN NOT NULL DEFAULT FALSE,
+  ban_reason TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS entitlements JSONB;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_banned BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS ban_reason TEXT;
 CREATE TABLE IF NOT EXISTS content_packs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   game_id TEXT NOT NULL,
@@ -78,6 +84,30 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   expires_at TIMESTAMPTZ NOT NULL
 );
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  admin_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  target_type TEXT NOT NULL,
+  target_id TEXT,
+  payload JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS badges (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL,
+  label TEXT NOT NULL,
+  variant TEXT NOT NULL DEFAULT 'neutral',
+  description TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO badges (slug, type, label, variant, description) VALUES
+  ('discord', 'tag', 'Discord', 'discord', 'Привязан Discord'),
+  ('early_player', 'tag', 'Ранний игрок', 'warning', 'Зарегистрирован в v1'),
+  ('ten_wins', 'tag', '10 побед', 'accent', 'Будущее достижение')
+ON CONFLICT (slug) DO NOTHING;
 CREATE TABLE IF NOT EXISTS match_summaries (
   id UUID PRIMARY KEY,
   room_code TEXT NOT NULL,
@@ -126,6 +156,7 @@ CREATE TABLE IF NOT EXISTS friendships (
 );
 CREATE INDEX IF NOT EXISTS match_facts_match_id_idx ON match_facts (match_id);
 CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions (expires_at);
+CREATE INDEX IF NOT EXISTS admin_audit_logs_created_idx ON admin_audit_logs (created_at);
 CREATE INDEX IF NOT EXISTS match_summaries_finished_at_idx ON match_summaries (finished_at);
 CREATE INDEX IF NOT EXISTS profile_comments_profile_created_idx ON profile_comments (profile_user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS friendships_addressee_status_idx ON friendships (addressee_id, status);

@@ -8,10 +8,12 @@ export function useSession() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     void getSession()
-      .then((value) => setSession(value))
+      .then((value) => { if (active) setSession(value); })
       .catch(() => undefined)
-      .finally(() => setReady(true));
+      .finally(() => { if (active) setReady(true); });
+    return () => { active = false; };
   }, []);
 
   const create = useCallback(async (nickname: string): Promise<boolean> => {

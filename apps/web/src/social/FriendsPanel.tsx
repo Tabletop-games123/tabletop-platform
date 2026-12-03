@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import type {
@@ -27,7 +27,7 @@ import {
   inviteFriend,
   searchUsers,
 } from '../network/api';
-import { cachedPublicProfile } from '../network/cache';
+import { cachedPublicProfile, peekFriends } from '../network/cache';
 import { ProfileModal } from '../profile/ProfileUI';
 import { AvatarImage } from '../profile/AvatarImage';
 import { FriendButton, RemoveFriendButton } from './FriendButton';
@@ -154,7 +154,8 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
   const { friends: contextFriends, refreshFriends } = useSocial();
   const location = useLocation();
   const [tab, setTab] = useState<'friends' | 'requests'>('friends');
-  const [data, setData] = useState(contextFriends);
+  const [data, setData] = useState(() => contextFriends ?? peekFriends() ?? null);
+  const [loading, setLoading] = useState(!contextFriends && !peekFriends());
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SocialUserDTO[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -163,13 +164,22 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const roomCode = location.pathname.match(/^\/room\/([A-Z0-9]{6})/i)?.[1]?.toUpperCase() ?? null;
 
+  const requestId = useRef(0);
+  const searchId = useRef(0);
+
   const reload = async () => {
+    const id = ++requestId.current;
+    setLoading(true);
     try {
       const next = await getFriends();
-      setData(next);
+      if (requestId.current === id) setData(next);
       await refreshFriends();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось загрузить друзей');
+      if (requestId.current === id) {
+        setError(err instanceof Error ? err.message : 'Не удалось загрузить друзей');
+      }
+    } finally {
+      if (requestId.current === id) setLoading(false);
     }
   };
 
@@ -179,7 +189,7 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
   }, []);
 
   useEffect(() => {
-    setData(contextFriends);
+    if (contextFriends) setData(contextFriends);
   }, [contextFriends]);
 
   const incomingCount = data?.incoming.length ?? 0;
@@ -198,6 +208,7 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
   };
 
   const run = async (id: string, action: () => Promise<void>) => {
+    if (busyId) return;
     setBusyId(id);
     setError(null);
     try {
@@ -211,14 +222,18 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
   };
 
   const search = async (value: string) => {
+    const id = ++searchId.current;
     if (value.length < 2) {
       setResults([]);
       return;
     }
     try {
-      setResults(await searchUsers(value));
+      const next = await searchUsers(value);
+      if (searchId.current === id) setResults(next);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Поиск не удался');
+      if (searchId.current === id) {
+        setError(err instanceof Error ? err.message : 'Поиск не удался');
+      }
     }
   };
 
@@ -286,7 +301,10 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
         {tab === 'friends' ? (
           <section className="friends-panel__section friends-panel__list">
             <h3>Мои друзья <span>{accepted.length}</span></h3>
-            {accepted.length === 0 && <p className="friends-panel__empty">Пока никого. Найдите игрока выше.</p>}
+            {loading && accepted.length === 0 && <p className="friends-panel__empty">Загружаем друзей…</p>}
+            {!loading && accepted.length === 0 && (
+              <p className="friends-panel__empty">Пока никого. Найдите игрока выше.</p>
+            )}
             {accepted.map((friend) => (
               <FriendCard
                 key={friend.user.id}
@@ -307,7 +325,8 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
         ) : (
           <section className="friends-panel__section friends-panel__list">
             <h3>Заявки <span>{requests.length}</span></h3>
-            {requests.length === 0 && <p className="friends-panel__empty">Новых заявок нет.</p>}
+            {loading && requests.length === 0 && <p className="friends-panel__empty">Загружаем заявки…</p>}
+            {!loading && requests.length === 0 && <p className="friends-panel__empty">Новых заявок нет.</p>}
             {requests.map((request) => {
               const incoming = (data?.incoming ?? []).some((entry) => entry.id === request.id);
               return (

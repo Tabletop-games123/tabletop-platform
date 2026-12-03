@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import type {
   CodenamesAction,
@@ -54,6 +55,7 @@ import {
   UiInput,
   UiModeBadge,
   UiStatusDot,
+  UiToast,
 } from '../components/ui';
 import { AccountMenu, ProfileModal } from '../profile/ProfileUI';
 import { FriendsButton } from '../social/FriendsPanel';
@@ -134,8 +136,39 @@ function formatLobbyJournalEntry(entry: LobbyJournalEntryDTO): string {
 const CLAIM_WAVE_STAGGER_MS = 140;
 const CLAIM_WAVE_HOLD_MS = 1_800;
 
+function IdleWarningBanner({
+  expiresAt,
+  extendable,
+  serverTimeOffset,
+  onExtend,
+}: {
+  expiresAt: number;
+  extendable: boolean;
+  serverTimeOffset: number;
+  onExtend: () => void;
+}) {
+  const [remaining, setRemaining] = useState(() => Math.max(0, expiresAt - (Date.now() + serverTimeOffset)));
+  useEffect(() => {
+    const tick = () => setRemaining(Math.max(0, expiresAt - (Date.now() + serverTimeOffset)));
+    tick();
+    const timer = window.setInterval(tick, 1_000);
+    return () => window.clearInterval(timer);
+  }, [expiresAt, serverTimeOffset]);
+  const seconds = Math.ceil(remaining / 1000);
+  const label = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return (
+    <div className="room-idle-banner" role="status" aria-live="polite">
+      <span>Комната закроется через <strong>{label}</strong></span>
+      <UiButton size="sm" variant="secondary" disabled={!extendable} onClick={onExtend}>
+        {extendable ? 'Продлить' : 'Лимит продлений'}
+      </UiButton>
+    </div>
+  );
+}
+
 export function RoomInner({ code }: { code: string }) {
   const room = useRoom(code);
+  const navigate = useNavigate();
   const { state } = room;
 
   const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
@@ -168,6 +201,8 @@ export function RoomInner({ code }: { code: string }) {
       { id: `srv-eph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ts: Date.now(), text, tone },
     ]);
   }, []);
+
+  const chatSendingRef = useRef(false);
 
   useEffect(() => {
     setLocalClearedSeq(readClearedSeq(clearKey));
@@ -571,6 +606,28 @@ export function RoomInner({ code }: { code: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [chatOpen, claimBridge, state?.room.chatEnabled, settingsOpen, menuMemberId, rulesOpen, spectatorsOpen]);
 
+  const terminalError = Boolean(room.errorCode && [
+    'ERR_ROOM_NOT_FOUND',
+    'ERR_ROOM_VERSION',
+    'ERR_ROOM_CLOSED',
+    'ERR_DRAINING',
+    'ERR_BANNED',
+    'ERR_KICKED',
+  ].includes(room.errorCode));
+
+  useEffect(() => {
+    if (!terminalError) return;
+    const timer = window.setTimeout(() => navigate('/'), 6_000);
+    return () => window.clearTimeout(timer);
+  }, [navigate, terminalError]);
+
+  useEffect(() => {
+    const nextKey = room.migrateTo?.nextRoomKey;
+    if (!nextKey) return;
+    const timer = window.setTimeout(() => navigate(`/room/${nextKey}`), 2_500);
+    return () => window.clearTimeout(timer);
+  }, [navigate, room.migrateTo?.nextRoomKey]);
+
   if (room.removed) {
     return (
       <div className="home ui-canvas">
@@ -586,9 +643,9 @@ export function RoomInner({ code }: { code: string }) {
           <UiButton
             variant="primary"
             fullWidth
-            onClick={() => window.location.assign('/')}
+            onClick={() => navigate('/')}
           >
-            На главную
+            В лобби
           </UiButton>
         </div>
       </div>
@@ -596,14 +653,34 @@ export function RoomInner({ code }: { code: string }) {
   }
 
   if (!state || !you || !viewer) {
+    const connectionLost = room.connectionError || (!room.connected && !room.errorCode);
     return (
       <div className="demo-room ui-canvas">
-        <div className="game-loading">
-          {room.errorCode
-            ? `Не удалось войти: ${room.errorCode}`
-            : room.connected
-              ? 'Загружаем комнату…'
-              : 'Подключение…'}
+        <div className="room-connection-state ui-surface">
+          <strong>
+            {terminalError
+              ? 'Комната недоступна'
+              : connectionLost
+                ? 'Соединение потеряно'
+                : 'Подключение…'}
+          </strong>
+          <span>
+            {terminalError
+              ? 'Комната закрыта, не найдена или доступ к ней ограничен.'
+              : connectionLost
+                ? 'Пробуем переподключиться автоматически.'
+                : 'Загружаем состояние комнаты.'}
+          </span>
+          {connectionLost && !terminalError && (
+            <UiButton variant="secondary" onClick={() => window.location.reload()}>
+              Обновить
+            </UiButton>
+          )}
+          {terminalError && (
+            <UiButton variant="primary" onClick={() => navigate('/')}>
+              В лобби
+            </UiButton>
+          )}
         </div>
       </div>
     );
@@ -679,11 +756,15 @@ export function RoomInner({ code }: { code: string }) {
   };
 
   const handleSendMessage = (rawText: string) => {
-    void room.sendChat(rawText).then((res) => {
-      if (!res.ok && res.message) {
-        pushEphemeral(res.message, 'error');
-      }
-    });
+    if (chatSendingRef.current) return;
+    chatSendingRef.current = true;
+    void room.sendChat(rawText)
+      .then((res) => {
+        if (!res.ok && res.message) {
+          pushEphemeral(res.message, 'error');
+        }
+      })
+      .finally(() => { chatSendingRef.current = false; });
     playChatSendSound(soundMuted || chatSoundMuted);
   };
 
@@ -720,6 +801,24 @@ export function RoomInner({ code }: { code: string }) {
 
   return (
     <div className="demo-room ui-canvas">
+      <div className="room-status-stack">
+        {!room.connected && (
+          <div className="room-connection-banner" role="status" aria-live="polite">
+            <span>Соединение потеряно. Переподключение…</span>
+            <UiButton size="sm" variant="secondary" onClick={() => window.location.reload()}>
+              Обновить
+            </UiButton>
+          </div>
+        )}
+        {room.idleWarning && (
+          <IdleWarningBanner
+            expiresAt={room.idleWarning.expiresAt}
+            extendable={room.idleWarning.extendable}
+            serverTimeOffset={room.serverTimeOffset}
+            onExtend={room.sendExtendIdle}
+          />
+        )}
+      </div>
       <header className="demo-topbar">
         <div className="demo-topbar__left">
           <strong className="demo-topbar__brand">КОДИК</strong>
@@ -1059,6 +1158,21 @@ export function RoomInner({ code }: { code: string }) {
           }}
         />
       )}
+      <UiToast
+        open={Boolean(room.migrateTo)}
+        onClose={room.clearMigrate}
+        title="Обновление сервера"
+        description="Переподключаем комнату без потери партии…"
+        actions={room.migrateTo?.nextRoomKey && (
+          <UiButton
+            size="sm"
+            variant="primary"
+            onClick={() => navigate(`/room/${room.migrateTo!.nextRoomKey}`)}
+          >
+            Перейти
+          </UiButton>
+        )}
+      />
     </div>
   );
 }

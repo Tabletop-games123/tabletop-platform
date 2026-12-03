@@ -122,6 +122,7 @@ export interface IdleWarningEvent {
 /** Задел под Blue-Green draining: сервер предлагает клиенту переехать. */
 export interface RoomMigrateEvent {
   targetUrl?: string;
+  nextRoomKey?: string;
   reason: string;
 }
 

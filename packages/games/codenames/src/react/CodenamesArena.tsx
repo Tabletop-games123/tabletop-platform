@@ -225,7 +225,18 @@ function useLocalNow(enabled: boolean, serverTimeOffset = 0): number {
     // Интервал не пересоздаётся при смене offset — читаем актуальный сдвиг на каждом тике,
     // чтобы таймер не дёргался при каждом room:state.
     const interval = window.setInterval(() => setNow(Date.now() + offsetRef.current), 250);
-    return () => window.clearInterval(interval);
+    const sync = () => {
+      if (document.visibilityState === 'visible') {
+        setNow(Date.now() + offsetRef.current);
+      }
+    };
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('focus', sync);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('focus', sync);
+    };
   }, [enabled]);
 
   return now;
@@ -632,10 +643,12 @@ export function CodenamesArena({
   const [boardScale, setBoardScale] = useState(1);
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
   const [clueText, setClueText] = useState('');
+  const clueSubmittingRef = useRef(false);
   const [clueInputError, setClueInputError] = useState<ClueInputError | null>(null);
 
   const [editTarget, setEditTarget] = useState<{ record: ClueDTO; mode: 'captain' | 'host' } | null>(null);
   const [editDraft, setEditDraft] = useState('');
+  const editSubmittingRef = useRef(false);
   const [editInputError, setEditInputError] = useState<ClueInputError | null>(null);
 
   const [disputeTarget, setDisputeTarget] = useState<ClueDTO | null>(null);
@@ -667,6 +680,12 @@ export function CodenamesArena({
   const claimActive = claimPick?.activeCommand === 'claim';
   const effectiveHoveredCardId = externalHoveredCardId ?? hoveredCardId;
   const isCaptainHighlightActive = captainWaveActive || counterHighlightActive;
+  const boardDealKey = useMemo(
+    () => `${gameId}:${view.cards.map((card) => card.text.raw).join('|')}`,
+    [gameId, view.cards],
+  );
+  const [boardReadyKey, setBoardReadyKey] = useState<string | null>(null);
+  const boardReadyTimerRef = useRef<number | null>(null);
   const isActivePlayer = viewer.team === view.activeTeam && viewer.role !== 'spectator';
   const canGiveClue = viewer.role === 'captain' && isActivePlayer && view.phase === 'clue';
   const isWaitingClueOvertime = view.phase === 'clue' && view.timer.stage === 'guessers_waiting_clue';
@@ -1002,10 +1021,33 @@ export function CodenamesArena({
   }, [editTarget, disputeTarget]);
 
   useEffect(() => {
+    if (boardReadyTimerRef.current !== null) {
+      window.clearTimeout(boardReadyTimerRef.current);
+      boardReadyTimerRef.current = null;
+    }
+    setBoardReadyKey(null);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setBoardReadyKey(boardDealKey);
+      return;
+    }
+    boardReadyTimerRef.current = window.setTimeout(() => {
+      setBoardReadyKey(boardDealKey);
+      boardReadyTimerRef.current = null;
+    }, 620);
+    return () => {
+      if (boardReadyTimerRef.current !== null) {
+        window.clearTimeout(boardReadyTimerRef.current);
+        boardReadyTimerRef.current = null;
+      }
+    };
+  }, [boardDealKey]);
+
+  useEffect(() => {
     cancelCaptainWave();
     setCounterHighlightActive(false);
 
-    if (!isCaptain || !viewer.team) {
+    if (!isCaptain || !viewer.team || boardReadyKey !== boardDealKey) {
       return;
     }
 
@@ -1018,14 +1060,24 @@ export function CodenamesArena({
       captainWaveSeenRef.current.add(waveKey);
       setCaptainWaveActive(true);
       captainWaveStartRef.current = null;
-    }, 250);
+    }, 120);
     captainWaveEndRef.current = window.setTimeout(() => {
       setCaptainWaveActive(false);
       captainWaveEndRef.current = null;
     }, 1950);
 
     return clearCaptainWaveTimers;
-  }, [gameId, viewer.playerId, viewer.role, viewer.team, isCaptain, cancelCaptainWave, clearCaptainWaveTimers]);
+  }, [
+    gameId,
+    viewer.playerId,
+    viewer.role,
+    viewer.team,
+    isCaptain,
+    boardDealKey,
+    boardReadyKey,
+    cancelCaptainWave,
+    clearCaptainWaveTimers,
+  ]);
 
   const handleCounterHighlight = (team: Team, active: boolean) => {
     if (!isCaptain || viewer.team !== team) {
@@ -1085,6 +1137,7 @@ export function CodenamesArena({
 
   const handleClueSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (clueSubmittingRef.current) return;
     const parsed = parseClueInput(clueText, view.mode, remainingTeamWords);
 
     if (parsed.error) {
@@ -1092,6 +1145,7 @@ export function CodenamesArena({
       return;
     }
 
+    clueSubmittingRef.current = true;
     const accepted = onAction({
       type: 'submit_clue',
       word: parsed.value.word,
@@ -1101,6 +1155,7 @@ export function CodenamesArena({
       setClueText('');
       setClueInputError(null);
     }
+    window.setTimeout(() => { clueSubmittingRef.current = false; }, 600);
   };
 
   const openEditDialog = (record: ClueDTO, mode: 'captain' | 'host') => {
@@ -1111,7 +1166,7 @@ export function CodenamesArena({
 
   const handleEditSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!editTarget) {
+    if (!editTarget || editSubmittingRef.current) {
       return;
     }
     const maxCount = editTarget.mode === 'captain' ? view.remaining[editTarget.record.team] : 10;
@@ -1121,6 +1176,7 @@ export function CodenamesArena({
       return;
     }
 
+    editSubmittingRef.current = true;
     const accepted = editTarget.mode === 'captain'
       ? onAction({ type: 'captain_edit_clue', clueId: editTarget.record.id, word: parsed.value.word, count: parsed.value.count })
       : onAction({ type: 'host_edit_clue', clueId: editTarget.record.id, word: parsed.value.word, count: parsed.value.count });
@@ -1129,6 +1185,7 @@ export function CodenamesArena({
       setEditTarget(null);
       setEditInputError(null);
     }
+    window.setTimeout(() => { editSubmittingRef.current = false; }, 600);
   };
 
   const openDisputeDialog = (record: ClueDTO) => {
@@ -1300,7 +1357,6 @@ export function CodenamesArena({
               style={{ transform: `scale(${boardScale})` }}
             >
               {(() => {
-                const boardDealKey = `${gameId}:${view.cards.map((c) => c.text.raw).join('|')}`;
                 return view.cards.map((card, index) => {
                 const visibleKind = viewer.role === 'captain' || card.revealed || view.phase === 'finished'
                   ? card.role ?? null
@@ -1342,7 +1398,6 @@ export function CodenamesArena({
                   && card.id !== effectiveHoveredCardId;
                 const classes = [
                   'cn-card',
-                  'cn-card--deal',
                   'ui-game-tile',
                   `cn-card--${visibleKind ?? 'closed'}`,
                   `cn-card--text-${textSize}`,
@@ -1364,7 +1419,7 @@ export function CodenamesArena({
 
                 return (
                   <div
-                    className={classes}
+                    className="cn-card-deal"
                     role="gridcell"
                     key={`${boardDealKey}:${card.id}`}
                     style={{
@@ -1384,6 +1439,7 @@ export function CodenamesArena({
                       }
                     }}
                   >
+                    <div className={classes} aria-hidden="true">
                     {cardPingFx.length > 0 && (
                       <span className="cn-card__ping-layer" aria-hidden="true">
                         {cardPingFx.map((fx) => (
@@ -1441,6 +1497,7 @@ export function CodenamesArena({
                         })}
                       </span>
                     )}
+                    </div>
                   </div>
                 );
               });

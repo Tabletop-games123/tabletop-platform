@@ -13,17 +13,18 @@ import { io, type Socket } from 'socket.io-client';
 
 import type {
   FriendsResponse,
-  PublicProfile,
   RoomInviteDTO,
   ServerToClientEvents,
   ClientToServerEvents,
 } from '@tabletop/shared';
 
 import { UiButton, UiToast } from '../components/ui';
-import { getAuthUser, getFriends } from '../network/api';
+import { getFriends } from '../network/api';
+import { peekFriends, storeFriends } from '../network/cache';
+import { useAuth } from '../auth/AuthProvider';
 
 interface SocialContextValue {
-  user: PublicProfile | null;
+  user: ReturnType<typeof useAuth>['user'];
   friends: FriendsResponse | null;
   refreshFriends: () => Promise<void>;
 }
@@ -32,15 +33,19 @@ const SocialContext = createContext<SocialContextValue | null>(null);
 
 export function SocialProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
-  const [user, setUser] = useState<PublicProfile | null>(null);
-  const [friends, setFriends] = useState<FriendsResponse | null>(null);
+  const { user, loading } = useAuth();
+  const [friends, setFriends] = useState<FriendsResponse | null>(() => peekFriends() ?? null);
   const [invite, setInvite] = useState<RoomInviteDTO | null>(null);
   const socketRef = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null);
   const refreshRef = useRef<() => Promise<void>>(async () => undefined);
+  const refreshId = useRef(0);
 
   const refreshFriends = useCallback(async () => {
+    const id = ++refreshId.current;
     try {
-      setFriends(await getFriends());
+      const next = await getFriends();
+      storeFriends(next);
+      if (refreshId.current === id) setFriends(next);
     } catch {
       // Гостю и при сетевой ошибке панель просто останется пустой.
     }
@@ -48,20 +53,12 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   refreshRef.current = refreshFriends;
 
   useEffect(() => {
-    let active = true;
-    void getAuthUser().then((nextUser) => {
-      if (active) setUser(nextUser);
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
     if (!user) {
-      setFriends(null);
+      if (!loading) setFriends(null);
       return;
     }
     void refreshRef.current();
-  }, [user]);
+  }, [user, loading]);
 
   useEffect(() => {
     if (!user) {
@@ -92,6 +89,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     socket.on('room:invite', (next) => setInvite(next));
     socket.on('connect', () => { void refreshRef.current(); });
     return () => {
+      socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
     };

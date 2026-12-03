@@ -160,8 +160,22 @@ export function CoinFlipView({
             '--coin-spin-end': `${result === 'heads' ? 1080 : 900}deg`,
           } as CSSProperties}
         >
-          <span className="tt-chat__coin-face tt-chat__coin-face--heads">О</span>
-          <span className="tt-chat__coin-face tt-chat__coin-face--tails">Р</span>
+          <span className="tt-chat__coin-face tt-chat__coin-face--heads">
+            <svg viewBox="0 0 36 36" aria-hidden="true">
+              <circle cx="18" cy="18" r="15.5" className="tt-chat__coin-ring" />
+              <circle cx="18" cy="18" r="13" className="tt-chat__coin-inner-ring" />
+              <path d="M9 15 L11.5 10.5 L15 14 L18 8.5 L21 14 L24.5 10.5 L27 15 L26 25 H10 Z" />
+              <path d="M10 27 H26" />
+            </svg>
+          </span>
+          <span className="tt-chat__coin-face tt-chat__coin-face--tails">
+            <svg viewBox="0 0 36 36" aria-hidden="true">
+              <circle cx="18" cy="18" r="15.5" className="tt-chat__coin-ring" />
+              <circle cx="18" cy="18" r="13" className="tt-chat__coin-inner-ring" />
+              <path d="M18 7.5 L26 10.8 V18 C26 23 22 26 18 28 C14 26 10 23 10 18 V10.8 Z" />
+              <text x="18" y="21.5" textAnchor="middle" fontSize="10" fontWeight="700">1</text>
+            </svg>
+          </span>
         </span>
       </span>
       <span className="tt-chat__coin-label">{flipping ? 'Бросок…' : label}</span>

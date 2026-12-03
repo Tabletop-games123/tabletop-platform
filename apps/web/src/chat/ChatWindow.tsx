@@ -48,7 +48,7 @@ function EphemeralNotice({
 
   useEffect(() => {
     if (paused) return undefined;
-    const timer = window.setTimeout(() => dismissRef.current(ephemeral.id), 6_000);
+    const timer = window.setTimeout(() => dismissRef.current(ephemeral.id), 4_500);
     return () => window.clearTimeout(timer);
   }, [ephemeral.id, paused]);
 
@@ -1546,14 +1546,18 @@ export function ChatWindow({
               </article>
             );
           })}
-          {[...externalEphemerals, ...localEphemerals].map((ephemeral) => (
-            <EphemeralNotice
-              key={ephemeral.id}
-              ephemeral={ephemeral}
-              onDismiss={dismissLocalEphemeral}
-            />
-          ))}
         </div>
+        {[...externalEphemerals, ...localEphemerals].length > 0 && (
+          <div className="tt-chat__ephemeral-stack">
+            {[...externalEphemerals, ...localEphemerals].map((ephemeral) => (
+              <EphemeralNotice
+                key={ephemeral.id}
+                ephemeral={ephemeral}
+                onDismiss={dismissLocalEphemeral}
+              />
+            ))}
+          </div>
+        )}
         {!isNearBottom && (
           <Tooltip content={unseenBelowCount > 0 ? `К новым сообщениям (${unseenBelowCount})` : 'К новым сообщениям'}>
             <UiIconButton

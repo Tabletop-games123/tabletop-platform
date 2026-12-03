@@ -1,4 +1,5 @@
 import { DotRows } from './DotRows';
+import { CnTooltip } from './TooltipContext';
 
 export type ClaimDotTone = 'white' | 'red' | 'blue' | 'neutral' | 'assassin' | 'archived';
 
@@ -51,24 +52,24 @@ export function ClaimDots({
           {message.items.map((item, index) => {
             const revealed = getRevealed(item, index);
             return (
-              <span
-                className={[
-                  'cn-claim__chip',
-                  `cn-claim__chip--${getTone(item, index)}`,
-                  revealed ? 'is-revealed' : '',
-                  active(index) ? 'is-waving' : '',
-                ].filter(Boolean).join(' ')}
-                key={item.cardId}
-                title={revealed ? `${item.word} — уже открыто` : item.word}
-                onMouseEnter={() => hover(item.cardId)}
-                onMouseLeave={() => hover(null)}
-              >
-                <span className="cn-claim__index">{index + 1}</span>
-                <span className="cn-claim__word">{item.word}</span>
-                {revealed && (
-                  <span className="cn-claim__check" aria-hidden="true">✓</span>
-                )}
-              </span>
+              <CnTooltip key={item.cardId} content={revealed ? `${item.word} — уже открыто` : item.word}>
+                <span
+                  className={[
+                    'cn-claim__chip',
+                    `cn-claim__chip--${getTone(item, index)}`,
+                    revealed ? 'is-revealed' : '',
+                    active(index) ? 'is-waving' : '',
+                  ].filter(Boolean).join(' ')}
+                  onMouseEnter={() => hover(item.cardId)}
+                  onMouseLeave={() => hover(null)}
+                >
+                  <span className="cn-claim__index">{index + 1}</span>
+                  <span className="cn-claim__word">{item.word}</span>
+                  {revealed && (
+                    <span className="cn-claim__check" aria-hidden="true">✓</span>
+                  )}
+                </span>
+              </CnTooltip>
             );
           })}
         </div>
@@ -81,21 +82,21 @@ export function ClaimDots({
                 {row.map((item, column) => {
                   const index = offset + column;
                   return (
-                    <span
-                      className="cn-claim__dot-hit"
-                      key={item.cardId}
-                      title={item.word}
-                      onMouseEnter={() => hover(item.cardId)}
-                    >
+                    <CnTooltip key={item.cardId} content={item.word}>
                       <span
-                        className={[
-                          'cn-claim__dot',
-                          `cn-claim__dot--${getTone(item, index)}`,
-                          getRevealed(item, index) ? 'is-revealed' : '',
-                          active(index) ? 'is-waving' : '',
-                        ].filter(Boolean).join(' ')}
-                      />
-                    </span>
+                        className="cn-claim__dot-hit"
+                        onMouseEnter={() => hover(item.cardId)}
+                      >
+                        <span
+                          className={[
+                            'cn-claim__dot',
+                            `cn-claim__dot--${getTone(item, index)}`,
+                            getRevealed(item, index) ? 'is-revealed' : '',
+                            active(index) ? 'is-waving' : '',
+                          ].filter(Boolean).join(' ')}
+                        />
+                      </span>
+                    </CnTooltip>
                   );
                 })}
               </span>

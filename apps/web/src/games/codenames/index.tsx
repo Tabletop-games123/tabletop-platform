@@ -988,6 +988,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           <Suspense fallback={<div className="game-loading">Загружаем игровой стол…</div>}>
             <CodenamesArena
               key={matchSeed}
+              Tooltip={Tooltip}
               gameId={matchSeed}
               view={view}
               viewer={viewer}

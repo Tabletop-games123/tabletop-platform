@@ -3,6 +3,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { getEditGraceRemainingMs } from '../core/engine';
 import { DotRows, balanceRows } from './DotRows';
+import { CnTooltip } from './TooltipContext';
 import type { CardRole, ClueDTO, CodenamesViewer, DisputeStatus, GamePhase, PickedWordDTO } from '../core/types';
 
 interface ClueHistoryProps {
@@ -335,29 +336,33 @@ export function ClueHistory({
                     </span>
                   </button>
                   {canEdit && (
-                    <button
-                      className="cn-mini-icon-btn"
-                      type="button"
-                      aria-label={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать подсказку (Хост)'}
-                      title={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать подсказку (Хост)'}
-                      onClick={() => onStartEditClue?.(record, canCaptainEdit ? 'captain' : 'host')}
-                    >
-                      <EditIcon />
-                    </button>
+                    <CnTooltip content={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать подсказку (Хост)'}>
+                      <button
+                        className="cn-mini-icon-btn"
+                        type="button"
+                        aria-label={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать подсказку (Хост)'}
+                        onClick={() => onStartEditClue?.(record, canCaptainEdit ? 'captain' : 'host')}
+                      >
+                        <EditIcon />
+                      </button>
+                    </CnTooltip>
                   )}
                   {graceSec > 0 && !record.captainEdited && (
-                    <span className="cn-clue-log__grace" title="Окно быстрой правки опечатки">({graceSec}с)</span>
+                    <CnTooltip content="Окно быстрой правки опечатки">
+                      <span className="cn-clue-log__grace">({graceSec}с)</span>
+                    </CnTooltip>
                   )}
                   {disputable && (
-                    <button
-                      className="cn-mini-icon-btn cn-mini-icon-btn--dispute"
-                      type="button"
-                      aria-label={disputeLabel}
-                      title="Оспорить подсказку (жалоба Хосту)"
-                      onClick={() => onStartDispute?.(record)}
-                    >
-                      <FlagIcon />
-                    </button>
+                    <CnTooltip content="Оспорить подсказку (жалоба Хосту)">
+                      <button
+                        className="cn-mini-icon-btn cn-mini-icon-btn--dispute"
+                        type="button"
+                        aria-label={disputeLabel}
+                        onClick={() => onStartDispute?.(record)}
+                      >
+                        <FlagIcon />
+                      </button>
+                    </CnTooltip>
                   )}
                   <button
                     className="cn-clue-log__spacer-btn"

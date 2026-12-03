@@ -491,12 +491,9 @@ function AvatarCropDialog({
 function commentDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  const monthRaw = new Intl.DateTimeFormat('ru-RU', { month: 'short' }).format(date).replace('.', '');
+  const month = Array.from(monthRaw).slice(0, 3).join('');
+  return `${date.getDate()} ${month} ${date.getFullYear()}`;
 }
 
 function CommentAvatar({ comment }: { comment: ProfileCommentDTO }) {

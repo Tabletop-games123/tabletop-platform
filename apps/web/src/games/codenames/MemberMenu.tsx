@@ -340,7 +340,7 @@ export function MemberMenu({
           )}
           {showMute && (
             <UiMenu.Item icon={muted ? <UiChatOffIcon /> : <UiChatIcon />} onSelect={() => onToggleMute?.()}>
-              {muted ? 'Разглушить в чате' : 'Заглушить в чате'}
+              {muted ? 'Показать сообщения' : 'Скрыть сообщения'}
             </UiMenu.Item>
           )}
         </UiMenu.Group>

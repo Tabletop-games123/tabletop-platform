@@ -22,6 +22,8 @@ import type {
 } from '../core/types';
 import { ClueHistory } from './ClueHistory';
 import { ColorPickerPopover } from './ColorPickerPopover';
+import { CnTooltip, CodenamesTooltipContext } from './TooltipContext';
+import type { CodenamesTooltipComponent } from './TooltipContext';
 
 const CARD_WIDTH = 196;
 const CARD_HEIGHT = 118;
@@ -126,6 +128,7 @@ export interface CodenamesArenaProps {
   hostActions?: ReactNode | undefined;
   tableMetaActions?: ReactNode | undefined;
   labels?: Partial<CodenamesLabels> | undefined;
+  Tooltip?: CodenamesTooltipComponent | undefined;
   className?: string | undefined;
 }
 
@@ -437,18 +440,19 @@ function TeamPanel({
         key={member.id}
       >
         {isSelf ? (
-          <button
-            type="button"
-            className="cn-player__status-btn"
-            aria-label={`Цвет метки игрока ${member.name}`}
-            title="Выбрать цвет метки"
-            onClick={(event) => {
-              event.stopPropagation();
-              onOpenColorPicker(member.id, event.currentTarget);
-            }}
-          >
-            {dot}
-          </button>
+          <CnTooltip content="Выбрать цвет метки">
+            <button
+              type="button"
+              className="cn-player__status-btn"
+              aria-label={`Цвет метки игрока ${member.name}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenColorPicker(member.id, event.currentTarget);
+              }}
+            >
+              {dot}
+            </button>
+          </CnTooltip>
         ) : (
           <span className="cn-player__status-btn cn-player__status-btn--static" aria-hidden="true">
             {dot}
@@ -470,9 +474,11 @@ function TeamPanel({
         >
           <span className="cn-player__name">{member.name}</span>
           {member.isHost && (
-            <span className="cn-player__host-icon" title="Хост комнаты" aria-label="Хост комнаты">
-              <HostIcon />
-            </span>
+            <CnTooltip content="Хост комнаты">
+              <span className="cn-player__host-icon" aria-label="Хост комнаты">
+                <HostIcon />
+              </span>
+            </CnTooltip>
           )}
         </button>
       </div>
@@ -606,6 +612,7 @@ export function CodenamesArena({
   hostActions,
   tableMetaActions,
   labels: labelOverrides,
+  Tooltip,
   className,
 }: CodenamesArenaProps) {
   const labels = useMemo(
@@ -1150,7 +1157,8 @@ export function CodenamesArena({
   const rootClassName = ['cn-arena', 'ui-canvas', className].filter(Boolean).join(' ');
 
   return (
-    <section className={rootClassName} aria-label="Кодовые слова">
+    <CodenamesTooltipContext.Provider value={Tooltip ?? null}>
+      <section className={rootClassName} aria-label="Кодовые слова">
       <TeamPanel
         team="red"
         view={view}
@@ -1187,28 +1195,28 @@ export function CodenamesArena({
                   !paused && view.timer.enabled ? 'is-pulsing' : 'is-static',
                 ].join(' ')}
                 aria-hidden="true"
-                title="Ход красных"
               >
                 <TurnArrowIcon direction="left" />
               </span>
             )}
             <div className="cn-timer-center">
               <span className="cn-timer-box">
-                <time
-                  className={[
-                    'cn-timer',
-                    'ui-metric',
-                    'ui-metric--timer',
-                    `cn-timer--${view.phase === 'finished' ? 'finished' : view.activeTeam}`,
-                    !paused && view.timer.enabled && remainingTimerMs > 10_000 && remainingTimerMs <= 15_000 ? 'is-warning' : '',
-                    !paused && view.timer.enabled && remainingTimerMs <= 10_000 ? 'is-urgent' : '',
-                    paused ? 'is-paused' : '',
-                    isWaitingClueOvertime ? 'is-overtime' : '',
-                  ].filter(Boolean).join(' ')}
-                  title={phaseLabel}
-                >
-                  {timeLabel}
-                </time>
+                <CnTooltip content={phaseLabel}>
+                  <time
+                    className={[
+                      'cn-timer',
+                      'ui-metric',
+                      'ui-metric--timer',
+                      `cn-timer--${view.phase === 'finished' ? 'finished' : view.activeTeam}`,
+                      !paused && view.timer.enabled && remainingTimerMs > 10_000 && remainingTimerMs <= 15_000 ? 'is-warning' : '',
+                      !paused && view.timer.enabled && remainingTimerMs <= 10_000 ? 'is-urgent' : '',
+                      paused ? 'is-paused' : '',
+                      isWaitingClueOvertime ? 'is-overtime' : '',
+                    ].filter(Boolean).join(' ')}
+                  >
+                    {timeLabel}
+                  </time>
+                </CnTooltip>
                 {paused && !viewer.isHost && (
                   <span className="cn-timer-paused-badge" aria-hidden="true">
                     <svg viewBox="0 0 12 12" focusable="false">
@@ -1220,16 +1228,17 @@ export function CodenamesArena({
               </span>
               {view.timer.enabled && view.phase !== 'finished' && (
                 viewer.isHost ? (
-                  <button
-                    className={`cn-timer-pause ui-button ui-button--icon${view.timer.manualPaused ? ' is-paused' : ''}`}
-                    type="button"
-                    disabled={blockedByDispute}
-                    aria-label={view.timer.manualPaused ? 'Снять таймер с паузы' : 'Поставить таймер на паузу'}
-                    title={blockedByDispute ? 'Пауза спора' : view.timer.manualPaused ? 'Продолжить таймер (Хост)' : 'Пауза таймера (Хост)'}
-                    onClick={() => onAction({ type: 'toggle_timer_pause' })}
-                  >
-                    {view.timer.manualPaused ? <PlayIcon /> : <PauseIcon />}
-                  </button>
+                  <CnTooltip content={blockedByDispute ? 'Пауза спора' : view.timer.manualPaused ? 'Продолжить таймер (Хост)' : 'Пауза таймера (Хост)'}>
+                    <button
+                      className={`cn-timer-pause ui-button ui-button--icon${view.timer.manualPaused ? ' is-paused' : ''}`}
+                      type="button"
+                      disabled={blockedByDispute}
+                      aria-label={view.timer.manualPaused ? 'Снять таймер с паузы' : 'Поставить таймер на паузу'}
+                      onClick={() => onAction({ type: 'toggle_timer_pause' })}
+                    >
+                      {view.timer.manualPaused ? <PlayIcon /> : <PauseIcon />}
+                    </button>
+                  </CnTooltip>
                 ) : null
               )}
             </div>
@@ -1242,7 +1251,6 @@ export function CodenamesArena({
                   !paused && view.timer.enabled ? 'is-pulsing' : 'is-static',
                 ].join(' ')}
                 aria-hidden="true"
-                title="Ход синих"
               >
                 <TurnArrowIcon direction="right" />
               </span>
@@ -1366,7 +1374,6 @@ export function CodenamesArena({
                     aria-label={cardLabel}
                     aria-pressed={isSelected}
                     aria-disabled={!isInteractive || undefined}
-                    title={cardTitle}
                     tabIndex={isInteractive ? 0 : undefined}
                     onClick={isInteractive ? () => handleCardClick(card.id) : undefined}
                     onMouseEnter={() => handleCardMouseEnter(card)}
@@ -1410,9 +1417,11 @@ export function CodenamesArena({
                       <span className="cn-card__claim-index" aria-hidden="true">{claimIndex + 1}</span>
                     )}
                     {card.isBonus && card.revealed && (
-                      <span className="cn-card__bonus-tag" title="Бонусное слово за нарушение" aria-label="Бонусное слово за нарушение">
-                        <StarIcon />
-                      </span>
+                      <CnTooltip content="Бонусное слово за нарушение">
+                        <span className="cn-card__bonus-tag" aria-label="Бонусное слово за нарушение">
+                          <StarIcon />
+                        </span>
+                      </CnTooltip>
                     )}
                     {card.revealed && !card.isBonus && (
                       <span className="cn-card__done" aria-hidden="true"><CheckIcon /></span>
@@ -1422,12 +1431,12 @@ export function CodenamesArena({
                         {pings.slice(0, 4).map(([playerId]) => {
                           const pColor = playerColor(playerId);
                           return (
-                            <span
-                              className="cn-ping"
-                              key={playerId}
-                              title={playerName(playerId)}
-                              style={pColor ? { backgroundColor: pColor } : undefined}
-                            />
+                            <CnTooltip key={playerId} content={playerName(playerId)}>
+                              <span
+                                className="cn-ping"
+                                style={pColor ? { backgroundColor: pColor } : undefined}
+                              />
+                            </CnTooltip>
                           );
                         })}
                       </span>
@@ -1451,10 +1460,12 @@ export function CodenamesArena({
                   <strong className="cn-dispute-bar__clue">
                     «{view.activeDispute.clueWord.toUpperCase()} {view.activeDispute.clueCount}»
                   </strong>
-                  <span className="cn-dispute-bar__meta" title={view.activeDispute.reason || undefined}>
-                    от {view.activeDispute.filedByLabel}
-                    {view.activeDispute.reason ? ` · ${view.activeDispute.reason}` : ''}
-                  </span>
+                  <CnTooltip content={view.activeDispute.reason || null}>
+                    <span className="cn-dispute-bar__meta">
+                      от {view.activeDispute.filedByLabel}
+                      {view.activeDispute.reason ? ` · ${view.activeDispute.reason}` : ''}
+                    </span>
+                  </CnTooltip>
                 </div>
                 <div className="cn-dispute-bar__actions">
                   <span className="cn-dispute-bar__timer" aria-label={`Осталось ${disputeSecLeft} секунд`}>
@@ -1567,12 +1578,12 @@ export function CodenamesArena({
                             {view.endTurnVotes.map((playerId) => {
                               const pColor = playerColor(playerId);
                               return (
-                                <span
-                                  className="cn-ping cn-end-turn-btn__dot"
-                                  key={playerId}
-                                  title={playerName(playerId)}
-                                  style={pColor ? { backgroundColor: pColor } : undefined}
-                                />
+                                <CnTooltip key={playerId} content={playerName(playerId)}>
+                                  <span
+                                    className="cn-ping cn-end-turn-btn__dot"
+                                    style={pColor ? { backgroundColor: pColor } : undefined}
+                                  />
+                                </CnTooltip>
                               );
                             })}
                           </span>
@@ -1757,5 +1768,6 @@ export function CodenamesArena({
         </div>
       )}
     </section>
+    </CodenamesTooltipContext.Provider>
   );
 }

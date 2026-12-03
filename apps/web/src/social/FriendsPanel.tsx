@@ -77,15 +77,16 @@ function FriendCard({
           displayName={friend.user.displayName}
           iconOnly
         />
-        <UiButton
-          size="sm"
-          variant="secondary"
-          disabled={!canInvite || friend.status === 'offline' || inviting}
-          title={!canInvite ? 'Сначала войдите в комнату' : friend.status === 'offline' ? 'Друг не в сети' : 'Пригласить в комнату'}
-          onClick={onInvite}
-        >
-          {inviting ? 'Отправлено' : 'Пригласить'}
-        </UiButton>
+        <Tooltip content={!canInvite ? 'Сначала войдите в комнату' : friend.status === 'offline' ? 'Друг не в сети' : 'Пригласить в комнату'}>
+          <UiButton
+            size="sm"
+            variant="secondary"
+            disabled={!canInvite || friend.status === 'offline' || inviting}
+            onClick={onInvite}
+          >
+            {inviting ? 'Отправлено' : 'Пригласить'}
+          </UiButton>
+        </Tooltip>
       </span>
     </div>
   );

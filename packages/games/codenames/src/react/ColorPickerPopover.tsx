@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { CnTooltip } from './TooltipContext';
 
 interface ColorPickerPopoverProps {
   anchorEl: HTMLElement;
@@ -367,18 +368,19 @@ export function ColorPickerPopover({
           aria-label="HEX-код цвета (Enter — применить)"
           placeholder="#8DB99B"
         />
-        <button
-          type="button"
-          className="cn-color-popover__apply"
-          title="Применить цвет (Enter)"
-          aria-label="Применить цвет"
-          onClick={() => {
-            commit();
-            onClose();
-          }}
-        >
-          ✓
-        </button>
+        <CnTooltip content="Применить цвет (Enter)">
+          <button
+            type="button"
+            className="cn-color-popover__apply"
+            aria-label="Применить цвет"
+            onClick={() => {
+              commit();
+              onClose();
+            }}
+          >
+            ✓
+          </button>
+        </CnTooltip>
       </div>
     </div>,
     portalTarget,

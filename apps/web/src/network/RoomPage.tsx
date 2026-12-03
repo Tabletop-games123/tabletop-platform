@@ -833,6 +833,7 @@ export function RoomInner({ code }: { code: string }) {
           <Suspense fallback={<div className="game-loading">Загружаем игровой стол…</div>}>
             <CodenamesArena
               key={state.matchId ?? 'lobby'}
+              Tooltip={Tooltip}
               gameId={state.matchId ?? 'lobby'}
               view={view}
               viewer={viewer}

@@ -43,7 +43,8 @@
 
 .home__subtitle {
   color: var(--text-secondary, #a0a0a8);
-  font-size: 14px;
+  font-size: var(--ui-text-md);
+  line-height: var(--ui-leading-base);
 }
 
 .home__card {
@@ -58,7 +59,7 @@
 
 .home__label {
   color: var(--text-secondary, #a0a0a8);
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
 }
 
 .home__input {
@@ -95,7 +96,7 @@
 
 .home__caption {
   color: var(--text-muted, #6e6e77);
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -158,14 +159,16 @@
 .lobby__title {
   margin: 0;
   font-family: var(--ui-font-heading);
-  font-size: 20px;
+  font-size: var(--ui-text-title);
   font-weight: 800;
+  line-height: var(--ui-leading-tight);
   letter-spacing: 0.04em;
 }
 
 .lobby__hint {
   color: var(--text-secondary, #a0a0a8);
-  font-size: 13px;
+  font-size: var(--ui-text-md);
+  line-height: var(--ui-leading-base);
   margin: 0;
 }
 
@@ -209,7 +212,7 @@
 .lobby__start.ui-button {
   min-height: 44px;
   height: 44px;
-  font-size: 15px;
+  font-size: var(--ui-text-lg);
   font-weight: 700;
   letter-spacing: 0.03em;
 }

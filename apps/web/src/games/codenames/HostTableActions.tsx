@@ -97,11 +97,6 @@ export function HostTableActions({
           <strong className="host-confirm__title">
             {confirmAction === 'reshuffle' ? 'Заменить слова?' : 'Начать новую партию?'}
           </strong>
-          <p className="host-confirm__hint">
-            {confirmAction === 'reshuffle'
-              ? 'На поле появятся новые 25 слов.'
-              : 'Текущий раунд сбросится, роли сохранятся.'}
-          </p>
           <div className="host-confirm__actions">
             <UiButton size="sm" variant="ghost" onClick={() => setConfirmAction(null)}>
               Отмена

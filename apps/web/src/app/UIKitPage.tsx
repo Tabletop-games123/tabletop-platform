@@ -292,6 +292,43 @@ function GeneralTab() {
           </div>
         </section>
 
+        <section className="ui-kit__section" aria-labelledby="ui-kit-typography">
+          <h2 id="ui-kit-typography">Типографика</h2>
+          <p>Три роли шрифтов (<code>Manrope</code>, <code>Golos Text</code>, <code>JetBrains Mono</code>) и единая шкала размеров. Шрифт карточек слов в Codenames изолирован.</p>
+          <div className="ui-kit__type-list">
+            <div className="ui-kit__type-row">
+              <span className="ui-kit__label">--ui-text-title · 18px · Manrope</span>
+              <span style={{ fontFamily: 'var(--ui-font-heading)', fontSize: 'var(--ui-text-title)', lineHeight: 'var(--ui-leading-tight)', fontWeight: 700 }}>
+                Заголовок модального окна
+              </span>
+            </div>
+            <div className="ui-kit__type-row">
+              <span className="ui-kit__label">--ui-text-lg · 15px · Manrope</span>
+              <span style={{ fontFamily: 'var(--ui-font-heading)', fontSize: 'var(--ui-text-lg)', lineHeight: 'var(--ui-leading-tight)', fontWeight: 600 }}>
+                Заголовок поповера и карточки
+              </span>
+            </div>
+            <div className="ui-kit__type-row">
+              <span className="ui-kit__label">--ui-text-md · 14px · Golos Text</span>
+              <span style={{ fontFamily: 'var(--ui-font-body)', fontSize: 'var(--ui-text-md)', lineHeight: 'var(--ui-leading-reading)' }}>
+                Основной текст правил, сообщений чата и настроек
+              </span>
+            </div>
+            <div className="ui-kit__type-row">
+              <span className="ui-kit__label">--ui-text-sm · 13px · Golos Text</span>
+              <span style={{ fontFamily: 'var(--ui-font-body)', fontSize: 'var(--ui-text-sm)', lineHeight: 'var(--ui-leading-base)' }}>
+                Имя отправителя в чате, примеры и компактные контролы
+              </span>
+            </div>
+            <div className="ui-kit__type-row">
+              <span className="ui-kit__label">--ui-text-xs · 11.5px · JetBrains Mono</span>
+              <span style={{ fontFamily: 'var(--ui-font-mono)', fontSize: 'var(--ui-text-xs)' }}>
+                16:20 · КАПШЕН СЕКЦИИ · КОД КОМНАТЫ
+              </span>
+            </div>
+          </div>
+        </section>
+
         <section className="ui-kit__section" aria-labelledby="ui-kit-switch-controls">
           <h2 id="ui-kit-switch-controls">UiSwitch · UiCheckbox · UiSlider · UiModal</h2>
           <p>Плавный переключатель вкладок, чекбокс, слайдер громкости и обёртка модального окна.</p>
@@ -541,7 +578,7 @@ function PopoverSection() {
             <UiMenu.Group label="Игрок">
               <UiMenu.Item icon={<UiEyeIcon />} trailing="Сейчас" onSelect={() => undefined}>Смотреть от игрока</UiMenu.Item>
               <UiMenu.Item icon={<UiPencilIcon />} onSelect={() => undefined}>Сменить ник</UiMenu.Item>
-              <UiMenu.Item icon={<UiChatOffIcon />} onSelect={() => undefined}>Заглушить в чате</UiMenu.Item>
+              <UiMenu.Item icon={<UiChatOffIcon />} onSelect={() => undefined}>Скрыть сообщения</UiMenu.Item>
             </UiMenu.Group>
             <UiMenu.Separator />
             <UiMenu.Group label="Роль и команда">

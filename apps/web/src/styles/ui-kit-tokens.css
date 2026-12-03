@@ -7,6 +7,15 @@
   --ui-font-body: 'Golos Text', system-ui, -apple-system, sans-serif;
   --ui-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
+  --ui-text-xs: 11.5px;
+  --ui-text-sm: 13px;
+  --ui-text-md: 14px;
+  --ui-text-lg: 15px;
+  --ui-text-title: 18px;
+  --ui-leading-tight: 1.25;
+  --ui-leading-base: 1.45;
+  --ui-leading-reading: 1.55;
+
   --ui-canvas-bg: var(--bg-canvas);
   --ui-canvas-glow: none;
   --ui-canvas-noise: none;

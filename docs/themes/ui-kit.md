@@ -42,7 +42,7 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 
 | Группа | Примеры |
 | --- | --- |
-| Типографика | `--ui-font-heading` (`Manrope`), `--ui-font-body` (`Golos Text`), `--ui-font-mono` (`JetBrains Mono`) — шрифт карточек слов в Codenames (`Rubik`) изолирован и не наследует `--ui-font-body` |
+| Типографика | `--ui-font-heading` (`Manrope`), `--ui-font-body` (`Golos Text`), `--ui-font-mono` (`JetBrains Mono`), шкала `--ui-text-xs/sm/md/lg/title`, интервалы `--ui-leading-tight/base/reading` — шрифт карточек слов в Codenames (`Rubik`) изолирован и не наследует `--ui-font-body` |
 | Canvas | `--ui-canvas-bg`, `--ui-canvas-glow`, `--ui-canvas-noise`, `--ui-canvas-vignette` |
 | Surface | `--ui-surface-bg`, `--ui-surface-border`, `--ui-surface-radius`, `--ui-surface-shadow`, `--ui-surface-stitch-*` |
 | GameTile | `--ui-tile-bg`, `--ui-tile-radius`, `--ui-tile-shadow`, `--ui-tile-hover-lift`, `--ui-tile-press`, `--ui-tile-frame-*`, `--ui-tile-spent-*` |
@@ -59,6 +59,21 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 | Прокрутка | `--scrollbar-size`, `--scrollbar-hover-size`, `--scrollbar-hit-size`, `--scrollbar-track`, `--scrollbar-thumb`, `--scrollbar-thumb-hover`, `--scrollbar-thumb-active`; overlay-менеджер `overlayScrollbars.ts` |
 
 Полный список и значения — в `ui-kit-tokens.css`; обязательный минимум — в `ui-kit-contract.ts`.
+
+### Шкала типографики
+
+| Токен | Значение | Где применяется |
+| --- | --- | --- |
+| `--ui-text-xs` | `11.5px` | Время в чате, капшены секций, системные метки |
+| `--ui-text-sm` | `13px` | Ники в чате, примеры/сноски в «Правилах», компактные контролы |
+| `--ui-text-md` | `14px` | Сообщения чата, текст правил, пункты настроек и меню, лобби |
+| `--ui-text-lg` | `15px` | Заголовки поповеров и карточек |
+| `--ui-text-title` | `18px` | Заголовки модальных окон `UiModal` |
+| `--ui-leading-tight` | `1.25` | Заголовки, кнопки, вкладки |
+| `--ui-leading-base` | `1.45` | Чат, настройки, меню, списки |
+| `--ui-leading-reading` | `1.55` | Абзацы и пояснения в «Правилах» |
+
+> **Правило:** все новые экраны и исправления размеров текста обязаны использовать только токены `--ui-font-*`, `--ui-text-*` и `--ui-leading-*` — без произвольных `px`-значений. Шрифт карточек слов в Codenames (`Rubik`) не менять.
 
 ## 4. Примитивы и их состояния
 

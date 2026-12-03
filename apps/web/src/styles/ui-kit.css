@@ -1490,6 +1490,12 @@ hr.ui-divider {
     color 160ms ease;
 }
 
+.ui-button:not(.ui-button--icon) > svg.ui-icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+
 .ui-button--full {
   width: 100%;
 }

@@ -28,7 +28,8 @@ import type {
   ClaimChipTone,
   SlashTokenSuggestion,
 } from '../chat/types';
-import { HostSettings, RoomInfoPopover } from '../games/codenames/HostSettings';
+import { HostSettings, RoomInfoPopover, useCopyRoomLink } from '../games/codenames/HostSettings';
+import { UiCheckIcon, UiLinkIcon } from '../components/UiIcons';
 import { HostTableActions } from '../games/codenames/HostTableActions';
 import { MemberMenu } from '../games/codenames/MemberMenu';
 import { RulesModal } from '../games/codenames/RoomModals';
@@ -168,6 +169,7 @@ export function RoomInner({ code }: { code: string }) {
   const claimWaveTimers = useRef<number[]>([]);
   const claimBridgeRef = useRef<ChatPickBridge | null>(null);
   claimBridgeRef.current = claimBridge;
+  const { copied: linkCopied, handleCopyLink } = useCopyRoomLink();
 
   const you = state?.you ?? null;
   const view: CodenamesView | null = state?.gameView ?? null;
@@ -662,20 +664,29 @@ export function RoomInner({ code }: { code: string }) {
         </div>
 
         <div className="demo-topbar__center">
-          <Tooltip content={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}>
-            <UiChip className="demo-topbar__pill">
+          <UiChip className="demo-topbar__pill">
+            <Tooltip content={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}>
               <UiModeBadge mode={view.mode} uppercase className="demo-topbar__pill-mode" />
-              <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
-              <span className="demo-topbar__pill-code">{code.toUpperCase()}</span>
-              <Tooltip content={room.connected ? 'Соединение активно' : 'Переподключение…'}>
-                <UiStatusDot
-                  status={room.connected ? 'online' : 'offline'}
-                  pulse={!room.connected}
-                  aria-label={room.connected ? 'Онлайн' : 'Оффлайн'}
-                />
-              </Tooltip>
-            </UiChip>
-          </Tooltip>
+            </Tooltip>
+            <Tooltip content={room.connected ? 'Соединение активно' : 'Переподключение…'}>
+              <UiStatusDot
+                status={room.connected ? 'online' : 'offline'}
+                pulse={!room.connected}
+                aria-label={room.connected ? 'Онлайн' : 'Оффлайн'}
+              />
+            </Tooltip>
+            <Tooltip content={linkCopied ? 'Ссылка скопирована' : 'Скопировать ссылку на комнату'}>
+              <button
+                type="button"
+                className={`demo-topbar__pill-copy${linkCopied ? ' is-copied' : ''}`}
+                onClick={handleCopyLink}
+                aria-label="Скопировать ссылку на комнату"
+              >
+                {linkCopied ? <UiCheckIcon /> : <UiLinkIcon />}
+                <span className="demo-topbar__pill-code">{code.toUpperCase()}</span>
+              </button>
+            </Tooltip>
+          </UiChip>
         </div>
 
         <div className="demo-topbar__right">

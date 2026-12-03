@@ -36,7 +36,8 @@ import type {
 } from '../../chat/types';
 import { ClaimDotsLazy } from './ClaimDotsLazy';
 import { canEditClaimWindow, canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from './claim';
-import { HostSettings, RoomInfoPopover } from './HostSettings';
+import { HostSettings, RoomInfoPopover, useCopyRoomLink } from './HostSettings';
+import { UiCheckIcon, UiLinkIcon } from '../../components/UiIcons';
 import { HostTableActions } from './HostTableActions';
 import { MemberMenu } from './MemberMenu';
 import { RulesModal } from './RoomModals';
@@ -192,7 +193,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   };
 
 
-  const view = projectState(state, viewer);
+  const view = useMemo(() => projectState(state, viewer), [state, viewer]);
+  const { copied: linkCopied, handleCopyLink } = useCopyRoomLink();
   const demoMatchId = String(matchSeed);
   const spectatorsTriggerRef = useRef<HTMLButtonElement>(null);
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
@@ -851,13 +853,22 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         </div>
 
         <div className="demo-topbar__center">
-          <Tooltip content={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}>
-            <UiChip className="demo-topbar__pill">
+          <UiChip className="demo-topbar__pill">
+            <Tooltip content={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}>
               <UiModeBadge mode={view.mode} uppercase className="demo-topbar__pill-mode" />
-              <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
-              <span className="demo-topbar__pill-code">{(_props.roomCode ?? 'DEMO').toUpperCase()}</span>
-            </UiChip>
-          </Tooltip>
+            </Tooltip>
+            <Tooltip content={linkCopied ? 'Ссылка скопирована' : 'Скопировать ссылку на комнату'}>
+              <button
+                type="button"
+                className={`demo-topbar__pill-copy${linkCopied ? ' is-copied' : ''}`}
+                onClick={handleCopyLink}
+                aria-label="Скопировать ссылку на комнату"
+              >
+                {linkCopied ? <UiCheckIcon /> : <UiLinkIcon />}
+                <span className="demo-topbar__pill-code">{(_props.roomCode ?? 'DEMO').toUpperCase()}</span>
+              </button>
+            </Tooltip>
+          </UiChip>
         </div>
 
         <div className="demo-topbar__right">

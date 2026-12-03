@@ -264,7 +264,7 @@ export function ChatWindow({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [clearedSeq, setClearedSeq] = useState(() => readClearedSeq(clearKey));
   const [menuIndex, setMenuIndex] = useState(0);
-  const [activeCommand, setActiveCommand] = useState<ChatSlashCommand | null>(null);
+  const [activeCommandName, setActiveCommandName] = useState<string | null>(null);
   const [tokens, setTokens] = useState<SlashTokenSuggestion[]>([]);
   const [tokenIndex, setTokenIndex] = useState(0);
   const [claimMinimized, setClaimMinimized] = useState(false);
@@ -316,6 +316,13 @@ export function ChatWindow({
 
   const commandsRef = useRef(commands);
   commandsRef.current = commands;
+
+  const activeCommand = useMemo(
+    () => (activeCommandName ? commands.find((command) => command.name === activeCommandName) ?? null : null),
+    [activeCommandName, commands],
+  );
+  const activeCommandRef = useRef(activeCommand);
+  activeCommandRef.current = activeCommand;
 
   const menuOpen = !activeCommand && draft.startsWith('/');
   const menuQuery = menuOpen ? draft.slice(1).trim().toLowerCase() : '';
@@ -409,19 +416,11 @@ export function ChatWindow({
   }, [draft, activeCommand]);
 
   useEffect(() => {
-    if (!activeCommand) {
-      return;
-    }
-    const fresh = commands.find((command) => command.name === activeCommand.name);
-    if (!fresh) {
-      setActiveCommand(null);
+    if (activeCommandName && !activeCommand) {
+      setActiveCommandName(null);
       setTokens([]);
-      return;
     }
-    if (fresh !== activeCommand) {
-      setActiveCommand(fresh);
-    }
-  }, [activeCommand, commands]);
+  }, [activeCommand, activeCommandName]);
 
   useEffect(() => {
     if (!editClaim) {
@@ -433,7 +432,7 @@ export function ChatWindow({
     if (!command) {
       return;
     }
-    setActiveCommand(command);
+    setActiveCommandName(command.name);
     setActiveClaimMessageId(editClaim.messageId);
     setTokens(editClaim.items.map((item) => ({
       id: item.cardId,
@@ -448,7 +447,7 @@ export function ChatWindow({
   }, [editClaim?.nonce]);
 
   const cancelCommand = useCallback(() => {
-    setActiveCommand(null);
+    setActiveCommandName(null);
     setTokens([]);
     setDraft('');
     setEmojiOpen(false);
@@ -458,7 +457,7 @@ export function ChatWindow({
 
   const openSlashMenu = useCallback(() => {
     setEmojiOpen(false);
-    setActiveCommand(null);
+    setActiveCommandName(null);
     setTokens([]);
     setClaimMinimized(false);
     setDraft((current) => (current === '/' ? '' : '/'));
@@ -469,12 +468,12 @@ export function ChatWindow({
     setDraft('');
     setEmojiOpen(false);
     if (command.argMode === 'none') {
-      setActiveCommand(null);
+      setActiveCommandName(null);
       setTokens([]);
       void command.onExecute({ tokenIds: [] });
       return;
     }
-    setActiveCommand(command);
+    setActiveCommandName(command.name);
     setTokens([]);
     setActiveClaimMessageId(null);
     setClaimMinimized(false);
@@ -520,19 +519,24 @@ export function ChatWindow({
     setTokens((current) => current.filter((token) => token.id !== tokenId));
   }, []);
 
+  const activeCommandArgMode = activeCommand?.argMode ?? null;
+
   useEffect(() => {
     if (!onPickStateChange) {
       return undefined;
     }
-    if (!activeCommand || activeCommand.argMode !== 'ordered-tokens') {
+    if (!activeCommandName || activeCommandArgMode !== 'ordered-tokens') {
       onPickStateChange(null);
       return undefined;
     }
-    const command = activeCommand;
     const bridge: ChatPickBridge = {
-      activeCommand: command.name,
+      activeCommand: activeCommandName,
       selectedIds: tokens.map((token) => token.id),
       toggleId: (tokenId: string) => {
+        const command = activeCommandRef.current;
+        if (!command) {
+          return;
+        }
         setTokens((current) => {
           if (current.some((token) => token.id === tokenId)) {
             return current.filter((token) => token.id !== tokenId);
@@ -552,7 +556,7 @@ export function ChatWindow({
         setTokens((current) => current.filter((token) => !ids.includes(token.id)));
       },
       clearDraft: () => {
-        setActiveCommand(null);
+        setActiveCommandName(null);
         setTokens([]);
         setDraft('');
         setActiveClaimMessageId(null);
@@ -560,7 +564,7 @@ export function ChatWindow({
     };
     onPickStateChange(bridge);
     return () => onPickStateChange(null);
-  }, [activeCommand, onPickStateChange, tokens]);
+  }, [activeCommandArgMode, activeCommandName, onPickStateChange, tokens]);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -1169,7 +1173,7 @@ export function ChatWindow({
               onClick={() => {
                 setEmojiOpen((current) => !current);
                 if (activeCommand) {
-                  setActiveCommand(null);
+                  setActiveCommandName(null);
                   setTokens([]);
                   setDraft('');
                 }

@@ -6,7 +6,8 @@ import { useRef, useState } from 'react';
 
 import type { GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
 
-import { HostSettings, RoomInfoPopover } from '../games/codenames/HostSettings';
+import { HostSettings, RoomInfoPopover, useCopyRoomLink } from '../games/codenames/HostSettings';
+import { UiCheckIcon, UiLinkIcon } from '../components/UiIcons';
 import { MemberMenu } from '../games/codenames/MemberMenu';
 import { RulesModal } from '../games/codenames/RoomModals';
 import { RoomInfoIcon, RulesIcon, SettingsIcon } from '../games/codenames/icons';
@@ -59,6 +60,7 @@ export function Lobby(props: LobbyProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
+  const { copied: linkCopied, handleCopyLink } = useCopyRoomLink();
 
   const menuMember = members.find((member) => member.id === menuMemberId) ?? null;
   const activeCount = members.filter((member) => member.role !== 'spectator').length;
@@ -81,8 +83,17 @@ export function Lobby(props: LobbyProps) {
         <div className="demo-topbar__center">
           <UiChip className="demo-topbar__pill">
             <span className="demo-topbar__pill-label">КОМНАТА</span>
-            <span className="demo-topbar__pill-sep" aria-hidden="true">·</span>
-            <span className="demo-topbar__pill-code">{code.toUpperCase()}</span>
+            <Tooltip content={linkCopied ? 'Ссылка скопирована' : 'Скопировать ссылку на комнату'}>
+              <button
+                type="button"
+                className={`demo-topbar__pill-copy${linkCopied ? ' is-copied' : ''}`}
+                onClick={handleCopyLink}
+                aria-label="Скопировать ссылку на комнату"
+              >
+                {linkCopied ? <UiCheckIcon /> : <UiLinkIcon />}
+                <span className="demo-topbar__pill-code">{code.toUpperCase()}</span>
+              </button>
+            </Tooltip>
           </UiChip>
         </div>
         <div className="demo-topbar__right">

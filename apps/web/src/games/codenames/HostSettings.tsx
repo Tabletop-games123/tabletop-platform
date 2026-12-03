@@ -86,8 +86,8 @@ interface RoomInfoPopoverProps {
   onClose: () => void;
 }
 
-/** Компактная плашка параметров комнаты для всех игроков, кроме Хоста. */
-function useCopyRoomLink() {
+/** Хук копирования ссылки комнаты с временным подтверждением и звуком. */
+export function useCopyRoomLink() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -215,6 +215,7 @@ export function RoomInfoPopover({
         <UiButton
           fullWidth
           size="sm"
+          className="demo-room-info__copy"
           onClick={handleCopyLink}
         >
           {copied ? <><UiCheckIcon /> Скопировано</> : <><UiLinkIcon /> Скопировать ссылку</>}

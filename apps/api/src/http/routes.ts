@@ -499,6 +499,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       {
         playerId: current.session.playerId,
         nickname: current.session.nickname,
+        creatorKey: current.session.userId ?? current.session.playerId,
         profile: hostUser ? publicProfile(hostUser) : null,
         ...(hostView.avatarUrl ? { avatarUrl: hostView.avatarUrl } : {}),
       },

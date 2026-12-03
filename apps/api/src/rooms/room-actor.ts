@@ -75,6 +75,7 @@ export interface RoomCreateOptions {
   host: {
     playerId: string;
     nickname: string;
+    creatorKey?: string;
     profile?: PublicProfile | null;
     avatarUrl?: string | null;
   };
@@ -117,6 +118,7 @@ export class RoomActor {
   private lastPingAt = new Map<string, number>();
   private lastActivityAt = 0;
   private idleExtensions = 0;
+  private _creatorKey = '';
   private startedAt = 0;
   private initialSnapshot: unknown = null;
   private actions: unknown[] = [];
@@ -179,6 +181,7 @@ export class RoomActor {
       persistedMatchFinished: false,
       commandCache: {},
       lastActivityAt: now,
+      creatorKey: options.host.creatorKey ?? options.host.playerId,
     };
     return new RoomActor(snapshot, deps);
   }
@@ -213,6 +216,10 @@ export class RoomActor {
 
   get idleExtensionCount(): number {
     return this.idleExtensions;
+  }
+
+  get creatorKey(): string {
+    return this._creatorKey;
   }
 
   get memberCount(): number {
@@ -1526,6 +1533,7 @@ export class RoomActor {
       ipBans: Object.fromEntries(this.ipBans),
       memberIpHashes: Object.fromEntries(this.memberIpHashes),
       lastActivityAt: this.lastActivityAt,
+      creatorKey: this._creatorKey,
       ...overrides,
     };
   }
@@ -1555,6 +1563,7 @@ export class RoomActor {
     this.ipBans = new Map(Object.entries(snapshot.ipBans ?? {}));
     this.memberIpHashes = new Map(Object.entries(snapshot.memberIpHashes ?? {}));
     this.lastActivityAt = snapshot.lastActivityAt ?? this.meta.updatedAt;
+    this._creatorKey = snapshot.creatorKey ?? '';
   }
 
   private async commit(snapshot: RoomSnapshot, reason: RoomStateReason): Promise<void> {

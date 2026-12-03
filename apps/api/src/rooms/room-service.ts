@@ -76,11 +76,13 @@ export class RoomService {
   private readonly unloadTimers = new Map<string, NodeJS.Timeout>();
   private readonly hiddenRooms = new Set<string>();
   private readonly chatLimiter: SlidingWindowLimiter;
+  private readonly creationLimiter: SlidingWindowLimiter;
   private readonly sweepTimer: NodeJS.Timeout;
   private draining = false;
 
   constructor(private readonly options: RoomServiceOptions) {
     this.chatLimiter = new SlidingWindowLimiter(options.now);
+    this.creationLimiter = new SlidingWindowLimiter(options.now);
     this.sweepTimer = setInterval(() => void this.sweep(), SWEEP_INTERVAL_MS);
     this.sweepTimer.unref?.();
   }
@@ -89,6 +91,7 @@ export class RoomService {
     host: {
       playerId: string;
       nickname: string;
+      creatorKey?: string;
       profile?: import('@tabletop/shared').PublicProfile | null;
       avatarUrl?: string | null;
     },
@@ -99,19 +102,28 @@ export class RoomService {
       privacy: 'public' | 'unlisted' | 'private';
     },
   ): Promise<RoomActor> {
+    const creatorKey = host.creatorKey ?? host.playerId;
     if (this.draining) {
       throw new AppError('ERR_DRAINING', 'Сервер готовится к перезапуску, создание комнат временно недоступно', 503);
+    }
+    if (!this.creationLimiter.consume(
+      `creator:${creatorKey}`,
+      this.options.security.limits.roomCreatePerHour,
+      60 * 60 * 1000,
+    ).allowed) {
+      throw new AppError('ERR_RATE_LIMITED', 'Слишком много комнат за последний час', 429);
     }
     if (this.actors.size >= this.options.security.limits.maxRooms) {
       throw new AppError('ERR_RATE_LIMITED', 'Слишком много активных комнат, попробуйте позже', 429);
     }
+    await this.closeCreatorOrphans(creatorKey);
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const code = newRoomCode();
       if (this.actors.has(code) || (await this.options.persistence.snapshots.get(code))) {
         continue;
       }
       const actor = RoomActor.create(
-        { code, host, ...settings },
+        { code, host: { ...host, creatorKey }, ...settings },
         this.actorDeps(),
       );
       this.actors.set(code, actor);
@@ -485,6 +497,15 @@ export class RoomService {
     await this.unloadRoom(code);
     await this.options.persistence.snapshots.delete(code).catch(() => undefined);
     await this.options.persistence.publicRooms.removePublicRoom(code).catch(() => undefined);
+  }
+
+  /** Закрывает старые пустые/одиночные комнаты создателя перед новой комнатой. */
+  private async closeCreatorOrphans(creatorKey: string): Promise<void> {
+    for (const actor of [...this.actors.values()]) {
+      if (actor.creatorKey === creatorKey && actor.memberCount <= 1) {
+        await this.deleteRoom(actor.code);
+      }
+    }
   }
 
   private actorDeps(): RoomActorDeps {

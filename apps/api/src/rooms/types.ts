@@ -24,6 +24,8 @@ export interface RoomSnapshot {
   memberIpHashes?: Record<string, string>;
   /** Время последнего осмысленного действия (не пинги/реконнекты). */
   lastActivityAt?: number;
+  /** Неизменный ключ создателя: userId или session playerId (server-only). */
+  creatorKey?: string;
 }
 
 export interface SnapshotStore {

@@ -14,9 +14,43 @@ const BaseChatMessageSchema = z.object({
   teamAtSend: ChatTeamSnapshotSchema,
 });
 
+export const ChatMentionsSchema = z.object({
+  userIds: z.array(z.string().min(1)).max(5),
+  everyone: z.boolean(),
+  teamId: z.enum(['red', 'blue']).nullable(),
+});
+export type ChatMentionsDTO = z.infer<typeof ChatMentionsSchema>;
+
 export const TextChatMessageSchema = BaseChatMessageSchema.extend({
   kind: z.literal('text'),
   text: z.string().min(1).max(100),
+  mentions: ChatMentionsSchema.optional(),
+});
+
+export const DiceSidesSchema = z.union([
+  z.literal(4),
+  z.literal(6),
+  z.literal(8),
+  z.literal(10),
+  z.literal(12),
+  z.literal(20),
+]);
+export type DiceSides = z.infer<typeof DiceSidesSchema>;
+
+export const DiceRollChatMessageSchema = BaseChatMessageSchema.extend({
+  kind: z.literal('dice_roll'),
+  payload: z.object({
+    sides: DiceSidesSchema,
+    results: z.array(z.number().int().min(1).max(20)).min(1).max(3),
+    total: z.number().int().min(1).max(60),
+  }),
+});
+
+export const CoinFlipChatMessageSchema = BaseChatMessageSchema.extend({
+  kind: z.literal('coin_flip'),
+  payload: z.object({
+    result: z.enum(['heads', 'tails']),
+  }),
 });
 
 export const SystemChatMessageSchema = BaseChatMessageSchema.extend({
@@ -44,12 +78,22 @@ export const ChatMessageSchema = z.discriminatedUnion('kind', [
   TextChatMessageSchema,
   SystemChatMessageSchema,
   ClaimChatMessageSchema,
+  DiceRollChatMessageSchema,
+  CoinFlipChatMessageSchema,
 ]);
 
 export type TextChatMessageDTO = z.infer<typeof TextChatMessageSchema>;
 export type SystemChatMessageDTO = z.infer<typeof SystemChatMessageSchema>;
 export type ClaimChatMessageDTO = z.infer<typeof ClaimChatMessageSchema>;
+export type DiceRollChatMessageDTO = z.infer<typeof DiceRollChatMessageSchema>;
+export type CoinFlipChatMessageDTO = z.infer<typeof CoinFlipChatMessageSchema>;
 export type ChatMessageDTO = z.infer<typeof ChatMessageSchema>;
+
+export const ChatRollPayloadSchema = z.strictObject({
+  sides: DiceSidesSchema.default(6),
+  count: z.number().int().min(1).max(3).default(1),
+});
+export type ChatRollPayload = z.infer<typeof ChatRollPayloadSchema>;
 
 export const ChatSendClaimPayloadSchema = z.strictObject({
   commandId: z.string().min(1),

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import {
   ChatFullClearPayloadSchema,
+  ChatRollPayloadSchema,
   ChatSendClaimPayloadSchema,
   ChatSendSchema,
   CHAT_MAX_LENGTH,
@@ -446,6 +447,45 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
           }
           const event = await service.fullClearChat(roomCode, playerId, input.commandId);
           safeAck(ack, { ok: true, data: event });
+        } catch (error) {
+          safeAck(ack, fail(error));
+        }
+      })();
+    });
+
+    socket.on('chat:roll', (payload, ack) => {
+      void (async () => {
+        try {
+          if (!eventAllowed()) {
+            safeAck(ack, fail(new AppError('ERR_RATE_LIMITED', 'Слишком много запросов', 429)));
+            return;
+          }
+          const input = ChatRollPayloadSchema.parse((payload ?? {}) as unknown);
+          const roomCode = socket.data.roomCode;
+          if (!roomCode) {
+            throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
+          }
+          const message = await service.sendRoll(roomCode, playerId, input.sides, input.count);
+          safeAck(ack, { ok: true, data: message });
+        } catch (error) {
+          safeAck(ack, fail(error));
+        }
+      })();
+    });
+
+    socket.on('chat:flip', (ack) => {
+      void (async () => {
+        try {
+          if (!eventAllowed()) {
+            safeAck(ack, fail(new AppError('ERR_RATE_LIMITED', 'Слишком много запросов', 429)));
+            return;
+          }
+          const roomCode = socket.data.roomCode;
+          if (!roomCode) {
+            throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
+          }
+          const message = await service.sendFlip(roomCode, playerId);
+          safeAck(ack, { ok: true, data: message });
         } catch (error) {
           safeAck(ack, fail(error));
         }

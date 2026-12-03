@@ -892,3 +892,293 @@
 .tt-chat__claim-mini-cancel {
   color: var(--text-secondary);
 }
+
+/* ── Алиасы команд, упоминания, эфемерные сообщения, /roll, /flip, скролл ── */
+
+.tt-chat__slash-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tt-chat__slash-aliases {
+  padding: 1px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-family: var(--ui-font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.tt-chat__mention-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.tt-chat__mention-dot.is-red {
+  background: var(--team-red, #e5484d);
+}
+
+.tt-chat__mention-dot.is-blue {
+  background: var(--team-blue, #3d8bfd);
+}
+
+.tt-chat__mention-dot.is-spectator {
+  background: var(--text-muted);
+}
+
+.tt-chat__author-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  text-align: left;
+}
+
+.tt-chat__author-btn:hover {
+  text-decoration: underline;
+}
+
+.tt-chat__author-btn.is-red {
+  color: var(--team-red, #e5484d);
+}
+
+.tt-chat__author-btn.is-blue {
+  color: var(--team-blue, #3d8bfd);
+}
+
+.tt-chat__author-btn.is-spectator {
+  color: var(--text-secondary);
+}
+
+.tt-chat__message.is-mentioned {
+  padding: 5px 8px;
+  border-left: 3px solid var(--ui-active-border, var(--accent-brand));
+  border-radius: 0 8px 8px 0;
+  background: var(--ui-active-bg, rgba(255, 255, 255, 0.06));
+}
+
+.tt-chat__mention {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ui-active-bg, rgba(255, 255, 255, 0.1));
+  color: var(--ui-active-fg, var(--text-primary));
+  font-weight: 600;
+}
+
+.tt-chat__mention--everyone {
+  background: var(--claim-badge-bg);
+  color: var(--claim-badge-fg);
+}
+
+.tt-chat__mention--red {
+  color: var(--team-red, #e5484d);
+}
+
+.tt-chat__mention--blue {
+  color: var(--team-blue, #3d8bfd);
+}
+
+.tt-chat__ephemeral {
+  padding: 6px 8px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-secondary);
+  font-size: var(--ui-text-sm);
+}
+
+.tt-chat__ephemeral.is-error {
+  border-color: var(--ui-btn-danger-border, rgba(229, 72, 77, 0.45));
+  color: var(--ui-btn-danger-text, #ff9b9e);
+}
+
+.tt-chat__ephemeral-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+  color: var(--text-muted);
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.tt-chat__ephemeral-close {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.tt-chat__ephemeral-close:hover {
+  color: var(--text-primary);
+}
+
+.tt-chat__ephemeral-text {
+  margin: 0;
+  white-space: pre-line;
+  line-height: 1.35;
+}
+
+.tt-chat__scroll-bottom.ui-button {
+  position: absolute;
+  right: 12px;
+  bottom: 54px;
+  z-index: 9;
+  border: 1px solid var(--ui-popover-border);
+  border-radius: 999px;
+  background: var(--ui-popover-bg);
+  box-shadow: var(--ui-popover-shadow);
+}
+
+.tt-chat__scroll-bottom.ui-button.has-mention {
+  border-color: var(--ui-active-border, var(--accent-brand));
+  color: var(--ui-active-fg, var(--text-primary));
+}
+
+/* ── /roll и /flip ─────────────────────────────────────────────────────── */
+
+.tt-chat__rng {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+}
+
+.tt-chat__dice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tt-chat__die {
+  position: relative;
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  color: var(--text-primary);
+}
+
+.tt-chat__die svg {
+  width: 34px;
+  height: 34px;
+  fill: var(--bg-elevated);
+  stroke: var(--border-subtle);
+  stroke-width: 1.75;
+}
+
+.tt-chat__die-value {
+  position: relative;
+  z-index: 1;
+  font-family: var(--ui-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tt-chat__die.is-crit-max svg {
+  stroke: var(--ui-active-border, #3dd68c);
+  fill: var(--ui-active-bg, rgba(61, 214, 140, 0.16));
+}
+
+.tt-chat__die.is-crit-max .tt-chat__die-value {
+  color: var(--ui-active-fg, #3dd68c);
+}
+
+.tt-chat__die.is-crit-min svg {
+  stroke: var(--ui-btn-danger-border, #e5484d);
+  fill: var(--ui-btn-danger-bg, rgba(229, 72, 77, 0.16));
+}
+
+.tt-chat__die.is-crit-min .tt-chat__die-value {
+  color: var(--ui-btn-danger-text, #ff9b9e);
+}
+
+.tt-chat__rng--dice.is-rolling .tt-chat__die {
+  animation: tt-dice-roll 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tt-dice-roll {
+  0% { transform: translateY(-4px) rotate(-18deg) scale(0.9); }
+  45% { transform: translateY(2px) rotate(14deg) scale(1.06); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); }
+}
+
+.tt-chat__rng-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tt-chat__rng-badge {
+  padding: 2px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-family: var(--ui-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.tt-chat__rng-total {
+  color: var(--text-primary);
+  font-family: var(--ui-font-mono);
+  font-size: 13px;
+}
+
+.tt-chat__rng--coin {
+  perspective: 240px;
+}
+
+.tt-chat__coin {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 2px solid var(--claim-badge-border);
+  border-radius: 50%;
+  background: var(--claim-badge-bg);
+  color: var(--claim-badge-fg);
+  font-family: var(--ui-font-heading);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tt-chat__rng--coin.is-flipping .tt-chat__coin {
+  animation: tt-coin-flip 740ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tt-coin-flip {
+  0% { transform: translateY(0) rotateY(0deg); }
+  45% { transform: translateY(-10px) rotateY(540deg); }
+  100% { transform: translateY(0) rotateY(1080deg); }
+}
+
+.tt-chat__coin-label {
+  color: var(--text-primary);
+  font-size: var(--ui-text-md);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-chat__rng--dice.is-rolling .tt-chat__die,
+  .tt-chat__rng--coin.is-flipping .tt-chat__coin {
+    animation: none;
+  }
+}

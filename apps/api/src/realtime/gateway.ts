@@ -11,6 +11,7 @@ import {
   InviteToRoomSchema,
   MemberUpdateSchema,
   normalizeUserText,
+  normalizeRoomKey,
   RoomCodeSchema,
   SeatChangeSchema,
   TimePingSchema,
@@ -32,13 +33,14 @@ import type {
 import type { AppConfig } from '../config';
 import { sessionAvatarUrl } from '../auth/avatar';
 import type { SessionStore, StoredSession } from '../auth/session';
-import { readCookie } from '../auth/session';
+import { hashSessionToken, readCookie } from '../auth/session';
 import { AppError, errorCodeOf, isAppError } from '../errors';
 import type { GameServer, GameSocket, RoomService } from '../rooms/room-service';
 import type { PresenceService } from '../social/presence';
 import { hashIp, resolveClientIp } from '../security/network';
 import { isOriginAllowed } from '../security/origin';
 import { SlidingWindowLimiter } from '../security/rate-limit';
+import { serverMetrics } from '../observability';
 
 const JoinInputSchema = z.strictObject({
   code: RoomCodeSchema,
@@ -55,6 +57,9 @@ interface GatewayDeps {
 }
 
 function fail(error: unknown): { ok: false; code: ErrorCode; message?: string } {
+  if (error instanceof z.ZodError) {
+    serverMetrics.recordValidationError();
+  }
   const code = error instanceof z.ZodError
     ? 'ERR_INVALID_PAYLOAD'
     : errorCodeOf(error) as ErrorCode;
@@ -104,6 +109,17 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
   const timePings = new SlidingWindowLimiter();
   const limits = config.security.limits;
 
+  const bearerToken = (socket: GameSocket): string | null => {
+    const authToken = typeof socket.handshake.auth?.token === 'string'
+      ? socket.handshake.auth.token
+      : null;
+    if (authToken) return authToken;
+    const header = socket.handshake.headers.authorization;
+    if (!header) return null;
+    const [scheme, value] = header.split(' ');
+    return scheme?.toLowerCase() === 'bearer' && value ? value : null;
+  };
+
   io.use((socket, next) => {
     void (async () => {
       // CSRF/Origin для WebSocket: cross-site handshake не должен получить cookie.
@@ -130,7 +146,8 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
         }
       }
 
-      const token = readCookie(socket.handshake.headers.cookie, config.sessionCookie);
+      const token = readCookie(socket.handshake.headers.cookie, config.sessionCookie)
+        ?? bearerToken(socket as GameSocket);
       if (!token) {
         next(new Error('AUTH_REQUIRED'));
         return;
@@ -141,6 +158,7 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
         return;
       }
       (socket as GameSocket).data.session = session;
+      (socket as GameSocket).data.sessionHash = hashSessionToken(token, config.sessionSecret);
       if (ipHash) {
         (socket as GameSocket).data.ipHash = ipHash;
       }
@@ -153,6 +171,7 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
     const session: StoredSession = socket.data.session;
     const playerId = session.playerId;
     const ipHash = socket.data.ipHash;
+    const sessionHash = socket.data.sessionHash;
 
     if (session.userId) {
       void presence?.register(session.userId, socket.id).catch(() => undefined);
@@ -177,7 +196,7 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
       if (!current) {
         throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
       }
-      if (current.toUpperCase() !== roomCode.trim().toUpperCase()) {
+      if (current !== normalizeRoomKey(roomCode)) {
         throw new AppError('ERR_NOT_IN_ROOM', 'Команда относится к другой комнате');
       }
       return current;
@@ -205,7 +224,16 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
             : session.nickname;
           const profile = session.userId ? await service.profileForUser(session.userId) : null;
           const avatarUrl = profile ? null : sessionAvatarUrl(session, config.sessionSecret);
-          const { state, chat } = await service.join(input.code, playerId, nickname, socket, ipHash, profile, avatarUrl);
+          const { state, chat } = await service.join(
+            input.code,
+            playerId,
+            nickname,
+            socket,
+            ipHash,
+            profile,
+            avatarUrl,
+            sessionHash,
+          );
           if (session.userId) {
             await presence?.setRoom(session.userId, socket.id, state.room.code).catch(() => undefined);
           }
@@ -317,6 +345,25 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
     socket.on('room:host_action', onCommand(HostActionSchema, async (roomCode, payload) => {
       await service.hostAction(roomCode, playerId, payload as HostAction);
     }));
+
+    socket.on('room:extend_idle', (ack) => {
+      void (async () => {
+        try {
+          if (!eventAllowed()) {
+            safeAck(ack, fail(new AppError('ERR_RATE_LIMITED', 'Слишком много запросов', 429)));
+            return;
+          }
+          const roomCode = socket.data.roomCode;
+          if (!roomCode) {
+            throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
+          }
+          await service.extendIdle(roomCode, playerId);
+          safeAck(ack, { ok: true });
+        } catch (error) {
+          safeAck(ack, fail(error));
+        }
+      })();
+    });
 
     socket.on('chat:send', (payload, ack) => {
       void (async () => {

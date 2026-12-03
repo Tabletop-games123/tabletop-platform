@@ -7,6 +7,17 @@ export interface UserCosmetics {
   badgeIds: string[];
 }
 
+/** Абстрактные права пользователя: платёжка подключается позже. */
+export interface UserEntitlements {
+  hasPlus: boolean;
+  unlockedDecks: string[];
+}
+
+export const DEFAULT_USER_ENTITLEMENTS: UserEntitlements = {
+  hasPlus: false,
+  unlockedDecks: [],
+};
+
 /** Статистика конкретной игры: матчи, победы и реально отыгранное время. */
 export interface GameUserStats {
   gamesPlayed: number;

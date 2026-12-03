@@ -22,6 +22,18 @@ export interface RoomSnapshot {
   ipBans?: Record<string, number>;
   /** hash(ip) участников: нужен только серверу для анти-обхода бана. */
   memberIpHashes?: Record<string, string>;
+  /** Время последнего осмысленного действия (не пинги/реконнекты). */
+  lastActivityAt?: number;
+  /** Неизменный ключ создателя: userId или session playerId (server-only). */
+  creatorKey?: string;
+  /** Баны по стабильным идентификаторам, помимо playerId/IP. */
+  bannedUserIds?: string[];
+  bannedSessionHashes?: string[];
+  bannedUserIdsByPlayer?: Record<string, string>;
+  bannedSessionHashesByPlayer?: Record<string, string>;
+  /** userId и hash сессии участников: только серверу, для анти-обхода бана. */
+  memberUserIds?: Record<string, string>;
+  memberSessionHashes?: Record<string, string>;
 }
 
 export interface SnapshotStore {

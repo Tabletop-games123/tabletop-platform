@@ -14,9 +14,10 @@ export interface CommentRecord {
 }
 
 export interface CommentStore {
-  list(profileUserId: string, limit: number, offset: number): Promise<{
+  list(profileUserId: string, limit: number, offset: number, cursor?: string): Promise<{
     comments: ProfileCommentDTO[];
     total: number;
+    nextCursor?: string;
   }>;
   create(profileUserId: string, authorUserId: string, content: string): Promise<ProfileCommentDTO | null>;
   get(commentId: string): Promise<CommentRecord | null>;

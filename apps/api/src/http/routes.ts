@@ -41,6 +41,16 @@ import type { PresenceService } from '../social/presence';
 import { socialUser } from '../social/types';
 import { SlidingWindowLimiter } from '../security/rate-limit';
 import { hashIp } from '../security/network';
+import { serverMetrics } from '../observability';
+import {
+  commentCache,
+  commentCacheKey,
+  etagOf,
+  invalidateComments,
+  invalidateProfile,
+  profileCache,
+  rememberCommentKey,
+} from '../cache';
 
 interface RouteDeps {
   config: AppConfig;
@@ -64,12 +74,23 @@ function unauthorized(reply: FastifyReply): void {
   });
 }
 
+function bearerTokenOf(request: FastifyRequest): string | null {
+  const header = request.headers.authorization;
+  if (!header) return null;
+  const [scheme, value] = header.split(' ');
+  return scheme?.toLowerCase() === 'bearer' && value ? value : null;
+}
+
+function sessionTokenOf(request: FastifyRequest, deps: RouteDeps): string | null {
+  return bearerTokenOf(request) ?? request.cookies[deps.config.sessionCookie] ?? null;
+}
+
 async function requireSession(
   request: FastifyRequest,
   reply: FastifyReply,
   deps: RouteDeps,
 ): Promise<{ token: string; session: StoredSession } | null> {
-  const token = request.cookies[deps.config.sessionCookie];
+  const token = sessionTokenOf(request, deps);
   if (!token) {
     unauthorized(reply);
     return null;
@@ -83,7 +104,7 @@ async function requireSession(
 }
 
 async function currentUser(request: FastifyRequest, deps: RouteDeps) {
-  const token = request.cookies[deps.config.sessionCookie];
+  const token = sessionTokenOf(request, deps);
   if (!token) return null;
   const session = await deps.persistence.sessions.get(token);
   if (!session?.userId) return null;
@@ -117,6 +138,31 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     };
   });
 
+  app.post('/internal/drain', { config: { rateLimit: false } }, async (request, reply) => {
+    const secret = request.headers['x-internal-secret'];
+    if (!deps.config.internalSecret || secret !== deps.config.internalSecret) {
+      void reply.code(404);
+      return { error: { code: 'ERR_NOT_FOUND', message: 'Маршрут не найден' } };
+    }
+    const { activeMatches } = deps.service.beginDrain();
+    return { ok: true, activeMatches };
+  });
+
+  app.get('/internal/metrics', { config: { rateLimit: false } }, async (request, reply) => {
+    const secret = request.headers['x-internal-secret'];
+    if (!deps.config.internalSecret || secret !== deps.config.internalSecret) {
+      void reply.code(404);
+      return { error: { code: 'ERR_NOT_FOUND', message: 'Маршрут не найден' } };
+    }
+    return {
+      ok: true,
+      uptimeSeconds: Math.round(process.uptime()),
+      liveSockets: deps.service.liveSocketCount(),
+      ...deps.service.metrics(),
+      ...serverMetrics.snapshot(),
+    };
+  });
+
   app.get<{ Params: { seed: string } }>('/api/avatars/guest/:seed.svg', async (request, reply) => {
     let seed = request.params.seed;
     try {
@@ -138,7 +184,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
   });
 
   app.get('/api/session/me', async (request) => {
-    const token = request.cookies[deps.config.sessionCookie];
+    const token = sessionTokenOf(request, deps);
     const session = token ? await deps.persistence.sessions.get(token) : null;
     return {
       session: session ? sessionView(session, deps.config) : null,
@@ -202,19 +248,34 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
   });
 
   app.post('/api/auth/logout', async (request, reply) => {
-    const token = request.cookies[deps.config.sessionCookie];
+    const token = sessionTokenOf(request, deps);
     if (token) await deps.persistence.sessions.remove(token);
     reply.clearCookie(deps.config.sessionCookie, { path: '/' });
     return { ok: true };
   });
 
   app.get<{ Params: { userId: string } }>('/api/profiles/:userId', async (request, reply) => {
-    const user = await deps.persistence.users.getById(request.params.userId);
+    const userId = request.params.userId;
+    const cached = profileCache.get(userId);
+    if (cached) {
+      const etag = etagOf(cached);
+      reply.header('ETag', etag);
+      reply.header('Cache-Control', 'private, max-age=120');
+      if (request.headers['if-none-match'] === etag) {
+        return reply.code(304).send();
+      }
+      return { profile: cached };
+    }
+    const user = await deps.persistence.users.getById(userId);
     if (!user) {
       void reply.code(404);
       return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
     }
-    return { profile: publicProfile(user) };
+    const profile = publicProfile(user);
+    profileCache.set(userId, profile);
+    reply.header('ETag', etagOf(profile));
+    reply.header('Cache-Control', 'private, max-age=120');
+    return { profile };
   });
 
   app.patch('/api/profile', async (request, reply) => {
@@ -234,13 +295,15 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
     }
     const profile = publicProfile(updated);
+    invalidateProfile(updated.id);
+    invalidateComments(updated.id);
     deps.service.updateProfileForUser(updated.id, profile);
     return { profile };
   });
 
   app.get<{
     Params: { userId: string };
-    Querystring: { limit?: string; offset?: string };
+    Querystring: { limit?: string; offset?: string; cursor?: string };
   }>('/api/profiles/:userId/comments', async (request, reply) => {
     const profile = await deps.persistence.users.getById(request.params.userId);
     if (!profile) {
@@ -249,7 +312,24 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     }
     const limit = Math.min(50, Math.max(1, Number(request.query.limit) || 20));
     const offset = Math.max(0, Number(request.query.offset) || 0);
-    return deps.persistence.comments.list(profile.id, limit, offset);
+    const cursor = request.query.cursor?.trim() || undefined;
+    const cacheKey = commentCacheKey(profile.id, limit, offset, cursor);
+    const cached = commentCache.get(cacheKey);
+    if (cached) {
+      reply.header('ETag', cached.etag);
+      reply.header('Cache-Control', 'private, max-age=120');
+      if (request.headers['if-none-match'] === cached.etag) {
+        return reply.code(304).send();
+      }
+      return cached.data;
+    }
+    const data = await deps.persistence.comments.list(profile.id, limit, offset, cursor);
+    const etag = etagOf(data);
+    commentCache.set(cacheKey, { etag, data });
+    rememberCommentKey(profile.id, cacheKey);
+    reply.header('ETag', etag);
+    reply.header('Cache-Control', 'private, max-age=120');
+    return data;
   });
 
   app.post<{ Params: { userId: string } }>('/api/profiles/:userId/comments', async (request, reply) => {
@@ -275,6 +355,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       void reply.code(404);
       return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
     }
+    invalidateComments(request.params.userId);
     void reply.code(201);
     return { comment };
   });
@@ -296,6 +377,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
         throw new AppError('ERR_FORBIDDEN', 'Удалить комментарий может только автор или владелец профиля', 403);
       }
       await deps.persistence.comments.remove(comment.id);
+      invalidateComments(comment.profileUserId);
       return { ok: true };
     },
   );
@@ -308,26 +390,29 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     }
     const userId = current.session.userId;
     const lists = await deps.persistence.friends.list(userId);
-    const profileOf = async (id: string) => {
-      const user = await deps.persistence.users.getById(id);
-      return user ? socialUser(user) : null;
-    };
+    const otherIds = [
+      ...lists.friends.map((link) => (link.requesterId === userId ? link.addresseeId : link.requesterId)),
+      ...lists.incoming.map((link) => link.requesterId),
+      ...lists.outgoing.map((link) => link.addresseeId),
+    ];
+    const users = await deps.persistence.users.getByIds(otherIds);
+    const userById = new Map(users.map((user) => [user.id, socialUser(user)]));
     const friends = [];
     for (const link of lists.friends) {
       const otherId = link.requesterId === userId ? link.addresseeId : link.requesterId;
-      const user = await profileOf(otherId);
+      const user = userById.get(otherId);
       if (!user) continue;
       const presence = deps.presence?.status(otherId) ?? { status: 'offline' as const, roomCode: null };
       friends.push({ user, ...presence });
     }
     const incoming = [];
     for (const link of lists.incoming) {
-      const user = await profileOf(link.requesterId);
+      const user = userById.get(link.requesterId);
       if (user) incoming.push({ id: link.id, user, createdAt: link.createdAt });
     }
     const outgoing = [];
     for (const link of lists.outgoing) {
-      const user = await profileOf(link.addresseeId);
+      const user = userById.get(link.addresseeId);
       if (user) outgoing.push({ id: link.id, user, createdAt: link.createdAt });
     }
     return { friends, incoming, outgoing };
@@ -457,7 +542,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
   });
 
   app.post('/api/session/logout', async (request, reply) => {
-    const token = request.cookies[deps.config.sessionCookie];
+    const token = sessionTokenOf(request, deps);
     if (token) {
       await deps.persistence.sessions.remove(token);
     }
@@ -489,6 +574,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       {
         playerId: current.session.playerId,
         nickname: current.session.nickname,
+        creatorKey: current.session.userId ?? current.session.playerId,
         profile: hostUser ? publicProfile(hostUser) : null,
         ...(hostView.avatarUrl ? { avatarUrl: hostView.avatarUrl } : {}),
       },

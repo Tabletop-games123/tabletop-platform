@@ -77,6 +77,9 @@ export interface RoomPolicyDTO {
   allowPause: boolean;
   allowHostOverride: boolean;
   isolateSpectatorChat: boolean;
+  /** Абстрактные флаги прав пользователя (без привязки к платёжке). */
+  hasPlus: boolean;
+  unlockedDecks: string[];
 }
 
 export const DEFAULT_ROOM_POLICY: RoomPolicyDTO = {
@@ -86,6 +89,8 @@ export const DEFAULT_ROOM_POLICY: RoomPolicyDTO = {
   allowPause: true,
   allowHostOverride: true,
   isolateSpectatorChat: false,
+  hasPlus: false,
+  unlockedDecks: [],
 };
 
 export const NICKNAME_MAX_LENGTH = 20;
@@ -140,8 +145,18 @@ export const NicknameSchema = z
 export const RoomCodeSchema = z
   .string()
   .trim()
-  .toUpperCase()
-  .regex(/^[A-Z0-9]{6}$/, 'Код комнаты — 6 латинских букв или цифр');
+  .regex(/^[A-Za-z0-9_-]{4,32}$/, 'Код комнаты — 4–32 латинских букв, цифр, «-» или «_»');
+
+const LEGACY_ROOM_CODE = /^[A-Za-z0-9]{6}$/;
+
+/**
+ * Каноническая форма ключа комнаты. Старые 6-символьные коды без дефисов
+ * приводим к верхнему регистру; слаги и слотовые ключи сохраняем как есть.
+ */
+export function normalizeRoomKey(value: string): string {
+  const trimmed = value.trim();
+  return LEGACY_ROOM_CODE.test(trimmed) ? trimmed.toUpperCase() : trimmed;
+}
 
 export const PlayerColorSchema = z
   .string()
@@ -149,6 +164,9 @@ export const PlayerColorSchema = z
 
 export const RoomStatusSchema = z.enum(['lobby', 'active', 'finished']);
 export type RoomStatus = z.infer<typeof RoomStatusSchema>;
+
+export const RoomKindSchema = z.enum(['ephemeral', 'persistent']);
+export type RoomKind = z.infer<typeof RoomKindSchema>;
 
 export interface RoomMemberDTO {
   playerId: string;
@@ -170,6 +188,8 @@ export interface RoomMetaDTO {
   gameId: GameId;
   hostPlayerId: string;
   status: RoomStatus;
+  kind: RoomKind;
+  pinPriority: number;
   mode: GameMode;
   packSlugs: string[];
   timerConfig: TimerConfigDTO;
@@ -194,6 +214,8 @@ export interface RoomSummaryDTO {
   code: string;
   gameId: GameId;
   status: RoomStatus;
+  kind: RoomKind;
+  pinPriority: number;
   mode: GameMode;
   privacy: RoomPrivacy;
   hasPassword: boolean;

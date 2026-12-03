@@ -110,6 +110,20 @@ export interface GameEventsMessage {
   events: GameEventDTO[];
 }
 
+/** Предупреждение о скором автозакрытии бездействующей комнаты. */
+export interface IdleWarningEvent {
+  expiresAt: number;
+  /** Можно ли продлить ещё раз (лимит продлений для одиночной комнаты). */
+  extendable: boolean;
+  reason: 'solo' | 'lobby' | 'stuck_game';
+}
+
+/** Задел под Blue-Green draining: сервер предлагает клиенту переехать. */
+export interface RoomMigrateEvent {
+  targetUrl?: string;
+  reason: string;
+}
+
 export interface ErrorPayload {
   code: ErrorCode;
   message?: string;
@@ -139,6 +153,7 @@ export interface ClientToServerEvents {
   'chat:fullclear': (payload: ChatFullClearPayload, ack: (result: Result<ChatClearedEvent>) => void) => void;
   'time:ping': (payload: TimePing, ack: (result: TimePong) => void) => void;
   'room:invite': (payload: InviteToRoomInput, ack: (result: Result) => void) => void;
+  'room:extend_idle': (ack: (result: Result) => void) => void;
 }
 
 export interface ServerToClientEvents {
@@ -150,4 +165,6 @@ export interface ServerToClientEvents {
   'system:error': (error: ErrorPayload) => void;
   'friend:presence': (event: FriendPresenceDTO) => void;
   'room:invite': (invite: RoomInviteDTO) => void;
+  'room:idle_warning': (event: IdleWarningEvent) => void;
+  'room:migrate': (event: RoomMigrateEvent) => void;
 }

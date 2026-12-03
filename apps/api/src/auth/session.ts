@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 
 import type { SessionDTO } from '@tabletop/shared';
 
@@ -187,6 +187,11 @@ export function readCookie(cookieHeader: string | undefined, name: string): stri
     }
   }
   return null;
+}
+
+/** Стабильный server-only хеш сессии для банов (сам токен не покидает cookie). */
+export function hashSessionToken(token: string, secret: string): string {
+  return createHmac('sha256', secret).update(token).digest('hex').slice(0, 32);
 }
 
 export function sessionCookieOptions(config: AppConfig) {

@@ -1,5 +1,7 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 
+import type { FastifyBaseLogger } from 'fastify';
+
 import type {
   ChatClearedEvent,
   ChatMessageDTO,
@@ -36,10 +38,13 @@ import type {
   SnapshotStore,
 } from './types';
 import { activeMembers, resolveSeat, validateStart } from './validation';
+import { isHost } from './permissions';
+import { entitlementsForProfile } from '../users/entitlements';
 
-const DISCONNECT_GRACE_MS = 2_800;
+const DISCONNECT_GRACE_MS = 3_000;
 const HOST_TRANSFER_MS = 60_000;
 const COMMAND_CACHE_LIMIT = 200;
+const ACTIONS_LIMIT = 500;
 const PING_MIN_INTERVAL_MS = 300;
 
 const MEMBER_COLORS = [
@@ -64,6 +69,10 @@ export interface RoomActorDeps {
   banIpCooldownMs?: number;
   /** Предел операций в очереди актора до ERR_RATE_LIMITED. */
   commandQueueLimit?: number;
+  /** Через сколько после обрыва освобождать слот (grace для возврата). */
+  slotReleaseMs?: number;
+  /** Дочерний Pino-логгер с roomKey/gameId. */
+  logger?: FastifyBaseLogger;
 }
 
 export interface RoomCreateOptions {
@@ -71,6 +80,7 @@ export interface RoomCreateOptions {
   host: {
     playerId: string;
     nickname: string;
+    creatorKey?: string;
     profile?: PublicProfile | null;
     avatarUrl?: string | null;
   };
@@ -92,8 +102,14 @@ export class RoomActor {
   private meta!: RoomMetaDTO;
   private members = new Map<string, RoomMemberDTO>();
   private bannedIds = new Set<string>();
+  private bannedUserIds = new Set<string>();
+  private bannedSessionHashes = new Set<string>();
+  private bannedUserIdsByPlayer = new Map<string, string>();
+  private bannedSessionHashesByPlayer = new Map<string, string>();
   private ipBans = new Map<string, number>();
   private memberIpHashes = new Map<string, string>();
+  private memberUserIds = new Map<string, string>();
+  private memberSessionHashes = new Map<string, string>();
   private lobbyJournal: LobbyJournalEntryDTO[] = [];
   private matchId!: string | null;
   private seed = 0;
@@ -109,7 +125,11 @@ export class RoomActor {
   private disconnectGraceTimers = new Map<string, NodeJS.Timeout>();
   private disconnectingPlayerIds = new Set<string>();
   private hostTransferTimer: NodeJS.Timeout | null = null;
+  private disconnectSlotReleaseTimers = new Map<string, NodeJS.Timeout>();
   private lastPingAt = new Map<string, number>();
+  private lastActivityAt = 0;
+  private idleExtensions = 0;
+  private _creatorKey = '';
   private startedAt = 0;
   private initialSnapshot: unknown = null;
   private actions: unknown[] = [];
@@ -137,6 +157,8 @@ export class RoomActor {
         gameId: deps.runtime.id,
         hostPlayerId: options.host.playerId,
         status: 'lobby',
+        kind: 'ephemeral',
+        pinPriority: 0,
         mode: options.mode,
         packSlugs: [...(options.packSlugs ?? DEFAULT_ROOM_SETTINGS.packSlugs)],
         timerConfig: options.timerConfig,
@@ -169,6 +191,8 @@ export class RoomActor {
       revision: 1,
       persistedMatchFinished: false,
       commandCache: {},
+      lastActivityAt: now,
+      creatorKey: options.host.creatorKey ?? options.host.playerId,
     };
     return new RoomActor(snapshot, deps);
   }
@@ -197,6 +221,36 @@ export class RoomActor {
     return this.memberList.filter((member) => member.connected).length;
   }
 
+  get idleSince(): number {
+    return this.lastActivityAt;
+  }
+
+  get idleExtensionCount(): number {
+    return this.idleExtensions;
+  }
+
+  get creatorKey(): string {
+    return this._creatorKey;
+  }
+
+  get memberCount(): number {
+    return this.members.size;
+  }
+
+  get connectedMemberCount(): number {
+    return this.memberList.filter((member) => member.connected).length;
+  }
+
+  /** Продлевает бездействующую комнату. Возвращает, можно ли продлить ещё раз. */
+  extendIdle(now: number, maxExtensions: number): { ok: boolean; extendable: boolean; expiresAt: number } {
+    if (this.idleExtensions >= maxExtensions) {
+      return { ok: false, extendable: false, expiresAt: this.lastActivityAt };
+    }
+    this.idleExtensions += 1;
+    this.lastActivityAt = now;
+    return { ok: true, extendable: this.idleExtensions < maxExtensions, expiresAt: now };
+  }
+
   // ── Мутации ─────────────────────────────────────────────────────────────
 
   async join(
@@ -205,11 +259,18 @@ export class RoomActor {
     ipHash?: string,
     profile?: PublicProfile | null,
     avatarUrl?: string | null,
+    sessionHash?: string,
   ): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       const now = clock(this.deps);
       this.pruneIpBans(now);
       if (this.bannedIds.has(playerId)) {
+        throw new AppError('ERR_BANNED', 'Вы забанены в этой комнате');
+      }
+      if (profile?.id && this.bannedUserIds.has(profile.id)) {
+        throw new AppError('ERR_BANNED', 'Вы забанены в этой комнате');
+      }
+      if (sessionHash && this.bannedSessionHashes.has(sessionHash)) {
         throw new AppError('ERR_BANNED', 'Вы забанены в этой комнате');
       }
       if (ipHash) {
@@ -222,8 +283,15 @@ export class RoomActor {
         }
         this.memberIpHashes.set(playerId, ipHash);
       }
+      if (profile?.id) {
+        this.memberUserIds.set(playerId, profile.id);
+      }
+      if (sessionHash) {
+        this.memberSessionHashes.set(playerId, sessionHash);
+      }
 
       this.cancelDisconnectGrace(playerId);
+      this.cancelSlotRelease(playerId);
       this.disconnectingPlayerIds.delete(playerId);
 
       const existing = this.members.get(playerId);
@@ -314,6 +382,7 @@ export class RoomActor {
       });
       await this.commit(snapshot, 'presence');
       this.scheduleDisconnectGrace(playerId);
+      this.scheduleSlotRelease(playerId);
       this.scheduleHostTransfer();
     });
   }
@@ -321,11 +390,12 @@ export class RoomActor {
   async seat(playerId: string, change: SeatChange): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       const actor = this.requireMember(playerId);
-      const isHost = actor.playerId === this.meta.hostPlayerId;
+      this.touchActivity(clock(this.deps));
+      const isHostPlayer = isHost(actor, this.meta.hostPlayerId);
       const selfTarget = change.action !== 'free_captain' && change.targetPlayerId === playerId;
 
       if (change.action === 'free_captain') {
-        if (!isHost) {
+        if (!isHostPlayer) {
           if (this.meta.rolesLocked) {
             throw new AppError('ERR_ROLES_LOCKED', 'Слоты закрыты, роли меняет только хост');
           }
@@ -341,10 +411,10 @@ export class RoomActor {
         throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
       }
 
-      if (!isHost && !selfTarget) {
+      if (!isHostPlayer && !selfTarget) {
         throw new AppError('ERR_FORBIDDEN', 'Менять роль другого игрока может только хост');
       }
-      if (!isHost && this.meta.rolesLocked) {
+      if (!isHostPlayer && this.meta.rolesLocked) {
         throw new AppError('ERR_ROLES_LOCKED', 'Слоты закрыты, роли меняет только хост');
       }
 
@@ -358,6 +428,7 @@ export class RoomActor {
   async updateMember(playerId: string, update: MemberUpdate): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       this.requireMember(playerId);
+      this.touchActivity(clock(this.deps));
       const selfTarget = update.targetPlayerId === playerId;
       // Ник и цвет меняет только сам игрок, даже если он хост.
       if (!selfTarget) {
@@ -406,6 +477,7 @@ export class RoomActor {
   async updateSettings(playerId: string, update: UpdateSettings): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       this.requireHost(playerId);
+      this.touchActivity(clock(this.deps));
       const now = clock(this.deps);
 
       const modeChanged = update.mode !== undefined && update.mode !== this.meta.mode;
@@ -475,10 +547,11 @@ export class RoomActor {
   async hostAction(playerId: string, action: HostAction): Promise<RoomStateMessage> {
     return this.enqueueExternal(async () => {
       const actor = this.requireMember(playerId);
-      if (actor.playerId !== this.meta.hostPlayerId) {
+      if (!isHost(actor, this.meta.hostPlayerId)) {
         throw new AppError('ERR_FORBIDDEN', 'Это действие доступно только хосту');
       }
       const now = clock(this.deps);
+      this.touchActivity(now);
 
       if (action.action === 'transfer_host') {
         if (action.targetPlayerId === playerId) {
@@ -500,14 +573,30 @@ export class RoomActor {
         }
         const members = this.memberList.filter((entry) => entry.playerId !== action.targetPlayerId);
         let bannedIds = [...this.bannedIds];
+        let bannedUserIds = [...this.bannedUserIds];
+        let bannedSessionHashes = [...this.bannedSessionHashes];
         if (action.action === 'ban') {
           if (!bannedIds.includes(action.targetPlayerId)) {
             bannedIds.push(action.targetPlayerId);
+          }
+          const targetUserId = target.profile?.id ?? this.memberUserIds.get(action.targetPlayerId);
+          const targetSessionHash = this.memberSessionHashes.get(action.targetPlayerId);
+          if (targetUserId) {
+            if (!bannedUserIds.includes(targetUserId)) bannedUserIds.push(targetUserId);
+            this.bannedUserIdsByPlayer.set(action.targetPlayerId, targetUserId);
+          }
+          if (targetSessionHash) {
+            if (!bannedSessionHashes.includes(targetSessionHash)) {
+              bannedSessionHashes.push(targetSessionHash);
+            }
+            this.bannedSessionHashesByPlayer.set(action.targetPlayerId, targetSessionHash);
           }
           this.recordIpBan(action.targetPlayerId, now);
         } else {
           this.memberIpHashes.delete(action.targetPlayerId);
         }
+        this.memberUserIds.delete(action.targetPlayerId);
+        this.memberSessionHashes.delete(action.targetPlayerId);
         this.lastPingAt.delete(action.targetPlayerId);
         const code = action.action === 'kick' ? 'MEMBER_KICKED' : 'MEMBER_BANNED';
         const lobbyJournal = this.appendJournal(this.lobbyJournal, code, { nickname: target.nickname }, now);
@@ -515,6 +604,8 @@ export class RoomActor {
           meta: { ...this.meta, updatedAt: now },
           members,
           bannedIds,
+          bannedUserIds,
+          bannedSessionHashes,
           lobbyJournal,
           revision: this.revision + 1,
         });
@@ -529,6 +620,16 @@ export class RoomActor {
         }
         const bannedIds = this.bannedIds;
         bannedIds.delete(action.targetPlayerId);
+        const bannedUserId = this.bannedUserIdsByPlayer.get(action.targetPlayerId);
+        if (bannedUserId) {
+          this.bannedUserIds.delete(bannedUserId);
+          this.bannedUserIdsByPlayer.delete(action.targetPlayerId);
+        }
+        const bannedSessionHash = this.bannedSessionHashesByPlayer.get(action.targetPlayerId);
+        if (bannedSessionHash) {
+          this.bannedSessionHashes.delete(bannedSessionHash);
+          this.bannedSessionHashesByPlayer.delete(action.targetPlayerId);
+        }
         this.releaseIpBan(action.targetPlayerId);
         this.memberIpHashes.delete(action.targetPlayerId);
         const lobbyJournal = this.appendJournal(this.lobbyJournal, 'MEMBER_UNBANNED', { playerId: action.targetPlayerId }, now);
@@ -693,6 +794,11 @@ export class RoomActor {
         updatedAt: now,
       };
 
+      this.touchActivity(now);
+      this.deps.logger?.child({ userId: member.profile?.id ?? playerId }).debug(
+        { roomKey: this.code, gameId: this.meta.gameId, actionType },
+        'game action',
+      );
       const snapshot = this.buildSnapshot({
         meta: nextMeta,
         gameState: nextGameState,
@@ -718,6 +824,7 @@ export class RoomActor {
   async sendTextChat(playerId: string, text: string): Promise<ChatMessageDTO> {
     return this.enqueueExternal(async () => {
       const member = this.requireMember(playerId);
+      this.touchActivity(clock(this.deps));
       if (!this.meta.chatEnabled) {
         throw new AppError('ERR_CHAT_DISABLED', 'Чат отключён хостом');
       }
@@ -744,6 +851,7 @@ export class RoomActor {
     messageId?: string,
   ): Promise<ChatMessageDTO> {
     return this.enqueueExternal(async () => {
+      this.touchActivity(clock(this.deps));
       const cacheKey = `claim:${playerId}:${commandId}`;
       const hash = createHash('sha256')
         .update(JSON.stringify({ matchId, cardIds, messageId: messageId ?? null }))
@@ -862,6 +970,7 @@ export class RoomActor {
 
   async fullClearChat(playerId: string, commandId: string): Promise<ChatClearedEvent> {
     return this.enqueueExternal(async () => {
+      this.touchActivity(clock(this.deps));
       const cacheKey = `fullclear:${playerId}:${commandId}`;
       const cached = this.chatCommands.get(cacheKey);
       if (cached?.cleared) {
@@ -946,6 +1055,11 @@ export class RoomActor {
   // ── Чтение ──────────────────────────────────────────────────────────────
 
   snapshotFor(playerId: string, reason: RoomStateReason = 'resync'): RoomStateMessage {
+    return this.serializeRoomForPlayer(playerId, reason);
+  }
+
+  /** Контракт проекции: единственная точка сериализации состояния под viewer. */
+  serializeRoomForPlayer(playerId: string, reason: RoomStateReason = 'resync'): RoomStateMessage {
     const member = this.members.get(playerId);
     if (!member) {
       throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
@@ -960,6 +1074,7 @@ export class RoomActor {
     const view = this.gameState
       ? this.deps.runtime.project(this.gameState, actor)
       : null;
+    const entitlements = entitlementsForProfile(member.profile);
     return {
       protocolVersion: 1,
       serverNow: clock(this.deps),
@@ -973,6 +1088,8 @@ export class RoomActor {
         allowPause: true,
         allowHostOverride: true,
         isolateSpectatorChat: false,
+        hasPlus: entitlements.hasPlus,
+        unlockedDecks: entitlements.unlockedDecks,
       },
       members: this.memberList,
       you: member,
@@ -1033,6 +1150,10 @@ export class RoomActor {
 
   async close(): Promise<void> {
     this.closed = true;
+    this.deps.logger?.info(
+      { roomKey: this.code, gameId: this.meta.gameId },
+      'room unloaded from memory',
+    );
     if (this.deadlineTimer) {
       clearTimeout(this.deadlineTimer);
       this.deadlineTimer = null;
@@ -1046,6 +1167,10 @@ export class RoomActor {
       clearTimeout(timer);
     }
     this.disconnectGraceTimers.clear();
+    for (const timer of this.disconnectSlotReleaseTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.disconnectSlotReleaseTimers.clear();
     await this.persistQuietly();
   }
 
@@ -1186,6 +1311,45 @@ export class RoomActor {
     }
   }
 
+  private scheduleSlotRelease(playerId: string): void {
+    this.cancelSlotRelease(playerId);
+    const delay = this.deps.slotReleaseMs ?? 30_000;
+    const timer = setTimeout(() => {
+      void this.enqueue(async () => {
+        this.disconnectSlotReleaseTimers.delete(playerId);
+        const member = this.members.get(playerId);
+        if (!member || member.connected) {
+          return;
+        }
+        const now = clock(this.deps);
+        const members = this.memberList.map((entry) => (
+          entry.playerId === playerId
+            ? { ...entry, role: 'spectator' as PlayerRole, team: null }
+            : entry
+        ));
+        const snapshot = this.buildSnapshot({
+          meta: { ...this.meta, updatedAt: now },
+          members,
+          revision: this.revision + 1,
+        });
+        await this.commit(snapshot, 'presence');
+        if (playerId === this.meta.hostPlayerId) {
+          await this.transferHostToNextConnected();
+        }
+      });
+    }, delay);
+    this.disconnectSlotReleaseTimers.set(playerId, timer);
+    timer.unref?.();
+  }
+
+  private cancelSlotRelease(playerId: string): void {
+    const timer = this.disconnectSlotReleaseTimers.get(playerId);
+    if (timer) {
+      clearTimeout(timer);
+      this.disconnectSlotReleaseTimers.delete(playerId);
+    }
+  }
+
   private scheduleHostTransfer(): void {
     if (this.hostTransferTimer) {
       clearTimeout(this.hostTransferTimer);
@@ -1213,6 +1377,17 @@ export class RoomActor {
       });
     }, HOST_TRANSFER_MS);
     this.hostTransferTimer.unref?.();
+  }
+
+  private async transferHostToNextConnected(): Promise<void> {
+    const next = this.memberList.find(
+      (member) => member.connected && member.playerId !== this.meta.hostPlayerId,
+    );
+    if (!next) {
+      this.scheduleHostTransfer();
+      return;
+    }
+    await this.transferHostTo(next.playerId, 'HOST_AUTO_TRANSFERRED');
   }
 
   private async transferHostTo(targetId: string, code: 'HOST_TRANSFERRED' | 'HOST_AUTO_TRANSFERRED'): Promise<RoomStateMessage> {
@@ -1377,9 +1552,14 @@ export class RoomActor {
 
   private requireHost(playerId: string): void {
     const member = this.requireMember(playerId);
-    if (member.playerId !== this.meta.hostPlayerId) {
+    if (!isHost(member, this.meta.hostPlayerId)) {
       throw new AppError('ERR_HOST_ONLY', 'Это действие доступно только хосту');
     }
+  }
+
+  /** Реальное действие игрока — обновляем метку активности (не пинги/реконнекты). */
+  private touchActivity(now: number): void {
+    this.lastActivityAt = now;
   }
 
   private appendJournal(
@@ -1408,6 +1588,10 @@ export class RoomActor {
       meta: this.meta,
       members: this.memberList,
       bannedIds: [...this.bannedIds],
+      bannedUserIds: [...this.bannedUserIds],
+      bannedSessionHashes: [...this.bannedSessionHashes],
+      bannedUserIdsByPlayer: Object.fromEntries(this.bannedUserIdsByPlayer),
+      bannedSessionHashesByPlayer: Object.fromEntries(this.bannedSessionHashesByPlayer),
       lobbyJournal: this.lobbyJournal,
       matchId: this.matchId,
       seed: this.seed,
@@ -1420,6 +1604,10 @@ export class RoomActor {
       chatSeq: this.chatSeq,
       ipBans: Object.fromEntries(this.ipBans),
       memberIpHashes: Object.fromEntries(this.memberIpHashes),
+      memberUserIds: Object.fromEntries(this.memberUserIds),
+      memberSessionHashes: Object.fromEntries(this.memberSessionHashes),
+      lastActivityAt: this.lastActivityAt,
+      creatorKey: this._creatorKey,
       ...overrides,
     };
   }
@@ -1429,11 +1617,17 @@ export class RoomActor {
     this.meta = {
       ...snapshot.meta,
       gameId: snapshot.meta.gameId === 'codenames' ? this.deps.runtime.id : snapshot.meta.gameId,
+      kind: snapshot.meta.kind ?? 'ephemeral',
+      pinPriority: snapshot.meta.pinPriority ?? 0,
       packSlugs: legacyMeta.packSlugs ?? [...DEFAULT_ROOM_SETTINGS.packSlugs],
       ruleTags: normalizeRuleTags(legacyMeta.ruleTags ?? []),
     };
     this.members = new Map(snapshot.members.map((member) => [member.playerId, member]));
     this.bannedIds = new Set(snapshot.bannedIds);
+    this.bannedUserIds = new Set(snapshot.bannedUserIds ?? []);
+    this.bannedSessionHashes = new Set(snapshot.bannedSessionHashes ?? []);
+    this.bannedUserIdsByPlayer = new Map(Object.entries(snapshot.bannedUserIdsByPlayer ?? {}));
+    this.bannedSessionHashesByPlayer = new Map(Object.entries(snapshot.bannedSessionHashesByPlayer ?? {}));
     this.lobbyJournal = snapshot.lobbyJournal ?? [];
     this.matchId = snapshot.matchId;
     this.seed = snapshot.seed;
@@ -1446,6 +1640,10 @@ export class RoomActor {
     this.chatSeq = snapshot.chatSeq ?? 0;
     this.ipBans = new Map(Object.entries(snapshot.ipBans ?? {}));
     this.memberIpHashes = new Map(Object.entries(snapshot.memberIpHashes ?? {}));
+    this.memberUserIds = new Map(Object.entries(snapshot.memberUserIds ?? {}));
+    this.memberSessionHashes = new Map(Object.entries(snapshot.memberSessionHashes ?? {}));
+    this.lastActivityAt = snapshot.lastActivityAt ?? this.meta.updatedAt;
+    this._creatorKey = snapshot.creatorKey ?? '';
   }
 
   private async commit(snapshot: RoomSnapshot, reason: RoomStateReason): Promise<void> {
@@ -1463,6 +1661,10 @@ export class RoomActor {
       throw new AppError('ERR_INTERNAL', 'Конфликт версии комнаты', 500);
     }
     this.hydrate(snapshot);
+    this.deps.logger?.debug(
+      { roomKey: this.code, gameId: this.meta.gameId, revision: snapshot.revision, reason },
+      'room committed',
+    );
     this.deps.broadcast(this.code, reason);
     this.schedule();
   }
@@ -1541,6 +1743,9 @@ export class RoomActor {
 
   private async appendAction(action: unknown): Promise<void> {
     this.actions.push(action);
+    if (this.actions.length > ACTIONS_LIMIT) {
+      this.actions.splice(0, this.actions.length - ACTIONS_LIMIT);
+    }
     try {
       await this.deps.actions.appendAction(this.code, action);
     } catch {

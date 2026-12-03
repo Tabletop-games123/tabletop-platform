@@ -9,11 +9,13 @@ import { startOutboxWorker } from './persistence/outbox-worker';
 import { setupRealtimeGateway } from './realtime/gateway';
 import { RoomService } from './rooms/room-service';
 import { PresenceService } from './social/presence';
+import { initObservability } from './observability';
 
 const runtime = codenamesRuntime as unknown as GameRuntime<unknown, unknown>;
 
 async function main(): Promise<void> {
   const config = loadConfig();
+  initObservability(process.env);
   const persistence = await createPersistence(config);
   const app = await createBaseApp(config);
 
@@ -32,13 +34,20 @@ async function main(): Promise<void> {
       origin: config.security.allowedOrigins,
       credentials: true,
     },
-    maxHttpBufferSize: config.bodyLimitBytes,
+    maxHttpBufferSize: config.wsMaxPayloadBytes,
     connectTimeout: 10_000,
     pingTimeout: 20_000,
     pingInterval: 25_000,
   });
 
-  const service = new RoomService({ runtime, persistence, io, security: config.security });
+  const service = new RoomService({
+    runtime,
+    persistence,
+    io,
+    security: config.security,
+    lifecycle: config.lifecycle,
+    logger: app.log,
+  });
   const presence = new PresenceService(persistence.friends, io);
 
   await installHttp(app, { config, service, persistence, presence });

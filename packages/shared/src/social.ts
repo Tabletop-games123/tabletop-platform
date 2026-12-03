@@ -28,6 +28,7 @@ export interface ProfileCommentDTO {
 export interface ProfileCommentsResponse {
   comments: ProfileCommentDTO[];
   total: number;
+  nextCursor?: string;
 }
 
 export type PresenceStatus = 'in_room' | 'online' | 'offline';

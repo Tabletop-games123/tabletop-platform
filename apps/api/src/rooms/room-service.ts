@@ -15,15 +15,18 @@ import type {
   TimerConfigDTO,
   UpdateSettings,
 } from '@tabletop/shared';
+import { normalizeRoomKey } from '@tabletop/shared';
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
+import type { FastifyBaseLogger } from 'fastify';
 
-import type { SecurityConfig } from '../config';
+import type { RoomLifecycleConfig, SecurityConfig } from '../config';
 import type { StoredSession } from '../auth/session';
 import { AppError } from '../errors';
 import type { GameRuntime } from '../games/types';
 import type { Persistence } from '../persistence';
 import { publicProfile } from '../users/types';
 import { SlidingWindowLimiter } from '../security/rate-limit';
+import { serverMetrics } from '../observability';
 import { RoomActor, type RoomActorDeps } from './room-actor';
 
 export interface SocketData {
@@ -31,6 +34,8 @@ export interface SocketData {
   roomCode?: string;
   /** hash(ip) текущего соединения; не покидает сервер. */
   ipHash?: string;
+  /** hash(сессионного токена) для банов; не покидает сервер. */
+  sessionHash?: string;
 }
 
 export type GameSocket = Socket<
@@ -52,11 +57,14 @@ export interface RoomServiceOptions {
   persistence: Persistence;
   io: GameServer;
   security: SecurityConfig;
+  lifecycle: RoomLifecycleConfig;
+  logger?: FastifyBaseLogger;
   now?: () => number;
 }
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const UNLOAD_MS = 15 * 60 * 1000;
+const SWEEP_INTERVAL_MS = 30_000;
 
 function newRoomCode(): string {
   let code = '';
@@ -71,16 +79,24 @@ export class RoomService {
   private readonly sockets = new Map<string, Set<GameSocket>>();
   private readonly socketByPlayer = new Map<string, string>();
   private readonly unloadTimers = new Map<string, NodeJS.Timeout>();
+  private readonly hiddenRooms = new Set<string>();
   private readonly chatLimiter: SlidingWindowLimiter;
+  private readonly creationLimiter: SlidingWindowLimiter;
+  private readonly sweepTimer: NodeJS.Timeout;
+  private draining = false;
 
   constructor(private readonly options: RoomServiceOptions) {
     this.chatLimiter = new SlidingWindowLimiter(options.now);
+    this.creationLimiter = new SlidingWindowLimiter(options.now);
+    this.sweepTimer = setInterval(() => void this.sweep(), SWEEP_INTERVAL_MS);
+    this.sweepTimer.unref?.();
   }
 
   async createRoom(
     host: {
       playerId: string;
       nickname: string;
+      creatorKey?: string;
       profile?: import('@tabletop/shared').PublicProfile | null;
       avatarUrl?: string | null;
     },
@@ -91,17 +107,29 @@ export class RoomService {
       privacy: 'public' | 'unlisted' | 'private';
     },
   ): Promise<RoomActor> {
+    const creatorKey = host.creatorKey ?? host.playerId;
+    if (this.draining) {
+      throw new AppError('ERR_DRAINING', 'Сервер готовится к перезапуску, создание комнат временно недоступно', 503);
+    }
+    if (!this.creationLimiter.consume(
+      `creator:${creatorKey}`,
+      this.options.security.limits.roomCreatePerHour,
+      60 * 60 * 1000,
+    ).allowed) {
+      throw new AppError('ERR_RATE_LIMITED', 'Слишком много комнат за последний час', 429);
+    }
     if (this.actors.size >= this.options.security.limits.maxRooms) {
       throw new AppError('ERR_RATE_LIMITED', 'Слишком много активных комнат, попробуйте позже', 429);
     }
+    await this.closeCreatorOrphans(creatorKey);
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const code = newRoomCode();
       if (this.actors.has(code) || (await this.options.persistence.snapshots.get(code))) {
         continue;
       }
       const actor = RoomActor.create(
-        { code, host, ...settings },
-        this.actorDeps(),
+        { code, host: { ...host, creatorKey }, ...settings },
+        this.actorDeps(code),
       );
       this.actors.set(code, actor);
       await actor.join(
@@ -112,6 +140,10 @@ export class RoomService {
         host.avatarUrl ?? null,
       );
       await this.syncPublicRoom(actor);
+      this.options.logger?.child({ roomKey: code, gameId: actor.roomMeta.gameId }).info(
+        { creatorKey: host.creatorKey ?? host.playerId },
+        'room created',
+      );
       return actor;
     }
     throw new AppError('ERR_ROOM_CODE_EXHAUSTED', 'Не удалось создать комнату, попробуйте ещё раз', 503);
@@ -129,7 +161,7 @@ export class RoomService {
   }
 
   async getRoom(code: string): Promise<RoomActor> {
-    const normalized = code.toUpperCase();
+    const normalized = normalizeRoomKey(code);
     const existing = this.actors.get(normalized);
     if (existing) {
       return existing;
@@ -144,7 +176,7 @@ export class RoomService {
     if (this.actors.size >= this.options.security.limits.maxRooms) {
       throw new AppError('ERR_RATE_LIMITED', 'Сервер перегружен, попробуйте позже', 503);
     }
-    const actor = new RoomActor(snapshot, this.actorDeps());
+    const actor = new RoomActor(snapshot, this.actorDeps(normalized));
     this.actors.set(normalized, actor);
     actor.schedule();
     return actor;
@@ -157,6 +189,8 @@ export class RoomService {
       code: actor.code,
       gameId: actor.roomMeta.gameId,
       status: actor.roomMeta.status,
+      kind: actor.roomMeta.kind,
+      pinPriority: actor.roomMeta.pinPriority,
       mode: actor.roomMeta.mode,
       privacy: actor.roomMeta.privacy,
       hasPassword: actor.roomMeta.hasPassword,
@@ -182,7 +216,7 @@ export class RoomService {
       }
       result.push(await this.summary(code));
     }
-    return result;
+    return result.sort((left, right) => right.pinPriority - left.pinPriority);
   }
 
   async join(
@@ -193,6 +227,7 @@ export class RoomService {
     ipHash?: string,
     profile?: import('@tabletop/shared').PublicProfile | null,
     avatarUrl?: string | null,
+    sessionHash?: string,
   ): Promise<{ state: RoomStateMessage; chat: ChatMessageDTO[] }> {
     const actor = await this.getRoom(code);
     if (socket.data.roomCode && socket.data.roomCode !== actor.code) {
@@ -203,7 +238,7 @@ export class RoomService {
     }
     // Сначала проверяем членство/бан в акторе: забаненный или лишний сокет
     // не должен попасть в Socket.IO-комнату и получать её broadcast.
-    const state = await actor.join(playerId, nickname, ipHash, profile ?? null, avatarUrl);
+    const state = await actor.join(playerId, nickname, ipHash, profile ?? null, avatarUrl, sessionHash);
     socket.data.roomCode = actor.code;
     this.registerSocket(playerId, socket);
     this.cancelUnload(actor.code);
@@ -307,6 +342,49 @@ export class RoomService {
     return actor.fullClearChat(playerId, commandId);
   }
 
+  async extendIdle(code: string, playerId: string): Promise<void> {
+    const actor = await this.getRoom(code);
+    const member = actor.memberList.find((entry) => entry.playerId === playerId);
+    if (!member) {
+      throw new AppError('ERR_NOT_IN_ROOM', 'Сначала войдите в комнату');
+    }
+    const maxExtensions = actor.memberCount <= 1
+      ? this.options.lifecycle.soloExtendLimit
+      : Number.MAX_SAFE_INTEGER;
+    actor.extendIdle(this.now(), maxExtensions);
+    await this.syncPublicRoom(actor);
+  }
+
+  beginDrain(): { activeMatches: number } {
+    this.draining = true;
+    let activeMatches = 0;
+    for (const actor of this.actors.values()) {
+      if (actor.status === 'active') {
+        activeMatches += 1;
+      }
+    }
+    return { activeMatches };
+  }
+
+  metrics(): { roomsByGame: Record<string, number>; totalRooms: number; activeRooms: number } {
+    const roomsByGame: Record<string, number> = {};
+    let activeRooms = 0;
+    for (const actor of this.actors.values()) {
+      const gameId = actor.roomMeta.gameId;
+      roomsByGame[gameId] = (roomsByGame[gameId] ?? 0) + 1;
+      if (actor.status === 'active') activeRooms += 1;
+    }
+    return { roomsByGame, totalRooms: this.actors.size, activeRooms };
+  }
+
+  liveSocketCount(): number {
+    let count = 0;
+    for (const set of this.sockets.values()) {
+      count += set.size;
+    }
+    return count;
+  }
+
   sendState(code: string, reason: RoomStateReason): void {
     const actor = this.actors.get(code);
     if (!actor) {
@@ -325,10 +403,12 @@ export class RoomService {
   }
 
   async close(): Promise<void> {
+    clearInterval(this.sweepTimer);
     for (const timer of this.unloadTimers.values()) {
       clearTimeout(timer);
     }
     this.unloadTimers.clear();
+    this.hiddenRooms.clear();
     await Promise.all([...this.actors.values()].map((actor) => actor.close()));
     this.actors.clear();
     this.sockets.clear();
@@ -337,7 +417,132 @@ export class RoomService {
 
   // ── Приватные ───────────────────────────────────────────────────────────
 
-  private actorDeps(): RoomActorDeps {
+  private now(): number {
+    return this.options.now ? this.options.now() : Date.now();
+  }
+
+  /** Периодическая уборка бездействующих комнат. */
+  private sweep(): void {
+    const now = this.now();
+    for (const actor of this.actors.values()) {
+      void this.sweepActor(actor, now);
+    }
+  }
+
+  private async sweepActor(actor: RoomActor, now: number): Promise<void> {
+    const lifecycle = this.options.lifecycle;
+    const idleMs = Math.max(0, now - actor.idleSince);
+    const total = actor.memberCount;
+    const status = actor.status;
+
+    if (total === 0) {
+      if (idleMs >= lifecycle.emptyUnloadMs) {
+        serverMetrics.recordRoomClosure('empty');
+        await this.unloadRoom(actor.code);
+      }
+      return;
+    }
+
+    if (total === 1 && status === 'lobby') {
+      if (idleMs >= lifecycle.soloHideMs) {
+        await this.hidePublicRoom(actor);
+      } else {
+        await this.showPublicRoom(actor);
+      }
+      if (idleMs >= lifecycle.soloCloseMs - lifecycle.idleWarnBeforeMs
+        && idleMs < lifecycle.soloCloseMs) {
+        this.emitIdleWarning(actor, now, 'solo', lifecycle.soloCloseMs);
+      }
+      if (idleMs >= lifecycle.soloCloseMs) {
+        serverMetrics.recordRoomClosure('solo');
+        await this.deleteRoom(actor.code);
+      }
+      return;
+    }
+
+    if (status === 'lobby') {
+      if (idleMs >= lifecycle.lobbyCloseMs - lifecycle.idleWarnBeforeMs
+        && idleMs < lifecycle.lobbyCloseMs) {
+        this.emitIdleWarning(actor, now, 'lobby', lifecycle.lobbyCloseMs);
+      }
+      if (idleMs >= lifecycle.lobbyCloseMs) {
+        serverMetrics.recordRoomClosure('lobby');
+        await this.deleteRoom(actor.code);
+      }
+      return;
+    }
+
+    // active / finished, но без реальных ходов — застывшая партия.
+    if (idleMs >= lifecycle.stuckGameCloseMs - lifecycle.idleWarnBeforeMs
+      && idleMs < lifecycle.stuckGameCloseMs) {
+      this.emitIdleWarning(actor, now, 'stuck_game', lifecycle.stuckGameCloseMs);
+    }
+    if (idleMs >= lifecycle.stuckGameCloseMs) {
+      serverMetrics.recordRoomClosure('stuck_game');
+      await this.deleteRoom(actor.code);
+    }
+  }
+
+  private emitIdleWarning(
+    actor: RoomActor,
+    now: number,
+    reason: 'solo' | 'lobby' | 'stuck_game',
+    closeMs: number,
+  ): void {
+    const extendable = actor.idleExtensionCount < this.options.lifecycle.soloExtendLimit;
+    this.options.io.to(`room:${actor.code}`).emit('room:idle_warning', {
+      expiresAt: actor.idleSince + closeMs,
+      extendable,
+      reason,
+    });
+  }
+
+  private async hidePublicRoom(actor: RoomActor): Promise<void> {
+    if (actor.roomMeta.privacy !== 'public' || this.hiddenRooms.has(actor.code)) {
+      return;
+    }
+    await this.options.persistence.publicRooms.removePublicRoom(actor.code);
+    this.hiddenRooms.add(actor.code);
+  }
+
+  private async showPublicRoom(actor: RoomActor): Promise<void> {
+    if (!this.hiddenRooms.has(actor.code)) {
+      return;
+    }
+    this.hiddenRooms.delete(actor.code);
+    await this.syncPublicRoom(actor);
+  }
+
+  /** Выгружает комнату из RAM (снапшот остаётся в сторе). */
+  private async unloadRoom(code: string): Promise<void> {
+    const actor = this.actors.get(code);
+    if (!actor) {
+      return;
+    }
+    this.cancelUnload(code);
+    await actor.close();
+    this.actors.delete(code);
+    this.hiddenRooms.delete(code);
+  }
+
+  /** Удаляет комнату навсегда: RAM, снапшот и публичное лобби. */
+  private async deleteRoom(code: string): Promise<void> {
+    await this.unloadRoom(code);
+    await this.options.persistence.snapshots.delete(code).catch(() => undefined);
+    await this.options.persistence.publicRooms.removePublicRoom(code).catch(() => undefined);
+  }
+
+  /** Закрывает старые пустые/одиночные комнаты создателя перед новой комнатой. */
+  private async closeCreatorOrphans(creatorKey: string): Promise<void> {
+    for (const actor of [...this.actors.values()]) {
+      if (actor.creatorKey === creatorKey && actor.memberCount <= 1) {
+        serverMetrics.recordRoomClosure('creator_orphan');
+        await this.deleteRoom(actor.code);
+      }
+    }
+  }
+
+  private actorDeps(code: string): RoomActorDeps {
     const persistence = this.options.persistence;
     return {
       runtime: this.options.runtime,
@@ -359,6 +564,10 @@ export class RoomService {
       onMemberRemoved: (playerId, reason) => this.handleMemberRemoved(playerId, reason),
       banIpCooldownMs: this.options.security.banIpCooldownSeconds * 1000,
       commandQueueLimit: this.options.security.limits.commandQueue,
+      slotReleaseMs: this.options.lifecycle.slotReleaseMs,
+      ...(this.options.logger
+        ? { logger: this.options.logger.child({ roomKey: code, gameId: this.options.runtime.id }) }
+        : {}),
       ...(this.options.now ? { now: this.options.now } : {}),
     };
   }

@@ -24,10 +24,10 @@ import {
   acceptFriend,
   declineFriend,
   getFriends,
-  getPublicProfile,
   inviteFriend,
   searchUsers,
 } from '../network/api';
+import { cachedPublicProfile } from '../network/cache';
 import { ProfileModal } from '../profile/ProfileUI';
 import { AvatarImage } from '../profile/AvatarImage';
 import { FriendButton, RemoveFriendButton } from './FriendButton';
@@ -194,7 +194,7 @@ export function FriendsPanel({ onClose }: { onClose: () => void }) {
   );
 
   const openProfile = (userId: string) => {
-    void getPublicProfile(userId).then(setProfile).catch(() => undefined);
+    void cachedPublicProfile(userId).then(setProfile).catch(() => undefined);
   };
 
   const run = async (id: string, action: () => Promise<void>) => {

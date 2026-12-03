@@ -313,7 +313,6 @@ export function MemberMenu({
       {member.profile ? (
         <ProfileMenuHeader
           profile={member.profile}
-          badge={member.isHost ? 'ХОСТ' : undefined}
           friendMark={isFriend}
           onOpen={() => onOpenProfile?.(member.profile!)}
         />
@@ -322,7 +321,7 @@ export function MemberMenu({
           name={member.name}
           seed={member.id}
           avatarUrl={member.avatarUrl}
-          badge={member.isHost ? 'ХОСТ' : 'ГОСТЬ'}
+          {...(member.isHost ? {} : { badge: 'ГОСТЬ' })}
         />
       )}
 

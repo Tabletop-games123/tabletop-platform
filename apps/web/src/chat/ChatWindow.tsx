@@ -1448,6 +1448,9 @@ export function ChatWindow({
               size="sm"
               className={`tt-chat__scroll-bottom${unseenMentionBelow ? ' has-mention' : ''}`}
               aria-label="К новым сообщениям"
+              badge={unseenBelowCount > 0 ? (unseenBelowCount > 9 ? '9+' : unseenBelowCount) : null}
+              badgeAriaLabel={`Новых сообщений: ${unseenBelowCount}`}
+              badgeClassName="tt-chat__scroll-badge"
               onClick={() => scrollToBottom(true)}
             >
               <ArrowDownIcon />

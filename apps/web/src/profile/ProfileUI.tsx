@@ -27,7 +27,7 @@ import {
   UiDiscordIcon,
   UiLogOutIcon,
   UiPencilIcon,
-  UiSettingsIcon,
+  UiSpannerIcon,
   UiTrashIcon,
   UiUserCheckIcon,
   UiUserIcon,
@@ -998,7 +998,7 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
             <AccountProfileHead profile={user} onOpen={() => { closeMenu(); setProfileOpen(true); }} />
             <div className="account-menu__items">
               <AccountItem icon={<UiUserIcon />} onClick={() => { closeMenu(); setProfileOpen(true); }}>Мой профиль</AccountItem>
-              <AccountItem icon={<UiSettingsIcon />} onClick={() => { closeMenu(); setSiteSettings(true); }}>Настройки сайта</AccountItem>
+              <AccountItem icon={<UiSpannerIcon />} onClick={() => { closeMenu(); setSiteSettings(true); }}>Настройки сайта</AccountItem>
               <div className="account-menu__divider" />
               <AccountItem icon={<UiLogOutIcon />} danger onClick={() => void logout()}>Выйти</AccountItem>
             </div>
@@ -1010,7 +1010,7 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
               <span><strong>{session?.nickname ?? 'Гость'}</strong><small>ГОСТЬ</small></span>
             </div>
             <div className="account-menu__items">
-              <AccountItem icon={<UiSettingsIcon />} onClick={() => { closeMenu(); setSiteSettings(true); }}>Настройки сайта</AccountItem>
+              <AccountItem icon={<UiSpannerIcon />} onClick={() => { closeMenu(); setSiteSettings(true); }}>Настройки сайта</AccountItem>
               <div className="account-menu__divider" />
               <div className="account-auth-block">
                 <p className="account-guest-hint">Баннеры, статистика и свой профиль</p>

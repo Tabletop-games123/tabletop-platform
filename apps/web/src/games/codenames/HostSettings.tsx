@@ -77,6 +77,60 @@ function formatTimerSummary(config: TimerConfig): string {
   return `${normalized.firstCaptainSeconds} / ${normalized.captainSeconds} / ${normalized.guessSeconds} / +${normalized.correctBonusSeconds}с`;
 }
 
+function TimerField({
+  label,
+  value,
+  onChange,
+  min,
+  max,
+  presets,
+  prefix,
+  ariaLabel,
+}: {
+  label: string;
+  value: number;
+  onChange: (next: number) => void;
+  min: number;
+  max: number;
+  presets: number[];
+  prefix?: string;
+  ariaLabel: string;
+}) {
+  return (
+    <div className="demo-timer-field">
+      <div className="demo-timer-field__head">
+        <span>{label}</span>
+        <Stepper
+          value={value}
+          onChange={onChange}
+          min={min}
+          max={max}
+          step={5}
+          suffix="с"
+          size="sm"
+          {...(prefix ? { prefix } : {})}
+          ariaLabel={ariaLabel}
+        />
+      </div>
+      <div className="demo-timer-presets">
+        {presets.map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            className={`ui-stepper__preset${value === preset ? ' is-selected' : ''}`}
+            onClick={() => {
+              if (value !== preset) playUiSound('tap');
+              onChange(preset);
+            }}
+          >
+            {prefix && preset > 0 ? `${prefix}${preset}` : preset} с
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 interface RoomInfoPopoverProps {
   open: boolean;
   anchor: HTMLElement | null;
@@ -402,66 +456,47 @@ export function HostSettings({
 
                 {timerDraft.enabled && (
                   <div className="demo-timer-grid">
-                    <div className="demo-timer-field">
-                      <span>Первый ход</span>
-                      <Stepper
-                        value={timerDraft.firstCaptainSeconds}
-                        onChange={(next) => setTimerDraft((curr) => ({ ...curr, firstCaptainSeconds: next }))}
-                        min={10}
-                        max={600}
-                        step={5}
-                        suffix="с"
-                        presets={[30, 60, 90, 120]}
-                        size="sm"
-                        ariaLabel="Первый ход"
-                      />
-                    </div>
-                    <div className="demo-timer-field">
-                      <span>Капитан</span>
-                      <Stepper
-                        value={timerDraft.captainSeconds}
-                        onChange={(next) => setTimerDraft((curr) => ({ ...curr, captainSeconds: next }))}
-                        min={10}
-                        max={600}
-                        step={5}
-                        suffix="с"
-                        presets={[30, 60, 90, 120]}
-                        size="sm"
-                        ariaLabel="Время капитана"
-                      />
-                    </div>
-                    <div className="demo-timer-field">
-                      <span>Команда</span>
-                      <Stepper
-                        value={timerDraft.guessSeconds}
-                        onChange={(next) => setTimerDraft((curr) => ({ ...curr, guessSeconds: next }))}
-                        min={10}
-                        max={600}
-                        step={5}
-                        suffix="с"
-                        presets={[30, 60, 90, 120]}
-                        size="sm"
-                        ariaLabel="Время команды"
-                      />
-                    </div>
-                    <div className="demo-timer-field">
-                      <span>Бонус</span>
-                      <Stepper
-                        value={timerDraft.correctBonusSeconds}
-                        onChange={(next) => setTimerDraft((curr) => ({ ...curr, correctBonusSeconds: next }))}
-                        min={0}
-                        max={120}
-                        step={5}
-                        suffix="с"
-                        presets={[0, 15, 30, 60]}
-                        size="sm"
-                        ariaLabel="Бонусное время"
-                      />
-                    </div>
+                    <TimerField
+                      label="Первый ход"
+                      value={timerDraft.firstCaptainSeconds}
+                      onChange={(next) => setTimerDraft((curr) => ({ ...curr, firstCaptainSeconds: next }))}
+                      min={10}
+                      max={600}
+                      presets={[30, 60, 90, 120]}
+                      ariaLabel="Первый ход"
+                    />
+                    <TimerField
+                      label="Капитан"
+                      value={timerDraft.captainSeconds}
+                      onChange={(next) => setTimerDraft((curr) => ({ ...curr, captainSeconds: next }))}
+                      min={10}
+                      max={600}
+                      presets={[30, 60, 90, 120]}
+                      ariaLabel="Время капитана"
+                    />
+                    <TimerField
+                      label="Команда"
+                      value={timerDraft.guessSeconds}
+                      onChange={(next) => setTimerDraft((curr) => ({ ...curr, guessSeconds: next }))}
+                      min={10}
+                      max={600}
+                      presets={[30, 60, 90, 120]}
+                      ariaLabel="Время команды"
+                    />
+                    <TimerField
+                      label="Бонус"
+                      value={timerDraft.correctBonusSeconds}
+                      onChange={(next) => setTimerDraft((curr) => ({ ...curr, correctBonusSeconds: next }))}
+                      min={0}
+                      max={120}
+                      presets={[0, 15, 30, 60]}
+                      prefix="+"
+                      ariaLabel="Бонусное время"
+                    />
                   </div>
                 )}
 
-                <div className="demo-admin-grid">
+                <div className="demo-admin-grid demo-timer-actions">
                   <Tooltip content="Сбросить к стандарту: 120 / 60 / 60 / +15с">
                     <UiButton
                       disabled={isDefaultTimer}

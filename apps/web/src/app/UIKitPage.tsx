@@ -420,6 +420,20 @@ function GeneralTab() {
               <span className="ui-kit__label">stepper</span>
             </div>
             <div className="ui-kit__sample">
+              <Stepper
+                value={stepperValue}
+                onChange={setStepperValue}
+                min={0}
+                max={120}
+                step={5}
+                suffix="с"
+                prefix="+"
+                size="sm"
+                ariaLabel="Компактный таймер"
+              />
+              <span className="ui-kit__label">stepper sm</span>
+            </div>
+            <div className="ui-kit__sample">
               <Select
                 value={selectValue}
                 onChange={setSelectValue}

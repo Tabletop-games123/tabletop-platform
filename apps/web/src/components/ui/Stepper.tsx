@@ -9,6 +9,7 @@ export interface StepperProps {
   max: number;
   step?: number;
   suffix?: string;
+  prefix?: string;
   formatValue?: (value: number) => string;
   presets?: number[];
   editable?: boolean;
@@ -28,6 +29,7 @@ export function Stepper({
   max,
   step = 1,
   suffix,
+  prefix,
   formatValue,
   presets,
   editable = true,
@@ -134,6 +136,7 @@ export function Stepper({
   };
 
   const display = formatValue ? formatValue(value) : String(value);
+  const prefixText = prefix && value > 0 ? prefix : '';
   const atMin = value <= min;
   const atMax = value >= max;
 
@@ -154,6 +157,7 @@ export function Stepper({
           −
         </button>
         <span className="ui-stepper__value">
+          {prefixText && <span className="ui-stepper__prefix" aria-hidden="true">{prefixText}</span>}
           {editing ? (
             <input
               className="ui-stepper__input"
@@ -212,7 +216,7 @@ export function Stepper({
                 onChange(next);
               }}
             >
-              {formatValue ? formatValue(preset) : preset}{suffix ? ` ${suffix}` : ''}
+              {formatValue ? formatValue(preset) : `${prefix && preset > 0 ? prefix : ''}${preset}`}{suffix ? ` ${suffix}` : ''}
             </button>
           ))}
         </div>

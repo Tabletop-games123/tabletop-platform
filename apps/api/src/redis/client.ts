@@ -88,7 +88,7 @@ export interface RedisStore {
   close(): Promise<void>;
 }
 
-const CHAT_LIMIT = 100;
+const CHAT_LIMIT = 150;
 
 export function createRedisStore(redis: Redis, roomTtlSeconds: number): RedisStore {
   const roomTtl = roomTtlSeconds > 0 ? roomTtlSeconds : 12 * 60 * 60;

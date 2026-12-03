@@ -20,14 +20,17 @@ import { ChatWindow } from '../chat/ChatWindow';
 import type { ClaimEditRequest } from '../chat/types';
 import { ClaimDotsLazy } from '../games/codenames/ClaimDotsLazy';
 import { canEditClaimWindow, canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from '../games/codenames/claim';
+import { parseRollArgs } from '@tabletop/shared';
 import type {
   ChatClaimMessage,
   ChatClaimWave,
+  ChatEphemeralMessage,
   ChatPickBridge,
   ChatSlashCommand,
   ClaimChipTone,
   SlashTokenSuggestion,
 } from '../chat/types';
+import { isMessageMentioningMe } from '../chat/mentions';
 import { HostSettings, RoomInfoPopover, useCopyRoomLink } from '../games/codenames/HostSettings';
 import { UiCheckIcon, UiLinkIcon } from '../components/UiIcons';
 import { HostTableActions } from '../games/codenames/HostTableActions';
@@ -145,6 +148,8 @@ export function RoomInner({ code }: { code: string }) {
 
   const [chatOpen, setChatOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [unreadMention, setUnreadMention] = useState(false);
+  const [ephemeralMessages, setEphemeralMessages] = useState<ChatEphemeralMessage[]>([]);
   const clearKey = `tt-chat:room:${code}`;
   const [localClearedSeq, setLocalClearedSeq] = useState(() => readClearedSeq(clearKey));
   const [claimBridge, setClaimBridge] = useState<ChatPickBridge | null>(null);
@@ -157,9 +162,17 @@ export function RoomInner({ code }: { code: string }) {
   const lastNonZeroVolumeRef = useRef<number>(loadMasterVolume() > 0 ? loadMasterVolume() : 0.8);
   const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(loadChatSoundMuted);
 
+  const pushEphemeral = useCallback((text: string, tone: 'info' | 'error' = 'info') => {
+    setEphemeralMessages((current) => [
+      ...current.slice(-4),
+      { id: `srv-eph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ts: Date.now(), text, tone },
+    ]);
+  }, []);
+
   useEffect(() => {
     setLocalClearedSeq(readClearedSeq(clearKey));
     setUnreadChatCount(0);
+    setUnreadMention(false);
   }, [clearKey]);
 
   const seenChatCount = useRef(0);
@@ -255,6 +268,8 @@ export function RoomInner({ code }: { code: string }) {
   }), [hasSentThisTurn, room.sendClaim, state?.matchId, view, viewer?.role, viewer?.team]);
   const fullClearCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'fullclear',
+    aliases: ['fc'],
+    usage: '/fullclear',
     description: 'Очистить чат для всех',
     priority: 20,
     argMode: 'none',
@@ -262,9 +277,48 @@ export function RoomInner({ code }: { code: string }) {
     onExecute: () => room.sendFullClear(),
   }), [room.sendFullClear, viewerIsHost]);
 
+  const rollCommand = useMemo<ChatSlashCommand>(() => ({
+    name: 'roll',
+    aliases: ['r'],
+    usage: '/r [грани] [кол-во]',
+    description: 'Бросить 1–3 кубика (d4, d6, d8, d10, d12, d20)',
+    priority: 45,
+    argMode: 'args',
+    isAvailable: () => true,
+    onExecute: ({ argsText }) => {
+      const parsed = parseRollArgs(argsText ?? '');
+      if (!parsed.ok) {
+        pushEphemeral(parsed.error, 'error');
+        return;
+      }
+      void room.sendRoll(parsed.sides, parsed.count).then((res) => {
+        if (!res.ok && res.message) {
+          pushEphemeral(res.message, 'error');
+        }
+      });
+    },
+  }), [pushEphemeral, room]);
+
+  const flipCommand = useMemo<ChatSlashCommand>(() => ({
+    name: 'flip',
+    aliases: ['f', 'coin'],
+    usage: '/flip',
+    description: 'Подбросить монетку («Орёл» / «Решка»)',
+    priority: 44,
+    argMode: 'none',
+    isAvailable: () => true,
+    onExecute: () => {
+      void room.sendFlip().then((res) => {
+        if (!res.ok && res.message) {
+          pushEphemeral(res.message, 'error');
+        }
+      });
+    },
+  }), [pushEphemeral, room]);
+
   const slashCommands = useMemo(
-    () => [claimCommand, fullClearCommand],
-    [claimCommand, fullClearCommand],
+    () => [claimCommand, rollCommand, flipCommand, fullClearCommand],
+    [claimCommand, flipCommand, fullClearCommand, rollCommand],
   );
 
   const getClaimRevealed = useCallback((
@@ -433,10 +487,11 @@ export function RoomInner({ code }: { code: string }) {
     }
     if (chatOpen) {
       setUnreadChatCount(0);
+      setUnreadMention(false);
     }
   }, [state?.room.chatEnabled, chatOpen]);
 
-  // Непрочитанные: считаем только новые сообщения при закрытом чате; бейдж всегда в акцентном цвете.
+  // Непрочитанные и звук упоминаний: считаем только новые сообщения.
   useEffect(() => {
     const total = room.chat.length;
     if (total <= seenChatCount.current) {
@@ -445,7 +500,7 @@ export function RoomInner({ code }: { code: string }) {
     }
     const fresh = room.chat.slice(seenChatCount.current);
     seenChatCount.current = total;
-    if (chatOpen || !you) {
+    if (!you) {
       return;
     }
     const cutoff = Math.max(localClearedSeq, room.clearedBeforeSeq ?? 0);
@@ -454,10 +509,22 @@ export function RoomInner({ code }: { code: string }) {
       && message.senderId !== you.playerId
       && (!message.senderId || !mutedIds.includes(message.senderId))
     ));
-    if (incoming.length > 0) {
-      setUnreadChatCount((count) => count + incoming.length);
+    if (incoming.length === 0) {
+      return;
     }
-  }, [room.chat, room.clearedBeforeSeq, chatOpen, localClearedSeq, you, mutedIds]);
+    const hasMention = incoming.some((message) => (
+      message.kind === 'text' && isMessageMentioningMe(message.mentions, you.playerId, you.team)
+    ));
+    if (hasMention && !chatSoundMuted) {
+      playUiSound('confirm', soundMuted);
+    }
+    if (!chatOpen) {
+      setUnreadChatCount((count) => count + incoming.length);
+      if (hasMention) {
+        setUnreadMention(true);
+      }
+    }
+  }, [chatSoundMuted, room.chat, room.clearedBeforeSeq, chatOpen, localClearedSeq, soundMuted, you, mutedIds]);
 
   useEffect(() => {
     if (room.clearedBeforeSeq !== null && room.clearedBeforeSeq > localClearedSeq) {
@@ -612,7 +679,11 @@ export function RoomInner({ code }: { code: string }) {
   };
 
   const handleSendMessage = (rawText: string) => {
-    room.sendChat(rawText);
+    void room.sendChat(rawText).then((res) => {
+      if (!res.ok && res.message) {
+        pushEphemeral(res.message, 'error');
+      }
+    });
     playChatSendSound(soundMuted || chatSoundMuted);
   };
 
@@ -825,9 +896,9 @@ export function RoomInner({ code }: { code: string }) {
               aria-expanded={chatOpen && settings.chatEnabled}
               aria-controls="room-chat"
               aria-label={!settings.chatEnabled ? 'Чат отключён хостом' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}
-              badge={settings.chatEnabled && !chatOpen && unreadChatCount > 0 ? (unreadChatCount > 9 ? '9+' : unreadChatCount) : null}
+              badge={settings.chatEnabled && !chatOpen && unreadChatCount > 0 ? (unreadMention ? `@${unreadChatCount > 9 ? '9+' : unreadChatCount}` : unreadChatCount > 9 ? '9+' : unreadChatCount) : null}
               badgeAriaLabel={`Непрочитанных сообщений: ${unreadChatCount}`}
-              badgeClassName="demo-topbar__badge ui-chip"
+              badgeClassName={`demo-topbar__badge ui-chip${unreadMention ? ' is-mention' : ''}`}
               onClick={() => setChatOpen((current) => !current)}
             >
               <ChatIcon />
@@ -880,9 +951,19 @@ export function RoomInner({ code }: { code: string }) {
       {settings.chatEnabled && chatOpen && (
         <ChatWindow
           messages={room.chat}
-          members={members}
+          members={members.map((member) => ({
+            id: member.id,
+            name: member.name,
+            team: member.team ?? 'spectator',
+            connected: member.connected,
+          }))}
           mutedIds={mutedIds}
           currentPlayerId={you.playerId}
+          currentTeam={you.team ?? 'spectator'}
+          ephemeralMessages={ephemeralMessages}
+          onDismissEphemeral={(ephemeralId) => {
+            setEphemeralMessages((current) => current.filter((item) => item.id !== ephemeralId));
+          }}
           soundMuted={chatSoundMuted}
           onToggleSound={() => {
             setChatSoundMuted((current) => {

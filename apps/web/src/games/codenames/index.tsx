@@ -795,6 +795,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
 
   const fullClearCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'fullclear',
+    aliases: ['fc'],
+    usage: '/fullclear',
     description: 'Очистить чат для всех',
     priority: 20,
     argMode: 'none',
@@ -1037,9 +1039,15 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       {settings.chatEnabled && chatOpen && (
         <ChatWindow
           messages={visibleMessages}
-          members={members}
+          members={members.map((member) => ({
+            id: member.id,
+            name: member.name,
+            team: member.team ?? 'spectator',
+            connected: member.connected,
+          }))}
           mutedIds={mutedIds}
           currentPlayerId={currentPlayerId}
+          currentTeam={currentMember?.team ?? 'spectator'}
           soundMuted={chatSoundMuted}
           onToggleSound={handleToggleChatSound}
           onSend={handleSendMessage}

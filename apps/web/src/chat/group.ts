@@ -1,4 +1,10 @@
-import type { ChatClaimMessage, ChatMessage, ChatTextMessage } from './types';
+import type {
+  ChatClaimMessage,
+  ChatCoinFlipMessage,
+  ChatDiceRollMessage,
+  ChatMessage,
+  ChatTextMessage,
+} from './types';
 
 export type ChatColorKey = 'self' | 'red' | 'blue' | 'spectator';
 
@@ -14,6 +20,8 @@ export interface ChatGroup {
 export type ChatItem =
   | { type: 'text'; group: ChatGroup }
   | { type: 'claim'; message: ChatClaimMessage }
+  | { type: 'dice_roll'; message: ChatDiceRollMessage }
+  | { type: 'coin_flip'; message: ChatCoinFlipMessage }
   | { type: 'system'; message: ChatMessage & { kind: 'system' } };
 
 /** Сообщения, видимые после локального /clear и с учётом мутов. */
@@ -49,6 +57,14 @@ export function groupChatMessages(messages: readonly ChatMessage[], currentPlaye
     }
     if (message.kind === 'system') {
       items.push({ type: 'system', message });
+      continue;
+    }
+    if (message.kind === 'dice_roll') {
+      items.push({ type: 'dice_roll', message });
+      continue;
+    }
+    if (message.kind === 'coin_flip') {
+      items.push({ type: 'coin_flip', message });
       continue;
     }
     const colorKey = colorOf(message, currentPlayerId);

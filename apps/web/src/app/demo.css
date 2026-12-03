@@ -193,6 +193,11 @@
   font-weight: 700;
 }
 
+.demo-topbar__badge.ui-chip.is-mention {
+  background: var(--ui-active-border, var(--accent-brand, #efece6));
+  color: var(--accent-contrast, #151817);
+}
+
 .demo-topbar__admin.ui-button {
   gap: 6px;
   padding: 0 9px;

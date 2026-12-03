@@ -10,6 +10,7 @@ import {
   withoutClaimTokenId,
 } from '../src/games/codenames/claim';
 import { filterVisibleMessages, groupChatMessages } from '../src/chat/group';
+import { isMessageMentioningMe, parseMentionQuery, serializeDraftMentions } from '../src/chat/mentions';
 import { rankSlashMatch, sortSlashSuggestions } from '../src/chat/slash';
 import type { ChatMessage, ChatTextMessage } from '../src/chat/types';
 
@@ -194,5 +195,35 @@ describe('локальный /clear', () => {
     store.set('tt-chat:room:ABC123:clearedSeq', 'not-a-number');
     expect(readClearedSeq('tt-chat:room:ABC123')).toBe(0);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('упоминания (@) в чате', () => {
+  it('триггерит попап только в начале строки или после пробела', () => {
+    expect(parseMentionQuery('@ан', 3)).toEqual({ start: 0, end: 3, query: 'ан' });
+    expect(parseMentionQuery('привет @ev', 10)).toEqual({ start: 7, end: 10, query: 'ev' });
+    expect(parseMentionQuery('test@mail.ru', 12)).toBeNull();
+  });
+
+  it('преобразует @everyone, @team и @Ник в структурированные токены', () => {
+    const members = [
+      { id: 'p1', name: 'Аня' },
+      { id: 'p2', name: 'Максим' },
+    ];
+    const serialized = serializeDraftMentions(
+      'Привет @Максим и @everyone и @team',
+      [{ display: '@Максим', token: '<@u:p2>' }],
+      members,
+      'p1',
+      'red',
+    );
+    expect(serialized).toBe('Привет <@u:p2> и <@everyone> и <@team:red>');
+  });
+
+  it('определяет, адресовано ли сообщение текущему игроку', () => {
+    expect(isMessageMentioningMe({ userIds: ['p1'], everyone: false, teamId: null }, 'p1', 'red')).toBe(true);
+    expect(isMessageMentioningMe({ userIds: [], everyone: true, teamId: null }, 'p1', 'spectator')).toBe(true);
+    expect(isMessageMentioningMe({ userIds: [], everyone: false, teamId: 'red' }, 'p1', 'red')).toBe(true);
+    expect(isMessageMentioningMe({ userIds: [], everyone: false, teamId: 'blue' }, 'p1', 'red')).toBe(false);
   });
 });

@@ -62,3 +62,12 @@ export function EmojiIcon() {
     </svg>
   );
 }
+
+export function ArrowDownIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M10 4.5 V15" />
+      <path d="M5.5 10.8 L10 15.3 L14.5 10.8" />
+    </svg>
+  );
+}

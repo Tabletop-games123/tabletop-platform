@@ -53,8 +53,10 @@ export interface RoomState {
   sendMemberUpdate: (update: MemberUpdate) => void;
   sendSettings: (update: UpdateSettings) => void;
   sendHostAction: (action: HostAction) => void;
-  sendChat: (text: string) => void;
+  sendChat: (text: string) => Promise<{ ok: boolean; message?: string }>;
   sendClaim: (matchId: string, cardIds: readonly string[], messageId?: string) => void;
+  sendRoll: (sides: import('@tabletop/shared').DiceSides, count: number) => Promise<{ ok: boolean; message?: string }>;
+  sendFlip: () => Promise<{ ok: boolean; message?: string }>;
   sendFullClear: () => void;
   clearError: () => void;
 }
@@ -233,15 +235,55 @@ export function useRoom(code: string | null): RoomState {
     send('room:host_action', action, false);
   }, [send]);
 
-  const sendChat = useCallback((text: string) => {
+  const sendChat = useCallback((text: string): Promise<{ ok: boolean; message?: string }> => {
     const socket = socketRef.current;
     if (!socket) {
-      return;
+      return Promise.resolve({ ok: false, message: 'Нет соединения с сервером' });
     }
-    socket.emit('chat:send', { text }, (result: { ok: boolean; code?: string }) => {
-      if (result && !result.ok && result.code) {
-        setErrorCode(result.code);
-      }
+    return new Promise((resolve) => {
+      socket.emit('chat:send', { text }, (result: { ok: boolean; code?: string; message?: string }) => {
+        if (result && !result.ok && result.code) {
+          setErrorCode(result.code);
+          resolve({ ok: false, ...(result.message ? { message: result.message } : {}) });
+          return;
+        }
+        resolve({ ok: true });
+      });
+    });
+  }, []);
+
+  const sendRoll = useCallback((
+    sides: import('@tabletop/shared').DiceSides,
+    count: number,
+  ): Promise<{ ok: boolean; message?: string }> => {
+    const socket = socketRef.current;
+    if (!socket) {
+      return Promise.resolve({ ok: false, message: 'Нет соединения с сервером' });
+    }
+    return new Promise((resolve) => {
+      socket.emit('chat:roll', { sides, count }, (result: { ok: boolean; code?: string; message?: string }) => {
+        if (result && !result.ok) {
+          resolve({ ok: false, ...(result.message ? { message: result.message } : {}) });
+          return;
+        }
+        resolve({ ok: true });
+      });
+    });
+  }, []);
+
+  const sendFlip = useCallback((): Promise<{ ok: boolean; message?: string }> => {
+    const socket = socketRef.current;
+    if (!socket) {
+      return Promise.resolve({ ok: false, message: 'Нет соединения с сервером' });
+    }
+    return new Promise((resolve) => {
+      socket.emit('chat:flip', (result: { ok: boolean; code?: string; message?: string }) => {
+        if (result && !result.ok) {
+          resolve({ ok: false, ...(result.message ? { message: result.message } : {}) });
+          return;
+        }
+        resolve({ ok: true });
+      });
     });
   }, []);
 
@@ -291,6 +333,8 @@ export function useRoom(code: string | null): RoomState {
     sendHostAction,
     sendChat,
     sendClaim,
+    sendRoll,
+    sendFlip,
     sendFullClear,
     clearError,
   };

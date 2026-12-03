@@ -5,6 +5,7 @@ import type {
   ChatClearedEvent,
   ChatFullClearPayload,
   ChatMessageDTO,
+  ChatRollPayload,
   ChatSendClaimPayload,
 } from './chat';
 import type {
@@ -150,6 +151,8 @@ export interface ClientToServerEvents {
   'room:host_action': (envelope: CommandEnvelope<HostAction>, ack: (result: CommandAck) => void) => void;
   'chat:send': (payload: ChatSend, ack: (result: Result) => void) => void;
   'chat:claim': (payload: ChatSendClaimPayload, ack: (result: Result<ChatMessageDTO>) => void) => void;
+  'chat:roll': (payload: ChatRollPayload, ack: (result: Result<ChatMessageDTO>) => void) => void;
+  'chat:flip': (ack: (result: Result<ChatMessageDTO>) => void) => void;
   'chat:fullclear': (payload: ChatFullClearPayload, ack: (result: Result<ChatClearedEvent>) => void) => void;
   'time:ping': (payload: TimePing, ack: (result: TimePong) => void) => void;
   'room:invite': (payload: InviteToRoomInput, ack: (result: Result) => void) => void;

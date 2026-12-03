@@ -40,8 +40,8 @@ class MemoryChatStore implements ChatStore {
   async appendChat(code: string, message: ChatMessageDTO): Promise<void> {
     const list = this.rooms.get(code) ?? [];
     list.push(message);
-    if (list.length > 100) {
-      list.splice(0, list.length - 100);
+    if (list.length > 150) {
+      list.splice(0, list.length - 150);
     }
     this.rooms.set(code, list);
   }

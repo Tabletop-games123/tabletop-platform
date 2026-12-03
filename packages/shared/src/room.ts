@@ -132,10 +132,31 @@ export function normalizeRuleTags(rawTags: readonly string[]): string[] {
   return result;
 }
 
+export const RESERVED_NICKNAMES = [
+  'everyone',
+  'all',
+  'team',
+  'here',
+  'system',
+  'admin',
+  'host',
+] as const;
+
+export function isReservedNickname(value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  return (RESERVED_NICKNAMES as readonly string[]).includes(normalized);
+}
+
 export const NicknameSchema = z
   .string()
   .transform((value) => normalizeUserText(value, NICKNAME_MAX_LENGTH))
-  .pipe(z.string().min(1).max(NICKNAME_MAX_LENGTH));
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .max(NICKNAME_MAX_LENGTH)
+      .refine((value) => !isReservedNickname(value), 'Этот никнейм зарезервирован системой'),
+  );
 
 export const RoomCodeSchema = z
   .string()

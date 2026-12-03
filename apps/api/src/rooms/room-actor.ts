@@ -3,6 +3,7 @@ import { createHash, randomInt, randomUUID } from 'node:crypto';
 import type {
   ChatClearedEvent,
   ChatMessageDTO,
+  DiceSides,
   HostAction,
   LobbyJournalEntryDTO,
   MemberUpdate,
@@ -20,6 +21,7 @@ import {
   DEFAULT_ROOM_SETTINGS,
   NicknameSchema,
   PlayerColorSchema,
+  extractMentionsFromText,
   normalizeRuleTags,
 } from '@tabletop/shared';
 
@@ -114,6 +116,7 @@ export class RoomActor {
   private initialSnapshot: unknown = null;
   private actions: unknown[] = [];
   private chatSeq = 0;
+  private everyoneCooldowns = new Map<string, number>();
   private chatCommands = new Map<string, {
     hash: string;
     message?: ChatMessageDTO;
@@ -721,15 +724,76 @@ export class RoomActor {
       if (!this.meta.chatEnabled) {
         throw new AppError('ERR_CHAT_DISABLED', 'Чат отключён хостом');
       }
+      const now = clock(this.deps);
+      const { sanitizedText, mentions } = extractMentionsFromText(text, {
+        validUserIds: new Set(this.members.keys()),
+        senderTeam: member.team,
+      });
+      if (mentions.everyone) {
+        const lastEveryoneAt = this.everyoneCooldowns.get(playerId) ?? 0;
+        const elapsed = now - lastEveryoneAt;
+        if (elapsed < 15_000) {
+          const waitSec = Math.max(1, Math.ceil((15_000 - elapsed) / 1000));
+          throw new AppError('ERR_RATE_LIMITED', `Подождите ${waitSec} сек. перед следующим @everyone`, 429);
+        }
+        this.everyoneCooldowns.set(playerId, now);
+      }
+      const hasMentions = mentions.userIds.length > 0 || mentions.everyone || mentions.teamId !== null;
       const message: ChatMessageDTO = {
         kind: 'text',
+        id: randomUUID(),
+        seq: await this.nextChatSeq(),
+        ts: now,
+        senderId: playerId,
+        senderName: member.nickname,
+        teamAtSend: member.team ?? 'spectator',
+        text: sanitizedText.slice(0, 100),
+        ...(hasMentions ? { mentions } : {}),
+      };
+      await this.appendChat(message);
+      return message;
+    });
+  }
+
+  async sendRollChat(playerId: string, sides: DiceSides, count: number): Promise<ChatMessageDTO> {
+    return this.enqueueExternal(async () => {
+      const member = this.requireMember(playerId);
+      if (!this.meta.chatEnabled) {
+        throw new AppError('ERR_CHAT_DISABLED', 'Чат отключён хостом');
+      }
+      const results = Array.from({ length: count }, () => randomInt(1, sides + 1));
+      const total = results.reduce((sum, value) => sum + value, 0);
+      const message: ChatMessageDTO = {
+        kind: 'dice_roll',
         id: randomUUID(),
         seq: await this.nextChatSeq(),
         ts: clock(this.deps),
         senderId: playerId,
         senderName: member.nickname,
         teamAtSend: member.team ?? 'spectator',
-        text: text.slice(0, 100),
+        payload: { sides, results, total },
+      };
+      await this.appendChat(message);
+      return message;
+    });
+  }
+
+  async sendFlipChat(playerId: string): Promise<ChatMessageDTO> {
+    return this.enqueueExternal(async () => {
+      const member = this.requireMember(playerId);
+      if (!this.meta.chatEnabled) {
+        throw new AppError('ERR_CHAT_DISABLED', 'Чат отключён хостом');
+      }
+      const result: 'heads' | 'tails' = randomInt(0, 2) === 0 ? 'heads' : 'tails';
+      const message: ChatMessageDTO = {
+        kind: 'coin_flip',
+        id: randomUUID(),
+        seq: await this.nextChatSeq(),
+        ts: clock(this.deps),
+        senderId: playerId,
+        senderName: member.nickname,
+        teamAtSend: member.team ?? 'spectator',
+        payload: { result },
       };
       await this.appendChat(message);
       return message;

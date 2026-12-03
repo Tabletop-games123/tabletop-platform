@@ -5,6 +5,8 @@
  * участников и (опционально) slash-команды через эти структуры.
  */
 
+import type { ChatMentionsDTO, DiceSides } from '@tabletop/shared';
+
 export type ChatTeam = 'red' | 'blue' | 'spectator';
 
 interface BaseChatMessage {
@@ -19,12 +21,29 @@ interface BaseChatMessage {
 export interface ChatTextMessage extends BaseChatMessage {
   kind: 'text';
   text: string;
+  mentions?: ChatMentionsDTO | undefined;
 }
 
 export interface ChatSystemMessage extends BaseChatMessage {
   kind: 'system';
   code: 'CHAT_CLEARED_BY_HOST';
   params?: Record<string, string> | undefined;
+}
+
+export interface ChatDiceRollMessage extends BaseChatMessage {
+  kind: 'dice_roll';
+  payload: {
+    sides: DiceSides;
+    results: number[];
+    total: number;
+  };
+}
+
+export interface ChatCoinFlipMessage extends BaseChatMessage {
+  kind: 'coin_flip';
+  payload: {
+    result: 'heads' | 'tails';
+  };
 }
 
 export interface ChatClaimItem {
@@ -41,11 +60,25 @@ export interface ChatClaimMessage extends BaseChatMessage {
   items: ChatClaimItem[];
 }
 
-export type ChatMessage = ChatTextMessage | ChatSystemMessage | ChatClaimMessage;
+export type ChatMessage =
+  | ChatTextMessage
+  | ChatSystemMessage
+  | ChatClaimMessage
+  | ChatDiceRollMessage
+  | ChatCoinFlipMessage;
+
+export interface ChatEphemeralMessage {
+  id: string;
+  ts: number;
+  text: string;
+  tone?: 'info' | 'error';
+}
 
 export interface ChatMember {
   id: string;
   name: string;
+  team?: ChatTeam;
+  connected?: boolean;
 }
 
 /** Подсказка для режима ordered-tokens (например, слова доски для /claim). */
@@ -58,15 +91,19 @@ export interface SlashTokenSuggestion {
 
 export interface ChatSlashExecuteContext {
   tokenIds: string[];
+  /** Аргументы для команд с argMode === 'args' (например, /roll 20 3). */
+  argsText?: string;
   /** Заполнен при редактировании уже отправленного клейма. */
   messageId?: string;
 }
 
 export interface ChatSlashCommand {
   name: string;
+  aliases?: readonly string[];
+  usage?: string;
   description: string;
   priority: number;
-  argMode: 'none' | 'ordered-tokens';
+  argMode: 'none' | 'ordered-tokens' | 'args';
   maxTokens?: number;
   isAvailable: () => boolean;
   getSuggestions?: (query: string, selectedIds: readonly string[]) => SlashTokenSuggestion[];

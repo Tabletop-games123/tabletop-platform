@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import type {
   ChatMessageDTO,
   ClientToServerEvents,
+  DiceSides,
   HostAction,
   MemberUpdate,
   PlayerRole,
@@ -305,6 +306,34 @@ export class RoomService {
     }
     const actor = await this.getRoom(code);
     return actor.fullClearChat(playerId, commandId);
+  }
+
+  async sendRoll(
+    code: string,
+    playerId: string,
+    sides: DiceSides,
+    count: number,
+  ): Promise<ChatMessageDTO> {
+    const decision = this.chatLimiter.consume(`${code}:${playerId}:rng`, 2, 6_000);
+    if (!decision.allowed) {
+      const waitSec = Math.max(1, Math.ceil((decision.retryAfterMs ?? 6_000) / 1000));
+      throw new AppError('ERR_RATE_LIMITED', `Подождите ${waitSec} сек. перед следующим броском`, 429);
+    }
+    const actor = await this.getRoom(code);
+    return actor.sendRollChat(playerId, sides, count);
+  }
+
+  async sendFlip(
+    code: string,
+    playerId: string,
+  ): Promise<ChatMessageDTO> {
+    const decision = this.chatLimiter.consume(`${code}:${playerId}:rng`, 2, 6_000);
+    if (!decision.allowed) {
+      const waitSec = Math.max(1, Math.ceil((decision.retryAfterMs ?? 6_000) / 1000));
+      throw new AppError('ERR_RATE_LIMITED', `Подождите ${waitSec} сек. перед следующим броском`, 429);
+    }
+    const actor = await this.getRoom(code);
+    return actor.sendFlipChat(playerId);
   }
 
   sendState(code: string, reason: RoomStateReason): void {

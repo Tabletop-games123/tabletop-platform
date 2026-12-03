@@ -9,22 +9,32 @@ import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../lib/userText';
 import { Tooltip, UiButton, UiIconButton } from '../components/ui';
 import { readClearedSeq, writeClearedSeq } from './clear';
 import { colorOf, filterVisibleMessages, groupChatMessages } from './group';
+import {
+  isMessageMentioningMe,
+  parseMentionQuery,
+  renderMentionedText,
+  serializeDraftMentions,
+  type MentionDraftEntry,
+} from './mentions';
+import { CoinFlipView, DiceRollView } from './RollAndFlip';
 import { normalizeSlashText } from './slash';
 import type {
   ChatClaimItem,
   ChatClaimMessage,
   ChatClaimWave,
+  ChatEphemeralMessage,
   ChatMember,
   ChatMessage,
   ChatPickBridge,
   ChatSlashCommand,
+  ChatTeam,
   ClaimChipTone,
   ClaimContentComponent,
   ClaimEditRequest,
   SlashTokenSuggestion,
 } from './types';
 import './chat.css';
-import { BellOffIcon, BellOnIcon, CloseIcon, EmojiIcon, SendIcon, SpeakerOffIcon } from './icons';
+import { ArrowDownIcon, BellOffIcon, BellOnIcon, CloseIcon, EmojiIcon, SendIcon, SpeakerOffIcon } from './icons';
 
 const CHAT_EMOJIS = ['👍', '👎', '🔥', '😂', '🤔', '👀', '❤️', '🎉', '💀', '🤯', '👏', '🙏'] as const;
 
@@ -118,6 +128,9 @@ export interface ChatWindowProps {
   /** Пришло chat:cleared — синхронизировать локальную отсечку. */
   clearedBeforeSeq?: number;
   onLocalClear?: (seq: number, messages: readonly ChatMessage[]) => void;
+  currentTeam?: ChatTeam | null;
+  ephemeralMessages?: readonly ChatEphemeralMessage[];
+  onDismissEphemeral?: (id: string) => void;
 }
 
 interface ChatLayout {
@@ -257,13 +270,25 @@ export function ChatWindow({
   clearStorageKey,
   clearedBeforeSeq,
   onLocalClear,
+  currentTeam = null,
+  ephemeralMessages: externalEphemerals = [],
+  onDismissEphemeral,
 }: ChatWindowProps) {
   const labels = { ...DEFAULT_LABELS, ...labelOverrides };
   const clearKey = clearStorageKey ?? `${storageKey}:room`;
   const [draft, setDraft] = useState('');
+  const [cursorPos, setCursorPos] = useState(0);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [clearedSeq, setClearedSeq] = useState(() => readClearedSeq(clearKey));
   const [menuIndex, setMenuIndex] = useState(0);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const [trackedMentions, setTrackedMentions] = useState<MentionDraftEntry[]>([]);
+  const [localEphemerals, setLocalEphemerals] = useState<ChatEphemeralMessage[]>([]);
+  const [commandHistory, setCommandHistory] = useState<string[]>([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
+  const [isNearBottom, setIsNearBottom] = useState(true);
+  const [unseenBelowCount, setUnseenBelowCount] = useState(0);
+  const [unseenMentionBelow, setUnseenMentionBelow] = useState(false);
   const [activeCommandName, setActiveCommandName] = useState<string | null>(null);
   const [tokens, setTokens] = useState<SlashTokenSuggestion[]>([]);
   const [tokenIndex, setTokenIndex] = useState(0);
@@ -280,12 +305,29 @@ export function ChatWindow({
   const inputRef = useRef<HTMLInputElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const resizeRef = useRef<ResizeState | null>(null);
+  const isNearBottomRef = useRef(true);
+  const justSentRef = useRef(false);
+  const prevVisibleCountRef = useRef(0);
   layoutRef.current = layout;
+
+  const pushLocalEphemeral = useCallback((text: string, tone: 'info' | 'error' = 'info') => {
+    setLocalEphemerals((current) => [
+      ...current.slice(-4),
+      { id: `eph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ts: Date.now(), text, tone },
+    ]);
+  }, []);
+
+  const dismissLocalEphemeral = useCallback((ephemeralId: string) => {
+    setLocalEphemerals((current) => current.filter((item) => item.id !== ephemeralId));
+    onDismissEphemeral?.(ephemeralId);
+  }, [onDismissEphemeral]);
 
   const memberName = (memberId: string) => members.find((member) => member.id === memberId)?.name ?? memberId;
 
   const clearCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'clear',
+    aliases: ['c'],
+    usage: '/clear',
     description: 'Скрыть историю только у себя',
     priority: 50,
     argMode: 'none',
@@ -298,10 +340,29 @@ export function ChatWindow({
     },
   }), [clearKey, messages, onLocalClear]);
 
+  const helpCommand = useMemo<ChatSlashCommand>(() => ({
+    name: 'help',
+    aliases: ['h', '?'],
+    usage: '/help',
+    description: 'Показать доступные команды',
+    priority: 40,
+    argMode: 'none',
+    isAvailable: () => true,
+    onExecute: () => {
+      const list = commandsRef.current
+        .map((cmd) => `${cmd.usage ?? `/${cmd.name}`}${cmd.aliases?.length ? ` (${cmd.aliases.map((a) => `/${a}`).join(', ')})` : ''} — ${cmd.description}`)
+        .join('\n');
+      pushLocalEphemeral(`Доступные команды:\n${list}`, 'info');
+    },
+  }), [pushLocalEphemeral]);
+
   const commands = useMemo(() => {
     const list = [...slashCommands];
     if (!list.some((command) => command.name === 'clear')) {
       list.push(clearCommand);
+    }
+    if (!list.some((command) => command.name === 'help')) {
+      list.push(helpCommand);
     }
     return list
       .filter((command) => {
@@ -312,7 +373,7 @@ export function ChatWindow({
         }
       })
       .sort((a, b) => b.priority - a.priority);
-  }, [clearCommand, slashCommands]);
+  }, [clearCommand, helpCommand, slashCommands]);
 
   const commandsRef = useRef(commands);
   commandsRef.current = commands;
@@ -324,15 +385,69 @@ export function ChatWindow({
   const activeCommandRef = useRef(activeCommand);
   activeCommandRef.current = activeCommand;
 
-  const menuOpen = !activeCommand && draft.startsWith('/');
-  const menuQuery = menuOpen ? draft.slice(1).trim().toLowerCase() : '';
+  const trimmedLeftDraft = draft.trimStart();
+  const menuOpen = !activeCommand && trimmedLeftDraft.startsWith('/') && !trimmedLeftDraft.slice(1).includes(' ');
+  const menuQuery = menuOpen ? trimmedLeftDraft.slice(1).toLowerCase() : '';
   const menuItems = menuOpen
     ? commands.filter((command) => (
         !menuQuery
         || command.name.toLowerCase().includes(menuQuery)
+        || (command.aliases?.some((alias) => alias.toLowerCase().includes(menuQuery)) ?? false)
         || command.description.toLowerCase().includes(menuQuery)
       ))
     : [];
+
+  const mentionMatch = useMemo(
+    () => (!activeCommand && !menuOpen ? parseMentionQuery(draft, cursorPos) : null),
+    [activeCommand, cursorPos, draft, menuOpen],
+  );
+
+  type MentionSuggestion =
+    | { kind: 'everyone'; id: string; label: string; token: string; desc: string }
+    | { kind: 'team'; id: string; label: string; token: string; desc: string }
+    | { kind: 'member'; id: string; label: string; token: string; team?: ChatTeam; connected?: boolean };
+
+  const mentionItems = useMemo<MentionSuggestion[]>(() => {
+    if (!mentionMatch) {
+      return [];
+    }
+    const q = mentionMatch.query.toLowerCase();
+    const list: MentionSuggestion[] = [];
+    if ('everyone'.includes(q)) {
+      list.push({
+        kind: 'everyone',
+        id: 'everyone',
+        label: '@everyone',
+        token: '<@everyone>',
+        desc: 'Упомянуть всех в комнате',
+      });
+    }
+    if ((currentTeam === 'red' || currentTeam === 'blue') && 'team'.includes(q)) {
+      list.push({
+        kind: 'team',
+        id: 'team',
+        label: '@team',
+        token: `<@team:${currentTeam}>`,
+        desc: 'Упомянуть вашу команду',
+      });
+    }
+    for (const member of members) {
+      if (member.id === currentPlayerId) continue;
+      if (!q || member.name.toLowerCase().includes(q)) {
+        list.push({
+          kind: 'member',
+          id: member.id,
+          label: `@${member.name}`,
+          token: `<@u:${member.id}>`,
+          ...(member.team ? { team: member.team } : {}),
+          ...(member.connected !== undefined ? { connected: member.connected } : {}),
+        });
+      }
+    }
+    return list;
+  }, [currentPlayerId, currentTeam, members, mentionMatch]);
+
+  const mentionOpen = Boolean(mentionMatch && mentionItems.length > 0);
 
   const tokenSuggestions = useMemo(() => {
     if (!activeCommand || activeCommand.argMode !== 'ordered-tokens' || !activeCommand.getSuggestions) {
@@ -354,7 +469,7 @@ export function ChatWindow({
   );
 
   useEffect(() => {
-    if (!menuOpen && !suggestionsOpen) {
+    if (!menuOpen && !suggestionsOpen && !mentionOpen) {
       return undefined;
     }
     const frame = window.requestAnimationFrame(() => {
@@ -369,7 +484,7 @@ export function ChatWindow({
       setPopupMaxHeight(Math.max(48, Math.min(180, Math.floor(available))));
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [draft, layout.height, layout.width, menuOpen, mobile, suggestionsOpen, tokens.length]);
+  }, [draft, layout.height, layout.width, mentionOpen, menuOpen, mobile, suggestionsOpen, tokens.length]);
 
   const visibleMessages = useMemo(
     () => filterVisibleMessages(messages, clearedSeq, mutedIds),
@@ -464,20 +579,101 @@ export function ChatWindow({
     window.requestAnimationFrame(() => inputRef.current?.focus());
   }, []);
 
-  const startCommand = useCallback((command: ChatSlashCommand) => {
+  const recordSlashHistory = useCallback((rawInput: string) => {
+    const clean = rawInput.trim();
+    if (!clean.startsWith('/')) return;
+    setCommandHistory((current) => [clean, ...current.filter((entry) => entry !== clean)].slice(0, 20));
+    setHistoryIndex(-1);
+  }, []);
+
+  const executeSlashInput = useCallback((rawInput: string) => {
+    const trimmed = rawInput.trimStart();
+    if (!trimmed.startsWith('/')) {
+      return false;
+    }
+    const body = trimmed.slice(1).trim();
+    const spaceIdx = body.search(/\s/);
+    const cmdToken = (spaceIdx === -1 ? body : body.slice(0, spaceIdx)).toLowerCase();
+    const argsText = spaceIdx === -1 ? '' : body.slice(spaceIdx + 1).trim();
+
+    const matched = commands.find(
+      (cmd) => cmd.name.toLowerCase() === cmdToken || (cmd.aliases?.some((a) => a.toLowerCase() === cmdToken) ?? false),
+    );
+    if (!matched) {
+      pushLocalEphemeral('Неизвестная команда. Введите /help для списка команд', 'error');
+      setDraft('');
+      setEmojiOpen(false);
+      return true;
+    }
+
+    recordSlashHistory(trimmed);
     setDraft('');
     setEmojiOpen(false);
+    if (matched.argMode === 'ordered-tokens') {
+      setActiveCommandName(matched.name);
+      setTokens([]);
+      setActiveClaimMessageId(null);
+      setClaimMinimized(false);
+      inputRef.current?.focus();
+      return true;
+    }
+
+    setActiveCommandName(null);
+    setTokens([]);
+    void matched.onExecute({ tokenIds: [], argsText });
+    return true;
+  }, [commands, pushLocalEphemeral, recordSlashHistory]);
+
+  const startCommand = useCallback((command: ChatSlashCommand) => {
+    setEmojiOpen(false);
     if (command.argMode === 'none') {
+      setDraft('');
+      recordSlashHistory(`/${command.name}`);
       setActiveCommandName(null);
       setTokens([]);
       void command.onExecute({ tokenIds: [] });
       return;
     }
+    if (command.argMode === 'args') {
+      setActiveCommandName(null);
+      setTokens([]);
+      const next = `/${command.name} `;
+      setDraft(next);
+      setCursorPos(next.length);
+      window.requestAnimationFrame(() => {
+        inputRef.current?.focus();
+        inputRef.current?.setSelectionRange(next.length, next.length);
+      });
+      return;
+    }
+    setDraft('');
     setActiveCommandName(command.name);
     setTokens([]);
     setActiveClaimMessageId(null);
     setClaimMinimized(false);
     inputRef.current?.focus();
+  }, [recordSlashHistory]);
+
+  const insertMention = useCallback((label: string, token: string, matchRange?: { start: number; end: number }) => {
+    setTrackedMentions((current) => (
+      current.some((entry) => entry.display === label && entry.token === token)
+        ? current
+        : [...current, { display: label, token }]
+    ));
+    setDraft((current) => {
+      if (!matchRange) {
+        const prefix = current && !/\s$/.test(current) ? `${current} ` : current;
+        const next = `${prefix}${label} `;
+        setCursorPos(next.length);
+        return next;
+      }
+      const next = `${current.slice(0, matchRange.start)}${label} ${current.slice(matchRange.end)}`;
+      const nextCursor = matchRange.start + label.length + 1;
+      setCursorPos(nextCursor);
+      return next;
+    });
+    setMentionIndex(0);
+    window.requestAnimationFrame(() => inputRef.current?.focus());
   }, []);
 
   const submitContext = useMemo(() => ({
@@ -566,12 +762,60 @@ export function ChatWindow({
     return () => onPickStateChange(null);
   }, [activeCommandArgMode, activeCommandName, onPickStateChange, tokens]);
 
-  useEffect(() => {
+  const scrollToBottom = useCallback((smooth = true) => {
     const container = scrollRef.current;
-    if (container) {
+    if (!container) return;
+    if (smooth && typeof container.scrollTo === 'function') {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+    } else {
       container.scrollTop = container.scrollHeight;
     }
-  }, [messages.length]);
+    isNearBottomRef.current = true;
+    setIsNearBottom(true);
+    setUnseenBelowCount(0);
+    setUnseenMentionBelow(false);
+  }, []);
+
+  const handleFeedScroll = useCallback(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const distance = container.scrollHeight - container.scrollTop - container.clientHeight;
+    const near = distance <= 56;
+    isNearBottomRef.current = near;
+    setIsNearBottom(near);
+    if (near) {
+      setUnseenBelowCount(0);
+      setUnseenMentionBelow(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const prevCount = prevVisibleCountRef.current;
+    const nextCount = visibleMessages.length;
+    prevVisibleCountRef.current = nextCount;
+    if (nextCount <= prevCount) {
+      if (isNearBottomRef.current) {
+        const container = scrollRef.current;
+        if (container) container.scrollTop = container.scrollHeight;
+      }
+      return;
+    }
+    const added = visibleMessages.slice(prevCount);
+    if (justSentRef.current || isNearBottomRef.current) {
+      justSentRef.current = false;
+      const container = scrollRef.current;
+      if (container) {
+        container.scrollTop = container.scrollHeight;
+      }
+      setUnseenBelowCount(0);
+      setUnseenMentionBelow(false);
+      return;
+    }
+    setUnseenBelowCount((count) => count + added.length);
+    if (added.some((msg) => msg.kind === 'text' && isMessageMentioningMe(msg.mentions, currentPlayerId, currentTeam))) {
+      setUnseenMentionBelow(true);
+    }
+  }, [currentPlayerId, currentTeam, visibleMessages]);
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 780px)');
@@ -600,6 +844,11 @@ export function ChatWindow({
       if (event.key !== 'Escape') {
         return;
       }
+      if (mentionOpen) {
+        event.preventDefault();
+        setCursorPos(0);
+        return;
+      }
       if (activeCommand || menuOpen) {
         event.preventDefault();
         cancelCommand();
@@ -610,15 +859,32 @@ export function ChatWindow({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeCommand, cancelCommand, menuOpen, onClose]);
+  }, [activeCommand, cancelCommand, mentionOpen, menuOpen, onClose]);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (menuOpen) {
-      const selected = menuItems[menuIndex];
-      if (selected) {
-        startCommand(selected);
+    if (mentionOpen) {
+      const selected = mentionItems[Math.min(mentionIndex, mentionItems.length - 1)];
+      if (selected && mentionMatch) {
+        insertMention(selected.label, selected.token, mentionMatch);
       }
+      return;
+    }
+    if (!activeCommand && draft.trimStart().startsWith('/')) {
+      if (menuOpen && menuItems.length > 0) {
+        const exactMatch = commands.find((cmd) => {
+          const token = draft.trimStart().slice(1).trim().toLowerCase();
+          return cmd.name.toLowerCase() === token || (cmd.aliases?.some((a) => a.toLowerCase() === token) ?? false);
+        });
+        if (!exactMatch) {
+          const selected = menuItems[Math.min(menuIndex, menuItems.length - 1)];
+          if (selected) {
+            startCommand(selected);
+            return;
+          }
+        }
+      }
+      executeSlashInput(draft);
       return;
     }
     if (activeCommand) {
@@ -631,15 +897,44 @@ export function ChatWindow({
       }
       return;
     }
-    const text = sanitizeUserText(draft, CHAT_MESSAGE_MAX_LENGTH);
+    const serialized = serializeDraftMentions(
+      draft,
+      trackedMentions,
+      members,
+      currentPlayerId,
+      currentTeam,
+    );
+    const text = sanitizeUserText(serialized, CHAT_MESSAGE_MAX_LENGTH);
     if (text) {
+      justSentRef.current = true;
       onSend(text);
       setDraft('');
+      setTrackedMentions([]);
       setEmojiOpen(false);
     }
   };
 
   const handleInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (mentionOpen) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        setMentionIndex((current) => (
+          event.key === 'ArrowDown'
+            ? (current + 1) % mentionItems.length
+            : (current - 1 + mentionItems.length) % mentionItems.length
+        ));
+        return;
+      }
+      if (event.key === 'Tab' || event.key === 'Enter') {
+        const selected = mentionItems[Math.min(mentionIndex, mentionItems.length - 1)];
+        if (selected && mentionMatch) {
+          event.preventDefault();
+          insertMention(selected.label, selected.token, mentionMatch);
+        }
+        return;
+      }
+    }
+
     if (menuOpen) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         if (menuItems.length === 0) {
@@ -653,14 +948,41 @@ export function ChatWindow({
         ));
         return;
       }
-      if (event.key === 'Tab' || event.key === 'Enter') {
-        const selected = menuItems[menuIndex];
+      if (event.key === 'Tab') {
+        const selected = menuItems[Math.min(menuIndex, menuItems.length - 1)];
         if (selected) {
           event.preventDefault();
           startCommand(selected);
         }
         return;
       }
+      if (event.key === 'Enter') {
+        const token = draft.trimStart().slice(1).trim().toLowerCase();
+        const exact = commands.find(
+          (cmd) => cmd.name.toLowerCase() === token || (cmd.aliases?.some((a) => a.toLowerCase() === token) ?? false),
+        );
+        if (exact) {
+          event.preventDefault();
+          executeSlashInput(draft);
+          return;
+        }
+        const selected = menuItems[Math.min(menuIndex, menuItems.length - 1)];
+        if (selected) {
+          event.preventDefault();
+          startCommand(selected);
+        }
+        return;
+      }
+    }
+
+    if (!activeCommand && !draft && event.key === 'ArrowUp' && commandHistory.length > 0) {
+      event.preventDefault();
+      const nextIdx = Math.min(historyIndex + 1, commandHistory.length - 1);
+      setHistoryIndex(nextIdx);
+      const item = commandHistory[nextIdx]!;
+      setDraft(item);
+      setCursorPos(item.length);
+      return;
     }
 
     if (!activeCommand) {
@@ -908,8 +1230,8 @@ export function ChatWindow({
             ))}
           </div>
         )}
-        <div className="tt-chat__messages" ref={scrollRef}>
-          {visibleMessages.length === 0 ? (
+        <div className="tt-chat__messages" ref={scrollRef} onScroll={handleFeedScroll}>
+          {visibleMessages.length === 0 && localEphemerals.length === 0 && externalEphemerals.length === 0 ? (
             <span className="tt-chat__empty">{labels.empty}</span>
           ) : items.map((item) => {
             if (item.type === 'system') {
@@ -917,6 +1239,50 @@ export function ChatWindow({
                 <div className="tt-chat__system" key={item.message.id}>
                   {labels.clearedByHost}
                 </div>
+              );
+            }
+            if (item.type === 'dice_roll') {
+              const message = item.message;
+              const colorKey = colorOf(message, currentPlayerId);
+              return (
+                <article className={`tt-chat__message tt-chat__message--${colorKey}`} key={message.id}>
+                  <div className="tt-chat__meta">
+                    <span className="tt-chat__author">
+                      <strong className={`is-${colorKey}`}>
+                        {colorKey === 'self' ? labels.self : message.senderName}
+                      </strong>
+                    </span>
+                    <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
+                  </div>
+                  <DiceRollView
+                    id={message.id}
+                    ts={message.ts}
+                    sides={message.payload.sides}
+                    results={message.payload.results}
+                    total={message.payload.total}
+                  />
+                </article>
+              );
+            }
+            if (item.type === 'coin_flip') {
+              const message = item.message;
+              const colorKey = colorOf(message, currentPlayerId);
+              return (
+                <article className={`tt-chat__message tt-chat__message--${colorKey}`} key={message.id}>
+                  <div className="tt-chat__meta">
+                    <span className="tt-chat__author">
+                      <strong className={`is-${colorKey}`}>
+                        {colorKey === 'self' ? labels.self : message.senderName}
+                      </strong>
+                    </span>
+                    <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
+                  </div>
+                  <CoinFlipView
+                    id={message.id}
+                    ts={message.ts}
+                    result={message.payload.result}
+                  />
+                </article>
               );
             }
             if (item.type === 'claim') {
@@ -1014,19 +1380,28 @@ export function ChatWindow({
               );
             }
             const group = item.group;
+            const groupMentionsMe = group.messages.some((message) => (
+              isMessageMentioningMe(message.mentions, currentPlayerId, currentTeam)
+            ));
             return (
               <article
-                className={`tt-chat__message tt-chat__message--${group.colorKey}`}
+                className={`tt-chat__message tt-chat__message--${group.colorKey}${groupMentionsMe ? ' is-mentioned' : ''}`}
                 key={group.key}
               >
                 <div className="tt-chat__meta">
                   <span className="tt-chat__author">
-                    <strong
-                      className={`is-${group.colorKey}`}
-                      title={group.colorKey === 'self' ? undefined : group.senderName}
-                    >
-                      {group.colorKey === 'self' ? labels.self : group.senderName}
-                    </strong>
+                    {group.colorKey === 'self' ? (
+                      <strong className="is-self">{labels.self}</strong>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`tt-chat__author-btn is-${group.colorKey}`}
+                        onClick={() => insertMention(`@${group.senderName}`, `<@u:${group.senderId}>`)}
+                        title={`Упомянуть ${group.senderName}`}
+                      >
+                        {group.senderName}
+                      </button>
+                    )}
                     {showMuteControls && group.colorKey !== 'self' && group.senderId && (
                       <button
                         className="tt-chat__mute"
@@ -1041,12 +1416,44 @@ export function ChatWindow({
                   <time>{new Date(group.firstTs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
                 </div>
                 {group.messages.map((message) => (
-                  <p key={message.id}>{message.text}</p>
+                  <p key={message.id}>{renderMentionedText(message.text, members)}</p>
                 ))}
               </article>
             );
           })}
+          {[...externalEphemerals, ...localEphemerals].map((ephemeral) => (
+            <article
+              key={ephemeral.id}
+              className={`tt-chat__ephemeral${ephemeral.tone === 'error' ? ' is-error' : ''}`}
+            >
+              <div className="tt-chat__ephemeral-head">
+                <span>Видно только вам</span>
+                <button
+                  type="button"
+                  className="tt-chat__ephemeral-close"
+                  aria-label="Скрыть уведомление"
+                  onClick={() => dismissLocalEphemeral(ephemeral.id)}
+                >
+                  ×
+                </button>
+              </div>
+              <p className="tt-chat__ephemeral-text">{ephemeral.text}</p>
+            </article>
+          ))}
         </div>
+        {!isNearBottom && (
+          <Tooltip content={unseenBelowCount > 0 ? `К новым сообщениям (${unseenBelowCount})` : 'К новым сообщениям'}>
+            <UiIconButton
+              variant="compact"
+              size="sm"
+              className={`tt-chat__scroll-bottom${unseenMentionBelow ? ' has-mention' : ''}`}
+              aria-label="К новым сообщениям"
+              onClick={() => scrollToBottom(true)}
+            >
+              <ArrowDownIcon />
+            </UiIconButton>
+          </Tooltip>
+        )}
         <form className="tt-chat__form" ref={formRef} onSubmit={handleSubmit}>
           {activeCommand && activeCommand.argMode === 'ordered-tokens' && (
             <div className="tt-chat__claim-draft" aria-label="Черновик клейма">
@@ -1119,11 +1526,48 @@ export function ChatWindow({
                   className={`tt-chat__slash-item${index === menuIndex ? ' is-active' : ''}`}
                   role="option"
                   aria-selected={index === menuIndex}
+                  onPointerDown={(event) => event.preventDefault()}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => startCommand(command)}
                 >
-                  <span className="tt-chat__slash-name">/{command.name}</span>
+                  <span className="tt-chat__slash-row">
+                    <span className="tt-chat__slash-name">/{command.name}</span>
+                    {command.aliases && command.aliases.length > 0 && (
+                      <span className="tt-chat__slash-aliases">
+                        {command.aliases.map((alias) => `/${alias}`).join(' · ')}
+                      </span>
+                    )}
+                  </span>
                   <span className="tt-chat__slash-desc">{command.description}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {mentionOpen && mentionMatch && (
+            <div
+              className="tt-chat__slash-list tt-chat__mention-list"
+              role="listbox"
+              aria-label="Упоминания"
+              style={{ maxHeight: popupMaxHeight }}
+            >
+              {mentionItems.map((item, index) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  className={`tt-chat__slash-item${index === mentionIndex ? ' is-active' : ''}`}
+                  role="option"
+                  aria-selected={index === mentionIndex}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => insertMention(item.label, item.token, mentionMatch)}
+                >
+                  <span className="tt-chat__slash-row">
+                    <span className="tt-chat__slash-name">{item.label}</span>
+                    {item.kind === 'member' && item.team && (
+                      <span className={`tt-chat__mention-dot is-${item.team}`} />
+                    )}
+                  </span>
+                  {'desc' in item && <span className="tt-chat__slash-desc">{item.desc}</span>}
                 </button>
               ))}
             </div>
@@ -1147,7 +1591,14 @@ export function ChatWindow({
               ref={inputRef}
               className="ui-action-input__field"
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                setCursorPos(event.target.selectionStart ?? event.target.value.length);
+                setHistoryIndex(-1);
+              }}
+              onSelect={(event) => {
+                setCursorPos(event.currentTarget.selectionStart ?? event.currentTarget.value.length);
+              }}
               onKeyDown={handleInputKeyDown}
               placeholder={activeCommand ? labels.claimPlaceholder : labels.placeholder}
               maxLength={activeCommand ? 40 : CHAT_MESSAGE_MAX_LENGTH}

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { GameActionSchema } from '../src/actions';
+import { ChatMessageSchema } from '../src/chat';
+import { extractMentionsFromText, findChatCommand, parseRollArgs } from '../src/chat-commands';
 import { CommandEnvelopeSchema } from '../src/protocol';
-import { NicknameSchema, normalizeRuleTags, normalizeUserText, TimerConfigSchema } from '../src/room';
+import { isReservedNickname, NicknameSchema, normalizeRuleTags, normalizeUserText, TimerConfigSchema } from '../src/room';
 
 describe('GameActionSchema', () => {
   it('принимает все 12 действий', () => {
@@ -124,5 +126,87 @@ describe('normalizeRuleTags', () => {
       'Быстрая игра',
     ]);
     expect(tags[2]).toHaveLength(24);
+  });
+
+  it('отклоняет зарезервированные ники', () => {
+    expect(isReservedNickname('everyone')).toBe(true);
+    expect(isReservedNickname('TEAM')).toBe(true);
+    expect(NicknameSchema.safeParse('everyone').success).toBe(false);
+    expect(NicknameSchema.safeParse('team').success).toBe(false);
+    expect(NicknameSchema.safeParse('Аня').success).toBe(true);
+  });
+});
+
+describe('чат-команды, /roll и упоминания', () => {
+  it('находит команды по основному имени и алиасам', () => {
+    expect(findChatCommand('c')?.name).toBe('clear');
+    expect(findChatCommand('/fc')?.name).toBe('fullclear');
+    expect(findChatCommand('?')?.name).toBe('help');
+    expect(findChatCommand('r')?.name).toBe('roll');
+    expect(findChatCommand('coin')?.name).toBe('flip');
+    expect(findChatCommand('unknown')).toBeNull();
+  });
+
+  it('парсит аргументы /roll и отклоняет невалидные значения', () => {
+    expect(parseRollArgs('')).toEqual({ ok: true, sides: 6, count: 1 });
+    expect(parseRollArgs('20')).toEqual({ ok: true, sides: 20, count: 1 });
+    expect(parseRollArgs('d20')).toEqual({ ok: true, sides: 20, count: 1 });
+    expect(parseRollArgs('20 3')).toEqual({ ok: true, sides: 20, count: 3 });
+    expect(parseRollArgs('3d20')).toEqual({ ok: true, sides: 20, count: 3 });
+    expect(parseRollArgs('7').ok).toBe(false);
+    expect(parseRollArgs('6 4').ok).toBe(false);
+    expect(parseRollArgs('abc').ok).toBe(false);
+  });
+
+  it('валидирует упоминания и ограничивает 5 уникальными тегами', () => {
+    const validUserIds = new Set(['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
+    const extracted = extractMentionsFromText(
+      'Привет <@u:p1> <@u:p2> <@team> <@everyone> <@u:p3> <@u:p4> <@u:unknown>',
+      { validUserIds, senderTeam: 'red' },
+    );
+    expect(extracted.mentions.everyone).toBe(true);
+    expect(extracted.mentions.teamId).toBe('red');
+    expect(extracted.mentions.userIds).toEqual(['p1', 'p2', 'p3']);
+    expect(extracted.sanitizedText).toContain('<@team:red>');
+    expect(extracted.sanitizedText).toContain('@игрок');
+
+    const observer = extractMentionsFromText('<@team> <@u:p1>', { validUserIds, senderTeam: null });
+    expect(observer.mentions.teamId).toBeNull();
+    expect(observer.sanitizedText).toBe('@team <@u:p1>');
+  });
+
+  it('сохраняет обратную совместимость ChatMessageSchema для text, dice_roll и coin_flip', () => {
+    expect(ChatMessageSchema.safeParse({
+      kind: 'text',
+      id: 'm1',
+      seq: 1,
+      ts: 1000,
+      senderId: 'p1',
+      senderName: 'Аня',
+      teamAtSend: 'red',
+      text: 'Привет',
+    }).success).toBe(true);
+
+    expect(ChatMessageSchema.safeParse({
+      kind: 'dice_roll',
+      id: 'm2',
+      seq: 2,
+      ts: 1001,
+      senderId: 'p1',
+      senderName: 'Аня',
+      teamAtSend: 'red',
+      payload: { sides: 20, results: [20, 1], total: 21 },
+    }).success).toBe(true);
+
+    expect(ChatMessageSchema.safeParse({
+      kind: 'coin_flip',
+      id: 'm3',
+      seq: 3,
+      ts: 1002,
+      senderId: 'p1',
+      senderName: 'Аня',
+      teamAtSend: 'blue',
+      payload: { result: 'heads' },
+    }).success).toBe(true);
   });
 });

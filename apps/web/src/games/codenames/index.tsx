@@ -37,6 +37,7 @@ import type {
 import { ClaimDotsLazy } from './ClaimDotsLazy';
 import { canEditClaimWindow, canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from './claim';
 import { HostSettings, RoomInfoPopover, useCopyRoomLink } from './HostSettings';
+import { DictionaryPopover } from './DictionaryPopover';
 import { UiCheckIcon, UiLinkIcon } from '../../components/UiIcons';
 import { HostTableActions } from './HostTableActions';
 import { MemberMenu } from './MemberMenu';
@@ -83,7 +84,6 @@ import {
   playCardPickSound,
   playChatSendSound,
   playCueSound,
-  playEndTurnVoteSound,
   playUiSound,
   saveChatSoundMuted,
   saveMasterVolume,
@@ -231,6 +231,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   useCodenamesAudio({
     view,
     currentPlayerId,
+    currentTeam: currentMember?.team ?? null,
     soundMuted,
     chatSoundMuted,
     chatEnabled: settings.chatEnabled,
@@ -292,7 +293,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
       if (action.type === 'ping_card' && viewer.team === state.activeTeam) {
         playCardPickSound(soundMuted, state.phase === 'clue' ? 0.5 : 1);
       } else if (action.type === 'end_turn') {
-        playEndTurnVoteSound(soundMuted);
+        playUiSound('tap', soundMuted);
       }
       return true;
     } catch (error) {
@@ -975,6 +976,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             onToggleMute={handleToggleSound}
             onVolumeChange={handleVolumeChange}
           />
+          {view.mode === 'advanced' && <DictionaryPopover />}
           <Tooltip content={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
             <UiIconButton
               className="demo-topbar__icon-button"

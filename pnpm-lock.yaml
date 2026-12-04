@@ -195,6 +195,9 @@ importers:
       '@tabletop/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      az:
+        specifier: ^0.2.3
+        version: 0.2.3
       drizzle-orm:
         specifier: ^0.44.0
         version: 0.44.7(@types/pg@8.23.1)(pg@8.23.1)
@@ -237,7 +240,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15)
+        version: 3.2.7(@types/node@24.19.4)(jsdom@31.0.1)(lightningcss@1.33.0)(tsx@4.23.15)
 
   apps/web:
     dependencies:
@@ -1775,6 +1778,9 @@ packages:
 
   avvio@9.3.1:
     resolution: {integrity: sha512-QyTKW61/qlba+cUQBm/sT9X8lri4UdomqSDwCnrnj1IvLVDRRiXRkz4CgBRWB+/cmfC7SK5WQc8T1vSdGvaUcQ==}
+
+  az@0.2.3:
+    resolution: {integrity: sha512-U8d6Tw8ohZ8dcEp8aKjFYo+DU3BT8JPmYqmW0A0BsWW8ocP+F6gLZvrtglHq7pYa84dCEp3NHAoZoC4W3Lth2w==}
 
   balanced-match@4.0.4:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
@@ -3888,6 +3894,8 @@ snapshots:
     dependencies:
       '@fastify/error': 4.3.0
       fastq: 1.20.3
+
+  az@0.2.3: {}
 
   balanced-match@4.0.4: {}
 

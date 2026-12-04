@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { playUiSound } from '../../games/codenames/sound';
+import { playUiSound } from '../../audio';
 
 export interface StepperProps {
   value: number;
@@ -14,6 +14,7 @@ export interface StepperProps {
   editable?: boolean;
   size?: 'sm' | 'md';
   disabled?: boolean;
+  silent?: boolean;
   ariaLabel: string;
 }
 
@@ -33,6 +34,7 @@ export function Stepper({
   editable = true,
   size = 'md',
   disabled = false,
+  silent = false,
   ariaLabel,
 }: StepperProps) {
   const holdDelay = useRef<number | null>(null);
@@ -68,7 +70,7 @@ export function Stepper({
     if (disabled) return;
     const next = valueFor(valueRef.current + direction * delta);
     if (next !== valueRef.current) {
-      playUiSound('tap');
+      if (!silent) playUiSound('tap');
       onChange(next);
     }
   };
@@ -208,7 +210,7 @@ export function Stepper({
               disabled={disabled}
               onClick={() => {
                 const next = valueFor(preset);
-                if (next !== value) playUiSound('tap');
+                if (!silent && next !== value) playUiSound('tap');
                 onChange(next);
               }}
             >

@@ -8,6 +8,7 @@ import {
   CreateProfileCommentSchema,
   CreateRoomSchema,
   CreateSessionSchema,
+  DictionaryWordQuerySchema,
   FriendRequestSchema,
   InviteToRoomSchema,
   UpdateProfileSchema,
@@ -33,6 +34,7 @@ import {
   OAUTH_STATE_COOKIE,
   safeReturnTo,
 } from '../auth/discord';
+import { getSharedDictionaryService, type DictionaryService } from '../dictionary/service';
 import { publicProfile } from '../users/types';
 import { AppError } from '../errors';
 import type { Persistence } from '../persistence';
@@ -47,6 +49,7 @@ interface RouteDeps {
   service: RoomService;
   persistence: Persistence;
   presence?: PresenceService;
+  dictionary?: DictionaryService;
 }
 
 function sessionView(session: StoredSession, config: AppConfig) {
@@ -115,6 +118,19 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       storage,
       now: Date.now(),
     };
+  });
+
+  app.get<{ Querystring: { word?: string } }>('/api/dictionary/check', {
+    config: {
+      rateLimit: {
+        max: deps.config.security.limits.dictionaryCheckPerMinute,
+        timeWindow: '1 minute',
+      },
+    },
+  }, async (request) => {
+    const parsed = DictionaryWordQuerySchema.parse({ word: request.query.word ?? '' });
+    const dictionary = deps.dictionary ?? getSharedDictionaryService();
+    return dictionary.checkWord(parsed.word);
   });
 
   app.get<{ Params: { seed: string } }>('/api/avatars/guest/:seed.svg', async (request, reply) => {
@@ -558,6 +574,23 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     if (error instanceof AppError) {
       void reply.code(error.statusCode).send({
         error: { code: error.code, message: error.message },
+      });
+      return;
+    }
+    if (
+      typeof error === 'object'
+      && error !== null
+      && 'statusCode' in error
+      && (error as { statusCode?: unknown }).statusCode === 429
+    ) {
+      const payload = 'error' in error && typeof (error as { error?: unknown }).error === 'object' && (error as { error?: unknown }).error !== null
+        ? (error as { error: { code?: string; message?: string } }).error
+        : null;
+      void reply.code(429).send({
+        error: {
+          code: payload?.code ?? 'ERR_RATE_LIMITED',
+          message: payload?.message ?? 'Слишком много запросов, попробуйте позже',
+        },
       });
       return;
     }

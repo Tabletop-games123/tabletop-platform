@@ -1,6 +1,7 @@
 export * from './actions';
 export * from './chat';
 export * from './chat-commands';
+export * from './dictionary';
 export * from './error-codes';
 export * from './profiles';
 export * from './protocol';

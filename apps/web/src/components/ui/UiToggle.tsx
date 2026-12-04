@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { playUiSound } from '../../games/codenames/sound';
+import { playUiSound } from '../../audio';
 
 export interface UiToggleProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label?: ReactNode;
   disabled?: boolean;
+  silent?: boolean;
   ariaLabel?: string;
   className?: string;
 }
@@ -16,6 +17,7 @@ export function UiToggle({
   onChange,
   label,
   disabled = false,
+  silent = false,
   ariaLabel,
   className,
 }: UiToggleProps) {
@@ -39,7 +41,9 @@ export function UiToggle({
         aria-checked={checked}
         aria-label={ariaLabel}
         onChange={(event) => {
-          playUiSound('tap');
+          if (!silent) {
+            playUiSound('switch');
+          }
           onChange(event.target.checked);
         }}
       />

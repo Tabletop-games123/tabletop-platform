@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
-import { playUiSound } from '../games/codenames/sound';
+import { playUiSound } from '../audio';
 
 export interface UiSwitchOption<T extends string> {
   id: T;
@@ -15,6 +15,7 @@ interface UiSwitchProps<T extends string> {
   onChange: (value: T) => void;
   ariaLabel: string;
   role?: 'tablist' | 'radiogroup';
+  silent?: boolean;
   className?: string;
 }
 
@@ -26,6 +27,7 @@ export function UiSwitch<T extends string>({
   onChange,
   ariaLabel,
   role = 'tablist',
+  silent = false,
   className,
 }: UiSwitchProps<T>) {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -74,6 +76,9 @@ export function UiSwitch<T extends string>({
       : (currentPos + delta + enabled.length) % enabled.length;
     const nextOption = enabled[nextPos];
     if (!nextOption) return;
+    if (!silent && nextOption.id !== value) {
+      playUiSound('switch');
+    }
     onChange(nextOption.id);
     const domIndex = options.findIndex((item) => item.id === nextOption.id);
     optionRefs.current[domIndex]?.focus();
@@ -120,7 +125,9 @@ export function UiSwitch<T extends string>({
             className={`ui-switch__option${selected ? ' is-active' : ''}`}
             onClick={() => {
               if (!selected && !option.disabled) {
-                playUiSound('tap');
+                if (!silent) {
+                  playUiSound('switch');
+                }
                 onChange(option.id);
               }
             }}

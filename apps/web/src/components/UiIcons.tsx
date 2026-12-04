@@ -286,3 +286,27 @@ export function UiPlayIcon() {
     </svg>
   );
 }
+
+/** Раскрытая книга с лупой: проверка слова в словарях (режим Advanced). */
+export function UiDictionaryIcon() {
+  return (
+    <svg
+      className="ui-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.05}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M12 6.2 C10.4 4.8 7.5 4.4 3.8 4.8 V16.8 C7.3 16.4 10.2 16.8 12 18.2" />
+      <path d="M12 6.2 C13.6 4.8 16.5 4.4 20.2 4.8 V10.5" />
+      <path d="M12 6.2 V18.2" />
+      <path d="M6.5 8.5 H9.4 M6.5 11.8 H9.4" />
+      <circle cx="16.5" cy="15.5" r="3.1" />
+      <path d="M18.8 17.8 L21 20" />
+    </svg>
+  );
+}

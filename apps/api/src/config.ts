@@ -5,6 +5,8 @@ export interface SecurityLimits {
   sessionCreatePerMinute: number;
   /** Создание комнат на IP в час. */
   roomCreatePerHour: number;
+  /** Проверка слов в академических словарях на IP в минуту. */
+  dictionaryCheckPerMinute: number;
   /** Просмотр карточек/списка комнат на IP в минуту (защита от перебора кодов). */
   roomLookupPerMinute: number;
   /** Попытки входа в комнату на сокет в минуту. */
@@ -72,6 +74,7 @@ const DEFAULT_SECURITY_LIMITS: SecurityLimits = {
   httpPerMinute: 240,
   sessionCreatePerMinute: 10,
   roomCreatePerHour: 20,
+  dictionaryCheckPerMinute: 60,
   roomLookupPerMinute: 60,
   joinPerMinute: 15,
   joinPerIpPerMinute: 60,
@@ -185,6 +188,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         httpPerMinute: int(env.HTTP_RATE_LIMIT_PER_MINUTE, DEFAULT_SECURITY_LIMITS.httpPerMinute),
         sessionCreatePerMinute: int(env.SESSION_CREATE_PER_MINUTE, DEFAULT_SECURITY_LIMITS.sessionCreatePerMinute),
         roomCreatePerHour: int(env.ROOM_CREATE_PER_HOUR, DEFAULT_SECURITY_LIMITS.roomCreatePerHour),
+        dictionaryCheckPerMinute: int(env.DICTIONARY_CHECK_PER_MINUTE, DEFAULT_SECURITY_LIMITS.dictionaryCheckPerMinute),
         roomLookupPerMinute: int(env.ROOM_LOOKUP_PER_MINUTE, DEFAULT_SECURITY_LIMITS.roomLookupPerMinute),
         joinPerMinute: int(env.JOIN_PER_MINUTE, DEFAULT_SECURITY_LIMITS.joinPerMinute),
         joinPerIpPerMinute: int(env.JOIN_PER_IP_PER_MINUTE, DEFAULT_SECURITY_LIMITS.joinPerIpPerMinute),

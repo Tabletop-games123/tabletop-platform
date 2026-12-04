@@ -1,4 +1,5 @@
 import type {
+  DictionaryCheckResult,
   FriendsResponse,
   ProfileCommentsResponse,
   ProfileCommentDTO,
@@ -7,6 +8,13 @@ import type {
   SocialUserDTO,
   UpdateProfileInput,
 } from '@tabletop/shared';
+
+export class DictionaryOfflineError extends Error {
+  constructor(message = 'Сервер проверки словарей сейчас недоступен.') {
+    super(message);
+    this.name = 'DictionaryOfflineError';
+  }
+}
 
 export interface SessionInfo {
   playerId: string;
@@ -193,4 +201,37 @@ export function discordLoginUrl(returnTo = window.location.pathname): string {
 
 export function guestAvatarUrl(seed: string): string {
   return `/api/avatars/guest/${encodeURIComponent(seed.trim() || 'guest')}.svg`;
+}
+
+export async function checkDictionaryWord(word: string): Promise<DictionaryCheckResult> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/dictionary/check?word=${encodeURIComponent(word)}`, {
+      credentials: 'include',
+    });
+  } catch {
+    throw new DictionaryOfflineError();
+  }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    throw new DictionaryOfflineError();
+  }
+
+  const data = (await response.json().catch(() => null)) as
+    | (Partial<DictionaryCheckResult> & { error?: { code?: string; message?: string } })
+    | null;
+
+  if (!response.ok) {
+    if (response.status >= 502) {
+      throw new DictionaryOfflineError();
+    }
+    throw new Error(data?.error?.message ?? 'Не удалось проверить слово');
+  }
+
+  if (!data || typeof data.isAllowed !== 'boolean' || !data.dictionaries) {
+    throw new DictionaryOfflineError();
+  }
+
+  return data as DictionaryCheckResult;
 }

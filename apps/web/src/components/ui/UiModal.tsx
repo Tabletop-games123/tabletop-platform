@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import type { ReactNode } from 'react';
 
-import { playUiSound } from '../../games/codenames/sound';
 import { UiCloseIcon } from '../UiIcons';
 import { UiIconButton } from './UiIconButton';
 
@@ -45,17 +44,7 @@ export function UiModal({
   autoFocusClose = true,
   children,
 }: UiModalProps) {
-  const wasOpenRef = useRef(false);
-
-  useEffect(() => {
-    if (open && !wasOpenRef.current) {
-      playUiSound('open');
-    }
-    wasOpenRef.current = open;
-  }, [open]);
-
   const handleClose = useCallback(() => {
-    playUiSound('close');
     onClose();
   }, [onClose]);
 

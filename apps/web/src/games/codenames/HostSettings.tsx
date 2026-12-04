@@ -125,7 +125,7 @@ export function useCopyRoomLink() {
 
     void copy(window.location.href).then((ok) => {
       if (ok) {
-        playUiSound('confirm');
+        playUiSound('tap');
         setCopied(true);
       }
     });
@@ -215,6 +215,7 @@ export function RoomInfoPopover({
         <UiButton
           fullWidth
           size="sm"
+          silent
           className="demo-room-info__copy"
           onClick={handleCopyLink}
         >
@@ -281,7 +282,6 @@ export function HostSettings({
     if (!viewerIsHost || !timerDirty) {
       return;
     }
-    playUiSound('confirm');
     onApplyTimerConfig(normalizeTimerConfig(timerDraft));
   };
 

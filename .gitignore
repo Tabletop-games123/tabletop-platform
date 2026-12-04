@@ -17,3 +17,5 @@ logs/
 
 .DS_Store
 Thumbs.db
+*.pdf
+raw-dicts/

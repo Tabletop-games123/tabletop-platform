@@ -445,3 +445,16 @@ test('active team operatives can ping without cooldown or dots during clue phase
   state = applyAction(state, blueOp, { type: 'ping_card', cardId: target.id }, { now: 3000 });
   assert.equal(state.recentPingEvents.at(-1).createdAt, 3000);
 });
+
+test('emits distinct card_neutral and card_enemy cues when missing', () => {
+  let state = createGame({ words: DEFAULT_WORDS, seed: 21, now: 0, startingTeam: 'red' });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'проба', count: 1 }, { now: 1000 });
+  const neutralCard = state.cards.find((c) => c.role === 'neutral');
+  state = applyAction(state, redOp, { type: 'reveal_card', cardId: neutralCard.id }, { now: 2000 });
+  assert.equal(state.lastCue?.kind, 'card_neutral');
+
+  state = applyAction(state, blueCap, { type: 'submit_clue', word: 'ответ', count: 1 }, { now: 3000 });
+  const redCard = state.cards.find((c) => c.role === 'red');
+  state = applyAction(state, blueOp, { type: 'reveal_card', cardId: redCard.id }, { now: 4000 });
+  assert.equal(state.lastCue?.kind, 'card_enemy');
+});

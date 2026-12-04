@@ -14,7 +14,8 @@
 | --- | --- |
 | `apps/web/src/styles/ui-kit-tokens.css` | контракт `--ui-*`: базовые значения `graphite` + переопределения `paper`, `felt`, `neon` |
 | `apps/web/src/styles/ui-kit.css` | глобальные стили примитивов `.ui-*`, модалок, контролов и Popover/Menu; читает только токены |
-| `apps/web/src/components/ui/` | универсальные компоненты: `UiButton`, `UiIconButton`, `UiInput`, `UiModal`, `UiChip`, `UiModeBadge`, `UiCheckbox`, `UiSlider`, `UiStatusDot`, `Accordion`, `Select`, `Stepper`, `Tooltip` |
+| `apps/web/src/components/ui/` | универсальные компоненты: `UiButton`, `UiIconButton`, `UiInput`, `UiModal`, `UiChip`, `UiModeBadge`, `UiCheckbox`, `UiToggle`, `UiSlider`, `UiStatusDot`, `Accordion`, `Select`, `Stepper`, `Tooltip` (со встроенным UI-звуком и пропом `silent`) |
+| `apps/web/src/audio/` | платформенный Web Audio движок (`engine.ts`, `platform.ts`, `codenames.ts`) с 3 ярусами громкости, debounce, pitch jitter и `resolved-sources.json` |
 | `apps/web/src/components/UiPopover.tsx`, `UiMenu.tsx`, `UiSwitch.tsx` | portal-примитивы контекстных окон, меню и плавного переключателя вкладок |
 | `apps/web/src/ui/popoverPosition.ts`, `popoverManager.ts` | чистая математика позиционирования и координатор одного активного окна |
 | `apps/web/src/styles/ui-kit-contract.ts` | список обязательных токенов для теста и ревью |
@@ -166,7 +167,14 @@ UI-токены (--ui-surface-*, --ui-tile-*, ...)
 
 ### Миниатюрные иконки
 
-Иконки меню живут в `apps/web/src/components/UiIcons.tsx` и используют единую сетку `viewBox="0 0 24 24"` с `fill="none"`, `stroke="currentColor"`, `round` caps/joins и без `vector-effect: non-scaling-stroke`.
+Иконки меню и общие системные глифы живут в `apps/web/src/components/UiIcons.tsx` и используют единую сетку `viewBox="0 0 24 24"` с `fill="none"`, `stroke="currentColor"`, `round` caps/joins и без `vector-effect: non-scaling-stroke` (например, `UiDictionaryIcon` — раскрытая книга с лупой, `strokeWidth="2.05"`).
+
+### Встроенные UI-звуки и проп `silent`
+
+Базовые интерактивные примитивы (`UiButton`, `UiIconButton`, `UiSwitch`, `UiCheckbox`, `UiToggle`, `Accordion`, `Select`, `Stepper`) автоматически воспроизводят платформенные звуки Tier 1 (`ui_tap`, `ui_switch`) из `apps/web/src/audio/platform.ts`. Сами контейнеры `UiModal` и `UiPopover` отдельных звуков открытия/закрытия не воспроизводят — достаточно `ui_tap` на кнопке-триггере.
+
+- Для исключения двойного звука на одном действии у каждого интерактивного компонента есть необязательный проп `silent?: boolean`.
+- **Правило:** кнопка, у которой в обработчике `onClick` уже есть собственный вызов звука (например, `playUiSound('tap')` внутри `useCopyRoomLink`), должна передавать `silent`, чтобы избежать дубля.
 
 - Миниатюра рендерится в слоте `16×16 px`; `strokeWidth="2.05"` даёт фактическую толщину `2.05 × 16 / 24 ≈ 1.37 CSS px` — вровень с иконками TopBar и сайдбара.
 - Существующие глифы (корона, силуэт отгадывающего, глаз, щит, пузырь чата) переиспользуются геометрически; для них используется `transform: scale(...)` с компенсацией `strokeWidth`, поэтому визуальная толщина не меняется.

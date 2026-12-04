@@ -1783,8 +1783,8 @@
 }
 
 .cn-card--deal {
-  animation: cn-card-deal 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc((var(--row, 0) + var(--col, 0)) * 28ms);
+  animation: cn-card-deal 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc((var(--row, 0) + var(--col, 0)) * 32ms);
 }
 
 @media (prefers-reduced-motion: reduce) {

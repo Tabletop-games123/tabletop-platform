@@ -1,4 +1,11 @@
-{$DOMAIN:kodik.5-129-236-217.sslip.io} {
+{
+  servers {
+    protocols h1 h2
+  }
+}
+
+{$DOMAIN:kodik.duckdns.org} {
+  header Alt-Svc "clear"
   encode zstd gzip
-  reverse_proxy app:3001
+  import /etc/caddy/upstream.caddy
 }

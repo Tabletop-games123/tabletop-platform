@@ -11,6 +11,7 @@ export {
   hasClueCharacterSpam,
   hasPendingDispute,
   isClueDisputable,
+  isGamePaused,
   isTimerPaused,
   isValidClue,
   normalizeClueText,

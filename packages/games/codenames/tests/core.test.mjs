@@ -445,3 +445,51 @@ test('active team operatives can ping without cooldown or dots during clue phase
   state = applyAction(state, blueOp, { type: 'ping_card', cardId: target.id }, { now: 3000 });
   assert.equal(state.recentPingEvents.at(-1).createdAt, 3000);
 });
+
+test('timer disabled mode still resolves 1.5s pickTimers and consensus end_turn', () => {
+  const ctx = (now) => ({ now, activeOperativeIds: ['ro'] });
+  let state = createGame({
+    words: DEFAULT_WORDS,
+    seed: 99,
+    now: 0,
+    startingTeam: 'red',
+    timerConfig: { enabled: false },
+  });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'безтаймера', count: 2 }, ctx(1000));
+  const redCard = state.cards.find((c) => c.role === 'red');
+
+  state = applyAction(state, redOp, { type: 'toggle_ping', cardId: redCard.id }, ctx(2000));
+  const opView = projectState(state, redOp);
+  assert.equal(opView.pickTimers.length, 1);
+  assert.equal(projectState(state, blueOp).pickTimers.length, 0);
+  assert.equal(projectState(state, spectator).pickTimers.length, 0);
+
+  state = expireTurn(state, ctx(3500));
+  assert.equal(state.cards.find((c) => c.id === redCard.id).revealed, true);
+
+  state = applyAction(state, redOp, { type: 'end_turn' }, ctx(4000));
+  assert.ok(projectState(state, redOp).endTurnTimer !== null);
+  state = expireTurn(state, ctx(5500));
+  assert.equal(state.activeTeam, 'blue');
+  assert.equal(state.phase, 'clue');
+});
+
+test('projectState hides team ping events and pending dispute metadata from non-hosts/opponents', () => {
+  let state = createGame({ words: DEFAULT_WORDS, seed: 44, now: 0, startingTeam: 'red' });
+  const target = state.cards[0];
+  state = applyAction(state, redOp, { type: 'ping_card', cardId: target.id }, { now: 500 });
+  assert.equal(projectState(state, redOp).recentPingEvents.length, 1);
+  assert.equal(projectState(state, blueOp).recentPingEvents.length, 0);
+  assert.equal(projectState(state, spectator).recentPingEvents.length, 0);
+
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'тест', count: 1 }, { now: 1000 });
+  state = applyAction(state, blueOp, { type: 'file_dispute', clueId: 'clue-1', reason: 'скрыто' }, { now: 2000 });
+  const opView = projectState(state, redOp);
+  const hostView = projectState(state, hostBlueOp);
+  assert.equal(opView.disputeExpiresAt, null);
+  assert.equal(opView.timer.pausedByDispute, false);
+  assert.equal(opView.turnLog[0].disputeStatus, 'none');
+  assert.ok(hostView.disputeExpiresAt !== null);
+  assert.equal(hostView.timer.pausedByDispute, true);
+  assert.equal(hostView.turnLog[0].disputeStatus, 'pending');
+});

@@ -1,4 +1,4 @@
-import { getEndTurnTimer, getPickTimers, getRemainingCounts, hasPendingDispute, isTimerPaused } from './engine';
+import { getEndTurnTimer, getPickTimers, getRemainingCounts, hasPendingDispute, isGamePaused } from './engine';
 import type { CodenamesState, CodenamesView, CodenamesViewer } from './types';
 
 export function projectState(state: CodenamesState, viewer: CodenamesViewer): CodenamesView {
@@ -32,24 +32,39 @@ export function projectState(state: CodenamesState, viewer: CodenamesViewer): Co
     ? { seq: state.lastCue.seq, kind: state.lastCue.kind }
     : null;
 
-  const pickTimers =
-    state.phase === 'guess' && !isTimerPaused(state.timer, state.phase)
-      ? getPickTimers(state)
-      : [];
-
   const canSeeTeamVotes =
     viewer.team === state.activeTeam
     && viewer.role !== 'spectator'
     && state.phase === 'guess';
+  const pickTimers =
+    canSeeTeamVotes && !isGamePaused(state.timer, state.phase)
+      ? getPickTimers(state)
+      : [];
   const endTurnVotes = canSeeTeamVotes
     ? Object.entries(state.endTurnVotes)
       .filter(([, vote]) => vote.team === state.activeTeam)
       .map(([playerId]) => playerId)
     : [];
   const endTurnTimer =
-    canSeeTeamVotes && !isTimerPaused(state.timer, state.phase)
+    canSeeTeamVotes && !isGamePaused(state.timer, state.phase)
       ? getEndTurnTimer(state)
       : null;
+
+  const visiblePingEvents = state.recentPingEvents.filter(
+    (event) => event.isOpponent || (viewer.role !== 'spectator' && viewer.team === event.team),
+  );
+
+  const visibleTurnLog = isHost
+    ? state.turnLog
+    : state.turnLog.map((entry) => (
+      entry.disputeStatus === 'pending'
+        ? { ...entry, disputeStatus: 'none' as const }
+        : entry
+    ));
+
+  const visibleTimer = isHost || !state.timer.pausedByDispute
+    ? state.timer
+    : { ...state.timer, pausedByDispute: false };
 
   return {
     mode: state.mode,
@@ -69,19 +84,19 @@ export function projectState(state: CodenamesState, viewer: CodenamesViewer): Co
     finishReason: state.finishReason,
     turn: state.turn,
     timerConfig: state.timerConfig,
-    timer: state.timer,
+    timer: visibleTimer,
     remaining: getRemainingCounts(state.cards),
     pings,
     pickTimers,
     endTurnVotes,
     endTurnTimer,
-    recentPingEvents: state.recentPingEvents,
+    recentPingEvents: visiblePingEvents,
     viewerOpponentPingReadyAt: state.opponentPingReadyAt[viewer.playerId] ?? 0,
-    turnLog: state.turnLog,
+    turnLog: visibleTurnLog,
     unattachedBonusPicks: state.unattachedBonusPicks,
     disputes: visibleDisputes,
     activeDispute: isHost ? activeDispute : null,
-    disputeExpiresAt: activeDispute ? activeDispute.expiresAt : null,
+    disputeExpiresAt: isHost && activeDispute ? activeDispute.expiresAt : null,
     pendingPenaltyBonusFor: state.pendingPenaltyBonusFor,
     selectedBonusCardId: canSeeBonusSelection ? state.selectedBonusCardId : null,
     journal: visibleJournal,

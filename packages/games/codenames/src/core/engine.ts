@@ -138,8 +138,12 @@ export function getRemainingCounts(cards: readonly CodenamesCard[]): Record<Team
   return { red, blue };
 }
 
+export function isGamePaused(timer: CodenamesTimer, phase: CodenamesState['phase']): boolean {
+  return phase === 'finished' || timer.manualPaused || timer.pausedByDispute;
+}
+
 export function isTimerPaused(timer: CodenamesTimer, phase: CodenamesState['phase']): boolean {
-  return phase === 'finished' || !timer.enabled || timer.stage === 'off' || timer.manualPaused || timer.pausedByDispute;
+  return isGamePaused(timer, phase) || !timer.enabled || timer.stage === 'off';
 }
 
 export function getRemainingTimerMs(timer: CodenamesTimer, now: number): number {
@@ -1313,18 +1317,12 @@ function toggleTimerPause(state: CodenamesState, actor: CodenamesViewer, context
     },
     context.now,
   );
-  return {
-    ...nextState,
-    journal: [
-      ...nextState.journal,
-      {
-        id: nextState.journal.length + 1,
-        ts: context.now,
-        code: nextManualPaused ? 'TIMER_PAUSED' : 'TIMER_RESUMED',
-        params: {},
-      },
-    ],
-  };
+  return appendJournal(
+    nextState,
+    context.now,
+    nextManualPaused ? 'TIMER_PAUSED' : 'TIMER_RESUMED',
+    {},
+  );
 }
 
 function fileDispute(
@@ -1666,7 +1664,7 @@ export function expireTurn(state: CodenamesState, context: StepContext): Codenam
     nextState = { ...nextState, recentPingEvents: freshPings };
   }
 
-  if (isTimerPaused(nextState.timer, nextState.phase)) {
+  if (isGamePaused(nextState.timer, nextState.phase)) {
     return nextState;
   }
 

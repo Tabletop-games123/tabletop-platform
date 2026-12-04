@@ -7,6 +7,7 @@ import {
   getEndTurnTimer,
   getPickTimers,
   hasPendingDispute,
+  isGamePaused,
   isTimerPaused,
   projectState,
   reshuffleWords,
@@ -59,7 +60,7 @@ export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesVi
   readonly id = 'cluekeys';
   readonly engineVersion = 1;
   readonly minPlayers = 1;
-  readonly maxPlayers = 8;
+  readonly maxPlayers = 12;
 
   create(options: GameCreateOptions): CodenamesState {
     return createGame({
@@ -122,7 +123,7 @@ export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesVi
       }
     }
 
-    if (state.phase === 'guess' && !isTimerPaused(state.timer, state.phase)) {
+    if (state.phase === 'guess' && !isGamePaused(state.timer, state.phase)) {
       for (const pick of getPickTimers(state)) {
         if (pick.activeStartTimes.length >= pick.teamSize) {
           candidates.push(Math.max(...pick.activeStartTimes) + PICK_FILL_MS);

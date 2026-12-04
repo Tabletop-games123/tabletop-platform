@@ -57,7 +57,7 @@ function seedNumber(seed: string | number | undefined): number {
     }
     return hash >>> 0;
   }
-  return Math.floor(Math.random() * 0x1_0000_0000) >>> 0;
+  return 0x9e3779b9;
 }
 
 function polyRange(mode: GenerationMode): readonly [number, number] {

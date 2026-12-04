@@ -9,7 +9,6 @@ Requires=docker.service
 Type=simple
 User=rationex
 Group=rationex
-SupplementaryGroups=docker
 WorkingDirectory=/home/rationex/src/tabletop-platform/apps/api
 ExecStart=/usr/bin/node --env-file=/home/rationex/src/tabletop-platform/.env dist/index.js
 Restart=on-failure

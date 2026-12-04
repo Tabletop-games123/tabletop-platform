@@ -1527,11 +1527,6 @@
   transform: scale(0.97);
 }
 
-.profile-badge-wrap.is-drop-target .profile-badge {
-  outline: 2px solid var(--accent-brand);
-  outline-offset: 2px;
-}
-
 .profile-badges--edit .profile-badge-wrap {
   transition: transform 120ms ease, opacity 120ms ease;
 }

@@ -205,7 +205,6 @@ function EditableBadgeRow({
   onChange: (next: string[]) => void;
 }) {
   const [dragId, setDragId] = useState<string | null>(null);
-  const [overId, setOverId] = useState<string | null>(null);
   const owned = profile.cosmetics.badgeIds.filter((id) => id !== 'discord');
   const shown = visible.filter((id) => owned.includes(id));
   const shownRef = useRef(shown);
@@ -227,47 +226,6 @@ function EditableBadgeRow({
   return (
     <div className="profile-badge-editor">
       <span className="profile-badge-editor__hint">Перетащите значки, чтобы изменить порядок</span>
-      <div className="profile-badges profile-badges--edit">
-        {shown.map((id) => {
-          const badge = badgeOf(id);
-          if (!badge) return null;
-          return (
-            <span
-              key={id}
-              className={`profile-badge-wrap${dragId === id ? ' is-dragging' : ''}${overId === id && dragId !== id ? ' is-drop-target' : ''}`}
-              draggable
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', id);
-                setDragId(id);
-              }}
-              onDragEnd={() => { setDragId(null); setOverId(null); }}
-              onDragOver={(event) => {
-                event.preventDefault();
-                event.dataTransfer.dropEffect = 'move';
-                setOverId(id);
-                const rect = event.currentTarget.getBoundingClientRect();
-                reorderAt(id, event.clientX > rect.left + rect.width / 2);
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDragId(null);
-                setOverId(null);
-              }}
-            >
-              <BadgePill badge={badge} />
-              <button
-                type="button"
-                className="profile-badge__remove"
-                aria-label={`Скрыть ${badge.label}`}
-                onClick={() => onChange(shown.filter((item) => item !== id))}
-              >
-                ×
-              </button>
-            </span>
-          );
-        })}
-      </div>
       {hidden.length > 0 && (
         <div className="profile-badges profile-badges--hidden">
           {hidden.map((id) => {
@@ -286,6 +244,46 @@ function EditableBadgeRow({
           })}
         </div>
       )}
+      <div className="profile-badges profile-badges--edit">
+        {shown.map((id) => {
+          const badge = badgeOf(id);
+          if (!badge) return null;
+          return (
+            <span
+              key={id}
+              className={`profile-badge-wrap${dragId === id ? ' is-dragging' : ''}`}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', id);
+                setDragId(id);
+              }}
+              onDragEnd={() => setDragId(null)}
+              onDragOver={(event) => {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                const rect = event.currentTarget.getBoundingClientRect();
+                reorderAt(id, event.clientX > rect.left + rect.width / 2);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                setDragId(null);
+              }}
+            >
+              <BadgePill badge={badge} />
+              <button
+                type="button"
+                className="profile-badge__remove"
+                aria-label={`Скрыть ${badge.label}`}
+                onClick={() => onChange(shown.filter((item) => item !== id))}
+              >
+                ×
+              </button>
+            </span>
+          );
+        })}
+      </div>
+
     </div>
   );
 }

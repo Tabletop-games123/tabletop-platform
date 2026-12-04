@@ -1,0 +1,4 @@
+{$DOMAIN:kodik.5-129-236-217.sslip.io} {
+  encode zstd gzip
+  reverse_proxy app:3001
+}

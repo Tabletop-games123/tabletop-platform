@@ -192,7 +192,7 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
     ERR_CLUE_SPAM: 'Не повторяйте один символ больше четырёх раз подряд',
     ERR_CLUE_COUNT_RANGE: 'Число должно быть от 0 до количества оставшихся слов вашей команды',
     ERR_CLUE_MATCHES_BOARD: 'Нельзя загадывать слово, которое ещё не открыто на столе',
-    ERR_EDIT_WINDOW_EXPIRED: '5-секундное окно быстрой правки уже истекло',
+    ERR_EDIT_WINDOW_EXPIRED: '10-секундное окно быстрой правки уже истекло',
     ERR_EDIT_ALREADY_USED: 'Капитан может отредактировать свою подсказку только 1 раз',
     ERR_EDIT_AFTER_REVEAL: 'Нельзя править подсказку капитану после того, как открыта хотя бы одна карта',
     ERR_HOST_ONLY: 'Это действие доступно только Хосту комнаты',
@@ -210,6 +210,25 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
     ERR_CARD_NOT_FOUND: 'Карта больше не доступна',
     ERR_CARD_REVEALED: 'Эта карта уже открыта',
     ERR_PING_COOLDOWN: 'Перезарядка пинга соперника — 2 секунды',
+    ERR_SESSION_TAKEN_OVER: 'Комната открыта в другой вкладке или на другом устройстве',
+    ERR_DRAINING: 'Сервер обновляется, попробуйте через несколько секунд',
+    ERR_MAINTENANCE: 'Идут технические работы, скоро вернёмся',
+    ERR_SERVER_UPDATED: 'Сервер обновился — обновите страницу',
+    ERR_ROOM_NOT_FOUND: 'Комната не найдена или уже закрыта',
+    ERR_ROOM_CLOSED: 'Комната закрыта',
+    ERR_ROOM_FULL: 'В комнате больше нет свободных мест',
+    ERR_ROLES_LOCKED: 'Хост заблокировал смену ролей',
+    ERR_CAPTAIN_SLOT_TAKEN: 'Место капитана уже занято',
+    ERR_CHAT_DISABLED: 'Чат отключён хостом комнаты',
+    ERR_WRONG_PASSWORD: 'Неверный пароль комнаты',
+    ERR_MATCH_MISMATCH: 'Состояние партии обновилось, повторите действие',
+    ERR_NOT_IN_ROOM: 'Вы не находитесь в этой комнате',
+    ERR_USER_BANNED: 'Доступ к аккаунту ограничен',
+    AUTH_REQUIRED: 'Сессия истекла — обновите страницу',
+    ERR_FORBIDDEN: 'Недостаточно прав для этого действия',
+    ERR_VALIDATION: 'Проверьте корректность введённых данных',
+    ERR_INVALID_PAYLOAD: 'Не удалось обработать запрос',
+    ERR_INTERNAL: 'Временный сбой сервера — попробуйте ещё раз',
   },
 };
 
@@ -817,7 +836,7 @@ export function CodenamesArena({
 
   // Rate-limit чата показываем локально в чате, а не глобальной полосой.
   const errorMessage = errorCode && errorCode !== 'ERR_RATE_LIMITED'
-    ? labels.errors[errorCode] ?? errorCode
+    ? labels.errors[errorCode] ?? 'Не удалось выполнить действие. Попробуйте ещё раз'
     : null;
   const teamLabel = (team: Team) => (team === 'red' ? labels.redTeam : labels.blueTeam);
   const playerName = (playerId: string) => players.find((p) => p.id === playerId)?.name ?? playerId;

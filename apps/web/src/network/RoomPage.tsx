@@ -629,10 +629,13 @@ export function RoomInner({ code }: { code: string }) {
     'ERR_ROOM_NOT_FOUND',
     'ERR_ROOM_VERSION',
     'ERR_ROOM_CLOSED',
-    'ERR_DRAINING',
     'ERR_BANNED',
     'ERR_KICKED',
+    'ERR_USER_BANNED',
   ].includes(room.errorCode));
+
+  const sessionTakenOver = room.errorCode === 'ERR_SESSION_TAKEN_OVER';
+  const serverUpdating = room.errorCode === 'ERR_DRAINING' || room.errorCode === 'ERR_MAINTENANCE';
 
   useEffect(() => {
     if (!terminalError) return;
@@ -671,33 +674,60 @@ export function RoomInner({ code }: { code: string }) {
     );
   }
 
+  if (sessionTakenOver) {
+    return (
+      <div className="home ui-canvas">
+        <header className="home__header">
+          <strong className="home__brand">КОДИК</strong>
+        </header>
+        <div className="home__card ui-surface">
+          <p className="home__subtitle">
+            Эта комната открыта в другой вкладке или на другом устройстве.
+          </p>
+          <UiButton variant="primary" fullWidth onClick={room.reconnect}>
+            Вернуться в эту вкладку
+          </UiButton>
+          <UiButton variant="ghost" fullWidth onClick={() => navigate('/')}>
+            На главную
+          </UiButton>
+        </div>
+      </div>
+    );
+  }
+
   if (!state || !you || !viewer) {
-    const connectionLost = room.connectionError || (!room.connected && !room.errorCode);
+    const connectionLost = room.connectionError && !terminalError;
     return (
       <div className="demo-room ui-canvas">
         <div className="room-connection-state ui-surface">
           <strong>
             {terminalError
               ? 'Комната недоступна'
-              : connectionLost
-                ? 'Соединение потеряно'
-                : 'Подключение…'}
+              : serverUpdating
+                ? 'Сервер обновляется'
+                : connectionLost
+                  ? 'Нет связи с сервером'
+                  : 'Подключение…'}
           </strong>
           <span>
             {terminalError
-              ? 'Комната закрыта, не найдена или доступ к ней ограничен.'
-              : connectionLost
-                ? 'Пробуем переподключиться автоматически.'
-                : 'Загружаем состояние комнаты.'}
+              ? room.errorCode === 'ERR_USER_BANNED'
+                ? 'Доступ к аккаунту ограничен администратором.'
+                : 'Комната закрыта, не найдена или доступ к ней ограничен.'
+              : serverUpdating
+                ? 'Идёт короткое обновление сервера — обычно это занимает до 15 секунд.'
+                : connectionLost
+                  ? 'Пытаемся восстановить соединение автоматически. Ваши роль и прогресс сохранятся.'
+                  : 'Загружаем состояние комнаты.'}
           </span>
-          {connectionLost && !terminalError && (
-            <UiButton variant="secondary" onClick={() => window.location.reload()}>
-              Обновить
+          {(connectionLost || serverUpdating) && !terminalError && (
+            <UiButton variant="secondary" onClick={room.reconnect}>
+              Подключиться снова
             </UiButton>
           )}
           {terminalError && (
             <UiButton variant="primary" onClick={() => navigate('/')}>
-              В лобби
+              На главную
             </UiButton>
           )}
         </div>

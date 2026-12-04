@@ -67,6 +67,7 @@ export interface RoomState {
   sendFlip: () => Promise<{ ok: boolean; message?: string }>;
   sendFullClear: () => void;
   sendExtendIdle: () => void;
+  reconnect: () => void;
   clearError: () => void;
 }
 
@@ -203,7 +204,10 @@ export function useRoom(code: string | null): RoomState {
       });
     };
 
+    let failedAttempts = 0;
+
     socket.on('connect', () => {
+      failedAttempts = 0;
       setConnected(true);
       setConnectionError(false);
       join();
@@ -256,12 +260,32 @@ export function useRoom(code: string | null): RoomState {
       }
       setErrorCode(error.code);
     });
-    socket.on('connect_error', () => {
+    socket.on('connect_error', (err: Error) => {
       setConnected(false);
-      setConnectionError(true);
+      if (err?.message === 'ERR_USER_BANNED') {
+        setRemoved('banned');
+        socket.disconnect();
+        return;
+      }
+      if (err?.message === 'AUTH_REQUIRED') {
+        setErrorCode('AUTH_REQUIRED');
+        return;
+      }
+      failedAttempts += 1;
+      if (failedAttempts >= 2) {
+        setConnectionError(true);
+      }
     });
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason: string) => {
       setConnected(false);
+      if (reason === 'io server disconnect') {
+        // Сервер закрыл соединение (рестарт/деплой) — пробуем мягко переподключиться.
+        window.setTimeout(() => {
+          if (socketRef.current === socket && !socket.connected) {
+            socket.connect();
+          }
+        }, 1500);
+      }
     });
 
     const resync = () => {
@@ -491,6 +515,15 @@ export function useRoom(code: string | null): RoomState {
     });
   }, []);
 
+  const reconnect = useCallback(() => {
+    setErrorCode(null);
+    setConnectionError(false);
+    const socket = socketRef.current;
+    if (socket && !socket.connected) {
+      socket.connect();
+    }
+  }, []);
+
   const clearError = useCallback(() => setErrorCode(null), []);
   const clearMigrate = useCallback(() => setMigrateTo(null), []);
 
@@ -551,6 +584,7 @@ export function useRoom(code: string | null): RoomState {
     sendFlip,
     sendFullClear,
     sendExtendIdle,
+    reconnect,
     clearError,
   };
 }

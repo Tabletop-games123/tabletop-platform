@@ -196,6 +196,7 @@ export function RoomInner({ code }: { code: string }) {
   const [claimHoverCardId, setClaimHoverCardId] = useState<string | null>(null);
   const [editClaim, setEditClaim] = useState<ClaimEditRequest | null>(null);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
+  const [mutedNames, setMutedNames] = useState<Record<string, string>>({});
   const [systemNotice, setSystemNotice] = useState<{ id: string; text: string; tone: 'info' | 'warning' } | null>(null);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
   const [soundVolume, setSoundVolume] = useState<number>(loadMasterVolume);
@@ -808,11 +809,15 @@ export function RoomInner({ code }: { code: string }) {
         onReshuffleWords={() => room.sendHostAction({ action: 'reshuffle_words' })}
         onTransferHost={handleTransferHost}
         mutedIds={mutedIds}
-        onToggleMute={(memberId) => setMutedIds((current) => (
-          current.includes(memberId)
-            ? current.filter((id) => id !== memberId)
-            : [...current, memberId]
-        ))}
+        onToggleMute={(memberId) => {
+          const found = members.find((m) => m.id === memberId)?.name;
+          if (found) setMutedNames((prev) => ({ ...prev, [memberId]: found }));
+          setMutedIds((current) => (
+            current.includes(memberId)
+              ? current.filter((id) => id !== memberId)
+              : [...current, memberId]
+          ));
+        }}
       />
     );
   }
@@ -1077,6 +1082,7 @@ export function RoomInner({ code }: { code: string }) {
             connected: member.connected,
           }))}
           mutedIds={mutedIds}
+          mutedNames={mutedNames}
           currentPlayerId={you.playerId}
           currentTeam={you.team ?? 'spectator'}
           ephemeralMessages={ephemeralMessages}
@@ -1092,7 +1098,11 @@ export function RoomInner({ code }: { code: string }) {
             });
           }}
           onSend={handleSendMessage}
-          onMute={(memberId) => setMutedIds((current) => current.includes(memberId) ? current : [...current, memberId])}
+          onMute={(memberId) => {
+            const found = members.find((m) => m.id === memberId)?.name;
+            if (found) setMutedNames((prev) => ({ ...prev, [memberId]: found }));
+            setMutedIds((current) => current.includes(memberId) ? current : [...current, memberId]);
+          }}
           onUnmute={(memberId) => setMutedIds((current) => current.filter((id) => id !== memberId))}
           onClose={() => {
             stopClaimWave();
@@ -1152,11 +1162,14 @@ export function RoomInner({ code }: { code: string }) {
           point={menuPoint}
           chatEnabled={settings.chatEnabled}
           muted={mutedIds.includes(menuMember.id)}
-          onToggleMute={() => setMutedIds((current) => (
-            current.includes(menuMember.id)
-              ? current.filter((id) => id !== menuMember.id)
-              : [...current, menuMember.id]
-          ))}
+          onToggleMute={() => {
+            setMutedNames((prev) => ({ ...prev, [menuMember.id]: menuMember.name }));
+            setMutedIds((current) => (
+              current.includes(menuMember.id)
+                ? current.filter((id) => id !== menuMember.id)
+                : [...current, menuMember.id]
+            ));
+          }}
           onTransferHost={() => handleTransferHost(menuMember.id)}
           onOpenProfile={(profile) => { setProfileModal(profile); setMenuMemberId(null); }}
           onClose={() => setMenuMemberId(null)}

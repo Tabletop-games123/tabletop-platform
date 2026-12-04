@@ -147,6 +147,7 @@ export interface ChatWindowProps {
   onSend: (text: string) => void;
   onClose: () => void;
   mutedIds?: readonly string[];
+  mutedNames?: Readonly<Record<string, string>>;
   onMute?: (memberId: string) => void;
   onUnmute?: (memberId: string) => void;
   soundMuted?: boolean;
@@ -302,6 +303,7 @@ export function ChatWindow({
   onSend,
   onClose,
   mutedIds = [],
+  mutedNames,
   onMute,
   onUnmute,
   soundMuted = false,
@@ -389,7 +391,23 @@ export function ChatWindow({
     onDismissEphemeral?.(ephemeralId);
   }, [onDismissEphemeral]);
 
-  const memberName = (memberId: string) => members.find((member) => member.id === memberId)?.name ?? memberId;
+  const knownNamesRef = useRef(new Map<string, string>());
+  for (const member of members) {
+    if (member.name) {
+      knownNamesRef.current.set(member.id, member.name);
+    }
+  }
+  for (const message of messages) {
+    if (message.senderId && message.senderName) {
+      knownNamesRef.current.set(message.senderId, message.senderName);
+    }
+  }
+
+  const memberName = (memberId: string) =>
+    members.find((member) => member.id === memberId)?.name
+    ?? mutedNames?.[memberId]
+    ?? knownNamesRef.current.get(memberId)
+    ?? 'Игрок';
 
   const clearCommand = useMemo<ChatSlashCommand>(() => ({
     name: 'clear',

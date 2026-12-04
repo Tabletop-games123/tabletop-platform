@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RESERVED_NICKNAMES } from './room';
 
 export interface UserCosmetics {
   bannerId: string;
@@ -195,16 +196,20 @@ const displayNameSchema = z
   .max(24, 'Ник должен быть от 2 до 24 символов')
   .refine((value) => !/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/u.test(value), {
     message: 'Ник содержит недопустимые символы',
+  })
+  .refine((value) => !(RESERVED_NICKNAMES as readonly string[]).includes(value.toLowerCase()), {
+    message: 'Этот ник зарезервирован системой',
   });
 
 const AVATAR_DATA_URL = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const COSMETIC_SLUG = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
 
 export const UpdateProfileSchema = z
   .strictObject({
     displayName: displayNameSchema.optional(),
     avatarDataUrl: z.string().max(700_000).regex(AVATAR_DATA_URL, 'Недопустимый формат аватарки').optional(),
-    bannerId: z.enum(BANNER_IDS).optional(),
-    frameId: z.enum(FRAME_IDS).optional(),
+    bannerId: z.string().regex(COSMETIC_SLUG, 'Недопустимый идентификатор баннера').optional(),
+    frameId: z.string().regex(COSMETIC_SLUG, 'Недопустимый идентификатор рамки').optional(),
     titleId: z.string().max(40).nullable().optional(),
     visibleBadgeIds: z.array(z.string().max(40)).max(50).optional(),
   })

@@ -190,6 +190,7 @@ export function createRedisStore(redis: Redis, roomTtlSeconds: number): RedisSto
     async appendAction(code, action) {
       await redis.multi()
         .rpush(actionsKey(code), JSON.stringify(action))
+        .ltrim(actionsKey(code), -2000, -1)
         .expire(actionsKey(code), roomTtl)
         .exec();
     },

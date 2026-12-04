@@ -155,9 +155,17 @@ describe('Discord OAuth и профиль', () => {
     expect(patch.statusCode).toBe(200);
     expect(patch.json().profile).toMatchObject({
       displayName: 'Новый ник',
-      avatarUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
       cosmetics: { bannerId: 'ocean', frameId: 'gold', titleId: 'captain' },
     });
+    expect(patch.json().profile.avatarUrl).toMatch(/^\/api\/assets\/[0-9a-f-]+$/i);
+
+    const supporterFrame = await app.inject({
+      method: 'PATCH',
+      url: '/api/profile',
+      headers: { cookie: sessionCookie ?? '', 'content-type': 'application/json' },
+      payload: { frameId: 'supporter_gold' },
+    });
+    expect(supporterFrame.statusCode).toBe(400);
     expect(updateProfileForUser).toHaveBeenCalled();
     await app.close();
   });

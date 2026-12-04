@@ -51,7 +51,7 @@ async function main(): Promise<void> {
   const presence = new PresenceService(persistence.friends, io);
 
   await installHttp(app, { config, service, persistence, presence });
-  setupRealtimeGateway({ io, service, sessions: persistence.sessions, config, presence });
+  setupRealtimeGateway({ io, service, sessions: persistence.sessions, users: persistence.users, config, presence });
   const stopOutbox = startOutboxWorker(persistence, app.log);
 
   let shuttingDown = false;
@@ -61,11 +61,17 @@ async function main(): Promise<void> {
     }
     shuttingDown = true;
     app.log.info({ signal }, 'shutting down');
+    const forceExit = setTimeout(() => {
+      app.log.error('graceful shutdown timeout exceeded, forcing exit');
+      process.exit(1);
+    }, 10_000);
+    forceExit.unref?.();
     stopOutbox();
+    await service.close();
     await io.close();
     await app.close();
-    await service.close();
     await persistence.close();
+    clearTimeout(forceExit);
     process.exit(0);
   };
 

@@ -160,9 +160,15 @@ export async function createBaseApp(config: AppConfig): Promise<FastifyInstance>
     });
   });
 
-  // Ответы API не должны попадать в общий кэш (в них сессия и состояние комнаты).
+  // Ответы API не должны попадать в общий кэш (в них сессия и состояние комнаты),
+  // кроме явно кэшируемых статических ассетов/аватаров.
   app.addHook('onSend', async (request, reply, payload) => {
-    if (request.url.startsWith('/api/') && !request.url.startsWith('/api/avatars/')) {
+    if (
+      request.url.startsWith('/api/')
+      && !request.url.startsWith('/api/avatars/')
+      && !request.url.startsWith('/api/assets/')
+      && !reply.getHeader('cache-control')
+    ) {
       void reply.header('cache-control', 'no-store');
     }
     return payload;

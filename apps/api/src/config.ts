@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 export interface SecurityLimits {
   /** Общий лимит HTTP-запросов на IP в минуту. */
   httpPerMinute: number;
@@ -167,26 +169,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     : env.NODE_ENV === 'test'
       ? 'test'
       : 'development') as AppConfig['nodeEnv'];
-  const webOrigin = env.WEB_ORIGIN ?? 'http://localhost:5174';
-  const ipHashSecret = env.IP_HASH_SECRET ?? '';
+  const webOrigin = env.WEB_ORIGIN?.trim() || 'http://localhost:5173';
+  const ipHashSecret = env.IP_HASH_SECRET?.trim() || '';
+  const sessionSecretEnv = env.SESSION_SECRET?.trim() || '';
 
   if (nodeEnv === 'production' && !ipHashSecret) {
-    // Не падаем: иначе забытая переменная выключит сервис. Но секрет обязателен
-    // для стабильных банов между рестартами — предупреждаем в лог при старте.
-    console.warn('[security] IP_HASH_SECRET не задан: хеши IP нестабильны между рестартами');
+    console.warn('[security] IP_HASH_SECRET не задан: сгенерирован случайный секрет на время процесса');
   }
-  if (nodeEnv === 'production' && !env.SESSION_SECRET) {
-    console.warn('[security] SESSION_SECRET не задан: используется стабильный dev-секрет, задайте его в окружении');
+  if (nodeEnv === 'production' && !sessionSecretEnv) {
+    console.warn('[security] SESSION_SECRET не задан: сгенерирован случайный секрет на время процесса');
   }
 
   return {
-    host: env.HOST ?? '0.0.0.0',
+    host: env.HOST?.trim() || '0.0.0.0',
     port: int(env.API_PORT ?? env.PORT, 3001),
     webOrigin,
     discordClientId: env.DISCORD_CLIENT_ID ?? '',
     discordClientSecret: env.DISCORD_CLIENT_SECRET ?? '',
-    discordRedirectUri: env.DISCORD_REDIRECT_URI ?? `${webOrigin}/api/auth/discord/callback`,
-    sessionSecret: env.SESSION_SECRET ?? 'tabletop-dev-session-secret',
+    discordRedirectUri: env.DISCORD_REDIRECT_URI?.trim() || `${webOrigin}/api/auth/discord/callback`,
+    sessionSecret: sessionSecretEnv || (nodeEnv === 'production' ? randomBytes(32).toString('hex') : 'tabletop-dev-session-secret'),
     cookieSecure: bool(env.COOKIE_SECURE) || nodeEnv === 'production',
     sessionCookie: env.SESSION_COOKIE ?? 'tt_session',
     sessionTtlSeconds: int(env.SESSION_TTL_SECONDS, 30 * 24 * 60 * 60),
@@ -208,7 +209,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       // Render всегда работает за HTTPS reverse-proxy и выставляет RENDER=true.
       trustProxy: trustProxy(env.TRUST_PROXY ?? (env.RENDER ? '1' : undefined)),
       allowedOrigins: origins(webOrigin, env.EXTRA_ORIGINS, nodeEnv),
-      ipHashSecret: ipHashSecret || 'tabletop-dev-ip-hash-secret',
+      ipHashSecret: ipHashSecret || (nodeEnv === 'production' ? randomBytes(32).toString('hex') : 'tabletop-dev-ip-hash-secret'),
       banIpCooldownSeconds: int(env.BAN_IP_COOLDOWN_SECONDS, 15 * 60),
       limits: {
         ...DEFAULT_SECURITY_LIMITS,

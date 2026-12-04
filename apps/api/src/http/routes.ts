@@ -5,11 +5,14 @@ import { ZodError } from 'zod';
 
 import { normalizeTimerConfig } from '@tabletop/game-codenames/core';
 import {
+  BANNER_CATALOG,
   CreateProfileCommentSchema,
   CreateRoomSchema,
   CreateSessionSchema,
+  FRAME_CATALOG,
   FriendRequestSchema,
   InviteToRoomSchema,
+  TITLE_CATALOG,
   UpdateProfileSchema,
   DEFAULT_TIMER_CONFIG,
   PROTOCOL_VERSION,
@@ -82,7 +85,8 @@ function bearerTokenOf(request: FastifyRequest): string | null {
 }
 
 function sessionTokenOf(request: FastifyRequest, deps: RouteDeps): string | null {
-  return bearerTokenOf(request) ?? request.cookies[deps.config.sessionCookie] ?? null;
+  const bearer = deps.config.nodeEnv !== 'production' ? bearerTokenOf(request) : null;
+  return bearer ?? request.cookies[deps.config.sessionCookie] ?? null;
 }
 
 async function requireSession(
@@ -100,6 +104,15 @@ async function requireSession(
     unauthorized(reply);
     return null;
   }
+  if (session.userId) {
+    const user = await deps.persistence.users.getById(session.userId);
+    if (user?.isBanned) {
+      void reply.code(403).send({
+        error: { code: 'ERR_USER_BANNED', message: 'Аккаунт заблокирован.' },
+      });
+      return null;
+    }
+  }
   return { token, session };
 }
 
@@ -108,7 +121,9 @@ async function currentUser(request: FastifyRequest, deps: RouteDeps) {
   if (!token) return null;
   const session = await deps.persistence.sessions.get(token);
   if (!session?.userId) return null;
-  return deps.persistence.users.getById(session.userId);
+  const user = await deps.persistence.users.getById(session.userId);
+  if (!user || user.isBanned) return null;
+  return user;
 }
 
 async function cosmeticCatalog(deps: RouteDeps) {
@@ -322,36 +337,86 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     return { profile: { ...profile, cosmeticCatalog: catalog } };
   });
 
-  app.patch('/api/profile', async (request, reply) => {
-    const sessionToken = request.cookies[deps.config.sessionCookie];
+  app.patch('/api/profile', { bodyLimit: 1024 * 1024 }, async (request, reply) => {
+    const sessionToken = sessionTokenOf(request, deps);
     const session = sessionToken ? await deps.persistence.sessions.get(sessionToken) : null;
     if (!session?.userId) {
       unauthorized(reply);
       return;
     }
+    const current = await deps.persistence.users.getById(session.userId);
+    if (!current) {
+      void reply.code(404);
+      return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
+    }
+    if (current.isBanned) {
+      void reply.code(403);
+      return { error: { code: 'ERR_USER_BANNED', message: 'Аккаунт заблокирован.' } };
+    }
+
     const { avatarDataUrl, visibleBadgeIds, ...input } = UpdateProfileSchema.parse(request.body ?? {});
+    const hasPlus = current.entitlements?.hasPlus === true;
+    const available = await deps.persistence.admin.availableCosmetics(
+      session.userId,
+      hasPlus,
+      current.cosmetics.badgeIds,
+    );
+
+    const SUPPORTER_BUILTINS = new Set(['supporter_gold', 'supporter_prism', 'table_keeper']);
+
+    if (input.bannerId !== undefined) {
+      const isFree = BANNER_CATALOG.some((item) => item.id === input.bannerId) && !SUPPORTER_BUILTINS.has(input.bannerId);
+      const isOwned = available.some((item) => item.category === 'banner' && item.slug === input.bannerId);
+      if (!isFree && !isOwned) {
+        throw new AppError('ERR_BANNER_NOT_OWNED', 'Баннер недоступен', 400);
+      }
+    }
+
+    if (input.frameId !== undefined) {
+      const isFree = FRAME_CATALOG.some((item) => item.id === input.frameId) && !SUPPORTER_BUILTINS.has(input.frameId);
+      const isOwned = available.some((item) => item.category === 'frame' && item.slug === input.frameId);
+      if (!isFree && !isOwned) {
+        throw new AppError('ERR_FRAME_NOT_OWNED', 'Рамка недоступна', 400);
+      }
+    }
+
+    if (input.titleId) {
+      const isFree = isKnownTitle(input.titleId) && !SUPPORTER_BUILTINS.has(input.titleId);
+      const isOwned = available.some((item) => item.category === 'title' && item.slug === input.titleId);
+      if (!isFree && !isOwned) {
+        throw new AppError('ERR_TITLE_NOT_OWNED', 'Титул недоступен', 400);
+      }
+    }
+
     if (visibleBadgeIds) {
-      const current = await deps.persistence.users.getById(session.userId);
-      const owned = new Set(current?.cosmetics.badgeIds ?? []);
+      const owned = new Set([
+        ...current.cosmetics.badgeIds,
+        ...available.filter((item) => item.category === 'badge').map((item) => item.slug),
+      ]);
       const unique = [...new Set(visibleBadgeIds)];
       if (unique.some((id) => !owned.has(id))) {
         throw new AppError('ERR_INVALID_BADGE', 'Можно показывать только полученные значки', 400);
       }
       (input as { visibleBadgeIds?: string[] }).visibleBadgeIds = unique;
     }
-    if (input.titleId && !isKnownTitle(input.titleId)) {
-      const available = await deps.persistence.admin.availableCosmetics(
-        session.userId,
-        false,
-        (await deps.persistence.users.getById(session.userId))?.cosmetics.badgeIds ?? [],
-      );
-      if (!available.some((item) => item.category === 'title' && item.slug === input.titleId)) {
-        throw new AppError('ERR_TITLE_NOT_OWNED', 'Титул недоступен', 400);
+
+    let uploadedAvatarUrl: string | undefined;
+    if (avatarDataUrl !== undefined) {
+      const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(avatarDataUrl);
+      if (!match?.[1] || !match[2]) {
+        throw new AppError('ERR_VALIDATION', 'Недопустимый формат аватарки', 400);
       }
+      const raw = Buffer.from(match[2], 'base64');
+      if (raw.byteLength > 512 * 1024) {
+        throw new AppError('ERR_FILE_TOO_LARGE', 'Аватар не должен превышать 512 КБ', 413);
+      }
+      const asset = await deps.persistence.admin.uploadAsset(match[1], raw);
+      uploadedAvatarUrl = `/api/assets/${asset.id}`;
     }
+
     const updated = await deps.persistence.users.updateProfile(session.userId, {
       ...input,
-      ...(avatarDataUrl !== undefined ? { avatarUrl: avatarDataUrl } : {}),
+      ...(uploadedAvatarUrl !== undefined ? { avatarUrl: uploadedAvatarUrl } : {}),
     });
     if (!updated) {
       void reply.code(404);
@@ -361,11 +426,6 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     invalidateProfile(updated.id);
     invalidateComments(updated.id);
     deps.service.updateProfileForUser(updated.id, profile);
-    const available = await deps.persistence.admin.availableCosmetics(
-      updated.id,
-      false,
-      updated.cosmetics.badgeIds,
-    );
     reply.header('Cache-Control', 'no-store');
     return {
       profile: {

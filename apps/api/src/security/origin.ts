@@ -36,12 +36,11 @@ export function isOriginAllowed(
   }
   if (host) {
     const hostValue = host.toLowerCase();
-    if (parsed.host.toLowerCase() === hostValue) {
-      return true;
-    }
-    // За прокси Host может не содержать порт, а Origin — содержать.
-    const hostWithoutPort = hostValue.split(':')[0];
-    if (parsed.hostname.toLowerCase() === hostWithoutPort) {
+    const defaultPort = parsed.protocol === 'https:' ? ':443' : parsed.protocol === 'http:' ? ':80' : '';
+    const normalizedHost = defaultPort && hostValue.endsWith(defaultPort)
+      ? hostValue.slice(0, -defaultPort.length)
+      : hostValue;
+    if (parsed.host.toLowerCase() === normalizedHost) {
       return true;
     }
   }

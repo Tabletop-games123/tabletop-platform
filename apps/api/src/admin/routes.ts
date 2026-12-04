@@ -66,7 +66,8 @@ function bearerTokenOf(request: FastifyRequest): string | null {
 }
 
 function sessionTokenOf(request: FastifyRequest, config: AppConfig): string | null {
-  return bearerTokenOf(request) ?? request.cookies[config.sessionCookie] ?? null;
+  const bearer = config.nodeEnv !== 'production' ? bearerTokenOf(request) : null;
+  return bearer ?? request.cookies[config.sessionCookie] ?? null;
 }
 
 function hidden(reply: FastifyReply) {
@@ -285,6 +286,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       await deps.persistence.admin.setBan(request.params.id, body.banned, body.reason ?? null);
       if (body.banned) {
         await deps.persistence.admin.resetSessions(request.params.id);
+        await deps.persistence.sessions.deleteByUserId(request.params.id);
         for (const room of deps.service.adminRooms()) {
           const members = deps.service.adminRoomMembers(room.key)?.members ?? [];
           const member = members.find((entry) => entry.profile?.id === request.params.id);
@@ -303,6 +305,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
 
     admin.post<{ Params: { id: string } }>('/users/:id/reset-sessions', async (request) => {
       await deps.persistence.admin.resetSessions(request.params.id);
+      await deps.persistence.sessions.deleteByUserId(request.params.id);
       await deps.persistence.admin.addAudit({
         adminUserId: request.adminUser!.id,
         action: 'user.reset_sessions',
@@ -446,7 +449,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       return { ok: true };
     });
 
-    admin.post<{ Body: { mimeType: string; data: string } }>('/assets', async (request, reply) => {
+    admin.post<{ Body: { mimeType: string; data: string } }>('/assets', { bodyLimit: 1024 * 1024 }, async (request, reply) => {
       const body = z.strictObject({
         mimeType: z.enum(['image/png', 'image/webp', 'image/svg+xml']),
         data: z.string().min(1),

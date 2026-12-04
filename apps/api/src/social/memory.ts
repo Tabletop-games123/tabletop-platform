@@ -151,8 +151,7 @@ export class MemoryFriendStore implements FriendStore {
 
   async friendIds(userId: string): Promise<string[]> {
     return [...this.links.values()]
-      .filter((link) => link.status === 'accepted')
-      .map((link) => (link.requesterId === userId ? link.addresseeId : link.requesterId))
-      .filter((id) => id !== userId);
+      .filter((link) => link.status === 'accepted' && (link.requesterId === userId || link.addresseeId === userId))
+      .map((link) => (link.requesterId === userId ? link.addresseeId : link.requesterId));
   }
 }

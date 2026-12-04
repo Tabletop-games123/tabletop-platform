@@ -24,6 +24,7 @@ export interface SessionStore {
     avatarUrl?: string | undefined;
   }): Promise<{ token: string; session: StoredSession }>;
   remove(token: string): Promise<void>;
+  deleteByUserId(userId: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -91,6 +92,14 @@ export class MemorySessionStore implements SessionStore {
     this.sessions.delete(token);
   }
 
+  async deleteByUserId(userId: string): Promise<void> {
+    for (const [token, record] of this.sessions.entries()) {
+      if (record.session.userId === userId) {
+        this.sessions.delete(token);
+      }
+    }
+  }
+
   async close(): Promise<void> {
     this.sessions.clear();
   }
@@ -99,8 +108,11 @@ export class MemorySessionStore implements SessionStore {
 interface RedisLike {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, mode: 'EX', ttl: number): Promise<unknown>;
-  del(key: string): Promise<unknown>;
+  del(...keys: string[]): Promise<unknown>;
   expire(key: string, ttl: number): Promise<unknown>;
+  sadd?(key: string, ...members: string[]): Promise<unknown>;
+  smembers?(key: string): Promise<string[]>;
+  srem?(key: string, ...members: string[]): Promise<unknown>;
 }
 
 export class RedisSessionStore implements SessionStore {
@@ -111,6 +123,10 @@ export class RedisSessionStore implements SessionStore {
 
   private key(token: string): string {
     return `session:${token}`;
+  }
+
+  private userSessionsKey(userId: string): string {
+    return `user_sessions:${userId}`;
   }
 
   async get(token: string): Promise<StoredSession | null> {
@@ -158,11 +174,40 @@ export class RedisSessionStore implements SessionStore {
       ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
     };
     await this.redis.set(this.key(token), JSON.stringify(session), 'EX', this.ttlSeconds);
+    if (this.redis.sadd) {
+      const idxKey = this.userSessionsKey(input.userId);
+      await this.redis.sadd(idxKey, token);
+      await this.redis.expire(idxKey, this.ttlSeconds);
+    }
     return { token, session };
   }
 
   async remove(token: string): Promise<void> {
+    if (this.redis.srem) {
+      const raw = await this.redis.get(this.key(token));
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as StoredSession;
+          if (parsed.userId) {
+            await this.redis.srem(this.userSessionsKey(parsed.userId), token);
+          }
+        } catch {
+          // ignore corrupted JSON
+        }
+      }
+    }
     await this.redis.del(this.key(token));
+  }
+
+  async deleteByUserId(userId: string): Promise<void> {
+    const idxKey = this.userSessionsKey(userId);
+    if (this.redis.smembers) {
+      const tokens = await this.redis.smembers(idxKey);
+      if (tokens.length > 0) {
+        await this.redis.del(...tokens.map((t) => this.key(t)));
+      }
+      await this.redis.del(idxKey);
+    }
   }
 
   async close(): Promise<void> {
@@ -231,6 +276,10 @@ export class PostgresSessionStore implements SessionStore {
 
   async remove(token: string): Promise<void> {
     await this.db.delete(sessions).where(eq(sessions.token, token));
+  }
+
+  async deleteByUserId(userId: string): Promise<void> {
+    await this.db.delete(sessions).where(eq(sessions.userId, userId));
   }
 
   async close(): Promise<void> {

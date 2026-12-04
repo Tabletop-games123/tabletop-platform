@@ -191,6 +191,7 @@ CREATE INDEX IF NOT EXISTS profile_comments_profile_created_idx ON profile_comme
 CREATE INDEX IF NOT EXISTS friendships_addressee_status_idx ON friendships (addressee_id, status);
 CREATE INDEX IF NOT EXISTS friendships_requester_status_idx ON friendships (requester_id, status);
 CREATE UNIQUE INDEX IF NOT EXISTS friendships_pair_reverse_idx ON friendships (addressee_id, requester_id);
+CREATE UNIQUE INDEX IF NOT EXISTS friendships_pair_symmetric_idx ON friendships (LEAST(requester_id, addressee_id), GREATEST(requester_id, addressee_id));
 `;
 
 export async function ensureSchema(pool: Pool): Promise<void> {

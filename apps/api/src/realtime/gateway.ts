@@ -38,6 +38,7 @@ import { hashSessionToken, readCookie } from '../auth/session';
 import { AppError, errorCodeOf, isAppError } from '../errors';
 import type { GameServer, GameSocket, RoomService } from '../rooms/room-service';
 import type { PresenceService } from '../social/presence';
+import type { UserStore } from '../users/types';
 import { hashIp, resolveClientIp } from '../security/network';
 import { isOriginAllowed } from '../security/origin';
 import { SlidingWindowLimiter } from '../security/rate-limit';
@@ -47,12 +48,14 @@ const JoinInputSchema = z.strictObject({
   code: RoomCodeSchema,
   displayName: z.string().max(40).optional(),
   lastRevision: z.number().int().nonnegative().optional(),
+  password: z.string().max(64).optional(),
 });
 
 interface GatewayDeps {
   io: GameServer;
   service: RoomService;
   sessions: SessionStore;
+  users?: UserStore;
   config: AppConfig;
   presence?: PresenceService;
 }
@@ -101,7 +104,7 @@ function safeAck<T>(ack: unknown, payload: T): void {
   }
 }
 
-export function setupRealtimeGateway({ io, service, sessions, config, presence }: GatewayDeps): void {
+export function setupRealtimeGateway({ io, service, sessions, users, config, presence }: GatewayDeps): void {
   const socketsByIp = new Map<string, Set<string>>();
   const events = new SlidingWindowLimiter();
   const actions = new SlidingWindowLimiter();
@@ -111,6 +114,9 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
   const limits = config.security.limits;
 
   const bearerToken = (socket: GameSocket): string | null => {
+    if (config.nodeEnv === 'production') {
+      return null;
+    }
     const authToken = typeof socket.handshake.auth?.token === 'string'
       ? socket.handshake.auth.token
       : null;
@@ -157,6 +163,13 @@ export function setupRealtimeGateway({ io, service, sessions, config, presence }
       if (!session) {
         next(new Error('AUTH_REQUIRED'));
         return;
+      }
+      if (session.userId && users) {
+        const user = await users.getById(session.userId);
+        if (user?.isBanned) {
+          next(new Error('ERR_USER_BANNED'));
+          return;
+        }
       }
       (socket as GameSocket).data.session = session;
       (socket as GameSocket).data.sessionHash = hashSessionToken(token, config.sessionSecret);

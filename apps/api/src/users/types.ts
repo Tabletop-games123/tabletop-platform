@@ -2,6 +2,7 @@ import {
   normalizeUserStats,
   type PublicProfile,
   type UserCosmetics,
+  type UserEntitlements,
   type UserStats,
 } from '@tabletop/shared';
 
@@ -11,6 +12,7 @@ export interface UserRecord extends PublicProfile {
   updatedAt: string;
   /** Только серверное поле модерации; в PublicProfile не отдаётся. */
   isBanned?: boolean;
+  entitlements?: UserEntitlements;
 }
 
 export interface DiscordUserInput {

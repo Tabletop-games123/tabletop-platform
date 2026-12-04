@@ -29,6 +29,7 @@ function toRecord(row: typeof users.$inferSelect): UserRecord {
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
     isBanned: row.isBanned,
+    ...(row.entitlements ? { entitlements: row.entitlements as UserRecord['entitlements'] } : {}),
   };
 }
 
@@ -70,7 +71,9 @@ export class PostgresUserStore implements UserStore {
     if (existing) {
       const [row] = await this.db.update(users).set({
         discordUsername: input.discordUsername,
-        avatarUrl: existing.avatarUrl?.startsWith('data:image/') ? existing.avatarUrl : input.avatarUrl,
+        avatarUrl: existing.avatarUrl?.startsWith('data:image/') || existing.avatarUrl?.startsWith('/api/assets/')
+          ? existing.avatarUrl
+          : input.avatarUrl,
         updatedAt: now,
       }).where(eq(users.id, existing.id)).returning();
       if (!row) throw new Error('Failed to update user');
@@ -106,12 +109,15 @@ export class PostgresUserStore implements UserStore {
   }
 
   async incrementStats(id: string, input: StatsIncrement): Promise<void> {
-    const current = await this.getById(id);
-    if (!current) return;
-    await this.db.update(users).set({
-      stats: addStats(current.stats, input),
-      updatedAt: new Date(),
-    }).where(eq(users.id, id));
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx.select().from(users).where(eq(users.id, id)).for('update').limit(1);
+      if (!row) return;
+      const currentStats = normalizeUserStats(row.stats as UserStats);
+      await tx.update(users).set({
+        stats: addStats(currentStats, input),
+        updatedAt: new Date(),
+      }).where(eq(users.id, id));
+    });
   }
 
   async close(): Promise<void> {

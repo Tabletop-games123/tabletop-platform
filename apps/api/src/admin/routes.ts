@@ -276,5 +276,108 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       const offset = Math.max(0, Number(request.query.offset) || 0);
       return { entries: await deps.persistence.admin.listAudit(limit, offset) };
     });
+
+    admin.get('/cosmetics', async () => ({
+      cosmetics: await deps.persistence.admin.listCosmetics(),
+    }));
+
+    admin.post<{ Body: unknown }>('/cosmetics', async (request) => {
+      const body = z.strictObject({
+        slug: z.string().regex(/^[a-z0-9_-]{2,48}$/),
+        category: z.enum(['badge', 'title', 'frame', 'banner']),
+        label: z.string().min(1).max(60),
+        description: z.string().max(300).default(''),
+        styleConfig: z.record(z.string(), z.unknown()).default({}),
+        assetId: z.string().uuid().nullable().optional(),
+        grantMode: z.enum(['all', 'manual', 'rule']).default('all'),
+        grantRule: z.string().max(40).nullable().optional(),
+        isActive: z.boolean().default(true),
+        sortOrder: z.number().int().min(-1000).max(1000).default(0),
+      }).parse(request.body ?? {});
+      const user = request.adminUser!;
+      const cosmetic = await deps.persistence.admin.saveCosmetic(body);
+      await deps.persistence.admin.addAudit({
+        adminUserId: user.id, action: 'cosmetic.create', targetType: 'cosmetic', targetId: cosmetic.id, payload: body,
+      });
+      return { cosmetic };
+    });
+
+    admin.patch<{ Params: { id: string }; Body: unknown }>('/cosmetics/:id', async (request) => {
+      const body = z.strictObject({
+        slug: z.string().regex(/^[a-z0-9_-]{2,48}$/),
+        category: z.enum(['badge', 'title', 'frame', 'banner']),
+        label: z.string().min(1).max(60),
+        description: z.string().max(300).default(''),
+        styleConfig: z.record(z.string(), z.unknown()).default({}),
+        assetId: z.string().uuid().nullable().optional(),
+        grantMode: z.enum(['all', 'manual', 'rule']).default('all'),
+        grantRule: z.string().max(40).nullable().optional(),
+        isActive: z.boolean().default(true),
+        sortOrder: z.number().int().min(-1000).max(1000).default(0),
+      }).parse(request.body ?? {});
+      const user = request.adminUser!;
+      const cosmetic = await deps.persistence.admin.saveCosmetic({ ...body, id: request.params.id });
+      await deps.persistence.admin.addAudit({
+        adminUserId: user.id, action: 'cosmetic.update', targetType: 'cosmetic', targetId: cosmetic.id, payload: body,
+      });
+      return { cosmetic };
+    });
+
+    admin.delete<{ Params: { id: string } }>('/cosmetics/:id', async (request) => {
+      const user = request.adminUser!;
+      await deps.persistence.admin.deleteCosmetic(request.params.id);
+      await deps.persistence.admin.addAudit({
+        adminUserId: user.id, action: 'cosmetic.delete', targetType: 'cosmetic', targetId: request.params.id, payload: {},
+      });
+      return { ok: true };
+    });
+
+    admin.post<{ Body: { mimeType: string; data: string } }>('/assets', async (request, reply) => {
+      const body = z.strictObject({
+        mimeType: z.enum(['image/png', 'image/webp', 'image/svg+xml']),
+        data: z.string().min(1),
+      }).parse(request.body ?? {});
+      const raw = Buffer.from(body.data.replace(/^data:[^;]+;base64,/, ''), 'base64');
+      if (raw.byteLength > 256 * 1024) {
+        return reply.code(413).send({ error: { code: 'ERR_FILE_TOO_LARGE', message: 'Максимум 256 КБ' } });
+      }
+      let safe = raw;
+      if (body.mimeType === 'image/svg+xml') {
+        const svg = raw.toString('utf8')
+          .replace(/<script[\s\S]*?<\/script>/gi, '')
+          .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+          .replace(/javascript:/gi, '');
+        safe = Buffer.from(svg, 'utf8');
+      }
+      const user = request.adminUser!;
+      const asset = await deps.persistence.admin.uploadAsset(body.mimeType, safe);
+      await deps.persistence.admin.addAudit({
+        adminUserId: user.id, action: 'asset.upload', targetType: 'asset', targetId: asset.id, payload: { mimeType: body.mimeType, size: safe.byteLength },
+      });
+      return { asset };
+    });
+
+    admin.get<{ Params: { id: string } }>('/users/:id/cosmetics', async (request) => ({
+      cosmetics: await deps.persistence.admin.listUserCosmetics(request.params.id),
+    }));
+
+    admin.post<{ Params: { id: string }; Body: { cosmeticId: string } }>('/users/:id/cosmetics', async (request) => {
+      const body = z.strictObject({ cosmeticId: z.string().uuid() }).parse(request.body ?? {});
+      const user = request.adminUser!;
+      await deps.persistence.admin.grantCosmetic(request.params.id, body.cosmeticId, user.id);
+      await deps.persistence.admin.addAudit({
+        adminUserId: user.id, action: 'cosmetic.grant', targetType: 'user', targetId: request.params.id, payload: body,
+      });
+      return { ok: true };
+    });
+
+    admin.delete<{ Params: { id: string; cosmeticId: string } }>('/users/:id/cosmetics/:cosmeticId', async (request) => {
+      const user = request.adminUser!;
+      await deps.persistence.admin.revokeCosmetic(request.params.id, request.params.cosmeticId);
+      await deps.persistence.admin.addAudit({
+        adminUserId: user.id, action: 'cosmetic.revoke', targetType: 'user', targetId: request.params.id, payload: {},
+      });
+      return { ok: true };
+    });
   }, { prefix: '/api/admin' });
 }

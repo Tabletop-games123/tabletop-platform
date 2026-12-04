@@ -87,6 +87,7 @@ export interface ChatMember {
   name: string;
   team?: ChatTeam;
   connected?: boolean;
+  supporter?: boolean;
 }
 
 /** Подсказка для режима ordered-tokens (например, слова доски для /claim). */

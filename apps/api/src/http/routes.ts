@@ -248,14 +248,30 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
 
   app.get('/api/auth/me', async (request) => {
     const user = await currentUser(request, deps);
+    const available = user
+      ? await deps.persistence.admin.availableCosmetics(user.id, false, user.cosmetics.badgeIds)
+      : [];
     return {
       user: user
         ? {
             ...publicProfile(user),
             isAdmin: deps.config.adminDiscordIds.includes(user.discordId),
+            availableCosmetics: available.map((item) => item.slug),
           }
         : null,
     };
+  });
+
+  app.get<{ Params: { id: string } }>('/api/assets/:id', async (request, reply) => {
+    const asset = await deps.persistence.admin.getAsset(request.params.id);
+    if (!asset) {
+      void reply.code(404);
+      return { error: { code: 'ERR_ASSET_NOT_FOUND', message: 'Ассет не найден' } };
+    }
+    reply.header('Content-Type', asset.mimeType);
+    reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+    reply.header('X-Content-Type-Options', 'nosniff');
+    return reply.send(asset.data);
   });
 
   app.post('/api/auth/logout', async (request, reply) => {

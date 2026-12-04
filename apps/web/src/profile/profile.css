@@ -6,6 +6,13 @@
   gap: 6px;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .profile-avatar--frame-supporter_prism::before,
+  .profile-badge--supporter {
+    animation: none;
+  }
+}
+
 .account-trigger--auth {
   width: 34px;
   height: 34px;
@@ -392,6 +399,18 @@
   color: var(--ui-status-online);
 }
 
+.profile-supporter-mark {
+  display: inline-grid;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  color: #d9b36a;
+  font-size: 14px;
+  line-height: 1;
+  animation: supporter-badge-shimmer 3.2s ease-in-out infinite;
+}
+
 .profile-friend-mark svg {
   width: 16px;
   height: 16px;
@@ -399,7 +418,14 @@
 
 .profile-title {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 13px;
+}
+
+.profile-title--table_keeper {
+  background: linear-gradient(90deg, #d9b36a, #f0d7a0 45%, #b9a6ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .profile-edit-btn {
@@ -430,6 +456,7 @@
 }
 
 .profile-avatar {
+  position: relative;
   display: inline-grid;
   flex: 0 0 auto;
   box-sizing: border-box;
@@ -519,6 +546,40 @@
   box-shadow: 0 0 8px color-mix(in srgb, #b52f4a 30%, transparent);
 }
 
+.profile-avatar--frame-supporter_gold {
+  padding: 2.5px;
+  background: linear-gradient(135deg, #f4d68a, #b8862f 48%, #ffe7a3 60%, #8a5a1c);
+  box-shadow: 0 0 0 1px color-mix(in srgb, #d9b36a 35%, transparent), 0 0 10px color-mix(in srgb, #d9b36a 34%, transparent);
+}
+
+.profile-avatar--frame-supporter_prism {
+  padding: 2.5px;
+  overflow: visible;
+  background: var(--ui-surface-bg, var(--bg-surface));
+  box-shadow: 0 0 9px color-mix(in srgb, #8b7bff 26%, transparent);
+}
+
+@keyframes supporter-prism-spin {
+  to { transform: rotate(360deg); }
+}
+
+.profile-avatar--frame-supporter_prism::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #6f6cff, #4fd1c5, #b388ff, #6f6cff);
+  animation: supporter-prism-spin 8s linear infinite;
+  inset: -2px;
+}
+
+.profile-avatar--frame-supporter_prism > img,
+.profile-avatar--frame-supporter_prism > svg,
+.profile-avatar--frame-supporter_prism > span {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ui-surface-bg, var(--bg-surface));
+}
+
 .profile-badges {
   display: flex;
   flex-wrap: wrap;
@@ -528,13 +589,13 @@
 .profile-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
+  gap: 5px;
+  padding: 4px 9px;
   border: 1px solid var(--ui-popover-border);
   border-radius: 999px;
   background: var(--ui-menu-item-hover);
   color: var(--text-secondary);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   line-height: 1.2;
   text-transform: uppercase;
@@ -542,8 +603,26 @@
 
 .profile-badge__icon {
   color: var(--accent-brand);
-  font-size: 10px;
+  font-size: 14px;
   line-height: 1;
+}
+
+.profile-badge__asset {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
+.profile-badge--supporter {
+  border-color: color-mix(in srgb, #d9b36a 55%, var(--ui-popover-border));
+  background: color-mix(in srgb, #d9b36a 10%, var(--ui-menu-item-hover));
+  color: #d9b36a;
+  animation: supporter-badge-shimmer 3.2s ease-in-out infinite;
+}
+
+@keyframes supporter-badge-shimmer {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.28); }
 }
 
 .profile-badge--early_player .profile-badge__icon {
@@ -849,10 +928,11 @@
 }
 
 .profile-frame-choice {
+  position: relative;
   display: grid;
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
   aspect-ratio: 1 / 1;
   padding: 0;
   place-items: center;
@@ -863,14 +943,32 @@
 }
 
 .profile-frame-choice > .profile-avatar {
-  width: 38px;
-  height: 38px;
-  font-size: 13px;
+  width: 50px;
+  height: 50px;
+  font-size: 14px;
 }
 
 .profile-frame-choice.is-selected {
   outline: 2px solid var(--accent-brand);
   outline-offset: 1px;
+}
+
+.profile-frame-choice.is-locked,
+.profile-title-pill.is-locked {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.profile-lock {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font-size: 11px;
+}
+
+.profile-title-pill--table_keeper {
+  border-color: color-mix(in srgb, #d9b36a 50%, var(--ui-popover-border));
+  color: #d9b36a;
 }
 
 .profile-title-picker {

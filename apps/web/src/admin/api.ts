@@ -60,6 +60,22 @@ export interface AdminAuditEntry {
   createdAt: string;
 }
 
+export type CosmeticCategory = 'badge' | 'title' | 'frame' | 'banner';
+
+export interface AdminCosmetic {
+  id: string;
+  slug: string;
+  category: CosmeticCategory;
+  label: string;
+  description: string;
+  styleConfig: Record<string, unknown>;
+  assetId: string | null;
+  grantMode: 'all' | 'manual' | 'rule';
+  grantRule: string | null;
+  isActive: boolean;
+  sortOrder: number;
+}
+
 async function request<T>(
   path: string,
   { signal, ...init }: Omit<RequestInit, 'signal'> & { signal?: AbortSignal | undefined } = {},
@@ -145,5 +161,27 @@ export const adminApi = {
   audit: (offset: number, signal?: AbortSignal) => request<{ entries: AdminAuditEntry[] }>(
     `/audit?limit=50&offset=${offset}`,
     { signal },
+  ),
+  cosmetics: (signal?: AbortSignal) => request<{ cosmetics: AdminCosmetic[] }>('/cosmetics', { signal }),
+  saveCosmetic: (input: Omit<AdminCosmetic, 'id'> & { id?: string }) => request<{ cosmetic: AdminCosmetic }>(
+    input.id ? `/cosmetics/${encodeURIComponent(input.id)}` : '/cosmetics',
+    { method: input.id ? 'PATCH' : 'POST', body: JSON.stringify(input) },
+  ),
+  deleteCosmetic: (id: string) => request<{ ok: boolean }>(`/cosmetics/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  uploadAsset: (mimeType: string, data: string) => request<{ asset: { id: string } }>('/assets', {
+    method: 'POST',
+    body: JSON.stringify({ mimeType, data }),
+  }),
+  userCosmetics: (id: string, signal?: AbortSignal) => request<{ cosmetics: AdminCosmetic[] }>(
+    `/users/${encodeURIComponent(id)}/cosmetics`,
+    { signal },
+  ),
+  grantCosmetic: (userId: string, cosmeticId: string) => request<{ ok: boolean }>(
+    `/users/${encodeURIComponent(userId)}/cosmetics`,
+    { method: 'POST', body: JSON.stringify({ cosmeticId }) },
+  ),
+  revokeCosmetic: (userId: string, cosmeticId: string) => request<{ ok: boolean }>(
+    `/users/${encodeURIComponent(userId)}/cosmetics/${encodeURIComponent(cosmeticId)}`,
+    { method: 'DELETE' },
   ),
 };

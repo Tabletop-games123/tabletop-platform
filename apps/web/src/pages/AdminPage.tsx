@@ -13,14 +13,14 @@ import {
   UiStatusDot,
   UiToast,
 } from '../components/ui';
-import { adminApi, type AdminAuditEntry, type AdminBadge, type AdminMetrics, type AdminRoom, type AdminUser } from '../admin/api';
+import { adminApi, type AdminAuditEntry, type AdminBadge, type AdminCosmetic, type AdminMetrics, type AdminRoom, type AdminUser } from '../admin/api';
 import './admin.css';
 
-type Tab = 'metrics' | 'rooms' | 'users' | 'badges' | 'audit';
+type Tab = 'metrics' | 'rooms' | 'users' | 'cosmetics' | 'badges' | 'audit';
 
 const NAV: Array<{ group: string; items: Array<{ id: Tab; label: string; soon?: boolean }> }> = [
   { group: 'Система', items: [{ id: 'metrics', label: 'Мониторинг' }, { id: 'rooms', label: 'Комнаты' }] },
-  { group: 'Игроки', items: [{ id: 'users', label: 'Пользователи' }, { id: 'badges', label: 'Титулы и теги' }] },
+  { group: 'Игроки', items: [{ id: 'users', label: 'Пользователи' }, { id: 'cosmetics', label: 'Кастомизация' }, { id: 'badges', label: 'Титулы и теги' }] },
   { group: 'Контент', items: [{ id: 'metrics', label: 'Паки и слова', soon: true }] },
   { group: 'Безопасность', items: [{ id: 'audit', label: 'Журнал действий' }] },
 ];
@@ -29,6 +29,7 @@ const TAB_TITLES: Record<Tab, string> = {
   metrics: 'Мониторинг',
   rooms: 'Комнаты',
   users: 'Пользователи',
+  cosmetics: 'Кастомизация',
   badges: 'Титулы и теги',
   audit: 'Журнал действий',
 };
@@ -303,12 +304,14 @@ function RoomsTab({ tick, onToast }: { tick: number; onToast: (text: string, ton
 function UserModal({
   user,
   badges,
+  cosmetics,
   onClose,
   onToast,
   onSaved,
 }: {
   user: AdminUser;
   badges: AdminBadge[];
+  cosmetics: AdminCosmetic[];
   onClose: () => void;
   onToast: (text: string, tone?: 'success' | 'error') => void;
   onSaved: () => void;
@@ -318,6 +321,8 @@ function UserModal({
   const [badgeIds, setBadgeIds] = useState(user.badgeIds);
   const [banReason, setBanReason] = useState(user.banReason ?? '');
   const [comments, setComments] = useState<Array<{ id: string; content: string; createdAt: string }>>([]);
+  const [grants, setGrants] = useState<string[]>([]);
+  const [grantVersion, setGrantVersion] = useState(0);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -327,6 +332,14 @@ function UserModal({
       .catch(() => undefined);
     return () => controller.abort();
   }, [user.id]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void adminApi.userCosmetics(user.id, controller.signal)
+      .then((next) => setGrants(next.cosmetics.map((item) => item.id)))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [user.id, grantVersion]);
 
   const saveEntitlements = async () => {
     const entitlements: UserEntitlements = {
@@ -433,11 +446,51 @@ function UserModal({
           </div>
         ))}
       </section>
+
+      <section className="admin-section">
+        <h4>Кастомизация вручную</h4>
+        <div className="admin-checkbox-grid">
+          {cosmetics.map((item) => (
+            <UiCheckbox
+              key={item.id}
+              checked={grants.includes(item.id)}
+              ariaLabel={item.label}
+              label={`${item.label} (${item.category})`}
+              onChange={async (checked) => {
+                try {
+                  if (checked) await adminApi.grantCosmetic(user.id, item.id);
+                  else await adminApi.revokeCosmetic(user.id, item.id);
+                  setGrantVersion((value) => value + 1);
+                  onToast('Выдача обновлена');
+                } catch (err) {
+                  onToast(err instanceof Error ? err.message : 'Ошибка', 'error');
+                }
+              }}
+            />
+          ))}
+        </div>
+        <UiButton
+          size="sm"
+          variant="primary"
+          onClick={async () => {
+            const wanted = cosmetics.filter((item) => ['supporter', 'table_keeper', 'supporter_gold', 'supporter_prism'].includes(item.slug));
+            try {
+              await Promise.all(wanted.map((item) => adminApi.grantCosmetic(user.id, item.id)));
+              setGrantVersion((value) => value + 1);
+              onToast('Набор Мецената выдан');
+            } catch (err) {
+              onToast(err instanceof Error ? err.message : 'Ошибка', 'error');
+            }
+          }}
+        >
+          Выдать набор Мецената
+        </UiButton>
+      </section>
     </UiModal>
   );
 }
 
-function UsersTab({ badges, onToast }: { badges: AdminBadge[]; onToast: (text: string, tone?: 'success' | 'error') => void }) {
+function UsersTab({ badges, cosmetics, onToast }: { badges: AdminBadge[]; cosmetics: AdminCosmetic[]; onToast: (text: string, tone?: 'success' | 'error') => void }) {
   const [query, setQuery] = useState('');
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(false);
@@ -476,6 +529,7 @@ function UsersTab({ badges, onToast }: { badges: AdminBadge[]; onToast: (text: s
         <UserModal
           user={selected}
           badges={badges}
+          cosmetics={cosmetics}
           onClose={() => setSelected(null)}
           onToast={onToast}
           onSaved={() => { setVersion((v) => v + 1); setSelected(null); }}
@@ -566,6 +620,154 @@ function BadgesTab({ badges, reload, onToast }: { badges: AdminBadge[]; reload: 
   );
 }
 
+type CosmeticDraft = Omit<AdminCosmetic, 'id'> & { id?: string };
+
+function CosmeticsTab({
+  cosmetics,
+  reload,
+  onToast,
+}: {
+  cosmetics: AdminCosmetic[];
+  reload: () => void;
+  onToast: (text: string, tone?: 'success' | 'error') => void;
+}) {
+  const [category, setCategory] = useState<'all' | 'badge' | 'title' | 'frame' | 'banner'>('all');
+  const [draft, setDraft] = useState<CosmeticDraft | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const empty: CosmeticDraft = {
+    slug: '', category: 'badge', label: '', description: '', styleConfig: {},
+    assetId: null, grantMode: 'manual', grantRule: 'supporter', isActive: true, sortOrder: 0,
+  };
+  const visible = cosmetics.filter((item) => category === 'all' || item.category === category);
+
+  const handleFile = async (file: File | undefined) => {
+    if (!file || !draft) return;
+    if (file.size > 256 * 1024) {
+      onToast('Максимум 256 КБ', 'error');
+      return;
+    }
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    try {
+      const { asset } = await adminApi.uploadAsset(file.type, data);
+      setDraft({ ...draft, assetId: asset.id });
+      onToast('Ассет загружен');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Ошибка загрузки', 'error');
+    }
+  };
+
+  const save = async () => {
+    if (!draft) return;
+    setBusy(true);
+    try {
+      await adminApi.saveCosmetic(draft);
+      onToast('Сохранено');
+      setDraft(null);
+      reload();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Ошибка', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="admin-stack">
+      <div className="admin-toolbar">
+        <div className="admin-row-actions">
+          {(['all', 'badge', 'title', 'frame', 'banner'] as const).map((value) => (
+            <UiChip key={value} size="sm" active={category === value} onClick={() => setCategory(value)}>
+              {value === 'all' ? 'Все' : value}
+            </UiChip>
+          ))}
+        </div>
+        <UiButton variant="primary" onClick={() => setDraft({ ...empty })}>Добавить</UiButton>
+      </div>
+      <div className="admin-table-wrap ui-surface">
+        <table className="admin-table">
+          <thead><tr><th>Превью</th><th>Slug</th><th>Категория</th><th>Выдача</th><th>Активен</th><th /></tr></thead>
+          <tbody>
+            {visible.map((item) => (
+              <tr key={item.id}>
+                <td>{item.assetId ? <img className="admin-cosmetic-preview" src={`/api/assets/${item.assetId}`} alt="" /> : <UiChip size="sm" selected>{item.label}</UiChip>}</td>
+                <td><code>{item.slug}</code></td>
+                <td>{item.category}</td>
+                <td>{item.grantMode}{item.grantRule ? ` · ${item.grantRule}` : ''}</td>
+                <td>{item.isActive ? 'Да' : 'Нет'}</td>
+                <td className="admin-row-actions">
+                  <UiButton size="sm" onClick={() => setDraft({ ...item })}>Изменить</UiButton>
+                  <UiButton size="sm" variant="danger" onClick={async () => {
+                    try { await adminApi.deleteCosmetic(item.id); onToast('Удалено'); reload(); }
+                    catch (err) { onToast(err instanceof Error ? err.message : 'Ошибка', 'error'); }
+                  }}>Удалить</UiButton>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {draft && (
+        <UiModal onClose={() => setDraft(null)} title={draft.id ? 'Изменить предмет' : 'Новый предмет'} ariaLabel="Кастомизация" className="admin-dialog admin-dialog--wide">
+          <div className="admin-cosmetic-form">
+            <UiInput value={draft.slug} onChange={(event) => setDraft({ ...draft, slug: event.target.value })} placeholder="slug" />
+            <UiInput value={draft.label} onChange={(event) => setDraft({ ...draft, label: event.target.value })} placeholder="Название" />
+            <Select
+              value={draft.category}
+              onChange={(value) => setDraft({ ...draft, category: value as AdminCosmetic['category'] })}
+              ariaLabel="Категория"
+              options={[
+                { value: 'badge', label: 'Значок' }, { value: 'title', label: 'Титул' },
+                { value: 'frame', label: 'Рамка' }, { value: 'banner', label: 'Баннер' },
+              ]}
+            />
+            <UiInput value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="Описание" />
+            <Select
+              value={draft.grantMode}
+              onChange={(value) => setDraft({ ...draft, grantMode: value as AdminCosmetic['grantMode'] })}
+              ariaLabel="Режим выдачи"
+              options={[
+                { value: 'all', label: 'Всем' }, { value: 'manual', label: 'Вручную' }, { value: 'rule', label: 'По правилу' },
+              ]}
+            />
+            <UiInput value={draft.grantRule ?? ''} onChange={(event) => setDraft({ ...draft, grantRule: event.target.value || null })} placeholder="Правило: supporter / has_plus / early_player" />
+            <UiInput value={String(draft.sortOrder)} onChange={(event) => setDraft({ ...draft, sortOrder: Number(event.target.value) || 0 })} placeholder="Сортировка" />
+            <Select
+              value={String(draft.styleConfig.animation ?? 'none')}
+              onChange={(value) => setDraft({ ...draft, styleConfig: { ...draft.styleConfig, animation: value } })}
+              ariaLabel="Анимация"
+              options={[
+                { value: 'none', label: 'Без анимации' }, { value: 'shimmer', label: 'Shimmer' }, { value: 'spin', label: 'Spin' },
+              ]}
+            />
+            <label className="admin-file">
+              <span>Иконка (PNG/WebP/SVG до 256 КБ)</span>
+              <input type="file" accept="image/png,image/webp,image/svg+xml" onChange={(event) => void handleFile(event.target.files?.[0])} />
+            </label>
+            <div className="admin-cosmetic-preview-box">
+              {draft.assetId ? <img src={`/api/assets/${draft.assetId}`} alt="" /> : null}
+              <UiChip size="sm" selected>{draft.label || 'Превью'}</UiChip>
+            </div>
+            <label className="admin-check-line">
+              <input type="checkbox" checked={draft.isActive} onChange={(event) => setDraft({ ...draft, isActive: event.target.checked })} />
+              Активен
+            </label>
+          </div>
+          <div className="admin-actions">
+            <UiButton variant="ghost" onClick={() => setDraft(null)}>Отмена</UiButton>
+            <UiButton variant="primary" disabled={busy || !draft.slug || !draft.label} onClick={() => void save()}>Сохранить</UiButton>
+          </div>
+        </UiModal>
+      )}
+    </div>
+  );
+}
+
 function AuditTab({ tick }: { tick: number }) {
   const [entries, setEntries] = useState<AdminAuditEntry[]>([]);
   const [offset, setOffset] = useState(0);
@@ -613,8 +815,10 @@ export default function AdminPage() {
   const [refreshSec, setRefreshSec] = useState(5);
   const [tick, setTick] = useState(0);
   const [badges, setBadges] = useState<AdminBadge[]>([]);
+  const [cosmetics, setCosmetics] = useState<AdminCosmetic[]>([]);
   const [toast, setToast] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
   const [badgeVersion, setBadgeVersion] = useState(0);
+  const [cosmeticVersion, setCosmeticVersion] = useState(0);
 
   useEffect(() => {
     if (refreshSec === 0) return undefined;
@@ -629,6 +833,12 @@ export default function AdminPage() {
   }, [badgeVersion]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    void adminApi.cosmetics(controller.signal).then((next) => setCosmetics(next.cosmetics)).catch(() => undefined);
+    return () => controller.abort();
+  }, [cosmeticVersion]);
+
+  useEffect(() => {
     if (!toast) return undefined;
     const timer = window.setTimeout(() => setToast(null), 4_500);
     return () => window.clearTimeout(timer);
@@ -639,13 +849,15 @@ export default function AdminPage() {
   }, []);
 
   const refreshBadges = useCallback(() => setBadgeVersion((value) => value + 1), []);
+  const refreshCosmetics = useCallback(() => setCosmeticVersion((value) => value + 1), []);
   const content = useMemo(() => {
     if (tab === 'metrics') return <MonitoringTab tick={tick} onToast={notify} />;
     if (tab === 'rooms') return <RoomsTab tick={tick} onToast={notify} />;
-    if (tab === 'users') return <UsersTab badges={badges} onToast={notify} />;
+    if (tab === 'users') return <UsersTab badges={badges} cosmetics={cosmetics} onToast={notify} />;
+    if (tab === 'cosmetics') return <CosmeticsTab cosmetics={cosmetics} reload={refreshCosmetics} onToast={notify} />;
     if (tab === 'badges') return <BadgesTab badges={badges} reload={refreshBadges} onToast={notify} />;
     return <AuditTab tick={tick} />;
-  }, [badges, notify, refreshBadges, tab, tick]);
+  }, [badges, cosmetics, notify, refreshBadges, refreshCosmetics, tab, tick]);
 
   return (
     <div className="admin-shell">

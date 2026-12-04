@@ -103,6 +103,35 @@ CREATE TABLE IF NOT EXISTS badges (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE TABLE IF NOT EXISTS cosmetic_assets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  mime_type TEXT NOT NULL,
+  data BYTEA NOT NULL,
+  size INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS cosmetics (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT NOT NULL UNIQUE,
+  category TEXT NOT NULL,
+  label TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  style_config JSONB NOT NULL DEFAULT '{}'::jsonb,
+  asset_id UUID REFERENCES cosmetic_assets(id) ON DELETE SET NULL,
+  grant_mode TEXT NOT NULL DEFAULT 'all',
+  grant_rule TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS user_cosmetics (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  cosmetic_id UUID NOT NULL REFERENCES cosmetics(id) ON DELETE CASCADE,
+  granted_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, cosmetic_id)
+);
 INSERT INTO badges (slug, type, label, variant, description) VALUES
   ('discord', 'tag', 'Discord', 'discord', 'Привязан Discord'),
   ('early_player', 'tag', 'Ранний игрок', 'warning', 'Зарегистрирован в v1'),
@@ -166,6 +195,29 @@ CREATE UNIQUE INDEX IF NOT EXISTS friendships_pair_reverse_idx ON friendships (a
 
 export async function ensureSchema(pool: Pool): Promise<void> {
   await pool.query(DDL);
+  await seedCosmetics(pool);
+}
+
+const SUPPORTER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#d9b36a" stroke-width="3" stroke-linejoin="round"><path d="M32 6 48 18 43 44 32 58 21 44 16 18Z"/><path d="M16 18 32 30 48 18M32 30V58M21 44 32 38 43 44"/></svg>`;
+
+async function seedCosmetics(pool: Pool): Promise<void> {
+  const assetId = '00000000-0000-0000-0000-000000000001';
+  const data = Buffer.from(SUPPORTER_SVG, 'utf8');
+  await pool.query(
+    `INSERT INTO cosmetic_assets (id, mime_type, data, size) VALUES ($1, 'image/svg+xml', $2, $3)
+     ON CONFLICT (id) DO NOTHING`,
+    [assetId, data, data.byteLength],
+  );
+  await pool.query(
+    `INSERT INTO cosmetics (slug, category, label, description, style_config, asset_id, grant_mode, grant_rule, sort_order)
+     VALUES
+      ('supporter','badge','Меценат','Поддержал проект', '{"animation":"shimmer","icon":"crystal"}'::jsonb, $1, 'manual', 'supporter', 100),
+      ('table_keeper','title','Хранитель стола','Донатерский титул', '{"gradient":true}'::jsonb, NULL, 'manual', 'supporter', 100),
+      ('supporter_gold','frame','Позолота','Тёплое двойное кольцо', '{"animation":"shimmer","ring":"gold"}'::jsonb, NULL, 'manual', 'supporter', 100),
+      ('supporter_prism','frame','Эфир','Вращающееся переливчатое кольцо', '{"animation":"spin","ring":"prism"}'::jsonb, NULL, 'manual', 'supporter', 99)
+     ON CONFLICT (slug) DO NOTHING`,
+    [assetId],
+  );
 }
 
 const REPLAY_TTL_MS = 30 * 24 * 60 * 60 * 1000;

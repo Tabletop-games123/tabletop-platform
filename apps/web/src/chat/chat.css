@@ -1003,6 +1003,12 @@
   color: var(--text-secondary);
 }
 
+.tt-chat__supporter {
+  margin-left: 4px;
+  color: #d9b36a;
+  font-size: 11px;
+}
+
 .tt-chat__message.is-mentioned {
   padding: 5px 8px;
   border-left: 3px solid var(--ui-active-border, var(--accent-brand));

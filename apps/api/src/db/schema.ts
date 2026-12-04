@@ -1,9 +1,11 @@
 import {
   boolean,
+  customType,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -69,6 +71,47 @@ export const badges = pgTable('badges', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => 'bytea',
+});
+
+export const cosmeticAssets = pgTable('cosmetic_assets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  mimeType: text('mime_type').notNull(),
+  data: bytea('data').notNull(),
+  size: integer('size').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const cosmetics = pgTable('cosmetics', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull().unique(),
+  category: text('category').notNull(),
+  label: text('label').notNull(),
+  description: text('description').notNull().default(''),
+  styleConfig: jsonb('style_config').notNull().default({}),
+  assetId: uuid('asset_id').references(() => cosmeticAssets.id, { onDelete: 'set null' }),
+  grantMode: text('grant_mode').notNull().default('all'),
+  grantRule: text('grant_rule'),
+  isActive: boolean('is_active').notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const userCosmetics = pgTable(
+  'user_cosmetics',
+  {
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    cosmeticId: uuid('cosmetic_id').notNull().references(() => cosmetics.id, { onDelete: 'cascade' }),
+    grantedBy: uuid('granted_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.cosmeticId] }),
+  ],
+);
 
 export const contentPacks = pgTable('content_packs', {
   id: uuid('id').primaryKey().defaultRandom(),

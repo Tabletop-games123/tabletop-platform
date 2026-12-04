@@ -39,6 +39,7 @@ export interface CodenamesTablePlayer {
   team: Team | null;
   connected: boolean;
   isHost?: boolean;
+  supporter?: boolean;
   color?: string | undefined;
 }
 
@@ -535,7 +536,14 @@ function TeamPanel({
             onPlayerClick(member.id, event.currentTarget, { x: event.clientX, y: event.clientY });
           }}
         >
-          <span className="cn-player__name">{member.name}</span>
+          <span className="cn-player__name">
+            {member.name}
+            {member.supporter && (
+              <CnTooltip content="Меценат">
+                <span className="cn-supporter-mark" aria-label="Меценат">✦</span>
+              </CnTooltip>
+            )}
+          </span>
           {member.isHost && (
             <CnTooltip content="Хост комнаты">
               <span className="cn-player__host-icon" aria-label="Хост комнаты">

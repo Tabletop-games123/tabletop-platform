@@ -61,6 +61,7 @@ const BADGE_ICONS: Record<string, string> = {
   discord: '◉',
   early_player: '✦',
   ten_wins: '★',
+  supporter: '✦',
 };
 
 function bannerClass(id: string): string {
@@ -148,7 +149,16 @@ function BadgeRow({ ids, className }: { ids: readonly string[]; className?: stri
       {badges.map((badge) => (
         <Tooltip key={badge.id} content={badge.description}>
           <span className={`profile-badge profile-badge--${badge.id}`}>
-            <span className="profile-badge__icon" aria-hidden="true">{BADGE_ICONS[badge.id] ?? '•'}</span>
+            {badge.id === 'supporter' ? (
+              <img
+                className="profile-badge__asset"
+                src="/api/assets/00000000-0000-0000-0000-000000000001"
+                alt=""
+                aria-hidden="true"
+              />
+            ) : (
+              <span className="profile-badge__icon" aria-hidden="true">{BADGE_ICONS[badge.id] ?? '•'}</span>
+            )}
             {badge.label}
           </span>
         </Tooltip>
@@ -201,6 +211,11 @@ function ProfileHeader({
             <div className="profile-hero__name-line">
               <h2>{profile.displayName}</h2>
               {hasDiscord(profile) && <DiscordMark />}
+              {profile.cosmetics.badgeIds.includes('supporter') && (
+                <Tooltip content="Меценат">
+                  <span className="profile-supporter-mark" aria-label="Меценат">✦</span>
+                </Tooltip>
+              )}
               {isFriend && (
                 <Tooltip content="В друзьях">
                   <span className="profile-friend-mark" aria-label="В друзьях">
@@ -209,7 +224,11 @@ function ProfileHeader({
                 </Tooltip>
               )}
             </div>
-            {title && <span className="profile-title">{title}</span>}
+            {title && (
+              <span className={`profile-title${profile.cosmetics.titleId ? ` profile-title--${profile.cosmetics.titleId}` : ''}`}>
+                {title}
+              </span>
+            )}
           </div>
           {!isOwn && (isFriend ? (
             <RemoveFriendButton
@@ -290,6 +309,11 @@ export function ProfileMenuHeader({
           <strong>
             {profile.displayName}
             {hasDiscord(profile) && <DiscordMark />}
+            {profile.cosmetics.badgeIds.includes('supporter') && (
+              <Tooltip content="Меценат">
+                <span className="profile-supporter-mark" aria-label="Меценат">✦</span>
+              </Tooltip>
+            )}
             {friendMark && (
               <Tooltip content="В друзьях">
                 <span className="profile-friend-mark" aria-label="В друзьях">
@@ -366,19 +390,30 @@ function FramePicker({
   selected: string;
   onSelect: (id: string) => void;
 }) {
+  const owned = profile.availableCosmetics ? new Set(profile.availableCosmetics) : null;
+  const supporterFrames = new Set(['supporter_gold', 'supporter_prism']);
   return (
     <div className="profile-picker">
       <span>Рамка аватарки</span>
       <div className="profile-frame-picker">
         {FRAME_CATALOG.map((frame) => (
-          <Tooltip key={frame.id} content={frame.label}>
+          <Tooltip
+            key={frame.id}
+            content={owned && supporterFrames.has(frame.id) && !owned.has(frame.id)
+              ? `${frame.label} · откроется за поддержку проекта`
+              : frame.label}
+          >
             <button
               type="button"
-              className={`profile-frame-choice${selected === frame.id ? ' is-selected' : ''}`}
+              className={`profile-frame-choice${selected === frame.id ? ' is-selected' : ''}${owned && supporterFrames.has(frame.id) && !owned.has(frame.id) ? ' is-locked' : ''}`}
               aria-pressed={selected === frame.id}
+              disabled={Boolean(owned && supporterFrames.has(frame.id) && !owned.has(frame.id))}
               onClick={() => onSelect(frame.id)}
             >
               <Avatar profile={profile} size="md" frameId={frame.id} />
+              {owned && supporterFrames.has(frame.id) && !owned.has(frame.id) && (
+                <span className="profile-lock" aria-hidden="true">🔒</span>
+              )}
             </button>
           </Tooltip>
         ))}
@@ -387,21 +422,32 @@ function FramePicker({
   );
 }
 
-function TitlePicker({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null) => void }) {
+function TitlePicker({ profile, selected, onSelect }: {
+  profile: PublicProfile;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+}) {
+  const owned = profile.availableCosmetics ? new Set(profile.availableCosmetics) : null;
+  const locked = (id: string | null) => Boolean(id === 'table_keeper' && owned && !owned.has(id));
   return (
     <div className="profile-picker">
       <span>Титул</span>
       <div className="profile-title-picker">
         {TITLE_CATALOG.map((title) => (
-          <button
+          <Tooltip
             key={title.id ?? 'none'}
+            content={locked(title.id) ? `${title.label} · откроется за поддержку проекта` : title.label}
+          >
+          <button
             type="button"
-            className={`profile-title-pill${selected === title.id ? ' is-selected' : ''}`}
+            className={`profile-title-pill${selected === title.id ? ' is-selected' : ''}${title.id ? ` profile-title-pill--${title.id}` : ''}${locked(title.id) ? ' is-locked' : ''}`}
             aria-pressed={selected === title.id}
+            disabled={locked(title.id)}
             onClick={() => onSelect(title.id)}
           >
-            {title.label}
+            {title.label}{locked(title.id) ? ' 🔒' : ''}
           </button>
+          </Tooltip>
         ))}
       </div>
     </div>
@@ -856,7 +902,7 @@ export function ProfileModal({
                 </div>
               </div>
               <FramePicker profile={preview} selected={draftCosmetics.frameId} onSelect={(frameId) => setDraftCosmetics((current) => ({ ...current, frameId }))} />
-              <TitlePicker selected={draftCosmetics.titleId} onSelect={(titleId) => setDraftCosmetics((current) => ({ ...current, titleId }))} />
+              <TitlePicker profile={preview} selected={draftCosmetics.titleId} onSelect={(titleId) => setDraftCosmetics((current) => ({ ...current, titleId }))} />
               {error && <p className="profile-error">{error}</p>}
             </div>
             <footer className="profile-modal__actions">

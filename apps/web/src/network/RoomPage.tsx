@@ -98,6 +98,7 @@ function toRoomMember(member: RoomMemberDTO): RoomMember {
     isHost: member.isHost,
     color: member.color,
     isAuthenticated: member.isAuthenticated ?? false,
+    supporter: member.profile?.cosmetics.badgeIds.includes('supporter') ?? false,
     profile: member.profile ?? null,
     avatarUrl: member.avatarUrl ?? null,
   };

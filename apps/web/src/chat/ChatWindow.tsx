@@ -1375,6 +1375,9 @@ export function ChatWindow({
                     <span className="tt-chat__author">
                       <strong className={`is-${colorKey}`}>
                         {colorKey === 'self' ? labels.self : message.senderName}
+                        {members.find((member) => member.id === message.senderId)?.supporter && (
+                          <span className="tt-chat__supporter" title="Меценат">✦</span>
+                        )}
                       </strong>
                     </span>
                     <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>

@@ -42,6 +42,8 @@ export interface PublicProfile {
   createdAt: string;
   /** Вычисляется сервером только в /api/auth/me; клиентам не доверяем. */
   isAdmin?: boolean;
+  /** Slug'и доступных косметических предметов (только в /api/auth/me). */
+  availableCosmetics?: string[];
 }
 
 export interface BannerOption {
@@ -87,6 +89,8 @@ export const FRAME_CATALOG: readonly CosmeticOption[] = [
   { id: 'sunset', label: 'Закат' },
   { id: 'emerald', label: 'Изумруд' },
   { id: 'ruby', label: 'Рубин' },
+  { id: 'supporter_gold', label: 'Позолота' },
+  { id: 'supporter_prism', label: 'Эфир' },
 ];
 
 export const TITLE_CATALOG: readonly TitleOption[] = [
@@ -95,18 +99,20 @@ export const TITLE_CATALOG: readonly TitleOption[] = [
   { id: 'spy', label: 'Шпион' },
   { id: 'associations_master', label: 'Мастер ассоциаций' },
   { id: 'night_player', label: 'Ночной игрок' },
+  { id: 'table_keeper', label: 'Хранитель стола' },
 ];
 
 export const BADGE_CATALOG: readonly BadgeOption[] = [
   { id: 'discord', label: 'Discord', description: 'Привязал Discord' },
   { id: 'early_player', label: 'Ранний игрок', description: 'Зарегистрирован в v1' },
   { id: 'ten_wins', label: '10 побед', description: 'Будущее достижение' },
+  { id: 'supporter', label: 'Меценат', description: 'Поддержал проект' },
 ];
 
 export const BANNER_IDS = BANNER_CATALOG.map((item) => item.id) as [string, ...string[]];
 export const FRAME_IDS = FRAME_CATALOG.map((item) => item.id) as [string, ...string[]];
 export const TITLE_IDS = TITLE_CATALOG.map((item) => item.id) as [string | null, ...(string | null)[]];
-export const TITLE_VALUES = ['captain', 'spy', 'associations_master', 'night_player'] as [string, ...string[]];
+export const TITLE_VALUES = ['captain', 'spy', 'associations_master', 'night_player', 'table_keeper'] as [string, ...string[]];
 
 export const DEFAULT_COSMETICS: UserCosmetics = {
   bannerId: 'default',

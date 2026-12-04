@@ -86,6 +86,7 @@ export class RoomService {
   private readonly sweepTimer: NodeJS.Timeout;
   private draining = false;
   private maintenance = false;
+  private maintenanceMessage = '';
 
   constructor(private readonly options: RoomServiceOptions) {
     this.chatLimiter = new SlidingWindowLimiter(options.now);
@@ -439,12 +440,17 @@ export class RoomService {
     });
   }
 
-  setMaintenance(enabled: boolean): void {
+  setMaintenance(enabled: boolean, message = ''): void {
     this.maintenance = enabled;
+    this.maintenanceMessage = enabled ? message : '';
   }
 
   isMaintenance(): boolean {
     return this.maintenance;
+  }
+
+  maintenanceBanner(): string {
+    return this.maintenanceMessage;
   }
 
   async adminModerate(code: string, targetPlayerId: string, action: 'kick' | 'ban'): Promise<void> {
@@ -453,6 +459,12 @@ export class RoomService {
       throw new AppError('ERR_ROOM_NOT_FOUND', 'Комната не найдена', 404);
     }
     await actor.adminModerate(targetPlayerId, action);
+  }
+
+  async adminSetPinned(code: string, pinned: boolean): Promise<void> {
+    const actor = this.actors.get(code);
+    if (!actor) throw new AppError('ERR_ROOM_NOT_FOUND', 'Комната не найдена', 404);
+    await actor.adminSetPinned(pinned);
   }
 
   broadcast(text: string, tone: 'info' | 'warning'): void {

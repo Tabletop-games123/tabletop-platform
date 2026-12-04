@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { UiButton, UiCheckbox, UiChip, UiInput, UiModal } from '../../components/ui';
 import type { UserEntitlements } from '@tabletop/shared';
-import { adminApi, type AdminCosmetic, type AdminUser } from '../api';
+import { adminApi, type AdminAuditEntry, type AdminCosmetic, type AdminUser } from '../api';
 import { ConfirmDialog, Skeleton } from './shared';
 
 function UserModal({
@@ -25,8 +25,16 @@ function UserModal({
   const [grants, setGrants] = useState<string[]>([]);
   const [grantVersion, setGrantVersion] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [actions, setActions] = useState<AdminAuditEntry[]>([]);
   const [confirmBan, setConfirmBan] = useState(false);
   const [pendingComment, setPendingComment] = useState<string | null>(null);
+
+  useEffect(() => {
+    setHasPlus(user.entitlements.hasPlus);
+    setDecks(user.entitlements.unlockedDecks.join(', '));
+    setBanReason(user.banReason ?? '');
+  }, [user]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,6 +43,12 @@ function UserModal({
       .catch(() => undefined);
     return () => controller.abort();
   }, [user.id]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void adminApi.auditFiltered(0, '', '', user.id, controller.signal).then((next) => setActions(next.entries.slice(0, 10))).catch(() => undefined);
+    return () => controller.abort();
+  }, [user.id, grantVersion]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -61,7 +75,6 @@ function UserModal({
     }
   };
 
-;
 
   const toggleBan = async () => {
     setBusy(true);
@@ -81,7 +94,7 @@ function UserModal({
       <div className="admin-user-head">
         <div>
           <strong>{user.displayName}</strong>
-          <span className="admin-muted">{user.discordUsername} · {user.discordId}</span>
+          <span className="admin-muted">{user.discordUsername} · <button type="button" className="admin-copy" onClick={() => { void navigator.clipboard?.writeText(user.discordId); onToast('Discord ID скопирован'); }}>{user.discordId}</button> · <button type="button" className="admin-copy" onClick={() => { void navigator.clipboard?.writeText(user.id); onToast('ID скопирован'); }}>{user.id.slice(0, 8)}…</button></span>
           <span className="admin-muted">Регистрация: {new Date(user.createdAt).toLocaleDateString('ru-RU')}</span>
         </div>
         <UiChip size="sm" active={!user.isBanned} muted={user.isBanned}>{user.isBanned ? 'Забанен' : 'Активен'}</UiChip>
@@ -100,6 +113,7 @@ function UserModal({
         <UiButton size="sm" variant={user.isBanned ? 'secondary' : 'danger'} disabled={busy} onClick={() => setConfirmBan(true)}>
           {user.isBanned ? 'Разбанить' : 'Забанить'}
         </UiButton>
+        <UiButton size="sm" onClick={() => setConfirmReset(true)}>Сбросить сессии</UiButton>
       </section>
 
       <section className="admin-section">
@@ -170,6 +184,30 @@ function UserModal({
           Выдать набор Мецената
         </UiButton>
       </section>
+      <section className="admin-section">
+        <h4>Последние действия</h4>
+        {actions.length === 0 && <p className="admin-muted">Действий нет</p>}
+        {actions.map((entry) => (
+          <div className="admin-comment" key={entry.id}>
+            <span>{new Date(entry.createdAt).toLocaleString('ru-RU')} · {entry.action}</span>
+            <span className="admin-muted">{entry.adminName ?? '—'}</span>
+          </div>
+        ))}
+      </section>
+      {confirmReset && (
+        <ConfirmDialog
+          title="Сбросить сессии пользователя?"
+          description="Пользователь будет разлогинен на всех устройствах."
+          action="Сбросить"
+          danger
+          busy={false}
+          onCancel={() => setConfirmReset(false)}
+          onConfirm={() => {
+            setConfirmReset(false);
+            void adminApi.resetSessions(user.id).then(() => onToast('Сессии сброшены')).catch((err) => onToast(err instanceof Error ? err.message : 'Ошибка', 'error'));
+          }}
+        />
+      )}
       {confirmBan && (
         <ConfirmDialog
           title={user.isBanned ? 'Разбанить пользователя?' : 'Забанить пользователя?'}
@@ -266,9 +304,10 @@ export function UsersTab({ onToast }: { onToast: (text: string, tone?: 'success'
           onToast={onToast}
           onSaved={() => {
             setVersion((v) => v + 1);
+            const targetId = selected.id;
             void adminApi.users(selected.discordId, 'all').then((next) => {
-              const fresh = next.users.find((item) => item.id === selected.id);
-              if (fresh) setSelected(fresh);
+              const fresh = next.users.find((item) => item.id === targetId);
+              if (fresh) setSelected((current) => current?.id === targetId ? fresh : current);
             }).catch(() => undefined);
           }}
         />

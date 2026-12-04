@@ -213,6 +213,18 @@
   cursor: pointer;
 }
 
+.admin-uikit .ui-kit {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.admin-uikit .ui-kit__header {
+  margin: 0 0 16px;
+  max-width: none;
+}
+
 .admin-table code,
 .admin-json {
   font-family: var(--ui-font-mono);
@@ -314,6 +326,40 @@
   padding: 10px;
   border: 1px dashed var(--border-subtle);
   border-radius: 8px;
+}
+
+.admin-asset-list {
+  display: grid;
+  gap: 4px;
+  max-height: 90px;
+  overflow-y: auto;
+}
+
+.admin-asset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.admin-copy {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: inherit;
+}
+
+.admin-json--expanded {
+  display: block;
+  max-width: 520px;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .admin-file {

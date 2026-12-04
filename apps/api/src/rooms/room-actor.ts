@@ -767,6 +767,17 @@ export class RoomActor {
     });
   }
 
+  async adminSetPinned(pinned: boolean): Promise<void> {
+    await this.enqueueExternal(async () => {
+      const now = clock(this.deps);
+      const pinPriority = pinned ? Math.max(100, this.meta.pinPriority) : 0;
+      await this.commit(this.buildSnapshot({
+        meta: { ...this.meta, pinPriority, updatedAt: now },
+        revision: this.revision + 1,
+      }), 'settings');
+    });
+  }
+
   async act(
     playerId: string,
     matchId: string,

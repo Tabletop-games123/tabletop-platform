@@ -21,10 +21,11 @@ export function Home() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [maintenance, setMaintenance] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState('');
 
   useEffect(() => {
     let cancelled = false;
-    void fetch('/api/maintenance').then((r) => r.json()).then((data: { enabled?: boolean }) => { if (!cancelled) setMaintenance(Boolean(data.enabled)); }).catch(() => undefined);
+    void fetch('/api/maintenance').then((r) => r.json()).then((data: { enabled?: boolean; message?: string }) => { if (!cancelled) { setMaintenance(Boolean(data.enabled)); setMaintenanceMessage(data.message ?? ''); } }).catch(() => undefined);
     void getSession().then((session) => {
       if (cancelled) return;
       setSessionReady(Boolean(session));
@@ -97,7 +98,7 @@ export function Home() {
 
   return (
     <div className="home ui-canvas">
-      {maintenance && <div className="home__maintenance ui-surface">Идут технические работы: создание новых комнат временно недоступно.</div>}
+      {maintenance && <div className="home__maintenance ui-surface">{maintenanceMessage || 'Идут технические работы: создание новых комнат временно недоступно.'}</div>}
       <header className="home__header">
         <strong className="home__brand">КОДИК</strong>
         <span className="home__subtitle">Командные ассоциации 5×5</span>

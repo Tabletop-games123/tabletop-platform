@@ -1,20 +1,26 @@
 import { useEffect, useState } from 'react';
-import { Select, UiButton, UiCheckbox, UiChip, UiInput, UiModal } from '../../components/ui';
-import { adminApi, type AdminCosmetic } from '../api';
+import { Select, UiButton, UiChip, UiInput, UiModal, UiToggle } from '../../components/ui';
+import { adminApi, type AdminAsset, type AdminCosmetic } from '../api';
 import { ConfirmDialog } from './shared';
 
 type CosmeticDraft = Omit<AdminCosmetic, 'id'> & { id?: string };
+
+const CATEGORY_LABEL: Record<string, string> = { badge: 'Значок', title: 'Титул', frame: 'Рамка', banner: 'Баннер' };
+const GRANT_LABEL: Record<string, string> = { all: 'Всем', manual: 'Вручную', rule: 'По правилу' };
+const CATEGORIES = ['badge', 'title', 'frame', 'banner'] as const;
 
 export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'success' | 'error') => void }) {
   const [cosmetics, setCosmetics] = useState<AdminCosmetic[]>([]);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((value) => value + 1);
   useEffect(() => { void adminApi.cosmetics().then((next) => setCosmetics(next.cosmetics)).catch(() => undefined); }, [version]);
+  useEffect(() => { void adminApi.assets().then((next) => setAssets(next.assets)).catch(() => undefined); }, [version]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<'all' | 'badge' | 'title' | 'frame' | 'banner'>('all');
   const [draft, setDraft] = useState<CosmeticDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [activeBusy, setActiveBusy] = useState<string | null>(null);
+  const [assets, setAssets] = useState<AdminAsset[]>([]);
   const [pendingDelete, setPendingDelete] = useState<AdminCosmetic | null>(null);
   const [bulkFor, setBulkFor] = useState<AdminCosmetic | null>(null);
   const [bulkIds, setBulkIds] = useState('');
@@ -77,15 +83,16 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
       <UiInput value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Поиск по названию или slug" clearable onClear={() => setSearch('')} />
       <div className="admin-table-wrap ui-surface">
         <table className="admin-table">
-          <thead><tr><th>Превью</th><th>Slug</th><th>Категория</th><th>Выдача</th><th>Активен</th><th /></tr></thead>
+          <thead><tr><th>Превью</th><th>Slug</th><th>Категория</th><th>Выдача</th><th>Выдано</th><th>Активен</th><th /></tr></thead>
           <tbody>
             {visible.map((item) => (
               <tr key={item.id}>
                 <td>{item.assetId ? <img className="admin-cosmetic-preview" src={`/api/assets/${item.assetId}`} alt="" /> : <UiChip size="sm" selected>{item.label}</UiChip>}</td>
                 <td><code>{item.slug}</code></td>
-                <td>{item.category}</td>
-                <td>{item.grantMode}{item.grantRule ? ` · ${item.grantRule}` : ''}</td>
-                <td><UiCheckbox checked={item.isActive} disabled={activeBusy === item.id} label={item.isActive ? 'Да' : 'Нет'} ariaLabel="Активен" onChange={async (checked) => { setActiveBusy(item.id); try { await adminApi.saveCosmetic({ ...item, isActive: checked }); onToast(checked ? 'Включено' : 'Выключено'); reload(); } catch (err) { onToast(err instanceof Error ? err.message : 'Ошибка', 'error'); } finally { setActiveBusy(null); } }} /></td>
+                <td>{CATEGORY_LABEL[item.category]}</td>
+                <td>{GRANT_LABEL[item.grantMode]}{item.grantRule ? ` · ${item.grantRule}` : ''}</td>
+                <td>{item.ownersCount ?? 0}</td>
+                <td><UiToggle checked={item.isActive} disabled={activeBusy === item.id} label={item.isActive ? 'Да' : 'Нет'} ariaLabel="Активен" onChange={async (checked) => { setActiveBusy(item.id); try { await adminApi.saveCosmetic({ ...item, isActive: checked }); onToast(checked ? 'Включено' : 'Выключено'); reload(); } catch (err) { onToast(err instanceof Error ? err.message : 'Ошибка', 'error'); } finally { setActiveBusy(null); } }} /></td>
                 <td className="admin-row-actions">
                   <UiButton size="sm" onClick={() => setDraft({ ...item })}>Изменить</UiButton>
                   <UiButton size="sm" onClick={() => { setBulkFor(item); setBulkIds(''); }}>Массово</UiButton>
@@ -135,15 +142,29 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
             <UiInput value={String(draft.styleConfig.color ?? '')} onChange={(event) => setDraft({ ...draft, styleConfig: { ...draft.styleConfig, color: event.target.value } })} placeholder="CSS-цвет" />
             <UiInput value={String(draft.styleConfig.gradient ?? '')} onChange={(event) => setDraft({ ...draft, styleConfig: { ...draft.styleConfig, gradient: event.target.value } })} placeholder="CSS-градиент" />
             {draft.assetId && <UiButton size="sm" variant="ghost" onClick={() => setDraft({ ...draft, assetId: null })}>Удалить ассет</UiButton>}
+            <Select
+              value={draft.assetId ?? ''}
+              onChange={(value) => setDraft({ ...draft, assetId: value || null })}
+              ariaLabel="Ассет"
+              options={[{ value: '', label: 'Без ассета' }, ...assets.map((asset) => ({ value: asset.id, label: `${asset.mimeType.split('/')[1]} · ${(asset.size / 1024).toFixed(0)} КБ · ${asset.usageCount} исп.` }))]}
+            />
+            <div className="admin-asset-list">
+              {assets.map((asset) => (
+                <span key={asset.id} className="admin-asset-row">
+                  <code>{asset.id.slice(0, 8)}</code>
+                  <UiButton size="sm" variant="danger" onClick={async () => { try { await adminApi.deleteAsset(asset.id); onToast('Ассет удалён'); reload(); } catch (err) { onToast(err instanceof Error ? err.message : 'Ошибка', 'error'); } }}>Удалить</UiButton>
+                </span>
+              ))}
+            </div>
             <label className="admin-file">
               <span>Иконка (PNG/WebP/SVG до 256 КБ)</span>
               <input type="file" accept="image/png,image/webp,image/svg+xml" onChange={(event) => void handleFile(event.target.files?.[0])} />
             </label>
-            <div className="admin-cosmetic-preview-box">
+            <div className="admin-cosmetic-preview-box" style={{ background: String(draft.styleConfig.gradient || draft.styleConfig.color || 'transparent') }}>
               {draft.assetId ? <img src={`/api/assets/${draft.assetId}`} alt="" /> : null}
               <UiChip size="sm" selected>{draft.label || 'Превью'}</UiChip>
             </div>
-            <UiCheckbox checked={draft.isActive} label="Активен" ariaLabel="Активен" onChange={(checked) => setDraft({ ...draft, isActive: checked })} />
+            <UiToggle checked={draft.isActive} label="Активен" ariaLabel="Активен" onChange={(checked) => setDraft({ ...draft, isActive: checked })} />
           </div>
           <div className="admin-actions">
             <UiButton variant="ghost" onClick={() => setDraft(null)}>Отмена</UiButton>
@@ -158,7 +179,7 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
             <UiButton variant="ghost" onClick={() => setBulkFor(null)}>Отмена</UiButton>
             <UiButton variant="primary" disabled={!bulkIds.trim()} onClick={async () => {
               try {
-                const result = await adminApi.bulkGrant(bulkFor.id, bulkIds.split(',').map((id) => id.trim()).filter(Boolean));
+                const result = await adminApi.bulkGrant(bulkFor.id, bulkIds.split(/[\s,;]+/).map((id) => id.trim()).filter(Boolean));
                 onToast(`Выдано: ${result.granted}${result.missing.length ? `, не найдено: ${result.missing.length}` : ''}`);
                 setBulkFor(null);
               } catch (err) {

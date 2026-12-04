@@ -97,8 +97,8 @@ export function RoomsTab({ tick, onToast }: { tick: number; onToast: (text: stri
             <thead><tr><th>Код</th><th>Игра</th><th>Тип</th><th>Игроки</th><th>Хост</th><th>Активность</th><th /></tr></thead>
             <tbody>
               {visibleRooms.map((room) => (
-                <tr key={room.key}>
-                  <td><code>{room.key}</code></td>
+                <tr key={room.key} className={room.pinPriority > 0 ? 'is-pinned' : undefined}>
+                  <td><code>{room.key}</code>{room.pinPriority > 0 && <UiChip size="sm" active>Закреплена</UiChip>}</td>
                   <td><UiChip size="sm">{room.gameId}</UiChip></td>
                   <td>{room.kind} · {room.privacy}</td>
                   <td>{room.connectedCount} / {room.memberCount}</td>
@@ -106,6 +106,7 @@ export function RoomsTab({ tick, onToast }: { tick: number; onToast: (text: stri
                   <td>{ago(room.lastActivityAt)}</td>
                   <td className="admin-row-actions">
                     <UiButton size="sm" onClick={() => { setMembersRoom(room); setMembers([]); }}>Игроки</UiButton>
+                    <UiButton size="sm" onClick={async () => { const pinned = room.pinPriority <= 0; try { await adminApi.pinRoom(room.key, pinned); setRooms((current) => current.map((entry) => entry.key === room.key ? { ...entry, pinPriority: pinned ? 100 : 0 } : entry)); onToast(pinned ? 'Комната закреплена' : 'Комната откреплена'); } catch (err) { onToast(err instanceof Error ? err.message : 'Ошибка', 'error'); } }}>{room.pinPriority > 0 ? 'Открепить' : 'Закрепить'}</UiButton>
                     <UiButton size="sm" onClick={() => { void navigator.clipboard?.writeText(room.key); onToast('Код скопирован'); }}>Копировать</UiButton>
                     <UiButton size="sm" onClick={() => window.open(`/room/${room.key}`, '_blank')}>Открыть</UiButton>
                     <UiButton size="sm" onClick={() => { setAnnounceRoom(room); setAnnounceText(''); setAnnounceTone('info'); }}>Объявление</UiButton>

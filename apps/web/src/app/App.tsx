@@ -10,7 +10,6 @@ import { AuthProvider } from '../auth/AuthProvider';
 import { useAuth } from '../auth/AuthProvider';
 import '../network/network.css';
 
-const UIKitPage = lazy(() => import('./UIKitPage').then((module) => ({ default: module.UIKitPage })));
 const AdminPage = lazy(() => import('../pages/AdminPage'));
 
 function AdminRoute() {
@@ -46,7 +45,6 @@ export function App() {
             element={isFrontendOnly ? <Navigate to="/room/DEMO" replace /> : <Home />}
           />
           <Route path="/room/:code" element={<RoomRoute />} />
-          <Route path="/ui-kit" element={<Suspense fallback={<div className="ui-kit-loading">Загрузка UI-кита…</div>}><UIKitPage /></Suspense>} />
           <Route path="/admin" element={<AdminRoute />} />
           <Route path="*" element={<Navigate to={isFrontendOnly ? '/room/DEMO' : '/'} replace />} />
           </Routes>

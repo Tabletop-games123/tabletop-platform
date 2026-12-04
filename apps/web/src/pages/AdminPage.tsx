@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Select, UiButton, UiStatusDot, UiToast } from '../components/ui';
@@ -10,12 +10,15 @@ import { CosmeticsTab } from '../admin/tabs/CosmeticsTab';
 import { AuditTab } from '../admin/tabs/AuditTab';
 import './admin.css';
 
-type Tab = 'metrics' | 'rooms' | 'users' | 'cosmetics' | 'audit';
+type Tab = 'metrics' | 'rooms' | 'users' | 'cosmetics' | 'audit' | 'uikit';
+
+const UiKitTab = lazy(() => import('../admin/tabs/UiKitTab'));
 
 const NAV: Array<{ group: string; items: Array<{ id: Tab; label: string }> }> = [
   { group: 'Система', items: [{ id: 'metrics', label: 'Мониторинг' }, { id: 'rooms', label: 'Комнаты' }] },
   { group: 'Игроки', items: [{ id: 'users', label: 'Пользователи' }, { id: 'cosmetics', label: 'Кастомизация' }] },
   { group: 'Безопасность', items: [{ id: 'audit', label: 'Журнал действий' }] },
+  { group: 'Инструменты', items: [{ id: 'uikit', label: 'UI-кит' }] },
 ];
 
 const TAB_TITLES: Record<Tab, string> = {
@@ -24,9 +27,10 @@ const TAB_TITLES: Record<Tab, string> = {
   users: 'Пользователи',
   cosmetics: 'Кастомизация',
   audit: 'Журнал действий',
+  uikit: 'UI-кит',
 };
 
-const VALID_TABS: Tab[] = ['metrics', 'rooms', 'users', 'cosmetics', 'audit'];
+const VALID_TABS: Tab[] = ['metrics', 'rooms', 'users', 'cosmetics', 'audit', 'uikit'];
 
 export default function AdminPage() {
   const navigate = useNavigate();
@@ -45,6 +49,14 @@ export default function AdminPage() {
       return copy;
     });
   }, [setParams]);
+
+  useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, []);
 
   useEffect(() => setAdminRequestListener((ok) => {
     setStatus(ok ? 'online' : 'error');
@@ -75,6 +87,7 @@ export default function AdminPage() {
     if (tab === 'rooms') return <RoomsTab tick={tick} onToast={notify} />;
     if (tab === 'users') return <UsersTab onToast={notify} />;
     if (tab === 'cosmetics') return <CosmeticsTab onToast={notify} />;
+    if (tab === 'uikit') return <Suspense fallback={<div className="admin-muted">Загрузка UI-кита…</div>}><UiKitTab /></Suspense>;
     return <AuditTab tick={tick} />;
   }, [notify, tab, tick]);
 

@@ -116,6 +116,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
         ...serverMetrics.snapshot(),
         users: await deps.persistence.admin.userStats(),
         maintenance: deps.service.isMaintenance(),
+        maintenanceMessage: deps.service.maintenanceBanner(),
         liveSockets: deps.service.liveSocketCount(),
         ...deps.service.metrics(),
         games: [...byGame.entries()].map(([gameId, value]) => ({ gameId, ...value })),
@@ -170,16 +171,32 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       return { ok: true };
     });
 
-    admin.post<{ Body: { enabled: boolean } }>('/maintenance', async (request) => {
-      const body = z.strictObject({ enabled: z.boolean() }).parse(request.body ?? {});
-      deps.service.setMaintenance(body.enabled);
+    admin.post<{ Params: { key: string }; Body: { pinned: boolean } }>('/rooms/:key/pin', async (request) => {
+      const body = z.strictObject({ pinned: z.boolean() }).parse(request.body ?? {});
+      await deps.service.adminSetPinned(request.params.key, body.pinned);
+      await deps.persistence.admin.addAudit({
+        adminUserId: request.adminUser!.id,
+        action: body.pinned ? 'room.pin' : 'room.unpin',
+        targetType: 'room',
+        targetId: request.params.key,
+        payload: body,
+      });
+      return { ok: true };
+    });
+
+    admin.post<{ Body: { enabled: boolean; message?: string } }>('/maintenance', async (request) => {
+      const body = z.strictObject({
+        enabled: z.boolean(),
+        message: z.string().max(200).optional(),
+      }).parse(request.body ?? {});
+      deps.service.setMaintenance(body.enabled, body.message ?? '');
       await deps.persistence.admin.addAudit({
         adminUserId: request.adminUser!.id,
         action: 'system.maintenance',
         targetType: 'system',
         payload: body,
       });
-      return { ok: true, enabled: body.enabled };
+      return { ok: true, enabled: body.enabled, message: body.message ?? '' };
     });
 
     admin.post<{
@@ -211,7 +228,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       deps.service.broadcast(body.text, body.tone);
       await deps.persistence.admin.addAudit({
         adminUserId: user.id,
-        action: 'broadcast.send',
+        action: 'system.broadcast',
         targetType: 'system',
         targetId: null,
         payload: { text: body.text, tone: body.tone },
@@ -284,6 +301,17 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       return { ok: true };
     });
 
+    admin.post<{ Params: { id: string } }>('/users/:id/reset-sessions', async (request) => {
+      await deps.persistence.admin.resetSessions(request.params.id);
+      await deps.persistence.admin.addAudit({
+        adminUserId: request.adminUser!.id,
+        action: 'user.reset_sessions',
+        targetType: 'user',
+        targetId: request.params.id,
+      });
+      return { ok: true };
+    });
+
     admin.get<{ Params: { id: string } }>('/users/:id/comments', async (request) => ({
       comments: await deps.persistence.admin.listUserComments(request.params.id, 50),
     }));
@@ -341,10 +369,18 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       return { ok: true };
     });
 
-    admin.get<{ Querystring: { limit?: string; offset?: string; action?: string } }>('/audit', async (request) => {
+    admin.get<{ Querystring: { limit?: string; offset?: string; action?: string; targetId?: string; q?: string } }>('/audit', async (request) => {
       const limit = Math.min(100, Math.max(1, Number(request.query.limit) || 50));
       const offset = Math.max(0, Number(request.query.offset) || 0);
-      return { entries: await deps.persistence.admin.listAudit(limit, offset, request.query.action) };
+      return {
+        entries: await deps.persistence.admin.listAudit(
+          limit,
+          offset,
+          request.query.action,
+          request.query.targetId,
+          request.query.q,
+        ),
+      };
     });
 
     admin.get('/cosmetics', async () => ({
@@ -433,6 +469,24 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
         adminUserId: user.id, action: 'asset.upload', targetType: 'asset', targetId: asset.id, payload: { mimeType: body.mimeType, size: safe.byteLength },
       });
       return { asset };
+    });
+
+    admin.get('/assets', async () => ({ assets: await deps.persistence.admin.listAssets() }));
+
+    admin.delete<{ Params: { id: string } }>('/assets/:id', async (request, reply) => {
+      const result = await deps.persistence.admin.deleteAsset(request.params.id);
+      if (!result.ok) {
+        return reply.code(409).send({
+          error: { code: 'ERR_ASSET_IN_USE', message: `Ассет используется в ${result.inUse} предметах` },
+        });
+      }
+      await deps.persistence.admin.addAudit({
+        adminUserId: request.adminUser!.id,
+        action: 'asset.delete',
+        targetType: 'asset',
+        targetId: request.params.id,
+      });
+      return { ok: true };
     });
 
     admin.get<{ Params: { id: string } }>('/users/:id/cosmetics', async (request) => ({

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Select, UiButton, UiCheckbox, UiChip, UiInput } from '../../components/ui';
+import { Select, UiButton, UiChip, UiInput, UiToggle } from '../../components/ui';
 import { adminApi, type AdminMetrics } from '../api';
 import { ConfirmDialog, Kpi, Skeleton, bytes } from './shared';
 
@@ -18,6 +18,14 @@ export function MonitoringTab({ tick, onToast }: { tick: number; onToast: (text:
   const [tone, setTone] = useState<'info' | 'warning'>('info');
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [maintenance, setMaintenance] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState('');
+  const [maintenanceBusy, setMaintenanceBusy] = useState(false);
+  useEffect(() => {
+    if (!data) return;
+    setMaintenance(data.maintenance);
+    setMaintenanceMessage(data.maintenanceMessage ?? '');
+  }, [data]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,7 +89,20 @@ export function MonitoringTab({ tick, onToast }: { tick: number; onToast: (text:
       </section>
       <section className="admin-card ui-surface">
         <h3>Режим обслуживания</h3>
-        <UiCheckbox checked={data.maintenance} label="Запретить создание новых комнат" ariaLabel="Режим обслуживания" onChange={async (checked) => { try { await adminApi.maintenance(checked); setData({ ...data, maintenance: checked }); onToast(checked ? 'Режим обслуживания включён' : 'Режим обслуживания выключен'); } catch (err) { onToast(err instanceof Error ? err.message : 'Ошибка', 'error'); } }} />
+        <UiToggle checked={maintenance} label="Запретить создание новых комнат" ariaLabel="Режим обслуживания" onChange={setMaintenance} />
+        <UiInput value={maintenanceMessage} onChange={(event) => setMaintenanceMessage(event.target.value)} placeholder="Текст баннера в лобби" maxLength={200} />
+        <UiButton size="sm" variant="primary" disabled={maintenanceBusy} onClick={async () => {
+          setMaintenanceBusy(true);
+          try {
+            await adminApi.maintenance(maintenance, maintenanceMessage);
+            onToast(maintenance ? 'Режим обслуживания включён' : 'Режим обслуживания выключен');
+            setData({ ...data, maintenance, maintenanceMessage });
+          } catch (err) {
+            onToast(err instanceof Error ? err.message : 'Ошибка', 'error');
+          } finally {
+            setMaintenanceBusy(false);
+          }
+        }}>Сохранить режим</UiButton>
       </section>
       <section className="admin-card ui-surface">
         <h3>Системное объявление</h3>

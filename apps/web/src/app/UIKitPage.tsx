@@ -10,6 +10,7 @@ import { ChatIcon, SettingsIcon } from '../games/codenames/icons';
 import { UiMenu } from '../components/UiMenu';
 import { UiPopover } from '../components/UiPopover';
 import { UiSwitch } from '../components/UiSwitch';
+import { UiToggle } from '../components/ui';
 import {
   Accordion,
   Select,
@@ -145,6 +146,7 @@ function GeneralTab() {
   const [switchValue, setSwitchValue] = useState<'game' | 'room' | 'access'>('game');
   const [checkedA, setCheckedA] = useState(true);
   const [checkedB, setCheckedB] = useState(false);
+  const [toggleA, setToggleA] = useState(true);
   const [sliderValue, setSliderValue] = useState(72);
   const [clearableText, setClearableText] = useState('дефис');
   const [modalOpen, setModalOpen] = useState(false);
@@ -152,6 +154,12 @@ function GeneralTab() {
   return (
     <div className="ui-kit__general">
       <div className="ui-kit__layout">
+        <section className="ui-kit__section" aria-labelledby="ui-kit-toggle">
+          <h2 id="ui-kit-toggle">UiToggle</h2>
+          <p>Тумблер для быстрых настроек.</p>
+          <UiToggle checked={toggleA} label="Включено" ariaLabel="Пример тумблера" onChange={setToggleA} />
+        </section>
+
         <section className="ui-kit__section" aria-labelledby="ui-kit-canvas">
           <h2 id="ui-kit-canvas">Canvas</h2>
           <p>Фон приложения и рабочей зоны.</p>
@@ -948,10 +956,9 @@ export function UIKitPage() {
   const [tab, setTab] = useState<KitTab>('general');
 
   return (
-    <main className="ui-kit">
+    <div className="ui-kit admin-uikit">
       <header className="ui-kit__header">
         <div>
-          <h1>UI-кит платформы</h1>
           <p>Примитивы, игровые элементы и модули. Тема меняется только через data-theme.</p>
         </div>
         <div className="ui-kit__controls">
@@ -986,6 +993,6 @@ export function UIKitPage() {
         {tab === 'codenames' && <CodenamesTab />}
         {tab === 'chat' && <ChatTab />}
       </div>
-    </main>
+    </div>
   );
 }

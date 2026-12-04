@@ -296,7 +296,10 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
 
   app.get('/api/maintenance', async (_request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    return { enabled: deps.service.isMaintenance() };
+    return {
+      enabled: deps.service.isMaintenance(),
+      message: deps.service.maintenanceBanner(),
+    };
   });
 
   app.post('/api/auth/logout', async (request, reply) => {

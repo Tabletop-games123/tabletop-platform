@@ -14,6 +14,7 @@ export interface AdminMetrics {
   games: Array<{ gameId: string; rooms: number; players: number }>;
   users: { total: number; new24h: number; new7d: number; banned: number; supporters: number };
   maintenance: boolean;
+  maintenanceMessage: string;
 }
 
 export interface AdminRoom {
@@ -52,6 +53,14 @@ export interface AdminBadge {
   description: string;
 }
 
+export interface AdminAsset {
+  id: string;
+  mimeType: string;
+  size: number;
+  createdAt: string;
+  usageCount: number;
+}
+
 export interface AdminAuditEntry {
   id: string;
   adminUserId: string | null;
@@ -77,6 +86,7 @@ export interface AdminCosmetic {
   grantRule: string | null;
   isActive: boolean;
   sortOrder: number;
+  ownersCount?: number;
 }
 
 async function request<T>(
@@ -95,7 +105,7 @@ async function request<T>(
     },
     });
   } catch (error) {
-    listener?.(false);
+    if (!(signal?.aborted || (error instanceof Error && error.name === 'AbortError'))) listener?.(false);
     throw error;
   }
   const data = await response.json().catch(() => ({})) as T & { error?: { message?: string } };
@@ -207,9 +217,15 @@ export const adminApi = {
     `/users/${encodeURIComponent(userId)}/cosmetics/${encodeURIComponent(cosmeticId)}`,
     { method: 'DELETE' },
   ),
-  maintenance: (enabled: boolean) => request<{ ok: boolean; enabled: boolean }>('/maintenance', {
-    method: 'POST', body: JSON.stringify({ enabled }),
+  maintenance: (enabled: boolean, message = '') => request<{ ok: boolean; enabled: boolean; message: string }>('/maintenance', {
+    method: 'POST', body: JSON.stringify({ enabled, message }),
   }),
+  pinRoom: (key: string, pinned: boolean) => request<{ ok: boolean }>(`/rooms/${encodeURIComponent(key)}/pin`, {
+    method: 'POST', body: JSON.stringify({ pinned }),
+  }),
+  resetSessions: (id: string) => request<{ ok: boolean }>(`/users/${encodeURIComponent(id)}/reset-sessions`, { method: 'POST' }),
+  assets: (signal?: AbortSignal) => request<{ assets: AdminAsset[] }>('/assets', { signal }),
+  deleteAsset: (id: string) => request<{ ok: boolean }>(`/assets/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   announceRoom: (key: string, text: string, tone: 'info' | 'warning') => request<{ ok: boolean }>(
     `/rooms/${encodeURIComponent(key)}/announce`,
     { method: 'POST', body: JSON.stringify({ text, tone }) },
@@ -218,8 +234,8 @@ export const adminApi = {
     `/cosmetics/${encodeURIComponent(cosmeticId)}/bulk-grant`,
     { method: 'POST', body: JSON.stringify({ discordIds }) },
   ),
-  auditFiltered: (offset: number, action: string, signal?: AbortSignal) => request<{ entries: AdminAuditEntry[] }>(
-    `/audit?limit=50&offset=${offset}${action ? `&action=${encodeURIComponent(action)}` : ''}`,
+  auditFiltered: (offset: number, action: string, q: string, targetId: string, signal?: AbortSignal) => request<{ entries: AdminAuditEntry[] }>(
+    `/audit?limit=50&offset=${offset}${action ? `&action=${encodeURIComponent(action)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}${targetId ? `&targetId=${encodeURIComponent(targetId)}` : ''}`,
     { signal },
   ),
 };

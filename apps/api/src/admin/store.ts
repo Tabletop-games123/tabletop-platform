@@ -23,6 +23,7 @@ export interface CosmeticRecord {
   grantRule: string | null;
   isActive: boolean;
   sortOrder: number;
+  ownersCount?: number;
 }
 
 export interface CosmeticInput {
@@ -44,6 +45,14 @@ export interface CosmeticAssetRecord {
   mimeType: string;
   data: Buffer;
   size: number;
+}
+
+export interface AdminAssetRecord {
+  id: string;
+  mimeType: string;
+  size: number;
+  createdAt: string;
+  usageCount: number;
 }
 
 export interface AdminUserRecord {
@@ -104,13 +113,15 @@ export interface AdminStore {
   listBadges(): Promise<AdminBadgeRecord[]>;
   upsertBadge(input: Omit<AdminBadgeRecord, 'id'> & { id?: string }): Promise<AdminBadgeRecord>;
   deleteBadge(id: string): Promise<void>;
-  listAudit(limit: number, offset: number, actionPrefix?: string): Promise<AdminAuditRecord[]>;
+  listAudit(limit: number, offset: number, actionPrefix?: string, targetId?: string, q?: string): Promise<AdminAuditRecord[]>;
   addAudit(input: AdminAuditInput): Promise<void>;
   listCosmetics(): Promise<CosmeticRecord[]>;
   saveCosmetic(input: CosmeticInput): Promise<CosmeticRecord>;
   deleteCosmetic(id: string): Promise<void>;
   uploadAsset(mimeType: string, data: Buffer): Promise<{ id: string }>;
   getAsset(id: string): Promise<CosmeticAssetRecord | null>;
+  listAssets(): Promise<AdminAssetRecord[]>;
+  deleteAsset(id: string): Promise<{ ok: boolean; inUse: number }>;
   grantCosmetic(userId: string, cosmeticId: string, grantedBy: string): Promise<void>;
   revokeCosmetic(userId: string, cosmeticId: string): Promise<void>;
   listUserCosmetics(userId: string): Promise<CosmeticRecord[]>;
@@ -256,13 +267,30 @@ export class PostgresAdminStore implements AdminStore {
     await this.db.delete(badges).where(eq(badges.id, id));
   }
 
-  async listAudit(limit: number, offset: number, actionPrefix?: string): Promise<AdminAuditRecord[]> {
+  async listAudit(
+    limit: number,
+    offset: number,
+    actionPrefix?: string,
+    targetId?: string,
+    q?: string,
+  ): Promise<AdminAuditRecord[]> {
+    const conditions = [
+      actionPrefix ? ilike(adminAuditLogs.action, `${actionPrefix}%`) : undefined,
+      targetId ? ilike(adminAuditLogs.targetId, `%${targetId}%`) : undefined,
+      q
+        ? or(
+            ilike(adminAuditLogs.targetId, `%${q}%`),
+            ilike(adminAuditLogs.action, `%${q}%`),
+            ilike(users.displayName, `%${q}%`),
+          )
+        : undefined,
+    ].filter((condition) => condition !== undefined);
     const rows = await this.db.select({
       log: adminAuditLogs,
       adminName: users.displayName,
     }).from(adminAuditLogs)
       .leftJoin(users, eq(adminAuditLogs.adminUserId, users.id))
-      .where(actionPrefix ? ilike(adminAuditLogs.action, `${actionPrefix}%`) : undefined)
+      .where(conditions.length ? and(...conditions) : undefined)
       .orderBy(desc(adminAuditLogs.createdAt))
       .limit(limit)
       .offset(offset);
@@ -290,6 +318,11 @@ export class PostgresAdminStore implements AdminStore {
 
   async listCosmetics(): Promise<CosmeticRecord[]> {
     const rows = await this.db.select().from(cosmetics).orderBy(cosmetics.sortOrder, cosmetics.createdAt);
+    const counts = await this.db
+      .select({ cosmeticId: userCosmetics.cosmeticId, count: sql<number>`count(*)::int` })
+      .from(userCosmetics)
+      .groupBy(userCosmetics.cosmeticId);
+    const ownerCount = new Map(counts.map((row) => [row.cosmeticId, row.count]));
     return rows.map((row) => ({
       id: row.id,
       slug: row.slug,
@@ -302,6 +335,7 @@ export class PostgresAdminStore implements AdminStore {
       grantRule: row.grantRule,
       isActive: row.isActive,
       sortOrder: row.sortOrder,
+      ownersCount: ownerCount.get(row.id) ?? 0,
     }));
   }
 
@@ -355,6 +389,32 @@ export class PostgresAdminStore implements AdminStore {
   async getAsset(id: string): Promise<CosmeticAssetRecord | null> {
     const [row] = await this.db.select().from(cosmeticAssets).where(eq(cosmeticAssets.id, id)).limit(1);
     return row ? { id: row.id, mimeType: row.mimeType, data: Buffer.from(row.data), size: row.size } : null;
+  }
+
+  async listAssets(): Promise<AdminAssetRecord[]> {
+    const rows = await this.db.select({
+      asset: cosmeticAssets,
+      usageCount: sql<number>`count(${cosmetics.id})::int`,
+    }).from(cosmeticAssets)
+      .leftJoin(cosmetics, eq(cosmetics.assetId, cosmeticAssets.id))
+      .groupBy(cosmeticAssets.id)
+      .orderBy(desc(cosmeticAssets.createdAt));
+    return rows.map(({ asset, usageCount }) => ({
+      id: asset.id,
+      mimeType: asset.mimeType,
+      size: asset.size,
+      createdAt: iso(asset.createdAt),
+      usageCount,
+    }));
+  }
+
+  async deleteAsset(id: string): Promise<{ ok: boolean; inUse: number }> {
+    const [usage] = await this.db.select({ count: sql<number>`count(*)::int` })
+      .from(cosmetics).where(eq(cosmetics.assetId, id));
+    const inUse = usage?.count ?? 0;
+    if (inUse > 0) return { ok: false, inUse };
+    await this.db.delete(cosmeticAssets).where(eq(cosmeticAssets.id, id));
+    return { ok: true, inUse: 0 };
   }
 
   async grantCosmetic(userId: string, cosmeticId: string, grantedBy: string): Promise<void> {
@@ -487,9 +547,11 @@ export class MemoryAdminStore implements AdminStore {
     return record;
   }
   async deleteBadge(id: string): Promise<void> { this.badgeList.delete(id); }
-  async listAudit(limit: number, offset: number, actionPrefix?: string): Promise<AdminAuditRecord[]> {
+  async listAudit(limit: number, offset: number, actionPrefix?: string, targetId?: string, q?: string): Promise<AdminAuditRecord[]> {
     return this.audit
-      .filter((entry) => !actionPrefix || entry.action.startsWith(actionPrefix))
+      .filter((entry) => (!actionPrefix || entry.action.startsWith(actionPrefix))
+        && (!targetId || entry.targetId?.includes(targetId))
+        && (!q || (entry.targetId?.includes(q) || entry.action.includes(q) || (entry.adminName ?? '').includes(q))))
       .slice(offset, offset + limit);
   }
   async addAudit(input: AdminAuditInput): Promise<void> {
@@ -504,7 +566,9 @@ export class MemoryAdminStore implements AdminStore {
     });
   }
   async listCosmetics(): Promise<CosmeticRecord[]> {
-    return [...this.cosmeticList.values()].sort((a, b) => b.sortOrder - a.sortOrder);
+    return [...this.cosmeticList.values()]
+      .map((item) => ({ ...item, ownersCount: [...this.grants.values()].filter((set) => set.has(item.id)).length }))
+      .sort((a, b) => b.sortOrder - a.sortOrder);
   }
   async saveCosmetic(input: CosmeticInput): Promise<CosmeticRecord> {
     const record = { ...input, id: input.id ?? crypto.randomUUID(), assetId: input.assetId ?? null, grantRule: input.grantRule ?? null };
@@ -518,6 +582,10 @@ export class MemoryAdminStore implements AdminStore {
     return { id };
   }
   async getAsset(id: string): Promise<CosmeticAssetRecord | null> { return this.assetList.get(id) ?? null; }
+  async listAssets(): Promise<AdminAssetRecord[]> {
+    return [...this.assetList.values()].map((asset) => ({ id: asset.id, mimeType: asset.mimeType, size: asset.size, createdAt: new Date().toISOString(), usageCount: 0 }));
+  }
+  async deleteAsset(id: string): Promise<{ ok: boolean; inUse: number }> { this.assetList.delete(id); return { ok: true, inUse: 0 }; }
   async grantCosmetic(userId: string, cosmeticId: string, _grantedBy?: string): Promise<void> {
     const set = this.grants.get(userId) ?? new Set<string>();
     set.add(cosmeticId);

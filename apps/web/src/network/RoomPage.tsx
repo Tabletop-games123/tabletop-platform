@@ -894,13 +894,6 @@ export function RoomInner({ code }: { code: string }) {
             <Tooltip content={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}>
               <UiModeBadge mode={view.mode} uppercase className="demo-topbar__pill-mode" />
             </Tooltip>
-            <Tooltip content={room.connected ? 'Соединение активно' : 'Переподключение…'}>
-              <UiStatusDot
-                status={room.connected ? 'online' : 'offline'}
-                pulse={!room.connected}
-                aria-label={room.connected ? 'Онлайн' : 'Оффлайн'}
-              />
-            </Tooltip>
             <Tooltip content={linkCopied ? 'Ссылка скопирована' : 'Скопировать ссылку на комнату'}>
               <button
                 type="button"
@@ -1043,6 +1036,27 @@ export function RoomInner({ code }: { code: string }) {
               }
             }}
           />
+          <Tooltip
+            content={
+              !room.connected
+                ? 'Переподключение…'
+                : room.pingMs !== null
+                  ? `Пинг: ${room.pingMs} мс`
+                  : 'Подключено'
+            }
+          >
+            <span
+              className="demo-topbar__ping"
+              role="status"
+              aria-label={!room.connected ? 'Переподключение' : room.pingMs !== null ? `Пинг ${room.pingMs} мс` : 'Подключено'}
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 24, cursor: 'default' }}
+            >
+              <UiStatusDot
+                status={room.connected ? 'online' : 'offline'}
+                pulse={!room.connected}
+              />
+            </span>
+          </Tooltip>
           <Tooltip content={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
             <UiIconButton
               className="demo-topbar__icon-button"

@@ -56,6 +56,7 @@ export interface RoomState {
   notice: SystemNoticeEvent | null;
   clearMigrate: () => void;
   serverTimeOffset: number;
+  pingMs: number | null;
   sendGameAction: (action: GameAction) => void;
   sendSeat: (change: SeatChange) => void;
   sendMemberUpdate: (update: MemberUpdate) => void;
@@ -97,6 +98,7 @@ export function useRoom(code: string | null): RoomState {
   const [migrateTo, setMigrateTo] = useState<RoomMigrateEvent | null>(null);
   const [notice, setNotice] = useState<SystemNoticeEvent | null>(null);
   const [serverTimeOffset, setServerTimeOffset] = useState(0);
+  const [pingMs, setPingMs] = useState<number | null>(null);
 
   const socketRef = useRef<Socket | null>(null);
   const stateRef = useRef<RoomStateMessage<CodenamesView> | null>(null);
@@ -113,6 +115,7 @@ export function useRoom(code: string | null): RoomState {
     setIdleWarning(null);
     setMigrateTo(null);
     setConnectionError(false);
+    setPingMs(null);
     setOptimistic(null);
   }, [code]);
 
@@ -156,6 +159,7 @@ export function useRoom(code: string | null): RoomState {
           ? medianOffset
           : smoothedOffset * 0.8 + medianOffset * 0.2;
         setServerTimeOffset(Math.round(smoothedOffset));
+        setPingMs(Math.round(lowestRtt[0]?.rtt ?? rtt));
       });
     };
 
@@ -573,6 +577,7 @@ export function useRoom(code: string | null): RoomState {
     notice,
     clearMigrate,
     serverTimeOffset,
+    pingMs,
     sendGameAction,
     sendSeat,
     sendMemberUpdate,

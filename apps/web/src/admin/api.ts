@@ -12,6 +12,8 @@ export interface AdminMetrics {
   validationErrors: number;
   roomClosures: Record<string, number>;
   games: Array<{ gameId: string; rooms: number; players: number }>;
+  users: { total: number; new24h: number; new7d: number; banned: number; supporters: number };
+  maintenance: boolean;
 }
 
 export interface AdminRoom {
@@ -53,6 +55,7 @@ export interface AdminBadge {
 export interface AdminAuditEntry {
   id: string;
   adminUserId: string | null;
+  adminName?: string | null;
   action: string;
   targetType: string;
   targetId: string | null;
@@ -80,7 +83,9 @@ async function request<T>(
   path: string,
   { signal, ...init }: Omit<RequestInit, 'signal'> & { signal?: AbortSignal | undefined } = {},
 ): Promise<T> {
-  const response = await fetch(`/api/admin${path}`, {
+  let response: Response;
+  try {
+    response = await fetch(`/api/admin${path}`, {
     credentials: 'include',
     ...init,
     ...(signal ? { signal } : {}),
@@ -88,12 +93,24 @@ async function request<T>(
       ...(init?.body ? { 'content-type': 'application/json' } : {}),
       ...init?.headers,
     },
-  });
+    });
+  } catch (error) {
+    listener?.(false);
+    throw error;
+  }
   const data = await response.json().catch(() => ({})) as T & { error?: { message?: string } };
   if (!response.ok) {
+    listener?.(false);
     throw new Error(data.error?.message ?? `Ошибка запроса (${response.status})`);
   }
+  listener?.(true);
   return data;
+}
+
+let listener: ((ok: boolean) => void) | null = null;
+
+export function setAdminRequestListener(next: ((ok: boolean) => void) | null): void {
+  listener = next;
 }
 
 export const adminApi = {
@@ -112,6 +129,8 @@ export const adminApi = {
       team: string | null;
       connected: boolean;
       isHost: boolean;
+      isAuthenticated?: boolean;
+      userId?: string | null;
     }>;
   }>(`/rooms/${encodeURIComponent(key)}/members`, { signal }),
   closeRoom: (key: string, reason: string) => request<{ ok: boolean }>(
@@ -126,8 +145,8 @@ export const adminApi = {
     method: 'POST',
     body: JSON.stringify({ text, tone }),
   }),
-  users: (query: string, signal?: AbortSignal) => request<{ users: AdminUser[] }>(
-    `/users?q=${encodeURIComponent(query)}`,
+  users: (query: string, filter: string, signal?: AbortSignal) => request<{ users: AdminUser[] }>(
+    `/users?q=${encodeURIComponent(query)}&filter=${encodeURIComponent(filter)}`,
     { signal },
   ),
   setEntitlements: (id: string, entitlements: UserEntitlements) => request<{ ok: boolean }>(
@@ -180,8 +199,27 @@ export const adminApi = {
     `/users/${encodeURIComponent(userId)}/cosmetics`,
     { method: 'POST', body: JSON.stringify({ cosmeticId }) },
   ),
+  grantCosmeticsBulk: (userId: string, cosmeticIds: string[]) => request<{ ok: boolean }>(
+    `/users/${encodeURIComponent(userId)}/cosmetics/bulk`,
+    { method: 'POST', body: JSON.stringify({ cosmeticIds }) },
+  ),
   revokeCosmetic: (userId: string, cosmeticId: string) => request<{ ok: boolean }>(
     `/users/${encodeURIComponent(userId)}/cosmetics/${encodeURIComponent(cosmeticId)}`,
     { method: 'DELETE' },
+  ),
+  maintenance: (enabled: boolean) => request<{ ok: boolean; enabled: boolean }>('/maintenance', {
+    method: 'POST', body: JSON.stringify({ enabled }),
+  }),
+  announceRoom: (key: string, text: string, tone: 'info' | 'warning') => request<{ ok: boolean }>(
+    `/rooms/${encodeURIComponent(key)}/announce`,
+    { method: 'POST', body: JSON.stringify({ text, tone }) },
+  ),
+  bulkGrant: (cosmeticId: string, discordIds: string[]) => request<{ granted: number; missing: string[] }>(
+    `/cosmetics/${encodeURIComponent(cosmeticId)}/bulk-grant`,
+    { method: 'POST', body: JSON.stringify({ discordIds }) },
+  ),
+  auditFiltered: (offset: number, action: string, signal?: AbortSignal) => request<{ entries: AdminAuditEntry[] }>(
+    `/audit?limit=50&offset=${offset}${action ? `&action=${encodeURIComponent(action)}` : ''}`,
+    { signal },
   ),
 };

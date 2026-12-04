@@ -5,7 +5,6 @@ import type { AppConfig } from '../config';
 import type { Persistence } from '../persistence';
 import type { RoomService } from '../rooms/room-service';
 import type { UserRecord } from '../users/types';
-import { readCookie } from '../auth/session';
 import { serverMetrics } from '../observability';
 import { SlidingWindowLimiter } from '../security/rate-limit';
 
@@ -33,6 +32,25 @@ const BadgeSchema = z.strictObject({
   variant: z.string().max(24).default('neutral'),
   description: z.string().max(300).default(''),
 });
+
+function detectImageMime(data: Buffer): 'image/png' | 'image/webp' | 'image/svg+xml' | null {
+  if (data.length >= 8 && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (data.length >= 12 && data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  const head = data.toString('utf8', 0, Math.min(data.length, 512)).trimStart();
+  if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) return 'image/svg+xml';
+  return null;
+}
+
+function sanitizeSvg(data: Buffer): Buffer {
+  const svg = data.toString('utf8')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<(foreignObject|iframe|object|embed)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(foreignObject|iframe|object|embed)\b[^>]*\/?>/gi, '')
+    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(?:xlink:)?href\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(?:javascript|vbscript|data)\s*:/gi, '');
+  return Buffer.from(svg, 'utf8');
+}
 
 function bearerTokenOf(request: FastifyRequest): string | null {
   const header = request.headers.authorization;
@@ -90,6 +108,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       return {
         uptimeSeconds: Math.round(process.uptime()),
         ...serverMetrics.snapshot(),
+        users: await deps.persistence.admin.userStats(),
+        maintenance: deps.service.isMaintenance(),
         liveSockets: deps.service.liveSocketCount(),
         ...deps.service.metrics(),
         games: [...byGame.entries()].map(([gameId, value]) => ({ gameId, ...value })),
@@ -116,7 +136,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
 
     admin.post<{ Params: { key: string }; Body: { reason?: string } }>('/rooms/:key/close', async (request, reply) => {
       const user = request.adminUser!;
-      await deps.service.adminCloseRoom(request.params.key);
+      const reason = (request.body?.reason ?? '').trim();
+      await deps.service.adminCloseRoom(request.params.key, reason);
       await deps.persistence.admin.addAudit({
         adminUserId: user.id,
         action: 'room.close',
@@ -125,6 +146,34 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
         payload: { reason: request.body?.reason ?? '' },
       });
       return { ok: true };
+    });
+
+    admin.post<{ Params: { key: string }; Body: { text: string; tone?: 'info' | 'warning' } }>('/rooms/:key/announce', async (request) => {
+      const body = z.strictObject({
+        text: z.string().trim().min(1).max(300),
+        tone: z.enum(['info', 'warning']).default('info'),
+      }).parse(request.body ?? {});
+      deps.service.announceRoom(request.params.key, body.text, body.tone);
+      await deps.persistence.admin.addAudit({
+        adminUserId: request.adminUser!.id,
+        action: 'room.announce',
+        targetType: 'room',
+        targetId: request.params.key,
+        payload: body,
+      });
+      return { ok: true };
+    });
+
+    admin.post<{ Body: { enabled: boolean } }>('/maintenance', async (request) => {
+      const body = z.strictObject({ enabled: z.boolean() }).parse(request.body ?? {});
+      deps.service.setMaintenance(body.enabled);
+      await deps.persistence.admin.addAudit({
+        adminUserId: request.adminUser!.id,
+        action: 'system.maintenance',
+        targetType: 'system',
+        payload: body,
+      });
+      return { ok: true, enabled: body.enabled };
     });
 
     admin.post<{
@@ -164,9 +213,10 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       return { ok: true };
     });
 
-    admin.get<{ Querystring: { q?: string } }>('/users', async (request) => {
+    admin.get<{ Querystring: { q?: string; filter?: string } }>('/users', async (request) => {
       const q = (request.query.q ?? '').trim();
-      return { users: q ? await deps.persistence.admin.searchUsers(q, 30) : [] };
+      const filter = (['banned', 'plus', 'supporter'].includes(request.query.filter ?? '') ? request.query.filter : 'all') as 'all' | 'banned' | 'plus' | 'supporter';
+      return { users: await deps.persistence.admin.searchUsers(q, 30, filter) };
     });
 
     admin.patch<{ Params: { id: string }; Body: unknown }>('/users/:id/entitlements', async (request) => {
@@ -197,13 +247,27 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       return { ok: true };
     });
 
-    admin.post<{ Params: { id: string }; Body: { banned: boolean; reason?: string } }>('/users/:id/ban', async (request) => {
+    admin.post<{ Params: { id: string }; Body: { banned: boolean; reason?: string } }>('/users/:id/ban', async (request, reply) => {
       const body = z.strictObject({
         banned: z.boolean(),
         reason: z.string().trim().max(200).optional(),
       }).parse(request.body ?? {});
       const user = request.adminUser!;
+      const target = await deps.persistence.users.getById(request.params.id);
+      if (target && deps.config.adminDiscordIds.includes(target.discordId)) {
+        return reply.code(403).send({
+          error: { code: 'ERR_ADMIN_IMMUTABLE', message: 'Нельзя забанить администратора' },
+        });
+      }
       await deps.persistence.admin.setBan(request.params.id, body.banned, body.reason ?? null);
+      if (body.banned) {
+        await deps.persistence.admin.resetSessions(request.params.id);
+        for (const room of deps.service.adminRooms()) {
+          const members = deps.service.adminRoomMembers(room.key)?.members ?? [];
+          const member = members.find((entry) => entry.profile?.id === request.params.id);
+          if (member) await deps.service.adminModerate(room.key, member.playerId, 'kick').catch(() => undefined);
+        }
+      }
       await deps.persistence.admin.addAudit({
         adminUserId: user.id,
         action: body.banned ? 'user.ban' : 'user.unban',
@@ -271,17 +335,17 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       return { ok: true };
     });
 
-    admin.get<{ Querystring: { limit?: string; offset?: string } }>('/audit', async (request) => {
+    admin.get<{ Querystring: { limit?: string; offset?: string; action?: string } }>('/audit', async (request) => {
       const limit = Math.min(100, Math.max(1, Number(request.query.limit) || 50));
       const offset = Math.max(0, Number(request.query.offset) || 0);
-      return { entries: await deps.persistence.admin.listAudit(limit, offset) };
+      return { entries: await deps.persistence.admin.listAudit(limit, offset, request.query.action) };
     });
 
     admin.get('/cosmetics', async () => ({
       cosmetics: await deps.persistence.admin.listCosmetics(),
     }));
 
-    admin.post<{ Body: unknown }>('/cosmetics', async (request) => {
+    admin.post<{ Body: unknown }>('/cosmetics', async (request, reply) => {
       const body = z.strictObject({
         slug: z.string().regex(/^[a-z0-9_-]{2,48}$/),
         category: z.enum(['badge', 'title', 'frame', 'banner']),
@@ -294,6 +358,10 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
         isActive: z.boolean().default(true),
         sortOrder: z.number().int().min(-1000).max(1000).default(0),
       }).parse(request.body ?? {});
+      const conflict = (await deps.persistence.admin.listCosmetics()).find((item) => item.slug === body.slug);
+      if (conflict) {
+        return reply.code(409).send({ error: { code: 'ERR_SLUG_CONFLICT', message: `Slug «${body.slug}» уже занят` } });
+      }
       const user = request.adminUser!;
       const cosmetic = await deps.persistence.admin.saveCosmetic(body);
       await deps.persistence.admin.addAudit({
@@ -302,7 +370,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       return { cosmetic };
     });
 
-    admin.patch<{ Params: { id: string }; Body: unknown }>('/cosmetics/:id', async (request) => {
+    admin.patch<{ Params: { id: string }; Body: unknown }>('/cosmetics/:id', async (request, reply) => {
       const body = z.strictObject({
         slug: z.string().regex(/^[a-z0-9_-]{2,48}$/),
         category: z.enum(['badge', 'title', 'frame', 'banner']),
@@ -315,6 +383,10 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
         isActive: z.boolean().default(true),
         sortOrder: z.number().int().min(-1000).max(1000).default(0),
       }).parse(request.body ?? {});
+      const conflict = (await deps.persistence.admin.listCosmetics()).find((item) => item.slug === body.slug && item.id !== request.params.id);
+      if (conflict) {
+        return reply.code(409).send({ error: { code: 'ERR_SLUG_CONFLICT', message: `Slug «${body.slug}» уже занят` } });
+      }
       const user = request.adminUser!;
       const cosmetic = await deps.persistence.admin.saveCosmetic({ ...body, id: request.params.id });
       await deps.persistence.admin.addAudit({
@@ -341,13 +413,13 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       if (raw.byteLength > 256 * 1024) {
         return reply.code(413).send({ error: { code: 'ERR_FILE_TOO_LARGE', message: 'Максимум 256 КБ' } });
       }
-      let safe = raw;
+      const detected = detectImageMime(raw);
+      if (!detected || detected !== body.mimeType) {
+        return reply.code(415).send({ error: { code: 'ERR_FILE_TYPE', message: 'Содержимое файла не соответствует формату' } });
+      }
+      let safe: Buffer = raw;
       if (body.mimeType === 'image/svg+xml') {
-        const svg = raw.toString('utf8')
-          .replace(/<script[\s\S]*?<\/script>/gi, '')
-          .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-          .replace(/javascript:/gi, '');
-        safe = Buffer.from(svg, 'utf8');
+        safe = sanitizeSvg(raw);
       }
       const user = request.adminUser!;
       const asset = await deps.persistence.admin.uploadAsset(body.mimeType, safe);
@@ -371,11 +443,45 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       return { ok: true };
     });
 
+    admin.post<{ Params: { id: string }; Body: { cosmeticIds: string[] } }>('/users/:id/cosmetics/bulk', async (request) => {
+      const body = z.strictObject({ cosmeticIds: z.array(z.string().uuid()).min(1).max(50) }).parse(request.body ?? {});
+      for (const cosmeticId of [...new Set(body.cosmeticIds)]) {
+        await deps.persistence.admin.grantCosmetic(request.params.id, cosmeticId, request.adminUser!.id);
+      }
+      await deps.persistence.admin.addAudit({
+        adminUserId: request.adminUser!.id,
+        action: 'cosmetic.bulk_grant_user',
+        targetType: 'user',
+        targetId: request.params.id,
+        payload: body,
+      });
+      return { ok: true };
+    });
+
+    admin.post<{ Params: { id: string }; Body: { discordIds: string[] } }>('/cosmetics/:id/bulk-grant', async (request) => {
+      const body = z.strictObject({
+        discordIds: z.array(z.string().trim().min(1).max(32)).min(1).max(200),
+      }).parse(request.body ?? {});
+      const result = await deps.persistence.admin.bulkGrantByDiscordIds(
+        request.params.id,
+        [...new Set(body.discordIds)],
+        request.adminUser!.id,
+      );
+      await deps.persistence.admin.addAudit({
+        adminUserId: request.adminUser!.id,
+        action: 'cosmetic.bulk_grant',
+        targetType: 'cosmetic',
+        targetId: request.params.id,
+        payload: { ...body, granted: result.granted, missing: result.missing },
+      });
+      return result;
+    });
+
     admin.delete<{ Params: { id: string; cosmeticId: string } }>('/users/:id/cosmetics/:cosmeticId', async (request) => {
       const user = request.adminUser!;
       await deps.persistence.admin.revokeCosmetic(request.params.id, request.params.cosmeticId);
       await deps.persistence.admin.addAudit({
-        adminUserId: user.id, action: 'cosmetic.revoke', targetType: 'user', targetId: request.params.id, payload: {},
+        adminUserId: user.id, action: 'cosmetic.revoke', targetType: 'user', targetId: request.params.id, payload: { cosmeticId: request.params.cosmeticId },
       });
       return { ok: true };
     });

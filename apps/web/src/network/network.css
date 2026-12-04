@@ -89,6 +89,17 @@
   font-size: 13px;
 }
 
+.home__maintenance {
+  width: 100%;
+  max-width: 420px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, #c58a2e 55%, var(--border-subtle));
+  border-radius: 10px;
+  color: color-mix(in srgb, #b8741f 76%, var(--text-primary));
+  text-align: center;
+  font-size: 13px;
+}
+
 .home__rooms {
   width: 100%;
   max-width: 380px;

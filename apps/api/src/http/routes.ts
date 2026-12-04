@@ -288,7 +288,15 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     reply.header('Content-Type', asset.mimeType);
     reply.header('Cache-Control', 'public, max-age=31536000, immutable');
     reply.header('X-Content-Type-Options', 'nosniff');
+    if (asset.mimeType === 'image/svg+xml') {
+      reply.header('Content-Security-Policy', "default-src 'none'; sandbox");
+    }
     return reply.send(asset.data);
+  });
+
+  app.get('/api/maintenance', async (_request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return { enabled: deps.service.isMaintenance() };
   });
 
   app.post('/api/auth/logout', async (request, reply) => {

@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 
 import {
   DEFAULT_USER_ENTITLEMENTS,
@@ -6,7 +6,7 @@ import {
 } from '@tabletop/shared';
 
 import type { Database } from '../db/client';
-import { adminAuditLogs, badges, profileComments, users } from '../db/schema';
+import { adminAuditLogs, badges, profileComments, sessions, users } from '../db/schema';
 import { cosmeticAssets, cosmetics, userCosmetics } from '../db/schema';
 
 export type CosmeticCategory = 'badge' | 'title' | 'frame' | 'banner';
@@ -78,6 +78,7 @@ export interface AdminBadgeRecord {
 export interface AdminAuditRecord {
   id: string;
   adminUserId: string | null;
+  adminName?: string | null;
   action: string;
   targetType: string;
   targetId: string | null;
@@ -94,7 +95,7 @@ export interface AdminAuditInput {
 }
 
 export interface AdminStore {
-  searchUsers(query: string, limit: number): Promise<AdminUserRecord[]>;
+  searchUsers(query: string, limit: number, filter?: 'all' | 'banned' | 'plus' | 'supporter'): Promise<AdminUserRecord[]>;
   setEntitlements(userId: string, entitlements: UserEntitlements): Promise<void>;
   setBan(userId: string, banned: boolean, reason: string | null): Promise<void>;
   setBadges(userId: string, badgeIds: string[]): Promise<void>;
@@ -103,7 +104,7 @@ export interface AdminStore {
   listBadges(): Promise<AdminBadgeRecord[]>;
   upsertBadge(input: Omit<AdminBadgeRecord, 'id'> & { id?: string }): Promise<AdminBadgeRecord>;
   deleteBadge(id: string): Promise<void>;
-  listAudit(limit: number, offset: number): Promise<AdminAuditRecord[]>;
+  listAudit(limit: number, offset: number, actionPrefix?: string): Promise<AdminAuditRecord[]>;
   addAudit(input: AdminAuditInput): Promise<void>;
   listCosmetics(): Promise<CosmeticRecord[]>;
   saveCosmetic(input: CosmeticInput): Promise<CosmeticRecord>;
@@ -114,6 +115,9 @@ export interface AdminStore {
   revokeCosmetic(userId: string, cosmeticId: string): Promise<void>;
   listUserCosmetics(userId: string): Promise<CosmeticRecord[]>;
   availableCosmetics(userId: string, hasPlus: boolean, badgeIds: string[]): Promise<CosmeticRecord[]>;
+  userStats(): Promise<{ total: number; new24h: number; new7d: number; banned: number; supporters: number }>;
+  resetSessions(userId: string): Promise<void>;
+  bulkGrantByDiscordIds(cosmeticId: string, discordIds: string[], grantedBy: string): Promise<{ granted: number; missing: string[] }>;
 }
 
 function iso(value: Date | string): string {
@@ -134,17 +138,26 @@ function entitlementsOf(raw: unknown): UserEntitlements {
 export class PostgresAdminStore implements AdminStore {
   constructor(private readonly db: Database) {}
 
-  async searchUsers(query: string, limit: number): Promise<AdminUserRecord[]> {
+  async searchUsers(query: string, limit: number, filter: 'all' | 'banned' | 'plus' | 'supporter' = 'all'): Promise<AdminUserRecord[]> {
     const pattern = `%${query}%`;
+    const filters = [
+      query
+        ? or(
+            ilike(users.displayName, pattern),
+            ilike(users.discordUsername, pattern),
+            ilike(users.discordId, pattern),
+            sql`${users.id}::text ILIKE ${pattern}`,
+          )
+        : undefined,
+      filter === 'banned' ? eq(users.isBanned, true) : undefined,
+      filter === 'plus' ? sql`(${users.entitlements}->>'hasPlus')::boolean = true` : undefined,
+      filter === 'supporter' ? sql`${users.cosmetics}->'badgeIds' ? 'supporter'` : undefined,
+    ].filter((clause) => clause !== undefined);
     const rows = await this.db
       .select()
       .from(users)
-      .where(or(
-        ilike(users.displayName, pattern),
-        ilike(users.discordUsername, pattern),
-        ilike(users.discordId, pattern),
-        sql`${users.id}::text ILIKE ${pattern}`,
-      ))
+      .where(filters.length ? and(...filters) : undefined)
+      .orderBy(desc(users.createdAt))
       .limit(limit);
     return rows.map((row) => ({
       id: row.id,
@@ -243,19 +256,25 @@ export class PostgresAdminStore implements AdminStore {
     await this.db.delete(badges).where(eq(badges.id, id));
   }
 
-  async listAudit(limit: number, offset: number): Promise<AdminAuditRecord[]> {
-    const rows = await this.db.select().from(adminAuditLogs)
+  async listAudit(limit: number, offset: number, actionPrefix?: string): Promise<AdminAuditRecord[]> {
+    const rows = await this.db.select({
+      log: adminAuditLogs,
+      adminName: users.displayName,
+    }).from(adminAuditLogs)
+      .leftJoin(users, eq(adminAuditLogs.adminUserId, users.id))
+      .where(actionPrefix ? ilike(adminAuditLogs.action, `${actionPrefix}%`) : undefined)
       .orderBy(desc(adminAuditLogs.createdAt))
       .limit(limit)
       .offset(offset);
-    return rows.map((row) => ({
-      id: row.id,
-      adminUserId: row.adminUserId,
-      action: row.action,
-      targetType: row.targetType,
-      targetId: row.targetId,
-      payload: row.payload,
-      createdAt: iso(row.createdAt),
+    return rows.map(({ log, adminName }) => ({
+      id: log.id,
+      adminUserId: log.adminUserId,
+      adminName,
+      action: log.action,
+      targetType: log.targetType,
+      targetId: log.targetId,
+      payload: log.payload,
+      createdAt: iso(log.createdAt),
     }));
   }
 
@@ -413,12 +432,47 @@ export class PostgresAdminStore implements AdminStore {
       return false;
     });
   }
+
+  async userStats() {
+    const now = Date.now();
+    const [row] = await this.db.select({
+      total: sql<number>`count(*)::int`,
+      new24h: sql<number>`count(*) filter (where ${users.createdAt} >= ${new Date(now - 86_400_000)})::int`,
+      new7d: sql<number>`count(*) filter (where ${users.createdAt} >= ${new Date(now - 7 * 86_400_000)})::int`,
+      banned: sql<number>`count(*) filter (where ${users.isBanned})::int`,
+      supporters: sql<number>`count(*) filter (where ${users.cosmetics}->'badgeIds' ? 'supporter')::int`,
+    }).from(users);
+    return row ?? { total: 0, new24h: 0, new7d: 0, banned: 0, supporters: 0 };
+  }
+
+  async resetSessions(userId: string): Promise<void> {
+    await this.db.delete(sessions).where(eq(sessions.userId, userId));
+  }
+
+  async bulkGrantByDiscordIds(
+    cosmeticId: string,
+    discordIds: string[],
+    grantedBy: string,
+  ): Promise<{ granted: number; missing: string[] }> {
+    const rows = await this.db.select({ id: users.id, discordId: users.discordId })
+      .from(users)
+      .where(inArray(users.discordId, discordIds));
+    const found = new Set(rows.map((row) => row.discordId));
+    for (const row of rows) await this.grantCosmetic(row.id, cosmeticId, grantedBy);
+    return {
+      granted: rows.length,
+      missing: discordIds.filter((id) => !found.has(id)),
+    };
+  }
 }
 
 /** Минимальный in-memory вариант для tests/dev: пользовательские данные пусты. */
 export class MemoryAdminStore implements AdminStore {
   private readonly audit: AdminAuditRecord[] = [];
   private readonly badgeList = new Map<string, AdminBadgeRecord>();
+  private readonly cosmeticList = new Map<string, CosmeticRecord>();
+  private readonly assetList = new Map<string, CosmeticAssetRecord>();
+  private readonly grants = new Map<string, Set<string>>();
 
   async searchUsers(): Promise<AdminUserRecord[]> { return []; }
   async setEntitlements(): Promise<void> {}
@@ -433,8 +487,10 @@ export class MemoryAdminStore implements AdminStore {
     return record;
   }
   async deleteBadge(id: string): Promise<void> { this.badgeList.delete(id); }
-  async listAudit(limit: number, offset: number): Promise<AdminAuditRecord[]> {
-    return this.audit.slice(offset, offset + limit);
+  async listAudit(limit: number, offset: number, actionPrefix?: string): Promise<AdminAuditRecord[]> {
+    return this.audit
+      .filter((entry) => !actionPrefix || entry.action.startsWith(actionPrefix))
+      .slice(offset, offset + limit);
   }
   async addAudit(input: AdminAuditInput): Promise<void> {
     this.audit.unshift({
@@ -447,15 +503,48 @@ export class MemoryAdminStore implements AdminStore {
       createdAt: new Date().toISOString(),
     });
   }
-  async listCosmetics(): Promise<CosmeticRecord[]> { return []; }
-  async saveCosmetic(input: CosmeticInput): Promise<CosmeticRecord> {
-    return { ...input, id: input.id ?? crypto.randomUUID(), assetId: input.assetId ?? null, grantRule: input.grantRule ?? null };
+  async listCosmetics(): Promise<CosmeticRecord[]> {
+    return [...this.cosmeticList.values()].sort((a, b) => b.sortOrder - a.sortOrder);
   }
-  async deleteCosmetic(): Promise<void> {}
-  async uploadAsset(): Promise<{ id: string }> { return { id: crypto.randomUUID() }; }
-  async getAsset(): Promise<CosmeticAssetRecord | null> { return null; }
-  async grantCosmetic(): Promise<void> {}
-  async revokeCosmetic(): Promise<void> {}
-  async listUserCosmetics(): Promise<CosmeticRecord[]> { return []; }
-  async availableCosmetics(): Promise<CosmeticRecord[]> { return []; }
+  async saveCosmetic(input: CosmeticInput): Promise<CosmeticRecord> {
+    const record = { ...input, id: input.id ?? crypto.randomUUID(), assetId: input.assetId ?? null, grantRule: input.grantRule ?? null };
+    this.cosmeticList.set(record.id, record);
+    return record;
+  }
+  async deleteCosmetic(id: string): Promise<void> { this.cosmeticList.delete(id); }
+  async uploadAsset(mimeType: string, data: Buffer): Promise<{ id: string }> {
+    const id = crypto.randomUUID();
+    this.assetList.set(id, { id, mimeType, data, size: data.byteLength });
+    return { id };
+  }
+  async getAsset(id: string): Promise<CosmeticAssetRecord | null> { return this.assetList.get(id) ?? null; }
+  async grantCosmetic(userId: string, cosmeticId: string, _grantedBy?: string): Promise<void> {
+    const set = this.grants.get(userId) ?? new Set<string>();
+    set.add(cosmeticId);
+    this.grants.set(userId, set);
+  }
+  async revokeCosmetic(userId: string, cosmeticId: string): Promise<void> {
+    this.grants.get(userId)?.delete(cosmeticId);
+  }
+  async listUserCosmetics(userId: string): Promise<CosmeticRecord[]> {
+    return [...(this.grants.get(userId) ?? [])]
+      .map((id) => this.cosmeticList.get(id))
+      .filter((item): item is CosmeticRecord => Boolean(item));
+  }
+  async availableCosmetics(userId: string, hasPlus: boolean, badgeIds: string[]): Promise<CosmeticRecord[]> {
+    const manual = new Set((await this.listUserCosmetics(userId)).map((item) => item.id));
+    return (await this.listCosmetics()).filter((item) => {
+      if (!item.isActive) return false;
+      if (item.grantMode === 'all') return true;
+      if (item.grantMode === 'manual') return manual.has(item.id);
+      if (item.grantRule === 'has_plus') return hasPlus;
+      if (item.grantRule === 'early_player') return badgeIds.includes('early_player');
+      return false;
+    });
+  }
+  async userStats() { return { total: 0, new24h: 0, new7d: 0, banned: 0, supporters: 0 }; }
+  async resetSessions(): Promise<void> {}
+  async bulkGrantByDiscordIds(): Promise<{ granted: number; missing: string[] }> {
+    return { granted: 0, missing: [] };
+  }
 }

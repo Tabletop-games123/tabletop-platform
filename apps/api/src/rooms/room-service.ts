@@ -85,6 +85,7 @@ export class RoomService {
   private readonly creationLimiter: SlidingWindowLimiter;
   private readonly sweepTimer: NodeJS.Timeout;
   private draining = false;
+  private maintenance = false;
 
   constructor(private readonly options: RoomServiceOptions) {
     this.chatLimiter = new SlidingWindowLimiter(options.now);
@@ -111,6 +112,9 @@ export class RoomService {
     const creatorKey = host.creatorKey ?? host.playerId;
     if (this.draining) {
       throw new AppError('ERR_DRAINING', 'Сервер готовится к перезапуску, создание комнат временно недоступно', 503);
+    }
+    if (this.maintenance) {
+      throw new AppError('ERR_MAINTENANCE', 'Сервер на техобслуживании', 503);
     }
     if (!this.creationLimiter.consume(
       `creator:${creatorKey}`,
@@ -408,12 +412,39 @@ export class RoomService {
     return {
       key: actor.code,
       gameId: actor.roomMeta.gameId,
-      members: actor.memberList,
+      members: actor.memberList.map((member) => ({
+        ...member,
+        userId: member.profile?.id ?? null,
+        isAuthenticated: Boolean(member.profile),
+      })),
     };
   }
 
-  async adminCloseRoom(code: string): Promise<void> {
+  async adminCloseRoom(code: string, reason = ''): Promise<void> {
+    if (reason) {
+      this.options.io.to(`room:${code}`).emit('system:notice', {
+        id: `close-${Date.now()}`,
+        text: `Комната закрыта администратором${reason ? `: ${reason}` : ''}`,
+        tone: 'warning',
+      });
+    }
     await this.deleteRoom(code);
+  }
+
+  announceRoom(code: string, text: string, tone: 'info' | 'warning'): void {
+    this.options.io.to(`room:${code}`).emit('system:notice', {
+      id: `notice-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      text,
+      tone,
+    });
+  }
+
+  setMaintenance(enabled: boolean): void {
+    this.maintenance = enabled;
+  }
+
+  isMaintenance(): boolean {
+    return this.maintenance;
   }
 
   async adminModerate(code: string, targetPlayerId: string, action: 'kick' | 'ban'): Promise<void> {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
+import { invalidateCosmeticCatalog, invalidateProfile } from '../cache';
 import type { AppConfig } from '../config';
 import type { Persistence } from '../persistence';
 import type { RoomService } from '../rooms/room-service';
@@ -247,6 +248,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       const body = EntitlementsSchema.parse(request.body ?? {});
       const user = request.adminUser!;
       await deps.persistence.admin.setEntitlements(request.params.id, body);
+      invalidateProfile(request.params.id);
       await deps.persistence.admin.addAudit({
         adminUserId: user.id,
         action: 'user.entitlements',
@@ -261,6 +263,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       const body = z.strictObject({ badgeIds: z.array(z.string().max(40)).max(30) }).parse(request.body ?? {});
       const user = request.adminUser!;
       await deps.persistence.admin.setBadges(request.params.id, body.badgeIds);
+      invalidateProfile(request.params.id);
       await deps.persistence.admin.addAudit({
         adminUserId: user.id,
         action: 'user.badges',
@@ -409,6 +412,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       }
       const user = request.adminUser!;
       const cosmetic = await deps.persistence.admin.saveCosmetic(body);
+      invalidateCosmeticCatalog();
       await deps.persistence.admin.addAudit({
         adminUserId: user.id, action: 'cosmetic.create', targetType: 'cosmetic', targetId: cosmetic.id, payload: body,
       });
@@ -434,6 +438,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       }
       const user = request.adminUser!;
       const cosmetic = await deps.persistence.admin.saveCosmetic({ ...body, id: request.params.id });
+      invalidateCosmeticCatalog();
       await deps.persistence.admin.addAudit({
         adminUserId: user.id, action: 'cosmetic.update', targetType: 'cosmetic', targetId: cosmetic.id, payload: body,
       });
@@ -443,6 +448,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
     admin.delete<{ Params: { id: string } }>('/cosmetics/:id', async (request) => {
       const user = request.adminUser!;
       await deps.persistence.admin.deleteCosmetic(request.params.id);
+      invalidateCosmeticCatalog();
       await deps.persistence.admin.addAudit({
         adminUserId: user.id, action: 'cosmetic.delete', targetType: 'cosmetic', targetId: request.params.id, payload: {},
       });

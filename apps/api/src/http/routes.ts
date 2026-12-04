@@ -49,9 +49,12 @@ import { serverMetrics } from '../observability';
 import {
   commentCache,
   commentCacheKey,
+  cosmeticCatalogCache,
   etagOf,
+  etagOfBuffer,
   invalidateComments,
   invalidateProfile,
+  profileCache,
   rememberCommentKey,
 } from '../cache';
 
@@ -127,8 +130,12 @@ async function currentUser(request: FastifyRequest, deps: RouteDeps) {
 }
 
 async function cosmeticCatalog(deps: RouteDeps) {
+  const cached = cosmeticCatalogCache.get('active');
+  if (cached) {
+    return cached.items;
+  }
   const items = await deps.persistence.admin.listCosmetics();
-  return items
+  const active = items
     .filter((item) => item.isActive)
     .map((item) => ({
       id: item.id,
@@ -139,6 +146,8 @@ async function cosmeticCatalog(deps: RouteDeps) {
       styleConfig: item.styleConfig,
       assetId: item.assetId,
     }));
+  cosmeticCatalogCache.set('active', { etag: etagOf(active), items: active });
+  return active;
 }
 
 function oauthStateCookieOptions(deps: RouteDeps) {
@@ -300,13 +309,29 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       void reply.code(404);
       return { error: { code: 'ERR_ASSET_NOT_FOUND', message: 'Ассет не найден' } };
     }
-    reply.header('Content-Type', asset.mimeType);
+    const etag = etagOfBuffer(asset.data);
+    reply.header('ETag', etag);
     reply.header('Cache-Control', 'public, max-age=31536000, immutable');
     reply.header('X-Content-Type-Options', 'nosniff');
+    if (request.headers['if-none-match'] === etag) {
+      return reply.code(304).send();
+    }
+    reply.header('Content-Type', asset.mimeType);
     if (asset.mimeType === 'image/svg+xml') {
       reply.header('Content-Security-Policy', "default-src 'none'; sandbox");
     }
     return reply.send(asset.data);
+  });
+
+  app.get('/api/cosmetics/catalog', async (request, reply) => {
+    const items = await cosmeticCatalog(deps);
+    const etag = cosmeticCatalogCache.get('active')?.etag ?? etagOf(items);
+    reply.header('ETag', etag);
+    reply.header('Cache-Control', 'public, max-age=300');
+    if (request.headers['if-none-match'] === etag) {
+      return reply.code(304).send();
+    }
+    return { items };
   });
 
   app.get('/api/maintenance', async (_request, reply) => {
@@ -327,14 +352,25 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
   app.get<{ Params: { userId: string } }>('/api/profiles/:userId', async (request, reply) => {
     const userId = request.params.userId;
     const catalog = await cosmeticCatalog(deps);
-    reply.header('Cache-Control', 'private, no-store');
-    const user = await deps.persistence.users.getById(userId);
-    if (!user) {
-      void reply.code(404);
-      return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
+    let profile = profileCache.get(userId);
+    if (!profile) {
+      const user = await deps.persistence.users.getById(userId);
+      if (!user) {
+        reply.header('Cache-Control', 'private, no-store');
+        void reply.code(404);
+        return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
+      }
+      profile = publicProfile(user);
+      profileCache.set(userId, profile);
     }
-    const profile = publicProfile(user);
-    return { profile: { ...profile, cosmeticCatalog: catalog } };
+    const payload = { profile: { ...profile, cosmeticCatalog: catalog } };
+    const etag = etagOf(payload);
+    reply.header('ETag', etag);
+    reply.header('Cache-Control', 'private, max-age=30');
+    if (request.headers['if-none-match'] === etag) {
+      return reply.code(304).send();
+    }
+    return payload;
   });
 
   app.patch('/api/profile', { bodyLimit: 1024 * 1024 }, async (request, reply) => {
@@ -440,15 +476,19 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     Params: { userId: string };
     Querystring: { limit?: string; offset?: string; cursor?: string };
   }>('/api/profiles/:userId/comments', async (request, reply) => {
-    const profile = await deps.persistence.users.getById(request.params.userId);
-    if (!profile) {
-      void reply.code(404);
-      return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
+    const profileId = request.params.userId;
+    if (!profileCache.has(profileId)) {
+      const profile = await deps.persistence.users.getById(profileId);
+      if (!profile) {
+        void reply.code(404);
+        return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
+      }
+      profileCache.set(profileId, publicProfile(profile));
     }
     const limit = Math.min(50, Math.max(1, Number(request.query.limit) || 20));
     const offset = Math.max(0, Number(request.query.offset) || 0);
     const cursor = request.query.cursor?.trim() || undefined;
-    const cacheKey = commentCacheKey(profile.id, limit, offset, cursor);
+    const cacheKey = commentCacheKey(profileId, limit, offset, cursor);
     const cached = commentCache.get(cacheKey);
     if (cached) {
       reply.header('ETag', cached.etag);
@@ -458,10 +498,10 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       }
       return cached.data;
     }
-    const data = await deps.persistence.comments.list(profile.id, limit, offset, cursor);
+    const data = await deps.persistence.comments.list(profileId, limit, offset, cursor);
     const etag = etagOf(data);
     commentCache.set(cacheKey, { etag, data });
-    rememberCommentKey(profile.id, cacheKey);
+    rememberCommentKey(profileId, cacheKey);
     reply.header('ETag', etag);
     reply.header('Cache-Control', 'private, max-age=120');
     return data;

@@ -590,7 +590,10 @@ function AvatarCropDialog({
   const apply = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    const webp = canvas.toDataURL('image/webp', 0.82);
+    const dataUrl = webp.startsWith('data:image/webp')
+      ? webp
+      : canvas.toDataURL('image/jpeg', 0.82);
     if (dataUrl.length > AVATAR_MAX_OUTPUT_BYTES) {
       setError('Аватарка получилась слишком большой, попробуйте другое фото');
       return;

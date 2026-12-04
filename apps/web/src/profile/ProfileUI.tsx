@@ -231,12 +231,23 @@ function EditableBadgeRow({
               key={id}
               className={`profile-badge-wrap${dragId === id ? ' is-dragging' : ''}${overId === id && dragId !== id ? ' is-drop-target' : ''}`}
               draggable
-              onDragStart={() => setDragId(id)}
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', id);
+                setDragId(id);
+              }}
               onDragEnd={() => { setDragId(null); setOverId(null); }}
               onDragEnter={() => setOverId(id)}
               onDragLeave={() => setOverId((current) => current === id ? null : current)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={() => { dropAt(id); setOverId(null); }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                dropAt(id);
+                setOverId(null);
+              }}
             >
               <BadgePill badge={badge} />
               <button

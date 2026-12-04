@@ -447,18 +447,13 @@
 .profile-hero__badges {
   display: flex;
   min-width: 0;
-  padding: 0 18px 14px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.profile-hero__badges::-webkit-scrollbar {
-  display: none;
+  padding: 6px 18px 14px;
+  overflow: visible;
 }
 
 .profile-hero__badges .profile-badges {
-  width: max-content;
-  flex-wrap: nowrap;
+  width: 100%;
+  flex-wrap: wrap;
 }
 
 .profile-avatar {
@@ -1499,6 +1494,9 @@
 .profile-badge-editor {
   display: grid;
   gap: 6px;
+  width: 100%;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .profile-badge-wrap {
@@ -1506,6 +1504,13 @@
   display: inline-flex;
   cursor: grab;
   touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.profile-badge-wrap img {
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 
 .profile-badge-wrap:active {

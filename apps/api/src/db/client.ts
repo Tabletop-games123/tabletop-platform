@@ -215,10 +215,16 @@ async function seedCosmetics(pool: Pool): Promise<void> {
       ('table_keeper','title','Хранитель стола','Донатерский титул', '{"gradient":true}'::jsonb, NULL, 'manual', 'supporter', 100),
       ('supporter_gold','frame','Позолота','Тёплое двойное кольцо', '{"animation":"shimmer","ring":"gold"}'::jsonb, NULL, 'manual', 'supporter', 100),
       ('supporter_prism','frame','Эфир','Вращающееся переливчатое кольцо', '{"animation":"spin","ring":"prism"}'::jsonb, NULL, 'manual', 'supporter', 99),
-      ('heisenberg','badge','Гейзенберг','Стильный химик', '{"iconUrl":"/cosmetics/heisenberg.webp"}'::jsonb, NULL, 'manual', 'supporter', 90),
+      ('heisenberg','badge','Хайзенберг','Стильный химик', '{"iconUrl":"/cosmetics/heisenberg.webp"}'::jsonb, NULL, 'manual', 'supporter', 90),
       ('jesse','badge','Джесси','Партнёр по делу', '{"iconUrl":"/cosmetics/jesse.webp"}'::jsonb, NULL, 'manual', 'supporter', 89)
      ON CONFLICT (slug) DO NOTHING`,
     [assetId],
+  );
+  await pool.query(
+    "UPDATE cosmetics SET label = 'Хайзенберг', updated_at = NOW() WHERE slug = 'heisenberg' AND category = 'badge'",
+  );
+  await pool.query(
+    "DELETE FROM cosmetics WHERE category = 'title' AND (slug = 'heisenberg' OR label IN ('Хайзенберг', 'Гейзенберг'))",
   );
 }
 

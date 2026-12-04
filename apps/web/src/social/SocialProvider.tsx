@@ -97,9 +97,17 @@ export function SocialProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user) return;
-    const onFocus = () => { void refreshRef.current(); };
+    const onFocus = () => {
+      if (!socketRef.current?.connected) {
+        void refreshRef.current();
+      }
+    };
     window.addEventListener('focus', onFocus);
-    const interval = window.setInterval(() => { void refreshRef.current(); }, 30_000);
+    const interval = window.setInterval(() => {
+      if (!socketRef.current?.connected) {
+        void refreshRef.current();
+      }
+    }, 30_000);
     return () => {
       window.removeEventListener('focus', onFocus);
       window.clearInterval(interval);

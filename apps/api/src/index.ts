@@ -35,6 +35,7 @@ async function main(): Promise<void> {
       credentials: true,
     },
     maxHttpBufferSize: config.wsMaxPayloadBytes,
+    perMessageDeflate: { threshold: 1024 },
     connectTimeout: 10_000,
     pingTimeout: 20_000,
     pingInterval: 25_000,

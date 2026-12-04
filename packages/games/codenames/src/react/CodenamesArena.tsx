@@ -742,6 +742,8 @@ export function CodenamesArena({
 
   const lastTimerRemainingRef = useRef<number | null>(null);
   const localNow = useLocalNow(view.phase !== 'finished', serverTimeOffset);
+  const serverOffsetRef = useRef(serverTimeOffset);
+  serverOffsetRef.current = serverTimeOffset;
   const currentTime = now ?? localNow;
   const isCaptain = viewer.role === 'captain';
   const claimActive = claimPick?.activeCommand === 'claim';
@@ -1007,10 +1009,10 @@ export function CodenamesArena({
     };
 
     let rafId = 0;
-    let lastFrameTime = Date.now();
+    let lastFrameTime = Date.now() + serverOffsetRef.current;
 
     const tick = () => {
-      const nowMs = Date.now();
+      const nowMs = Date.now() + serverOffsetRef.current;
       const dt = Math.max(0, Math.min(100, nowMs - lastFrameTime));
       lastFrameTime = nowMs;
 

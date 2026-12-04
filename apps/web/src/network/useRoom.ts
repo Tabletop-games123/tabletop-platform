@@ -117,6 +117,45 @@ export function useRoom(code: string | null): RoomState {
     });
     socketRef.current = socket;
 
+    let ntpSamples: Array<{ rtt: number; offset: number }> = [];
+    let smoothedOffset: number | null = null;
+    let burstTimers: number[] = [];
+    let periodicTimer: number | null = null;
+
+    const sendTimePing = () => {
+      if (!socket.connected) return;
+      const t0 = Date.now();
+      socket.emit('time:ping', { clientSentAt: t0 }, (pong?: { clientSentAt: number; serverReceivedAt: number; serverSentAt: number }) => {
+        if (!pong || typeof pong.serverReceivedAt !== 'number' || typeof pong.serverSentAt !== 'number') {
+          return;
+        }
+        const t3 = Date.now();
+        const rtt = Math.max(0, (t3 - t0) - (pong.serverSentAt - pong.serverReceivedAt));
+        const offset = ((pong.serverReceivedAt - t0) + (pong.serverSentAt - t3)) / 2;
+        ntpSamples = [...ntpSamples.slice(-6), { rtt, offset }];
+        const lowestRtt = [...ntpSamples].sort((a, b) => a.rtt - b.rtt).slice(0, Math.min(3, ntpSamples.length));
+        const offsets = lowestRtt.map((s) => s.offset).sort((a, b) => a - b);
+        const medianOffset = offsets[Math.floor(offsets.length / 2)] ?? offset;
+        smoothedOffset = smoothedOffset === null
+          ? medianOffset
+          : smoothedOffset * 0.8 + medianOffset * 0.2;
+        setServerTimeOffset(Math.round(smoothedOffset));
+      });
+    };
+
+    const startTimeSync = () => {
+      for (const id of burstTimers) window.clearTimeout(id);
+      burstTimers = [];
+      if (periodicTimer !== null) {
+        window.clearInterval(periodicTimer);
+      }
+      // Серия из 5 быстрых замеров для точной начальной синхронизации (NTP-подобное усреднение).
+      for (let i = 0; i < 5; i += 1) {
+        burstTimers.push(window.setTimeout(sendTimePing, i * 250));
+      }
+      periodicTimer = window.setInterval(sendTimePing, 45_000);
+    };
+
     const applyState = (next: RoomStateMessage<CodenamesView>) => {
       if (next.revision < revisionRef.current) {
         return;
@@ -131,7 +170,9 @@ export function useRoom(code: string | null): RoomState {
         )));
       }
       setState(next);
-      setServerTimeOffset(next.serverNow - Date.now());
+      if (smoothedOffset === null) {
+        setServerTimeOffset(next.serverNow - Date.now());
+      }
     };
 
     const join = () => {
@@ -151,6 +192,7 @@ export function useRoom(code: string | null): RoomState {
       setConnected(true);
       setConnectionError(false);
       join();
+      startTimeSync();
     });
     socket.on('room:state', (message: RoomStateMessage) => {
       if (revisionRef.current >= 0 && message.revision > revisionRef.current + 1) {
@@ -218,6 +260,8 @@ export function useRoom(code: string | null): RoomState {
     document.addEventListener('visibilitychange', resync);
 
     return () => {
+      for (const id of burstTimers) window.clearTimeout(id);
+      if (periodicTimer !== null) window.clearInterval(periodicTimer);
       document.removeEventListener('visibilitychange', resync);
       socket.removeAllListeners();
       socket.disconnect();

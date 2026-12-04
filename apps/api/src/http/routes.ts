@@ -14,6 +14,7 @@ import {
   DEFAULT_TIMER_CONFIG,
   PROTOCOL_VERSION,
   RoomCodeSchema,
+  isKnownTitle,
 } from '@tabletop/shared';
 
 import type { AppConfig } from '../config';
@@ -48,7 +49,6 @@ import {
   etagOf,
   invalidateComments,
   invalidateProfile,
-  profileCache,
   rememberCommentKey,
 } from '../cache';
 
@@ -109,6 +109,21 @@ async function currentUser(request: FastifyRequest, deps: RouteDeps) {
   const session = await deps.persistence.sessions.get(token);
   if (!session?.userId) return null;
   return deps.persistence.users.getById(session.userId);
+}
+
+async function cosmeticCatalog(deps: RouteDeps) {
+  const items = await deps.persistence.admin.listCosmetics();
+  return items
+    .filter((item) => item.isActive)
+    .map((item) => ({
+      id: item.id,
+      slug: item.slug,
+      category: item.category,
+      label: item.label,
+      description: item.description,
+      styleConfig: item.styleConfig,
+      assetId: item.assetId,
+    }));
 }
 
 function oauthStateCookieOptions(deps: RouteDeps) {
@@ -246,7 +261,8 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     return reply.redirect(stored.returnTo);
   });
 
-  app.get('/api/auth/me', async (request) => {
+  app.get('/api/auth/me', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
     const user = await currentUser(request, deps);
     const available = user
       ? await deps.persistence.admin.availableCosmetics(user.id, false, user.cosmetics.badgeIds)
@@ -257,6 +273,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
             ...publicProfile(user),
             isAdmin: deps.config.adminDiscordIds.includes(user.discordId),
             availableCosmetics: available.map((item) => item.slug),
+            cosmeticCatalog: await cosmeticCatalog(deps),
           }
         : null,
     };
@@ -283,26 +300,15 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
 
   app.get<{ Params: { userId: string } }>('/api/profiles/:userId', async (request, reply) => {
     const userId = request.params.userId;
-    const cached = profileCache.get(userId);
-    if (cached) {
-      const etag = etagOf(cached);
-      reply.header('ETag', etag);
-      reply.header('Cache-Control', 'private, max-age=120');
-      if (request.headers['if-none-match'] === etag) {
-        return reply.code(304).send();
-      }
-      return { profile: cached };
-    }
+    const catalog = await cosmeticCatalog(deps);
+    reply.header('Cache-Control', 'private, no-store');
     const user = await deps.persistence.users.getById(userId);
     if (!user) {
       void reply.code(404);
       return { error: { code: 'ERR_PROFILE_NOT_FOUND', message: 'Профиль не найден' } };
     }
     const profile = publicProfile(user);
-    profileCache.set(userId, profile);
-    reply.header('ETag', etagOf(profile));
-    reply.header('Cache-Control', 'private, max-age=120');
-    return { profile };
+    return { profile: { ...profile, cosmeticCatalog: catalog } };
   });
 
   app.patch('/api/profile', async (request, reply) => {
@@ -322,6 +328,16 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       }
       (input as { visibleBadgeIds?: string[] }).visibleBadgeIds = unique;
     }
+    if (input.titleId && !isKnownTitle(input.titleId)) {
+      const available = await deps.persistence.admin.availableCosmetics(
+        session.userId,
+        false,
+        (await deps.persistence.users.getById(session.userId))?.cosmetics.badgeIds ?? [],
+      );
+      if (!available.some((item) => item.category === 'title' && item.slug === input.titleId)) {
+        throw new AppError('ERR_TITLE_NOT_OWNED', 'Титул недоступен', 400);
+      }
+    }
     const updated = await deps.persistence.users.updateProfile(session.userId, {
       ...input,
       ...(avatarDataUrl !== undefined ? { avatarUrl: avatarDataUrl } : {}),
@@ -334,7 +350,19 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     invalidateProfile(updated.id);
     invalidateComments(updated.id);
     deps.service.updateProfileForUser(updated.id, profile);
-    return { profile };
+    const available = await deps.persistence.admin.availableCosmetics(
+      updated.id,
+      false,
+      updated.cosmetics.badgeIds,
+    );
+    reply.header('Cache-Control', 'no-store');
+    return {
+      profile: {
+        ...profile,
+        availableCosmetics: available.map((item) => item.slug),
+        cosmeticCatalog: await cosmeticCatalog(deps),
+      },
+    };
   });
 
   app.get<{

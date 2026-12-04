@@ -46,6 +46,18 @@ export interface PublicProfile {
   isAdmin?: boolean;
   /** Slug'и доступных косметических предметов (только в /api/auth/me). */
   availableCosmetics?: string[];
+  /** Активный каталог косметики для клиентских редакторов. */
+  cosmeticCatalog?: CosmeticItem[];
+}
+
+export interface CosmeticItem {
+  id: string;
+  slug: string;
+  category: 'badge' | 'title' | 'frame' | 'banner';
+  label: string;
+  description: string;
+  styleConfig: Record<string, unknown>;
+  assetId: string | null;
 }
 
 export interface BannerOption {
@@ -191,7 +203,7 @@ export const UpdateProfileSchema = z
     avatarDataUrl: z.string().max(700_000).regex(AVATAR_DATA_URL, 'Недопустимый формат аватарки').optional(),
     bannerId: z.enum(BANNER_IDS).optional(),
     frameId: z.enum(FRAME_IDS).optional(),
-    titleId: z.enum(TITLE_VALUES).nullable().optional(),
+    titleId: z.string().max(40).nullable().optional(),
     visibleBadgeIds: z.array(z.string().max(40)).max(50).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, 'Пустой набор настроек профиля');

@@ -528,6 +528,13 @@
   white-space: nowrap;
 }
 
+.cn-supporter-mark {
+  margin-left: 5px;
+  color: color-mix(in srgb, #b8741f 78%, var(--text-primary));
+  font-size: 11px;
+  line-height: 1;
+}
+
 .cn-player__host-icon {
   display: grid;
   flex: 0 0 auto;

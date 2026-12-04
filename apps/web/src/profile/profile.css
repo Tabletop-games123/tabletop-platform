@@ -405,7 +405,8 @@
   width: 16px;
   height: 16px;
   place-items: center;
-  color: #d9b36a;
+  margin-left: 5px;
+  color: color-mix(in srgb, #b8741f 78%, var(--text-primary));
   font-size: 14px;
   line-height: 1;
   animation: supporter-badge-shimmer 3.2s ease-in-out infinite;
@@ -422,7 +423,12 @@
 }
 
 .profile-title--table_keeper {
-  background: linear-gradient(90deg, #d9b36a, #f0d7a0 45%, #b9a6ff);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, #c58a2e 85%, var(--text-primary)),
+    color-mix(in srgb, #7f4a10 82%, var(--text-primary)) 48%,
+    color-mix(in srgb, #d9a34a 72%, var(--text-primary))
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -614,15 +620,15 @@
 }
 
 .profile-badge--supporter {
-  border-color: color-mix(in srgb, #d9b36a 55%, var(--ui-popover-border));
-  background: color-mix(in srgb, #d9b36a 10%, var(--ui-menu-item-hover));
-  color: #d9b36a;
+  border-color: color-mix(in srgb, #c58a2e 68%, var(--ui-popover-border));
+  background: color-mix(in srgb, #c58a2e 22%, var(--ui-menu-item-hover));
+  color: color-mix(in srgb, #b8741f 78%, var(--text-primary));
   animation: supporter-badge-shimmer 3.2s ease-in-out infinite;
 }
 
 @keyframes supporter-badge-shimmer {
   0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.28); }
+  50% { filter: brightness(1.18); }
 }
 
 .profile-badge--early_player .profile-badge__icon {
@@ -967,8 +973,8 @@
 }
 
 .profile-title-pill--table_keeper {
-  border-color: color-mix(in srgb, #d9b36a 50%, var(--ui-popover-border));
-  color: #d9b36a;
+  border-color: color-mix(in srgb, #c58a2e 62%, var(--ui-popover-border));
+  color: color-mix(in srgb, #b8741f 76%, var(--text-primary));
 }
 
 .profile-title-picker {
@@ -1488,4 +1494,73 @@
 
 .profile-badge-order__label {
   font-size: 12px;
+}
+
+.profile-badge-editor {
+  display: grid;
+  gap: 6px;
+}
+
+.profile-badge-wrap {
+  position: relative;
+  display: inline-flex;
+  cursor: grab;
+  touch-action: manipulation;
+}
+
+.profile-badge-wrap:active {
+  cursor: grabbing;
+}
+
+.profile-badge-wrap.is-dragging {
+  opacity: 0.45;
+}
+
+.profile-badge-wrap.is-drop-target .profile-badge {
+  outline: 2px solid var(--accent-brand);
+  outline-offset: 2px;
+}
+
+.profile-badge-wrap:hover .profile-badge {
+  border-color: var(--accent-brand);
+}
+
+.profile-badge__remove {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  z-index: 1;
+  display: grid;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--ui-popover-border);
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.profile-badge__remove:hover {
+  border-color: var(--ui-btn-danger-border);
+  color: var(--ui-btn-danger-text);
+}
+
+.profile-badges--hidden {
+  gap: 4px;
+  opacity: 0.72;
+}
+
+.profile-badge-show {
+  padding: 2px 7px;
+  border: 1px dashed var(--ui-popover-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
 }

@@ -208,6 +208,11 @@ async function seedCosmetics(pool: Pool): Promise<void> {
      ON CONFLICT (id) DO NOTHING`,
     [assetId, data, data.byteLength],
   );
+  // Старый титул heisenberg занимал уникальный slug — удаляем его до вставки бейджа,
+  // иначе INSERT ... ON CONFLICT пропускает бейдж, а DELETE затем убирает титул.
+  await pool.query(
+    "DELETE FROM cosmetics WHERE category = 'title' AND (slug = 'heisenberg' OR label IN ('Хайзенберг', 'Гейзенберг'))",
+  );
   await pool.query(
     `INSERT INTO cosmetics (slug, category, label, description, style_config, asset_id, grant_mode, grant_rule, sort_order)
      VALUES
@@ -222,9 +227,6 @@ async function seedCosmetics(pool: Pool): Promise<void> {
   );
   await pool.query(
     "UPDATE cosmetics SET label = 'Хайзенберг', updated_at = NOW() WHERE slug = 'heisenberg' AND category = 'badge'",
-  );
-  await pool.query(
-    "DELETE FROM cosmetics WHERE category = 'title' AND (slug = 'heisenberg' OR label IN ('Хайзенберг', 'Гейзенберг'))",
   );
 }
 

@@ -121,6 +121,8 @@ export const BADGE_CATALOG: readonly BadgeOption[] = [
   { id: 'early_player', label: 'Ранний игрок', description: 'Зарегистрирован в v1' },
   { id: 'ten_wins', label: '10 побед', description: 'Будущее достижение' },
   { id: 'supporter', label: 'Меценат', description: 'Поддержал проект' },
+  { id: 'heisenberg', label: 'Гейзенберг', description: 'Стильный химик' },
+  { id: 'jesse', label: 'Джесси', description: 'Партнёр по делу' },
 ];
 
 export const BANNER_IDS = BANNER_CATALOG.map((item) => item.id) as [string, ...string[]];

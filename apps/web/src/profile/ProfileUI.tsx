@@ -179,6 +179,13 @@ function BadgePill({ badge, compact = false }: { badge: (typeof BADGE_CATALOG)[n
             alt=""
             aria-hidden="true"
           />
+        ) : badge.id === 'heisenberg' || badge.id === 'jesse' ? (
+          <img
+            className="profile-badge__asset"
+            src={`/cosmetics/${badge.id}.webp`}
+            alt=""
+            aria-hidden="true"
+          />
         ) : (
           <span className="profile-badge__icon" aria-hidden="true">{BADGE_ICONS[badge.id] ?? '•'}</span>
         )}

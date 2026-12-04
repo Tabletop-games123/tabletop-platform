@@ -25,6 +25,8 @@ export interface UiModalProps {
   children: ReactNode;
 }
 
+const openModalStack: symbol[] = [];
+
 /** Универсальное модальное окно платформы на базе .ui-surface и токенов тем. */
 export function UiModal({
   open = true,
@@ -46,12 +48,30 @@ export function UiModal({
   children,
 }: UiModalProps) {
   const wasOpenRef = useRef(false);
+  const modalTokenRef = useRef(Symbol('ui-modal'));
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open && !wasOpenRef.current) {
+      previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       playUiSound('open');
+    } else if (!open && wasOpenRef.current) {
+      previousFocusRef.current?.focus();
+      previousFocusRef.current = null;
     }
     wasOpenRef.current = open;
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const token = modalTokenRef.current;
+    openModalStack.push(token);
+    return () => {
+      const idx = openModalStack.lastIndexOf(token);
+      if (idx !== -1) openModalStack.splice(idx, 1);
+      previousFocusRef.current?.focus();
+      previousFocusRef.current = null;
+    };
   }, [open]);
 
   const handleClose = useCallback(() => {
@@ -64,7 +84,8 @@ export function UiModal({
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && openModalStack[openModalStack.length - 1] === modalTokenRef.current) {
+        event.stopPropagation();
         handleClose();
       }
     };

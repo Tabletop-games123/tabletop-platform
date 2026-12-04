@@ -1,15 +1,15 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 
-import CodenamesDemo from '../games/codenames';
 import { TooltipProvider } from '../components/ui';
 import { Home } from '../network/Home';
-import { RoomPage } from '../network/RoomPage';
 import { SocialProvider } from '../social/SocialProvider';
 import { AuthProvider } from '../auth/AuthProvider';
 import { useAuth } from '../auth/AuthProvider';
 import '../network/network.css';
 
+const CodenamesDemo = lazy(() => import('../games/codenames'));
+const RoomPage = lazy(() => import('../network/RoomPage').then((m) => ({ default: m.RoomPage })));
 const AdminPage = lazy(() => import('../pages/AdminPage'));
 
 function AdminRoute() {
@@ -26,9 +26,9 @@ function AdminRoute() {
 function RoomRoute() {
   const { code = '' } = useParams();
   if (code === 'DEMO') {
-    return <CodenamesDemo roomCode={code} />;
+    return <Suspense fallback={<div className="ui-kit-loading">Загрузка игры…</div>}><CodenamesDemo roomCode={code} /></Suspense>;
   }
-  return <RoomPage code={code} />;
+  return <Suspense fallback={<div className="ui-kit-loading">Загрузка комнаты…</div>}><RoomPage code={code} /></Suspense>;
 }
 
 const isFrontendOnly = import.meta.env.MODE === 'frontend';

@@ -455,8 +455,6 @@ export function initOverlayScrollbars(root: ScrollRoot = document): () => void {
   state.observer.observe(container, {
     childList: true,
     subtree: true,
-    attributes: true,
-    attributeFilter: ['style', 'class'],
   });
 
   state.cleanup = () => {

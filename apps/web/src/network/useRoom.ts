@@ -188,6 +188,8 @@ export function useRoom(code: string | null): RoomState {
     });
     socket.on('system:error', (error: { code: string; message?: string }) => {
       if (error.code === 'ERR_SESSION_TAKEN_OVER') {
+        setErrorCode('ERR_SESSION_TAKEN_OVER');
+        socket.disconnect();
         return;
       }
       if (error.code === 'ERR_BANNED' || error.code === 'ERR_KICKED') {
@@ -209,8 +211,8 @@ export function useRoom(code: string | null): RoomState {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
         return;
       }
-      if (socket.connected) {
-        join();
+      if (!socket.connected) {
+        socket.connect();
       }
     };
     document.addEventListener('visibilitychange', resync);

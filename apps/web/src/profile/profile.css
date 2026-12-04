@@ -1142,15 +1142,15 @@
   display: flex;
   width: 100%;
   min-width: 0;
-  align-items: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
 .member-profile-head__badges {
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow: visible;
 }
 
 .member-profile-head__badges::-webkit-scrollbar {
@@ -1158,8 +1158,27 @@
 }
 
 .member-profile-head__badges .profile-badges {
-  width: max-content;
-  flex-wrap: nowrap;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.profile-badges--compact {
+  gap: 3px;
+}
+
+.profile-badges--compact .profile-badge {
+  gap: 3px;
+  padding: 2px 6px;
+  font-size: 10px;
+}
+
+.profile-badges--compact .profile-badge__icon {
+  font-size: 11px;
+}
+
+.profile-badges--compact .profile-badge__asset {
+  width: 11px;
+  height: 11px;
 }
 
 .member-profile-head__badge-arrow.ui-button {
@@ -1440,4 +1459,33 @@
     height: auto;
     aspect-ratio: 1;
   }
+}
+
+.profile-badge-order {
+  display: grid;
+  gap: 4px;
+}
+
+.profile-badge-order__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--ui-popover-border);
+  border-radius: 8px;
+}
+
+.profile-badge-order__row.is-hidden {
+  opacity: 0.62;
+}
+
+.profile-badge-order__actions {
+  display: flex;
+  gap: 2px;
+}
+
+.profile-badge-order__label {
+  font-size: 12px;
 }

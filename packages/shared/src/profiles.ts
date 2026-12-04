@@ -5,6 +5,8 @@ export interface UserCosmetics {
   frameId: string;
   titleId: string | null;
   badgeIds: string[];
+  /** Порядок и видимость значков; отсутствие — показывать все badgeIds. */
+  visibleBadgeIds?: string[];
 }
 
 /** Абстрактные права пользователя: платёжка подключается позже. */
@@ -190,6 +192,7 @@ export const UpdateProfileSchema = z
     bannerId: z.enum(BANNER_IDS).optional(),
     frameId: z.enum(FRAME_IDS).optional(),
     titleId: z.enum(TITLE_VALUES).nullable().optional(),
+    visibleBadgeIds: z.array(z.string().max(40)).max(50).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, 'Пустой набор настроек профиля');
 

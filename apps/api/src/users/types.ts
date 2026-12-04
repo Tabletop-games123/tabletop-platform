@@ -26,6 +26,7 @@ export interface ProfilePatch {
   bannerId?: string | undefined;
   frameId?: string | undefined;
   titleId?: string | null | undefined;
+  visibleBadgeIds?: string[] | undefined;
 }
 
 export interface StatsIncrement {
@@ -68,6 +69,7 @@ export function mergeCosmetics(
     ...(patch.bannerId !== undefined ? { bannerId: patch.bannerId } : {}),
     ...(patch.frameId !== undefined ? { frameId: patch.frameId } : {}),
     ...(patch.titleId !== undefined ? { titleId: patch.titleId } : {}),
+    ...(patch.visibleBadgeIds !== undefined ? { visibleBadgeIds: [...patch.visibleBadgeIds] } : {}),
   };
 }
 

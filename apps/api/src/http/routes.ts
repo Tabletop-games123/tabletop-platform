@@ -312,7 +312,16 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       unauthorized(reply);
       return;
     }
-    const { avatarDataUrl, ...input } = UpdateProfileSchema.parse(request.body ?? {});
+    const { avatarDataUrl, visibleBadgeIds, ...input } = UpdateProfileSchema.parse(request.body ?? {});
+    if (visibleBadgeIds) {
+      const current = await deps.persistence.users.getById(session.userId);
+      const owned = new Set(current?.cosmetics.badgeIds ?? []);
+      const unique = [...new Set(visibleBadgeIds)];
+      if (unique.some((id) => !owned.has(id))) {
+        throw new AppError('ERR_INVALID_BADGE', 'Можно показывать только полученные значки', 400);
+      }
+      (input as { visibleBadgeIds?: string[] }).visibleBadgeIds = unique;
+    }
     const updated = await deps.persistence.users.updateProfile(session.userId, {
       ...input,
       ...(avatarDataUrl !== undefined ? { avatarUrl: avatarDataUrl } : {}),

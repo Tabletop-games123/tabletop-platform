@@ -141,11 +141,19 @@ function hasDiscord(profile: PublicProfile): boolean {
   return profile.cosmetics.badgeIds.includes('discord');
 }
 
-function BadgeRow({ ids, className }: { ids: readonly string[]; className?: string }) {
-  const badges = BADGE_CATALOG.filter((badge) => badge.id !== 'discord' && ids.includes(badge.id));
+function displayedBadgeIds(profile: PublicProfile): string[] {
+  const visible = profile.cosmetics.visibleBadgeIds ?? profile.cosmetics.badgeIds;
+  return visible.filter((id) => profile.cosmetics.badgeIds.includes(id));
+}
+
+function BadgeRow({ ids, className, compact = false }: { ids: readonly string[]; className?: string; compact?: boolean }) {
+  const badges = ids
+    .filter((id) => id !== 'discord')
+    .map((id) => BADGE_CATALOG.find((badge) => badge.id === id))
+    .filter((badge): badge is (typeof BADGE_CATALOG)[number] => Boolean(badge));
   if (badges.length === 0) return null;
   return (
-    <div className={className ? `profile-badges ${className}` : 'profile-badges'}>
+    <div className={['profile-badges', compact ? 'profile-badges--compact' : '', className ?? ''].filter(Boolean).join(' ')}>
       {badges.map((badge) => (
         <Tooltip key={badge.id} content={badge.description}>
           <span className={`profile-badge profile-badge--${badge.id}`}>
@@ -184,7 +192,8 @@ function ProfileHeader({
 }) {
   const { friends } = useSocial();
   const title = profileTitle(profile);
-  const hasBadges = profile.cosmetics.badgeIds.some((id) => id !== 'discord');
+  const visibleBadges = displayedBadgeIds(profile);
+  const hasBadges = visibleBadges.some((id) => id !== 'discord');
   const isFriend = !isOwn && Boolean(friends?.friends.some((entry) => entry.user.id === profile.id));
   return (
     <div className="profile-hero">
@@ -211,7 +220,7 @@ function ProfileHeader({
             <div className="profile-hero__name-line">
               <h2>{profile.displayName}</h2>
               {hasDiscord(profile) && <DiscordMark />}
-              {profile.cosmetics.badgeIds.includes('supporter') && (
+              {visibleBadges.includes('supporter') && (
                 <Tooltip content="Меценат">
                   <span className="profile-supporter-mark" aria-label="Меценат">✦</span>
                 </Tooltip>
@@ -251,7 +260,7 @@ function ProfileHeader({
       </div>
       {hasBadges && (
         <div className="profile-hero__badges">
-          <BadgeRow ids={profile.cosmetics.badgeIds} />
+          <BadgeRow ids={visibleBadges} />
         </div>
       )}
     </div>
@@ -269,35 +278,9 @@ export function ProfileMenuHeader({
   badge?: string | undefined;
   friendMark?: boolean;
 }) {
-  const badgesRef = useRef<HTMLDivElement | null>(null);
-  const [badgeOverflow, setBadgeOverflow] = useState({ left: false, right: false });
-  const badgeKey = profile.cosmetics.badgeIds.join('|');
-  const hasBadges = profile.cosmetics.badgeIds.some((id) => id !== 'discord');
-
-  useEffect(() => {
-    const element = badgesRef.current;
-    if (!element) return;
-    const update = () => {
-      setBadgeOverflow({
-        left: element.scrollLeft > 1,
-        right: element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
-      });
-    };
-    update();
-    element.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
-    observer?.observe(element);
-    return () => {
-      element.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-      observer?.disconnect();
-    };
-  }, [badgeKey]);
-
-  const scrollBadges = (direction: -1 | 1) => {
-    badgesRef.current?.scrollBy({ left: direction * 90, behavior: 'smooth' });
-  };
+  const visibleBadges = displayedBadgeIds(profile);
+  const hasBadges = visibleBadges.some((id) => id !== 'discord');
+  const title = profileTitle(profile);
 
   return (
     <div className="member-profile-head">
@@ -309,7 +292,7 @@ export function ProfileMenuHeader({
           <strong>
             {profile.displayName}
             {hasDiscord(profile) && <DiscordMark />}
-            {profile.cosmetics.badgeIds.includes('supporter') && (
+            {visibleBadges.includes('supporter') && (
               <Tooltip content="Меценат">
                 <span className="profile-supporter-mark" aria-label="Меценат">✦</span>
               </Tooltip>
@@ -322,36 +305,14 @@ export function ProfileMenuHeader({
               </Tooltip>
             )}
           </strong>
-          <span>{profileTitle(profile) || profileHandle(profile)}</span>
+          <span className={`profile-title${title && profile.cosmetics.titleId ? ` profile-title--${profile.cosmetics.titleId}` : ''}`}>
+            {title || profileHandle(profile)}
+          </span>
         </span>
       </button>
       {hasBadges && (
         <div className="member-profile-head__badges-wrap">
-          {badgeOverflow.left && (
-            <UiIconButton
-              variant="compact"
-              size="sm"
-              className="member-profile-head__badge-arrow"
-              aria-label="Предыдущие бейджи"
-              onClick={() => scrollBadges(-1)}
-            >
-              ‹
-            </UiIconButton>
-          )}
-          <div className="member-profile-head__badges" ref={badgesRef}>
-            <BadgeRow ids={profile.cosmetics.badgeIds} />
-          </div>
-          {badgeOverflow.right && (
-            <UiIconButton
-              variant="compact"
-              size="sm"
-              className="member-profile-head__badge-arrow"
-              aria-label="Следующие бейджи"
-              onClick={() => scrollBadges(1)}
-            >
-              ›
-            </UiIconButton>
-          )}
+          <BadgeRow ids={visibleBadges} compact />
         </div>
       )}
     </div>
@@ -448,6 +409,54 @@ function TitlePicker({ profile, selected, onSelect }: {
             {title.label}{locked(title.id) ? ' 🔒' : ''}
           </button>
           </Tooltip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BadgeVisibilityEditor({
+  profile,
+  visible,
+  onChange,
+}: {
+  profile: PublicProfile;
+  visible: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const owned = profile.cosmetics.badgeIds.filter((id) => id !== 'discord');
+  const shown = visible.filter((id) => owned.includes(id));
+  const hidden = owned.filter((id) => !shown.includes(id));
+  const labelOf = (id: string) => BADGE_CATALOG.find((badge) => badge.id === id)?.label ?? id;
+
+  const move = (index: number, direction: -1 | 1) => {
+    const next = [...shown];
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target]!, next[index]!];
+    onChange(next);
+  };
+
+  return (
+    <div className="profile-picker">
+      <span>Значки в профиле</span>
+      {owned.length === 0 && <p className="profile-comments__empty">Пока нет полученных значков.</p>}
+      <div className="profile-badge-order">
+        {shown.map((id, index) => (
+          <div className="profile-badge-order__row" key={id}>
+            <span className="profile-badge-order__label">{labelOf(id)}</span>
+            <span className="profile-badge-order__actions">
+              <UiButton size="sm" variant="ghost" disabled={index === 0} onClick={() => move(index, -1)}>←</UiButton>
+              <UiButton size="sm" variant="ghost" disabled={index === shown.length - 1} onClick={() => move(index, 1)}>→</UiButton>
+              <UiButton size="sm" variant="ghost" onClick={() => onChange(shown.filter((item) => item !== id))}>Скрыть</UiButton>
+            </span>
+          </div>
+        ))}
+        {hidden.map((id) => (
+          <div className="profile-badge-order__row is-hidden" key={id}>
+            <span className="profile-badge-order__label">{labelOf(id)}</span>
+            <UiButton size="sm" variant="secondary" onClick={() => onChange([...shown, id])}>Показать</UiButton>
+          </div>
         ))}
       </div>
     </div>
@@ -746,6 +755,9 @@ export function ProfileModal({
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.displayName);
   const [draftCosmetics, setDraftCosmetics] = useState<UserCosmetics>(profile.cosmetics);
+  const [draftVisibleBadges, setDraftVisibleBadges] = useState<string[]>(
+    () => profile.cosmetics.visibleBadgeIds ?? profile.cosmetics.badgeIds,
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draftAvatarUrl, setDraftAvatarUrl] = useState<string | null>(profile.avatarUrl);
@@ -756,6 +768,7 @@ export function ProfileModal({
   useEffect(() => {
     setDraftName(profile.displayName);
     setDraftCosmetics(profile.cosmetics);
+    setDraftVisibleBadges(profile.cosmetics.visibleBadgeIds ?? profile.cosmetics.badgeIds);
     setDraftAvatarUrl(profile.avatarUrl);
   }, [profile]);
 
@@ -770,6 +783,7 @@ export function ProfileModal({
   const reset = () => {
     setDraftName(profile.displayName);
     setDraftCosmetics(profile.cosmetics);
+    setDraftVisibleBadges(profile.cosmetics.visibleBadgeIds ?? profile.cosmetics.badgeIds);
     setDraftAvatarUrl(profile.avatarUrl);
     setEditing(false);
     setError(null);
@@ -799,6 +813,7 @@ export function ProfileModal({
         bannerId: preview.cosmetics.bannerId,
         frameId: preview.cosmetics.frameId,
         titleId: preview.cosmetics.titleId,
+        visibleBadgeIds: draftVisibleBadges,
       });
       invalidateProfileCache(updated.id);
       onSaved?.(updated);
@@ -903,6 +918,7 @@ export function ProfileModal({
               </div>
               <FramePicker profile={preview} selected={draftCosmetics.frameId} onSelect={(frameId) => setDraftCosmetics((current) => ({ ...current, frameId }))} />
               <TitlePicker profile={preview} selected={draftCosmetics.titleId} onSelect={(titleId) => setDraftCosmetics((current) => ({ ...current, titleId }))} />
+              <BadgeVisibilityEditor profile={profile} visible={draftVisibleBadges} onChange={setDraftVisibleBadges} />
               {error && <p className="profile-error">{error}</p>}
             </div>
             <footer className="profile-modal__actions">

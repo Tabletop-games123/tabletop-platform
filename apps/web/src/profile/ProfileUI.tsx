@@ -230,18 +230,10 @@ function EditableBadgeRow({
             <span
               key={id}
               className={`profile-badge-wrap${dragId === id ? ' is-dragging' : ''}${overId === id && dragId !== id ? ' is-drop-target' : ''}`}
-              draggable
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', id);
-                setDragId(id);
-              }}
-              onDragEnd={() => { setDragId(null); setOverId(null); }}
-              onDragEnter={() => setOverId(id)}
-              onDragLeave={() => setOverId((current) => current === id ? null : current)}
               onDragOver={(event) => {
                 event.preventDefault();
                 event.dataTransfer.dropEffect = 'move';
+                setOverId(id);
               }}
               onDrop={(event) => {
                 event.preventDefault();
@@ -249,6 +241,19 @@ function EditableBadgeRow({
                 setOverId(null);
               }}
             >
+              <span
+                className="profile-badge__grip"
+                draggable
+                aria-label={`Перетащить ${badge.label}`}
+                onDragStart={(event) => {
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('text/plain', id);
+                  setDragId(id);
+                }}
+                onDragEnd={() => { setDragId(null); setOverId(null); }}
+              >
+                ⠿
+              </span>
               <BadgePill badge={badge} />
               <button
                 type="button"

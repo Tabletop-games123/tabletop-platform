@@ -1349,9 +1349,12 @@
 }
 
 .tt-chat__coin-label {
+  display: inline-block;
+  min-width: 60px;
   color: var(--text-primary);
   font-size: var(--ui-text-md);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

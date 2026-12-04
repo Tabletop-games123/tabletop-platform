@@ -1499,6 +1499,11 @@
   -webkit-user-select: none;
 }
 
+.profile-badge-editor__hint {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
 .profile-badge-wrap {
   position: relative;
   display: inline-flex;
@@ -1513,38 +1518,22 @@
   -webkit-user-drag: none;
 }
 
-.profile-badge__grip {
-  display: inline-grid;
-  width: 12px;
-  height: 100%;
-  place-items: center;
-  cursor: grab;
-  color: var(--text-muted);
-  font-size: 13px;
-  line-height: 1;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.profile-badge__grip:active {
-  cursor: grabbing;
-}
-
-.profile-badge-wrap.is-dragging .profile-badge__grip {
-  cursor: grabbing;
-}
-
 .profile-badge-wrap:active {
   cursor: grabbing;
 }
 
 .profile-badge-wrap.is-dragging {
-  opacity: 0.45;
+  opacity: 0.42;
+  transform: scale(0.97);
 }
 
 .profile-badge-wrap.is-drop-target .profile-badge {
   outline: 2px solid var(--accent-brand);
   outline-offset: 2px;
+}
+
+.profile-badges--edit .profile-badge-wrap {
+  transition: transform 120ms ease, opacity 120ms ease;
 }
 
 .profile-badge-wrap:hover .profile-badge {

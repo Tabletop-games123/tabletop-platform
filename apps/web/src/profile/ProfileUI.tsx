@@ -208,20 +208,25 @@ function EditableBadgeRow({
   const [overId, setOverId] = useState<string | null>(null);
   const owned = profile.cosmetics.badgeIds.filter((id) => id !== 'discord');
   const shown = visible.filter((id) => owned.includes(id));
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
   const hidden = owned.filter((id) => !shown.includes(id));
   const badgeOf = (id: string) => BADGE_CATALOG.find((badge) => badge.id === id);
 
-  const dropAt = (targetId: string) => {
+  const reorderAt = (targetId: string, after: boolean) => {
     if (!dragId || dragId === targetId) return;
-    const next = shown.filter((id) => id !== dragId);
+    const current = shownRef.current;
+    const next = current.filter((id) => id !== dragId);
     const index = next.indexOf(targetId);
-    next.splice(index < 0 ? next.length : index, 0, dragId);
+    if (index < 0) return;
+    next.splice(after ? index + 1 : index, 0, dragId);
+    if (next.every((id, position) => id === current[position])) return;
     onChange(next);
-    setDragId(null);
   };
 
   return (
     <div className="profile-badge-editor">
+      <span className="profile-badge-editor__hint">Перетащите значки, чтобы изменить порядок</span>
       <div className="profile-badges profile-badges--edit">
         {shown.map((id) => {
           const badge = badgeOf(id);
@@ -230,30 +235,26 @@ function EditableBadgeRow({
             <span
               key={id}
               className={`profile-badge-wrap${dragId === id ? ' is-dragging' : ''}${overId === id && dragId !== id ? ' is-drop-target' : ''}`}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', id);
+                setDragId(id);
+              }}
+              onDragEnd={() => { setDragId(null); setOverId(null); }}
               onDragOver={(event) => {
                 event.preventDefault();
                 event.dataTransfer.dropEffect = 'move';
                 setOverId(id);
+                const rect = event.currentTarget.getBoundingClientRect();
+                reorderAt(id, event.clientX > rect.left + rect.width / 2);
               }}
               onDrop={(event) => {
                 event.preventDefault();
-                dropAt(id);
+                setDragId(null);
                 setOverId(null);
               }}
             >
-              <span
-                className="profile-badge__grip"
-                draggable
-                aria-label={`Перетащить ${badge.label}`}
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = 'move';
-                  event.dataTransfer.setData('text/plain', id);
-                  setDragId(id);
-                }}
-                onDragEnd={() => { setDragId(null); setOverId(null); }}
-              >
-                ⠿
-              </span>
               <BadgePill badge={badge} />
               <button
                 type="button"

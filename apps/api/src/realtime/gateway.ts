@@ -86,10 +86,16 @@ function parseEnvelope<T>(schema: z.ZodType<T>, raw: unknown): CommandEnvelope<T
 }
 
 function rejected(commandId: string, error: unknown): CommandAck {
+  if (error instanceof z.ZodError) {
+    serverMetrics.recordValidationError();
+  }
+  const errorCode = error instanceof z.ZodError
+    ? 'ERR_INVALID_PAYLOAD'
+    : (errorCodeOf(error) as ErrorCode);
   return {
     commandId,
     status: 'rejected',
-    errorCode: errorCodeOf(error) as ErrorCode,
+    errorCode,
     serverNow: Date.now(),
   };
 }

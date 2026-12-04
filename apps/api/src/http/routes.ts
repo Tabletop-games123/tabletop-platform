@@ -835,6 +835,20 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       });
       return;
     }
+    const statusCode = typeof (error as { statusCode?: unknown })?.statusCode === 'number'
+      ? (error as { statusCode: number }).statusCode
+      : 500;
+    if (statusCode >= 400 && statusCode < 500) {
+      reply.log.warn({ statusCode, err: error }, 'client error');
+      const code = statusCode === 429
+        ? 'ERR_RATE_LIMITED'
+        : statusCode === 413
+          ? 'ERR_FILE_TOO_LARGE'
+          : 'ERR_VALIDATION';
+      const message = (error as { message?: string })?.message || 'Ошибка запроса';
+      void reply.code(statusCode).send({ error: { code, message } });
+      return;
+    }
     reply.log.error(error);
     void reply.code(500).send({
       error: { code: 'ERR_INTERNAL', message: 'Внутренняя ошибка сервера' },

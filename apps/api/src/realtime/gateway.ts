@@ -233,10 +233,11 @@ export function setupRealtimeGateway({ io, service, sessions, users, config, pre
             return;
           }
           const input = JoinInputSchema.parse((payload ?? {}) as unknown);
-          const nickname = input.displayName
-            ? normalizeUserText(input.displayName, 20) || session.nickname
-            : session.nickname;
           const profile = session.userId ? await service.profileForUser(session.userId) : null;
+          const fallbackName = profile?.displayName ?? session.nickname;
+          const nickname = input.displayName
+            ? normalizeUserText(input.displayName, 20) || fallbackName
+            : fallbackName;
           const avatarUrl = profile ? null : sessionAvatarUrl(session, config.sessionSecret);
           const { state, chat } = await service.join(
             input.code,
@@ -249,7 +250,8 @@ export function setupRealtimeGateway({ io, service, sessions, users, config, pre
             sessionHash,
           );
           if (session.userId) {
-            await presence?.setRoom(session.userId, socket.id, state.room.code).catch(() => undefined);
+            const visibleCode = state.room.privacy === 'public' ? state.room.code : null;
+            await presence?.setRoom(session.userId, socket.id, visibleCode).catch(() => undefined);
           }
           for (const message of chat) {
             socket.emit('chat:message', message as never);

@@ -278,10 +278,12 @@ export const CreateRoomSchema = z.strictObject({
   packSlugs: z.array(WordPackSlugSchema).min(1).max(8).default([...DEFAULT_PACK_SLUGS]),
   timerConfig: TimerConfigSchema.partial().optional(),
   privacy: RoomPrivacySchema.default('unlisted'),
+  password: z.string().min(1).max(64).optional(),
 });
 export type CreateRoomInput = z.infer<typeof CreateRoomSchema>;
 
 export const JoinRoomSchema = z.strictObject({
   code: RoomCodeSchema,
+  password: z.string().max(64).optional(),
 });
 export type JoinRoomInput = z.infer<typeof JoinRoomSchema>;

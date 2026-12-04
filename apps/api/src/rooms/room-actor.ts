@@ -503,7 +503,20 @@ export class RoomActor {
       const modeChanged = update.mode !== undefined && update.mode !== this.meta.mode;
       const packsChanged = update.packSlugs !== undefined
         && update.packSlugs.join('\u0000') !== this.meta.packSlugs.join('\u0000');
-      const timerChanged = update.timerConfig !== undefined;
+      const nextTimerConfig = update.timerConfig
+        ? {
+            enabled: update.timerConfig.enabled ?? this.meta.timerConfig.enabled,
+            firstCaptainSeconds: update.timerConfig.firstCaptainSeconds ?? this.meta.timerConfig.firstCaptainSeconds,
+            captainSeconds: update.timerConfig.captainSeconds ?? this.meta.timerConfig.captainSeconds,
+            guessSeconds: update.timerConfig.guessSeconds ?? this.meta.timerConfig.guessSeconds,
+            correctBonusSeconds: update.timerConfig.correctBonusSeconds ?? this.meta.timerConfig.correctBonusSeconds,
+          }
+        : this.meta.timerConfig;
+      const timerChanged = nextTimerConfig.enabled !== this.meta.timerConfig.enabled
+        || nextTimerConfig.firstCaptainSeconds !== this.meta.timerConfig.firstCaptainSeconds
+        || nextTimerConfig.captainSeconds !== this.meta.timerConfig.captainSeconds
+        || nextTimerConfig.guessSeconds !== this.meta.timerConfig.guessSeconds
+        || nextTimerConfig.correctBonusSeconds !== this.meta.timerConfig.correctBonusSeconds;
 
       let meta = { ...this.meta };
       let lobbyJournal = this.lobbyJournal;
@@ -535,12 +548,15 @@ export class RoomActor {
         updatedAt: now,
       };
 
-      // Смена mode/timerConfig начинает новую партию с сохранением составов.
+      // Смена mode/timerConfig начинает новую партию с сохранением составов (только если матч активен).
       const shouldRestart = modeChanged || packsChanged || timerChanged;
 
       let snapshot: RoomSnapshot;
-      if (shouldRestart && this.meta.status !== 'lobby') {
+      if (shouldRestart && this.meta.status === 'active') {
         const next = this.startNewGameState(now, meta.mode, meta.timerConfig);
+        await this.deps.actions.clearActions(this.code).catch(() => undefined);
+        await this.clearClaims();
+        this.beginMatch(next.matchId, next.seed, meta.mode, meta.timerConfig, now);
         snapshot = this.buildSnapshot({
           meta: { ...meta, status: 'active' },
           matchId: next.matchId,
@@ -746,7 +762,9 @@ export class RoomActor {
       }
       this.memberUserIds.delete(targetPlayerId);
       this.memberSessionHashes.delete(targetPlayerId);
-      this.memberIpHashes.delete(targetPlayerId);
+      if (action !== 'ban') {
+        this.memberIpHashes.delete(targetPlayerId);
+      }
       this.lastPingAt.delete(targetPlayerId);
       const lobbyJournal = this.appendJournal(
         this.lobbyJournal,
@@ -763,6 +781,9 @@ export class RoomActor {
         lobbyJournal,
         revision: this.revision + 1,
       }), 'presence');
+      if (targetPlayerId === this.meta.hostPlayerId) {
+        await this.transferHostToNextConnected();
+      }
       this.deps.onMemberRemoved?.(targetPlayerId, action === 'ban' ? 'banned' : 'kicked');
     });
   }
@@ -809,28 +830,11 @@ export class RoomActor {
       const actionType = action && typeof action === 'object' && 'type' in action
         ? String(action.type)
         : '';
-      let effectiveRole = member.role;
-      if (member.team) {
-        const teamHasOperative = this.memberList.some((entry) => (
-          entry.team === member.team && entry.role === 'operative' && entry.connected
-        ));
-        const teamHasCaptain = this.memberList.some((entry) => (
-          entry.team === member.team && entry.role === 'captain' && entry.connected
-        ));
-        if (member.role === 'captain' && !teamHasOperative
-          && ['toggle_ping', 'ping_card', 'reveal_card', 'end_turn'].includes(actionType)) {
-          effectiveRole = 'operative';
-        }
-        if (member.role === 'operative' && !teamHasCaptain
-          && ['submit_clue', 'captain_edit_clue', 'select_bonus_card', 'confirm_bonus_reveal'].includes(actionType)) {
-          effectiveRole = 'captain';
-        }
-      }
 
       const actor: GameActor = {
         playerId: member.playerId,
         nickname: member.nickname,
-        role: effectiveRole,
+        role: member.role,
         team: member.team,
         isHost: member.playerId === this.meta.hostPlayerId,
       };
@@ -1452,35 +1456,9 @@ export class RoomActor {
     }
   }
 
-  private scheduleSlotRelease(playerId: string): void {
-    this.cancelSlotRelease(playerId);
-    const delay = this.deps.slotReleaseMs ?? 30_000;
-    const timer = setTimeout(() => {
-      void this.enqueue(async () => {
-        this.disconnectSlotReleaseTimers.delete(playerId);
-        const member = this.members.get(playerId);
-        if (!member || member.connected) {
-          return;
-        }
-        const now = clock(this.deps);
-        const members = this.memberList.map((entry) => (
-          entry.playerId === playerId
-            ? { ...entry, role: 'spectator' as PlayerRole, team: null }
-            : entry
-        ));
-        const snapshot = this.buildSnapshot({
-          meta: { ...this.meta, updatedAt: now },
-          members,
-          revision: this.revision + 1,
-        });
-        await this.commit(snapshot, 'presence');
-        if (playerId === this.meta.hostPlayerId) {
-          await this.transferHostToNextConnected();
-        }
-      });
-    }, delay);
-    this.disconnectSlotReleaseTimers.set(playerId, timer);
-    timer.unref?.();
+  private scheduleSlotRelease(_playerId: string): void {
+    // По правилам codenames.md вылетевший игрок сохраняет команду и роль при возвращении;
+    // автопередача прав хоста выполняется отдельно через scheduleHostTransfer (60 с).
   }
 
   private cancelSlotRelease(playerId: string): void {
@@ -1507,9 +1485,10 @@ export class RoomActor {
           this.scheduleHostTransfer();
           return;
         }
-        const next = this.memberList.find(
+        const candidates = this.memberList.filter(
           (member) => member.connected && member.playerId !== this.meta.hostPlayerId,
         );
+        const next = candidates.find((member) => Boolean(member.profile)) ?? candidates[0];
         if (!next) {
           this.scheduleHostTransfer();
           return;
@@ -1521,9 +1500,10 @@ export class RoomActor {
   }
 
   private async transferHostToNextConnected(): Promise<void> {
-    const next = this.memberList.find(
+    const candidates = this.memberList.filter(
       (member) => member.connected && member.playerId !== this.meta.hostPlayerId,
     );
+    const next = candidates.find((member) => Boolean(member.profile)) ?? candidates[0];
     if (!next) {
       this.scheduleHostTransfer();
       return;
@@ -1823,6 +1803,11 @@ export class RoomActor {
       return;
     }
     this.persistedMatchFinished = true;
+    const activePlayers = this.memberList.filter((member) => member.role !== 'spectator').length;
+    if (activePlayers < 4) {
+      await this.deps.actions.clearActions(this.code).catch(() => undefined);
+      return;
+    }
     const result = this.deps.runtime.result(this.gameState);
     // После рестарта массив в памяти пуст: replay-лог восстанавливаем из Redis.
     const actions = this.actions.length > 0

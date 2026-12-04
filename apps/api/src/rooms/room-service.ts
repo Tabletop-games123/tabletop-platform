@@ -77,6 +77,7 @@ function newRoomCode(): string {
 
 export class RoomService {
   private readonly actors = new Map<string, RoomActor>();
+  private readonly inFlightHydrations = new Map<string, Promise<RoomActor>>();
   private readonly sockets = new Map<string, Set<GameSocket>>();
   private readonly socketByPlayer = new Map<string, string>();
   private readonly unloadTimers = new Map<string, NodeJS.Timeout>();
@@ -172,20 +173,30 @@ export class RoomService {
     if (existing) {
       return existing;
     }
-    const snapshot = await this.options.persistence.snapshots.get(normalized);
-    if (!snapshot) {
-      throw new AppError('ERR_ROOM_NOT_FOUND', 'Комната не найдена', 404);
+    const inflight = this.inFlightHydrations.get(normalized);
+    if (inflight) {
+      return inflight;
     }
-    if (snapshot.version !== 1) {
-      throw new AppError('ERR_ROOM_VERSION', 'Версия комнаты не поддерживается', 409);
-    }
-    if (this.actors.size >= this.options.security.limits.maxRooms) {
-      throw new AppError('ERR_RATE_LIMITED', 'Сервер перегружен, попробуйте позже', 503);
-    }
-    const actor = new RoomActor(snapshot, this.actorDeps(normalized));
-    this.actors.set(normalized, actor);
-    actor.schedule();
-    return actor;
+    const promise = (async () => {
+      const snapshot = await this.options.persistence.snapshots.get(normalized);
+      if (!snapshot) {
+        throw new AppError('ERR_ROOM_NOT_FOUND', 'Комната не найдена', 404);
+      }
+      if (snapshot.version !== 1) {
+        throw new AppError('ERR_ROOM_VERSION', 'Версия комнаты не поддерживается', 409);
+      }
+      if (this.actors.size >= this.options.security.limits.maxRooms) {
+        throw new AppError('ERR_RATE_LIMITED', 'Сервер перегружен, попробуйте позже', 503);
+      }
+      const actor = new RoomActor(snapshot, this.actorDeps(normalized));
+      this.actors.set(normalized, actor);
+      actor.schedule();
+      return actor;
+    })().finally(() => {
+      this.inFlightHydrations.delete(normalized);
+    });
+    this.inFlightHydrations.set(normalized, promise);
+    return promise;
   }
 
   async summary(code: string): Promise<RoomSummaryDTO> {

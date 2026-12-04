@@ -909,6 +909,43 @@ export function RoomInner({ code }: { code: string }) {
         </div>
 
         <div className="demo-topbar__right">
+          <Tooltip
+            content={
+              !room.connected
+                ? 'Переподключение…'
+                : room.pingMs !== null
+                  ? `Пинг: ${room.pingMs} мс`
+                  : 'Подключено'
+            }
+          >
+            <span
+              className="demo-topbar__icon-button ui-button"
+              role="status"
+              aria-label={!room.connected ? 'Переподключение' : room.pingMs !== null ? `Пинг ${room.pingMs} мс` : 'Подключено'}
+              style={{
+                cursor: 'default',
+                width: 32,
+                height: 32,
+                padding: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: !room.connected
+                  ? 'var(--team-red-text, #e06c65)'
+                  : room.pingMs !== null && room.pingMs > 240
+                    ? 'var(--team-red-text, #e06c65)'
+                    : room.pingMs !== null && room.pingMs > 120
+                      ? '#e0a84b'
+                      : '#58c983',
+              }}
+            >
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <rect x="2" y="10" width="2.6" height="4" rx="1" opacity={!room.connected ? 0.28 : 1} />
+                <rect x="6.7" y="6.5" width="2.6" height="7.5" rx="1" opacity={!room.connected || (room.pingMs !== null && room.pingMs > 240) ? 0.28 : 1} />
+                <rect x="11.4" y="3" width="2.6" height="11" rx="1" opacity={!room.connected || (room.pingMs !== null && room.pingMs > 120) ? 0.28 : 1} />
+              </svg>
+            </span>
+          </Tooltip>
           <div className="demo-spectators-wrap" ref={spectatorsRef}>
             <Tooltip content="Зрители">
               <UiButton
@@ -1036,27 +1073,6 @@ export function RoomInner({ code }: { code: string }) {
               }
             }}
           />
-          <Tooltip
-            content={
-              !room.connected
-                ? 'Переподключение…'
-                : room.pingMs !== null
-                  ? `Пинг: ${room.pingMs} мс`
-                  : 'Подключено'
-            }
-          >
-            <span
-              className="demo-topbar__ping"
-              role="status"
-              aria-label={!room.connected ? 'Переподключение' : room.pingMs !== null ? `Пинг ${room.pingMs} мс` : 'Подключено'}
-              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 24, cursor: 'default' }}
-            >
-              <UiStatusDot
-                status={room.connected ? 'online' : 'offline'}
-                pulse={!room.connected}
-              />
-            </span>
-          </Tooltip>
           <Tooltip content={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
             <UiIconButton
               className="demo-topbar__icon-button"

@@ -68,6 +68,10 @@ export function invalidateProfile(userId: string): void {
   profileCache.delete(userId);
 }
 
+export function invalidateAllProfiles(): void {
+  profileCache.clear();
+}
+
 export function invalidateCosmeticCatalog(): void {
   cosmeticCatalogCache.clear();
 }

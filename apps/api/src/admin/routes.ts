@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
-import { invalidateCosmeticCatalog, invalidateProfile } from '../cache';
+import { invalidateAllProfiles, invalidateCosmeticCatalog, invalidateProfile } from '../cache';
 import type { AppConfig } from '../config';
+import { reconcileUserCosmetics } from '../users/cosmetics-sync';
+import { publicProfile } from '../users/types';
 import type { Persistence } from '../persistence';
 import type { RoomService } from '../rooms/room-service';
 import type { UserRecord } from '../users/types';
@@ -249,6 +251,14 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       const user = request.adminUser!;
       await deps.persistence.admin.setEntitlements(request.params.id, body);
       invalidateProfile(request.params.id);
+      const synced = await reconcileUserCosmetics(request.params.id, {
+        users: deps.persistence.users,
+        admin: deps.persistence.admin,
+        service: deps.service,
+      });
+      if (synced) {
+        void deps.service.updateProfileForUser(synced.id, publicProfile(synced)).catch(() => undefined);
+      }
       await deps.persistence.admin.addAudit({
         adminUserId: user.id,
         action: 'user.entitlements',
@@ -264,6 +274,14 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       const user = request.adminUser!;
       await deps.persistence.admin.setBadges(request.params.id, body.badgeIds);
       invalidateProfile(request.params.id);
+      const synced = await reconcileUserCosmetics(request.params.id, {
+        users: deps.persistence.users,
+        admin: deps.persistence.admin,
+        service: deps.service,
+      });
+      if (synced) {
+        void deps.service.updateProfileForUser(synced.id, publicProfile(synced)).catch(() => undefined);
+      }
       await deps.persistence.admin.addAudit({
         adminUserId: user.id,
         action: 'user.badges',
@@ -439,6 +457,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       const user = request.adminUser!;
       const cosmetic = await deps.persistence.admin.saveCosmetic({ ...body, id: request.params.id });
       invalidateCosmeticCatalog();
+      invalidateAllProfiles();
       await deps.persistence.admin.addAudit({
         adminUserId: user.id, action: 'cosmetic.update', targetType: 'cosmetic', targetId: cosmetic.id, payload: body,
       });
@@ -449,6 +468,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       const user = request.adminUser!;
       await deps.persistence.admin.deleteCosmetic(request.params.id);
       invalidateCosmeticCatalog();
+      invalidateAllProfiles();
       await deps.persistence.admin.addAudit({
         adminUserId: user.id, action: 'cosmetic.delete', targetType: 'cosmetic', targetId: request.params.id, payload: {},
       });
@@ -549,6 +569,15 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
     admin.delete<{ Params: { id: string; cosmeticId: string } }>('/users/:id/cosmetics/:cosmeticId', async (request) => {
       const user = request.adminUser!;
       await deps.persistence.admin.revokeCosmetic(request.params.id, request.params.cosmeticId);
+      invalidateProfile(request.params.id);
+      const synced = await reconcileUserCosmetics(request.params.id, {
+        users: deps.persistence.users,
+        admin: deps.persistence.admin,
+        service: deps.service,
+      });
+      if (synced) {
+        void deps.service.updateProfileForUser(synced.id, publicProfile(synced)).catch(() => undefined);
+      }
       await deps.persistence.admin.addAudit({
         adminUserId: user.id, action: 'cosmetic.revoke', targetType: 'user', targetId: request.params.id, payload: { cosmeticId: request.params.cosmeticId },
       });

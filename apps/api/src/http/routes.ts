@@ -38,6 +38,7 @@ import {
   safeReturnTo,
 } from '../auth/discord';
 import { publicProfile } from '../users/types';
+import { reconcileUserCosmetics } from '../users/cosmetics-sync';
 import { AppError } from '../errors';
 import type { Persistence } from '../persistence';
 import type { RoomService } from '../rooms/room-service';
@@ -287,9 +288,17 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
 
   app.get('/api/auth/me', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    const user = await currentUser(request, deps);
+    const rawUser = await currentUser(request, deps);
+    const user = rawUser
+      ? await reconcileUserCosmetics(rawUser.id, {
+          users: deps.persistence.users,
+          admin: deps.persistence.admin,
+          service: deps.service,
+        })
+      : null;
+    const hasPlus = user?.entitlements?.hasPlus === true;
     const available = user
-      ? await deps.persistence.admin.availableCosmetics(user.id, false, user.cosmetics.badgeIds)
+      ? await deps.persistence.admin.availableCosmetics(user.id, hasPlus, user.cosmetics.badgeIds)
       : [];
     return {
       user: user
@@ -354,7 +363,11 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const catalog = await cosmeticCatalog(deps);
     let profile = profileCache.get(userId);
     if (!profile) {
-      const user = await deps.persistence.users.getById(userId);
+      const user = await reconcileUserCosmetics(userId, {
+        users: deps.persistence.users,
+        admin: deps.persistence.admin,
+        service: deps.service,
+      });
       if (!user) {
         reply.header('Cache-Control', 'private, no-store');
         void reply.code(404);

@@ -25,6 +25,7 @@ import type { StoredSession } from '../auth/session';
 import { AppError } from '../errors';
 import type { GameRuntime } from '../games/types';
 import type { Persistence } from '../persistence';
+import { reconcileUserCosmetics } from '../users/cosmetics-sync';
 import { publicProfile } from '../users/types';
 import { SlidingWindowLimiter } from '../security/rate-limit';
 import { serverMetrics } from '../observability';
@@ -157,7 +158,11 @@ export class RoomService {
   }
 
   async profileForUser(userId: string): Promise<import('@tabletop/shared').PublicProfile | null> {
-    const user = await this.options.persistence.users.getById(userId);
+    const user = await reconcileUserCosmetics(userId, {
+      users: this.options.persistence.users,
+      admin: this.options.persistence.admin,
+      service: this,
+    });
     return user ? publicProfile(user) : null;
   }
 

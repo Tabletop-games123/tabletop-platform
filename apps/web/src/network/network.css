@@ -269,6 +269,47 @@
   border-color: color-mix(in srgb, var(--ui-btn-danger-border) 60%, var(--ui-popover-border));
 }
 
+.room-notice-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--ui-popover-border);
+  border-radius: 10px;
+  background: var(--ui-popover-bg);
+  box-shadow: var(--ui-popover-shadow);
+  color: var(--text-primary);
+  font-size: 12px;
+  pointer-events: auto;
+}
+
+.room-notice-banner--warning {
+  border-color: color-mix(in srgb, #c58a2e 62%, var(--ui-popover-border));
+  background: color-mix(in srgb, #c58a2e 12%, var(--ui-popover-bg));
+}
+
+.room-notice-banner__close {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+}
+
+.room-notice-banner__close:hover {
+  background: var(--ui-menu-item-hover);
+  color: var(--text-primary);
+}
+
 .room-idle-banner strong {
   font-variant-numeric: tabular-nums;
 }

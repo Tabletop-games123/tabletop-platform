@@ -18,6 +18,7 @@ import type {
 import { readClearedSeq } from '../chat/clear';
 import { normalizeSlashText, sortSlashSuggestions } from '../chat/slash';
 import { ChatWindow } from '../chat/ChatWindow';
+import { RoomNoticeBanner } from './RoomNoticeBanner';
 import type { ClaimEditRequest } from '../chat/types';
 import { ClaimDotsLazy } from '../games/codenames/ClaimDotsLazy';
 import { canEditClaimWindow, canSubmitClaim, claimSubmitHint, resolveClaimChipTone } from '../games/codenames/claim';
@@ -195,6 +196,7 @@ export function RoomInner({ code }: { code: string }) {
   const [claimHoverCardId, setClaimHoverCardId] = useState<string | null>(null);
   const [editClaim, setEditClaim] = useState<ClaimEditRequest | null>(null);
   const [mutedIds, setMutedIds] = useState<string[]>([]);
+  const [systemNotice, setSystemNotice] = useState<{ id: string; text: string; tone: 'info' | 'warning' } | null>(null);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
   const [soundVolume, setSoundVolume] = useState<number>(loadMasterVolume);
   const lastNonZeroVolumeRef = useRef<number>(loadMasterVolume() > 0 ? loadMasterVolume() : 0.8);
@@ -216,8 +218,8 @@ export function RoomInner({ code }: { code: string }) {
 
   useEffect(() => {
     if (!room.notice) return;
-    pushEphemeral(room.notice.text, room.notice.tone === 'warning' ? 'error' : 'info');
-  }, [pushEphemeral, room.notice]);
+    setSystemNotice(room.notice);
+  }, [room.notice]);
 
   useEffect(() => {
     setLocalClearedSeq(readClearedSeq(clearKey));
@@ -825,6 +827,9 @@ export function RoomInner({ code }: { code: string }) {
               Обновить
             </UiButton>
           </div>
+        )}
+        {systemNotice && (
+          <RoomNoticeBanner notice={systemNotice} onClose={() => setSystemNotice(null)} />
         )}
         {room.idleWarning && (
           <IdleWarningBanner

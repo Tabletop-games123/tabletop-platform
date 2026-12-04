@@ -556,7 +556,7 @@ export class RoomActor {
         const next = this.startNewGameState(now, meta.mode, meta.timerConfig);
         await this.deps.actions.clearActions(this.code).catch(() => undefined);
         await this.clearClaims();
-        this.beginMatch(next.matchId, next.seed, meta.mode, meta.timerConfig, now);
+        this.beginMatch(next.seed, meta.mode, meta.timerConfig, now);
         snapshot = this.buildSnapshot({
           meta: { ...meta, status: 'active' },
           matchId: next.matchId,

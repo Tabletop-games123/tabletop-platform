@@ -29,7 +29,7 @@ function toRecord(row: typeof users.$inferSelect): UserRecord {
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
     isBanned: row.isBanned,
-    ...(row.entitlements ? { entitlements: row.entitlements as UserRecord['entitlements'] } : {}),
+    ...(row.entitlements ? { entitlements: row.entitlements as NonNullable<UserRecord['entitlements']> } : {}),
   };
 }
 

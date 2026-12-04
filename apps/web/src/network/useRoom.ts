@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 
 import type { CodenamesView } from '@tabletop/game-codenames/core';
@@ -70,8 +70,22 @@ export interface RoomState {
   clearError: () => void;
 }
 
+const PING_DOUBLE_CLICK_GUARD_MS = 300;
+
+interface OptimisticSelection {
+  commandId: string;
+  matchId: string | null;
+  turn: number;
+  pingCardId: string | null;
+  endTurnVoted: boolean;
+}
+
 export function useRoom(code: string | null): RoomState {
   const [state, setState] = useState<RoomStateMessage<CodenamesView> | null>(null);
+  const [optimistic, setOptimistic] = useState<OptimisticSelection | null>(null);
+  const optimisticRef = useRef<OptimisticSelection | null>(null);
+  optimisticRef.current = optimistic;
+  const lastPingAtRef = useRef(0);
   const [chat, setChat] = useState<ChatMessageDTO[]>([]);
   const [clearedBeforeSeq, setClearedBeforeSeq] = useState<number | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -98,6 +112,7 @@ export function useRoom(code: string | null): RoomState {
     setIdleWarning(null);
     setMigrateTo(null);
     setConnectionError(false);
+    setOptimistic(null);
   }, [code]);
 
   useEffect(() => {
@@ -269,30 +284,99 @@ export function useRoom(code: string | null): RoomState {
     };
   }, [code]);
 
-  const send = useCallback((event: string, payload: unknown, withMatchId: boolean) => {
+  const send = useCallback((
+    event: string,
+    payload: unknown,
+    withMatchId: boolean,
+    onSettled?: (commandId: string) => void,
+  ): string | null => {
     const socket = socketRef.current;
     const roomCode = codeRef.current;
     if (!socket || !roomCode) {
-      return;
+      return null;
     }
     const matchId = stateRef.current?.matchId;
+    const commandId = newCommandId();
     const envelope = {
       protocolVersion: PROTOCOL_VERSION,
-      commandId: newCommandId(),
+      commandId,
       roomCode,
       ...(withMatchId && matchId ? { matchId } : {}),
       payload,
     };
     socket.emit(event, envelope, (ack: CommandAckLike | undefined) => {
+      onSettled?.(commandId);
       if (ack?.status === 'rejected' && ack.errorCode && ack.errorCode !== 'ERR_RATE_LIMITED') {
         setErrorCode(ack.errorCode);
       } else if (ack?.status === 'accepted' || ack?.status === 'duplicate') {
         setErrorCode(null);
       }
     });
+    return commandId;
   }, []);
 
   const sendGameAction = useCallback((action: GameAction) => {
+    if (action.type === 'toggle_ping' || action.type === 'ping_card') {
+      const now = Date.now();
+      if (now - lastPingAtRef.current < PING_DOUBLE_CLICK_GUARD_MS) {
+        return;
+      }
+      lastPingAtRef.current = now;
+    }
+
+    const current = stateRef.current;
+    const game = current?.gameView;
+    const you = current?.members.find((m) => m.playerId === current.you.playerId);
+    const canOptimistic = Boolean(
+      current
+      && game
+      && you
+      && game.phase === 'guess'
+      && you.role === 'operative'
+      && you.team === game.activeTeam
+      && !game.timer.manualPaused
+      && !game.timer.pausedByDispute,
+    );
+
+    if (canOptimistic && current && game && you && (action.type === 'toggle_ping' || action.type === 'end_turn')) {
+      const activeOpt = optimisticRef.current
+        && optimisticRef.current.matchId === current.matchId
+        && optimisticRef.current.turn === game.turn
+        ? optimisticRef.current
+        : null;
+      const curPing = activeOpt ? activeOpt.pingCardId : (game.pings[you.playerId] ?? null);
+      const curVote = activeOpt ? activeOpt.endTurnVoted : game.endTurnVotes.includes(you.playerId);
+
+      let nextPing = curPing;
+      let nextVote = curVote;
+      if (action.type === 'toggle_ping') {
+        const card = game.cards.find((c) => c.id === action.cardId);
+        if (!card || card.revealed) {
+          send('game:action', action, true);
+          return;
+        }
+        nextPing = curPing === action.cardId ? null : action.cardId;
+        if (nextPing !== null) nextVote = false;
+      } else {
+        nextVote = !curVote;
+        if (nextVote) nextPing = null;
+      }
+
+      const commandId = send('game:action', action, true, (settledId) => {
+        setOptimistic((prev) => (prev?.commandId === settledId ? null : prev));
+      });
+      if (commandId) {
+        setOptimistic({
+          commandId,
+          matchId: current.matchId,
+          turn: game.turn,
+          pingCardId: nextPing,
+          endTurnVoted: nextVote,
+        });
+      }
+      return;
+    }
+
     send('game:action', action, true);
   }, [send]);
 
@@ -410,8 +494,41 @@ export function useRoom(code: string | null): RoomState {
   const clearError = useCallback(() => setErrorCode(null), []);
   const clearMigrate = useCallback(() => setMigrateTo(null), []);
 
+  const effectiveState = useMemo(() => {
+    if (!state || !state.gameView || !optimistic) {
+      return state;
+    }
+    if (
+      optimistic.matchId !== state.matchId
+      || optimistic.turn !== state.gameView.turn
+      || state.gameView.phase !== 'guess'
+    ) {
+      return state;
+    }
+    const playerId = state.you.playerId;
+    const nextPings = { ...state.gameView.pings };
+    if (optimistic.pingCardId) {
+      nextPings[playerId] = optimistic.pingCardId;
+    } else {
+      delete nextPings[playerId];
+    }
+    const hasVote = state.gameView.endTurnVotes.includes(playerId);
+    const nextVotes = optimistic.endTurnVoted
+      ? (hasVote ? state.gameView.endTurnVotes : [...state.gameView.endTurnVotes, playerId])
+      : (hasVote ? state.gameView.endTurnVotes.filter((id) => id !== playerId) : state.gameView.endTurnVotes);
+
+    return {
+      ...state,
+      gameView: {
+        ...state.gameView,
+        pings: nextPings,
+        endTurnVotes: nextVotes,
+      },
+    };
+  }, [state, optimistic]);
+
   return {
-    state,
+    state: effectiveState,
     chat,
     clearedBeforeSeq,
     errorCode,

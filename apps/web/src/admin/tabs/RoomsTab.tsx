@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Select, UiButton, UiCheckbox, UiChip, UiInput, UiModal, UiStatusDot } from '../../components/ui';
-import { adminApi, type AdminAuditEntry, type AdminBadge, type AdminCosmetic, type AdminMetrics, type AdminRoom, type AdminUser } from '../api';
-import { ConfirmDialog, Kpi, Skeleton, ago, bytes } from './shared';
+import { Select, UiButton, UiChip, UiInput, UiModal, UiStatusDot } from '../../components/ui';
+import { adminApi, type AdminRoom } from '../api';
+import { Skeleton, ago } from './shared';
 
 export function RoomsTab({ tick, onToast }: { tick: number; onToast: (text: string, tone?: 'success' | 'error') => void }) {
   const [rooms, setRooms] = useState<AdminRoom[]>([]);
@@ -16,6 +16,10 @@ export function RoomsTab({ tick, onToast }: { tick: number; onToast: (text: stri
   const [closeRoom, setCloseRoom] = useState<AdminRoom | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [announceRoom, setAnnounceRoom] = useState<AdminRoom | null>(null);
+  const [announceText, setAnnounceText] = useState('');
+  const [announceTone, setAnnounceTone] = useState<'info' | 'warning'>('info');
+  const [announcing, setAnnouncing] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -104,6 +108,7 @@ export function RoomsTab({ tick, onToast }: { tick: number; onToast: (text: stri
                     <UiButton size="sm" onClick={() => { setMembersRoom(room); setMembers([]); }}>Игроки</UiButton>
                     <UiButton size="sm" onClick={() => { void navigator.clipboard?.writeText(room.key); onToast('Код скопирован'); }}>Копировать</UiButton>
                     <UiButton size="sm" onClick={() => window.open(`/room/${room.key}`, '_blank')}>Открыть</UiButton>
+                    <UiButton size="sm" onClick={() => { setAnnounceRoom(room); setAnnounceText(''); setAnnounceTone('info'); }}>Объявление</UiButton>
                     <UiButton size="sm" variant="danger" onClick={() => setCloseRoom(room)}>Закрыть</UiButton>
                   </td>
                 </tr>
@@ -138,6 +143,27 @@ export function RoomsTab({ tick, onToast }: { tick: number; onToast: (text: stri
           <div className="admin-actions">
             <UiButton variant="ghost" onClick={() => setCloseRoom(null)}>Отмена</UiButton>
             <UiButton variant="danger" disabled={busy} onClick={() => void close()}>Закрыть</UiButton>
+          </div>
+        </UiModal>
+      )}
+      {announceRoom && (
+        <UiModal onClose={() => setAnnounceRoom(null)} title={`Объявление · ${announceRoom.key}`} ariaLabel="Объявление в комнату" className="admin-dialog">
+          <UiInput value={announceText} onChange={(event) => setAnnounceText(event.target.value)} placeholder="Текст объявления" maxLength={300} />
+          <Select value={announceTone} onChange={(value) => setAnnounceTone(value as 'info' | 'warning')} ariaLabel="Тип" options={[{ value: 'info', label: 'Инфо' }, { value: 'warning', label: 'Предупреждение' }]} />
+          <div className="admin-actions">
+            <UiButton variant="ghost" onClick={() => setAnnounceRoom(null)}>Отмена</UiButton>
+            <UiButton variant="primary" disabled={announcing || !announceText.trim()} onClick={async () => {
+              setAnnouncing(true);
+              try {
+                await adminApi.announceRoom(announceRoom.key, announceText.trim(), announceTone);
+                onToast('Объявление отправлено');
+                setAnnounceRoom(null);
+              } catch (err) {
+                onToast(err instanceof Error ? err.message : 'Ошибка', 'error');
+              } finally {
+                setAnnouncing(false);
+              }
+            }}>Отправить</UiButton>
           </div>
         </UiModal>
       )}

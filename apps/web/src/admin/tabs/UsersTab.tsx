@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Select, UiButton, UiCheckbox, UiChip, UiInput, UiModal, UiStatusDot } from '../../components/ui';
+import { UiButton, UiCheckbox, UiChip, UiInput, UiModal } from '../../components/ui';
 import type { UserEntitlements } from '@tabletop/shared';
-import { adminApi, type AdminAuditEntry, type AdminBadge, type AdminCosmetic, type AdminMetrics, type AdminRoom, type AdminUser } from '../api';
-import { ConfirmDialog, Kpi, Skeleton, ago, bytes } from './shared';
+import { adminApi, type AdminCosmetic, type AdminUser } from '../api';
+import { ConfirmDialog, Skeleton } from './shared';
 
 function UserModal({
   user,
@@ -201,10 +201,25 @@ function UserModal({
 }
 
 export function UsersTab({ onToast }: { onToast: (text: string, tone?: 'success' | 'error') => void }) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [cosmetics, setCosmetics] = useState<AdminCosmetic[]>([]);
   useEffect(() => { void adminApi.cosmetics().then((next) => setCosmetics(next.cosmetics)).catch(() => undefined); }, []);
   const [query, setQuery] = useState(params.get('q') ?? '');
+  const queryParam = params.get('q') ?? '';
+  const updateQuery = (value: string) => {
+    setQuery(value);
+    if (params.has('q')) {
+      setParams((current) => {
+        const copy = new URLSearchParams(current);
+        copy.delete('q');
+        return copy;
+      }, { replace: true });
+    }
+  };
+
+  useEffect(() => {
+    if (queryParam) setQuery(queryParam);
+  }, [queryParam]);
   const [filter, setFilter] = useState<'all' | 'banned' | 'plus' | 'supporter'>('all');
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(false);
@@ -226,7 +241,7 @@ export function UsersTab({ onToast }: { onToast: (text: string, tone?: 'success'
 
   return (
     <div className="admin-stack">
-      <UiInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ник, Discord ID или внутренний ID" clearable onClear={() => setQuery('')} />
+      <UiInput value={query} onChange={(event) => updateQuery(event.target.value)} placeholder="Ник, Discord ID или внутренний ID" clearable onClear={() => updateQuery('')} />
       <div className="admin-row-actions">
         {(['all', 'banned', 'plus', 'supporter'] as const).map((value) => (
           <UiChip key={value} size="sm" active={filter === value} onClick={() => setFilter(value)}>{value === 'all' ? 'Все' : value === 'banned' ? 'Забаненные' : value === 'plus' ? 'Plus' : 'Меценаты'}</UiChip>

@@ -42,13 +42,19 @@ function detectImageMime(data: Buffer): 'image/png' | 'image/webp' | 'image/svg+
 }
 
 function sanitizeSvg(data: Buffer): Buffer {
+  const dangerousScheme = /^\s*(?:javascript|vbscript|data)\s*:/i;
   const svg = data.toString('utf8')
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<(foreignObject|iframe|object|embed)[\s\S]*?<\/\1>/gi, '')
     .replace(/<(foreignObject|iframe|object|embed)\b[^>]*\/?>/gi, '')
     .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s(?:xlink:)?href\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(?:javascript|vbscript|data)\s*:/gi, '');
+    .replace(
+      /\s(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+      (match, doubleQuoted, singleQuoted, bare) => {
+        const value = String(doubleQuoted ?? singleQuoted ?? bare ?? '');
+        return dangerousScheme.test(value) ? '' : match;
+      },
+    );
   return Buffer.from(svg, 'utf8');
 }
 

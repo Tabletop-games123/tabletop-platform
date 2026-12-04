@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Select, UiButton, UiCheckbox, UiChip, UiInput, UiModal, UiStatusDot } from '../../components/ui';
-import { adminApi, type AdminAuditEntry, type AdminBadge, type AdminCosmetic, type AdminMetrics, type AdminRoom, type AdminUser } from '../api';
-import { ConfirmDialog, Kpi, Skeleton, ago, bytes } from './shared';
+import { useEffect, useState } from 'react';
+import { Select, UiButton, UiCheckbox, UiChip, UiInput, UiModal } from '../../components/ui';
+import { adminApi, type AdminCosmetic } from '../api';
+import { ConfirmDialog } from './shared';
 
 type CosmeticDraft = Omit<AdminCosmetic, 'id'> & { id?: string };
 
@@ -14,6 +14,7 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
   const [category, setCategory] = useState<'all' | 'badge' | 'title' | 'frame' | 'banner'>('all');
   const [draft, setDraft] = useState<CosmeticDraft | null>(null);
   const [busy, setBusy] = useState(false);
+  const [activeBusy, setActiveBusy] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<AdminCosmetic | null>(null);
   const [bulkFor, setBulkFor] = useState<AdminCosmetic | null>(null);
   const [bulkIds, setBulkIds] = useState('');
@@ -84,11 +85,11 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                 <td><code>{item.slug}</code></td>
                 <td>{item.category}</td>
                 <td>{item.grantMode}{item.grantRule ? ` · ${item.grantRule}` : ''}</td>
-                <td>{item.isActive ? 'Да' : 'Нет'}</td>
+                <td><UiCheckbox checked={item.isActive} disabled={activeBusy === item.id} label={item.isActive ? 'Да' : 'Нет'} ariaLabel="Активен" onChange={async (checked) => { setActiveBusy(item.id); try { await adminApi.saveCosmetic({ ...item, isActive: checked }); onToast(checked ? 'Включено' : 'Выключено'); reload(); } catch (err) { onToast(err instanceof Error ? err.message : 'Ошибка', 'error'); } finally { setActiveBusy(null); } }} /></td>
                 <td className="admin-row-actions">
                   <UiButton size="sm" onClick={() => setDraft({ ...item })}>Изменить</UiButton>
                   <UiButton size="sm" onClick={() => { setBulkFor(item); setBulkIds(''); }}>Массово</UiButton>
-                  <UiButton size="sm" onClick={() => { const { id: _id, ...copy } = item; setDraft({ ...copy, slug: `${item.slug}_copy`, label: `${item.label} (копия)` }); }}>Дублировать</UiButton>
+                  <UiButton size="sm" onClick={() => { const { id: _id, ...copy } = item; let slug = `${item.slug}_copy`; let index = 2; while (cosmetics.some((entry) => entry.slug === slug)) { slug = `${item.slug}_copy${index}`; index += 1; } setDraft({ ...copy, slug, label: `${item.label} (копия)` }); }}>Дублировать</UiButton>
                   <UiButton size="sm" variant="danger" onClick={() => setPendingDelete(item)}>Удалить</UiButton>
                 </td>
               </tr>

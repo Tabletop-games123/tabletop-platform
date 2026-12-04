@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { Select, UiButton, UiChip, UiStatusDot, UiToast } from '../components/ui';
+import { Select, UiButton, UiStatusDot, UiToast } from '../components/ui';
 import { setAdminRequestListener } from '../admin/api';
 import { MonitoringTab } from '../admin/tabs/MonitoringTab';
 import { RoomsTab } from '../admin/tabs/RoomsTab';

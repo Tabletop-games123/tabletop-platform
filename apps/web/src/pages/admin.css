@@ -209,6 +209,10 @@
   border-bottom: 0;
 }
 
+.admin-audit-row {
+  cursor: pointer;
+}
+
 .admin-table code,
 .admin-json {
   font-family: var(--ui-font-mono);

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Select, UiButton, UiCheckbox, UiChip, UiInput, UiModal, UiStatusDot } from '../../components/ui';
-import { adminApi, type AdminAuditEntry, type AdminBadge, type AdminCosmetic, type AdminMetrics, type AdminRoom, type AdminUser } from '../api';
-import { ConfirmDialog, Kpi, Skeleton, ago, bytes } from './shared';
+import { useEffect, useState } from 'react';
+import { Select, UiButton, UiCheckbox, UiChip, UiInput } from '../../components/ui';
+import { adminApi, type AdminMetrics } from '../api';
+import { ConfirmDialog, Kpi, Skeleton, bytes } from './shared';
 
 function formatUptime(seconds: number): string {
   const d = Math.floor(seconds / 86400);

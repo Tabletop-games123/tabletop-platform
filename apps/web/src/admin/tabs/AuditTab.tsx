@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Select, UiButton, UiCheckbox, UiChip, UiInput, UiModal, UiStatusDot } from '../../components/ui';
-import { adminApi, type AdminAuditEntry, type AdminBadge, type AdminCosmetic, type AdminMetrics, type AdminRoom, type AdminUser } from '../api';
-import { ConfirmDialog, Kpi, Skeleton, ago, bytes } from './shared';
+import { useEffect, useState } from 'react';
+import { UiButton, UiChip } from '../../components/ui';
+import { adminApi, type AdminAuditEntry } from '../api';
+import { Skeleton } from './shared';
 
 export function AuditTab({ tick }: { tick: number }) {
   const [entries, setEntries] = useState<AdminAuditEntry[]>([]);

@@ -1206,3 +1206,163 @@
   flex: 1 1 auto;
   min-width: 0;
 }
+
+.ui-popover--dictionary:not(.ui-popover--sheet) {
+  width: 300px;
+}
+
+.ui-popover--dictionary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.demo-dictionary-popover__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px var(--ui-divider-style) var(--ui-divider-color);
+}
+
+.demo-dictionary-popover__header strong {
+  color: var(--text-primary);
+  font-family: var(--ui-font-heading);
+  font-size: var(--ui-text-lg);
+  font-weight: 600;
+  line-height: var(--ui-leading-tight);
+}
+
+.demo-dictionary-popover__form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.demo-dictionary-popover__form .ui-input-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.demo-dictionary-popover__error,
+.demo-dictionary-popover__offline p {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-base);
+}
+
+.demo-dictionary-popover__error {
+  color: var(--ui-btn-danger-text);
+}
+
+.demo-dictionary-popover__offline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ui-menu-item-radius);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+
+.demo-dictionary-popover__result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.demo-dictionary-popover__lemmas {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.demo-dictionary-popover__lemma-label,
+.demo-dictionary-popover__lemma-line span,
+.demo-dictionary-popover__fixture-note {
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+  line-height: var(--ui-leading-tight);
+}
+
+.demo-dictionary-popover__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.demo-dictionary-popover__lemma-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--ui-text-sm);
+}
+
+.demo-dictionary-popover__lemma-line strong {
+  color: var(--text-primary);
+  font-family: var(--ui-font-body);
+  font-weight: 600;
+}
+
+.demo-dictionary-popover__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-dictionary-popover__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ui-menu-item-radius);
+  background: var(--bg-elevated);
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-tight);
+}
+
+.demo-dictionary-popover__dict-name {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.demo-dictionary-popover__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px var(--ui-divider-style) var(--ui-divider-color);
+}
+
+.demo-dictionary-popover__verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.demo-dictionary-popover__gramota {
+  align-self: flex-start;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+  line-height: var(--ui-leading-tight);
+  text-decoration: none;
+  transition: color 140ms ease;
+}
+
+.demo-dictionary-popover__gramota:hover,
+.demo-dictionary-popover__gramota:focus-visible {
+  color: var(--text-primary);
+  text-decoration: underline;
+  outline: none;
+}

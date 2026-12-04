@@ -10,6 +10,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 
 import type { AppConfig } from './config';
+import type { DictionaryService } from './dictionary/service';
 import { registerHttpRoutes } from './http/routes';
 import { registerAdminRoutes } from './admin/routes';
 import type { Persistence } from './persistence';
@@ -30,6 +31,7 @@ export interface AppDeps {
   service: RoomService;
   persistence: Persistence;
   presence?: PresenceService;
+  dictionary?: DictionaryService;
 }
 
 function loggerOptions(config: AppConfig) {

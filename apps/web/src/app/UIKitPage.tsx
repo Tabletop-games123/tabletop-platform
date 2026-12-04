@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { DictionaryCheckResult } from '@tabletop/shared';
 import '../../../../packages/games/codenames/src/react/fonts.css';
 import '../../../../packages/games/codenames/src/react/standalone.css';
 import '../../../../packages/games/codenames/src/react/styles.css';
@@ -7,6 +8,7 @@ import '../../../../packages/games/codenames/src/react/felt.css';
 import '../chat/chat.css';
 import { BellOffIcon, BellOnIcon, CloseIcon, EmojiIcon, SendIcon } from '../chat/icons';
 import { ChatIcon, SettingsIcon } from '../games/codenames/icons';
+import { DictionaryPopover } from '../games/codenames/DictionaryPopover';
 import { UiMenu } from '../components/UiMenu';
 import { UiPopover } from '../components/UiPopover';
 import { UiSwitch } from '../components/UiSwitch';
@@ -30,6 +32,7 @@ import {
   UiBanIcon,
   UiChatOffIcon,
   UiCrownIcon,
+  UiDictionaryIcon,
   UiEyeIcon,
   UiHostIcon,
   UiLogOutIcon,
@@ -265,6 +268,7 @@ function GeneralTab() {
           <p>Кнопки шапки/стола, с бейджем и служебные иконки 1-го уровня (× и колокольчик).</p>
           <div className="ui-kit__row">
             <div className="ui-kit__sample"><UiIconButton aria-label="Настройки"><SettingsIcon /></UiIconButton><span className="ui-kit__label">default</span></div>
+            <div className="ui-kit__sample"><UiIconButton aria-label="Словарь"><UiDictionaryIcon /></UiIconButton><span className="ui-kit__label">dictionary</span></div>
             <div className="ui-kit__sample"><UiIconButton active aria-label="Настройки открыты"><SettingsIcon /></UiIconButton><span className="ui-kit__label">active</span></div>
             <div className="ui-kit__sample"><UiIconButton badge="3" badgeAriaLabel="3 сообщения" aria-label="Чат"><ChatIcon /></UiIconButton><span className="ui-kit__label">badge</span></div>
             <div className="ui-kit__sample"><UiIconButton disabled aria-label="Чат отключён"><ChatIcon /></UiIconButton><span className="ui-kit__label">disabled</span></div>
@@ -848,6 +852,62 @@ function CodenamesTab() {
               <GameCard tone="closed" word="СЛОВО" state="disabled" />
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="ui-kit__section ui-kit__section--wide" aria-labelledby="ui-kit-cn-dictionary">
+        <h2 id="ui-kit-cn-dictionary">Проверка слов (Advanced)</h2>
+        <p>Интерактивный поповер проверки слов по академическим словарям (показывает загруженные словари). Встроенные UI-звуки работают на всех компонентах с пропом <code>silent</code> для исключения дублей.</p>
+        <div className="ui-kit__row">
+          <DictionaryPopover
+            initialResult={{
+              input: 'стекла',
+              normalized: 'стекла',
+              lemmas: ['стекло', 'стечь'],
+              dictionaries: { kuznetsov: false, ozhegov: true, ran: true },
+              loadedDictionaries: ['ozhegov', 'ran'],
+              isAllowed: true,
+              foundCount: 2,
+              indexMode: 'full',
+              lemmaMatches: [
+                { lemma: 'стекло', dictionaries: { kuznetsov: false, ozhegov: true, ran: true }, foundCount: 2, isAllowed: true },
+                { lemma: 'стечь', dictionaries: { kuznetsov: false, ozhegov: false, ran: true }, foundCount: 1, isAllowed: true },
+              ],
+            }}
+            checkWord={async (word): Promise<DictionaryCheckResult> => {
+              const lower = word.trim().toLocaleLowerCase('ru-RU');
+              if (lower.startsWith('стек')) {
+                return {
+                  input: word,
+                  normalized: lower,
+                  lemmas: ['стекло', 'стечь'],
+                  dictionaries: { kuznetsov: false, ozhegov: true, ran: true },
+                  loadedDictionaries: ['ozhegov', 'ran'],
+                  isAllowed: true,
+                  foundCount: 2,
+                  indexMode: 'full',
+                  lemmaMatches: [
+                    { lemma: 'стекло', dictionaries: { kuznetsov: false, ozhegov: true, ran: true }, foundCount: 2, isAllowed: true },
+                    { lemma: 'стечь', dictionaries: { kuznetsov: false, ozhegov: false, ran: true }, foundCount: 1, isAllowed: true },
+                  ],
+                };
+              }
+              return {
+                input: word,
+                normalized: lower,
+                lemmas: [lower],
+                dictionaries: { kuznetsov: false, ozhegov: true, ran: true },
+                loadedDictionaries: ['ozhegov', 'ran'],
+                isAllowed: true,
+                foundCount: 2,
+                indexMode: 'full',
+                lemmaMatches: [
+                  { lemma: lower, dictionaries: { kuznetsov: false, ozhegov: true, ran: true }, foundCount: 2, isAllowed: true },
+                ],
+              };
+            }}
+          />
+          <span className="ui-kit__label">Кликни иконку словаря для превью в текущей теме</span>
         </div>
       </section>
     </div>

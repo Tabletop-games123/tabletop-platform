@@ -10,6 +10,7 @@ import {
   CreateRoomSchema,
   CreateSessionSchema,
   FRAME_CATALOG,
+  DictionaryWordQuerySchema,
   FriendRequestSchema,
   InviteToRoomSchema,
   TITLE_CATALOG,
@@ -37,6 +38,7 @@ import {
   OAUTH_STATE_COOKIE,
   safeReturnTo,
 } from '../auth/discord';
+import { getSharedDictionaryService, type DictionaryService } from '../dictionary/service';
 import { publicProfile } from '../users/types';
 import { reconcileUserCosmetics } from '../users/cosmetics-sync';
 import { AppError } from '../errors';
@@ -64,6 +66,7 @@ interface RouteDeps {
   service: RoomService;
   persistence: Persistence;
   presence?: PresenceService;
+  dictionary?: DictionaryService;
 }
 
 function sessionView(session: StoredSession, config: AppConfig) {
@@ -201,6 +204,19 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       ...deps.service.metrics(),
       ...serverMetrics.snapshot(),
     };
+  });
+
+  app.get<{ Querystring: { word?: string } }>('/api/dictionary/check', {
+    config: {
+      rateLimit: {
+        max: deps.config.security.limits.dictionaryCheckPerMinute,
+        timeWindow: '1 minute',
+      },
+    },
+  }, async (request) => {
+    const parsed = DictionaryWordQuerySchema.parse({ word: request.query.word ?? '' });
+    const dictionary = deps.dictionary ?? getSharedDictionaryService();
+    return dictionary.checkWord(parsed.word);
   });
 
   app.get<{ Params: { seed: string } }>('/api/avatars/guest/:seed.svg', async (request, reply) => {

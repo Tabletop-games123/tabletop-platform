@@ -592,7 +592,6 @@ export function reshuffleWords(state: CodenamesState, options: ReshuffleWordsOpt
     disputes: [],
     pendingPenaltyBonusFor: null,
     selectedBonusCardId: null,
-    lastCue: null,
   };
 
   return withCue(
@@ -1214,7 +1213,8 @@ function revealCardById(
   }
 
   if (card.role !== nextState.activeTeam) {
-    return withCue(transitionToNextCaptain(nextState, context.now), 'card_miss');
+    const missCue: CueKind = card.role === 'neutral' ? 'card_neutral' : 'card_enemy';
+    return withCue(transitionToNextCaptain(nextState, context.now), missCue);
   }
 
   let nextTimer = nextState.timer;

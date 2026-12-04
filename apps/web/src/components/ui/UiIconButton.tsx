@@ -1,5 +1,6 @@
 import { forwardRef } from 'react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { playUiSound } from '../../audio';
 
 export type UiIconButtonVariant = 'default' | 'compact' | 'close' | 'notify';
 export type UiIconButtonSize = 'md' | 'sm';
@@ -9,6 +10,7 @@ export interface UiIconButtonProps extends ButtonHTMLAttributes<HTMLButtonElemen
   size?: UiIconButtonSize;
   active?: boolean;
   muted?: boolean;
+  silent?: boolean;
   badge?: number | string | null;
   badgeAriaLabel?: string;
   badgeClassName?: string;
@@ -23,11 +25,14 @@ export const UiIconButton = forwardRef<HTMLButtonElement, UiIconButtonProps>(fun
     size = 'md',
     active = false,
     muted = false,
+    silent = false,
     badge,
     badgeAriaLabel,
     badgeClassName,
     type = 'button',
     className,
+    disabled,
+    onClick,
     children,
     ...rest
   },
@@ -48,7 +53,19 @@ export const UiIconButton = forwardRef<HTMLButtonElement, UiIconButtonProps>(fun
   const showBadge = badge !== undefined && badge !== null && badge !== '' && badge !== 0;
 
   return (
-    <button ref={ref} type={type} className={classes} {...rest}>
+    <button
+      ref={ref}
+      type={type}
+      disabled={disabled}
+      className={classes}
+      onClick={(event) => {
+        if (!silent && !disabled) {
+          playUiSound('tap');
+        }
+        onClick?.(event);
+      }}
+      {...rest}
+    >
       {children}
       {showBadge && (
         <span className={badgeClassName ? `ui-icon-button__badge ${badgeClassName}` : 'ui-icon-button__badge'} aria-label={badgeAriaLabel}>

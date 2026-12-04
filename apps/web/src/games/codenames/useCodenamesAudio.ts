@@ -3,24 +3,32 @@ import {
   getRemainingTimerMs,
   isTimerPaused,
   type CodenamesView,
+  type Team,
 } from '@tabletop/game-codenames/core';
+import type { ChatMentionsDTO } from '@tabletop/shared';
 import {
   playCardPickSound,
+  playChatFlipSound,
+  playChatMentionSound,
   playChatReceiveSound,
+  playChatRollSound,
   playCueSound,
-  playEndTurnVoteSound,
   playUiSound,
   playUrgentTick,
   preloadSounds,
-} from './sound';
+} from '../../audio';
+import { isMessageMentioningMe } from '../../chat/mentions';
 
 interface AudioChatMessage {
+  kind?: 'text' | 'claim' | 'system' | 'dice_roll' | 'coin_flip';
   senderId?: string | null;
+  mentions?: ChatMentionsDTO | undefined;
 }
 
 interface UseCodenamesAudioOptions {
   view: CodenamesView | null;
   currentPlayerId: string | null | undefined;
+  currentTeam?: Team | 'spectator' | null;
   soundMuted: boolean;
   chatSoundMuted: boolean;
   chatEnabled: boolean;
@@ -35,6 +43,7 @@ interface UseCodenamesAudioOptions {
 export function useCodenamesAudio({
   view,
   currentPlayerId,
+  currentTeam = null,
   soundMuted,
   chatSoundMuted,
   chatEnabled,
@@ -47,7 +56,6 @@ export function useCodenamesAudio({
   const initializedViewRef = useRef(!skipInitialSnapshot);
   const lastPlayedCueSeqRef = useRef<number>(0);
   const seenPingIdsRef = useRef<Set<string>>(new Set());
-  const prevEndTurnVotesRef = useRef<readonly string[]>([]);
   const prevManualPausedRef = useRef<boolean | null>(null);
   const prevMessageCountRef = useRef<number>(skipInitialSnapshot ? messages.length : 0);
   const prevErrorRef = useRef<string | null>(null);
@@ -68,14 +76,17 @@ export function useCodenamesAudio({
     for (const event of view.recentPingEvents) {
       seenPingIdsRef.current.add(event.id);
     }
-    prevEndTurnVotesRef.current = view.endTurnVotes;
     prevManualPausedRef.current = view.timer.manualPaused;
     prevMessageCountRef.current = messages.length;
   }, [view, messages.length]);
 
   // Игровые события ядра (ход, шифр, спор, победа, решафл, овертайм)
   useEffect(() => {
-    if (!view?.lastCue || !initializedViewRef.current) {
+    if (!initializedViewRef.current) {
+      return;
+    }
+    if (!view?.lastCue) {
+      lastPlayedCueSeqRef.current = 0;
       return;
     }
     if (view.lastCue.seq === lastPlayedCueSeqRef.current) {
@@ -104,25 +115,6 @@ export function useCodenamesAudio({
     }
   }, [view?.recentPingEvents, view?.phase, currentPlayerId, soundMuted, view]);
 
-  // Голосование тиммейтов за завершение хода
-  useEffect(() => {
-    if (!view || !initializedViewRef.current) {
-      return;
-    }
-    const prev = prevEndTurnVotesRef.current;
-    const curr = view.endTurnVotes;
-    prevEndTurnVotesRef.current = curr;
-
-    if (view.phase !== 'guess') {
-      return;
-    }
-    const addedByOther = curr.some((id) => !prev.includes(id) && id !== currentPlayerId);
-    const removedByOther = prev.some((id) => !curr.includes(id) && id !== currentPlayerId && curr.length > 0);
-    if (addedByOther || removedByOther) {
-      playEndTurnVoteSound(soundMuted);
-    }
-  }, [view?.endTurnVotes, view?.phase, currentPlayerId, soundMuted, view]);
-
   // Постановка/снятие таймера с паузы
   useEffect(() => {
     if (!view || !initializedViewRef.current) {
@@ -132,7 +124,7 @@ export function useCodenamesAudio({
     const curr = view.timer.manualPaused;
     prevManualPausedRef.current = curr;
     if (prev !== null && prev !== curr) {
-      playUiSound(curr ? 'pause' : 'resume', soundMuted);
+      playUiSound('switch', soundMuted);
     }
   }, [view?.timer.manualPaused, soundMuted, view]);
 
@@ -145,24 +137,55 @@ export function useCodenamesAudio({
     }
   }, [errorCode, soundMuted]);
 
-  // Входящее сообщение в чат при закрытом окне чата
+  // События чата: /roll, /flip, @упоминания и входящие при закрытом окне чата
   useEffect(() => {
     const prevCount = prevMessageCountRef.current;
     prevMessageCountRef.current = messages.length;
-    if (!initializedViewRef.current || messages.length <= prevCount) {
+    if (!initializedViewRef.current || messages.length <= prevCount || !chatEnabled) {
       return;
     }
-    const newest = messages[messages.length - 1];
-    if (
-      newest
-      && newest.senderId !== currentPlayerId
-      && !mutedIds.includes(newest.senderId ?? '')
-      && chatEnabled
-      && !chatOpen
-    ) {
-      playChatReceiveSound(soundMuted || chatSoundMuted);
+    const audioMuted = soundMuted || chatSoundMuted;
+    if (audioMuted) {
+      return;
     }
-  }, [messages, currentPlayerId, mutedIds, chatEnabled, chatOpen, soundMuted, chatSoundMuted]);
+
+    const fresh = messages.slice(prevCount).filter(
+      (message) => !message.senderId || !mutedIds.includes(message.senderId),
+    );
+    if (fresh.length === 0) {
+      return;
+    }
+
+    if (fresh.some((message) => message.kind === 'dice_roll')) {
+      playChatRollSound(false);
+      return;
+    }
+    if (fresh.some((message) => message.kind === 'coin_flip')) {
+      playChatFlipSound(false);
+      return;
+    }
+
+    const incoming = fresh.filter((message) => message.senderId !== currentPlayerId);
+    if (incoming.length === 0) {
+      return;
+    }
+
+    const hasMention = Boolean(
+      currentPlayerId
+      && incoming.some((message) => (
+        message.kind === 'text'
+        && isMessageMentioningMe(message.mentions, currentPlayerId, currentTeam)
+      )),
+    );
+    if (hasMention) {
+      playChatMentionSound(false);
+      return;
+    }
+
+    if (!chatOpen) {
+      playChatReceiveSound(false);
+    }
+  }, [messages, currentPlayerId, currentTeam, mutedIds, chatEnabled, chatOpen, soundMuted, chatSoundMuted]);
 
   // Финальный тик последних 10 секунд
   useEffect(() => {

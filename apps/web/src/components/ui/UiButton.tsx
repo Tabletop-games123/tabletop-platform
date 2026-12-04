@@ -1,5 +1,6 @@
 import { forwardRef } from 'react';
 import type { ButtonHTMLAttributes } from 'react';
+import { playUiSound } from '../../audio';
 
 export type UiButtonVariant =
   | 'default'
@@ -19,6 +20,7 @@ export interface UiButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   active?: boolean;
   selected?: boolean;
   fullWidth?: boolean;
+  silent?: boolean;
 }
 
 /** Универсальная кнопка платформы на токенах UI-кита. */
@@ -29,8 +31,11 @@ export const UiButton = forwardRef<HTMLButtonElement, UiButtonProps>(function Ui
     active = false,
     selected = false,
     fullWidth = false,
+    silent = false,
     type = 'button',
     className,
+    disabled,
+    onClick,
     children,
     ...rest
   },
@@ -49,7 +54,19 @@ export const UiButton = forwardRef<HTMLButtonElement, UiButtonProps>(function Ui
     .join(' ');
 
   return (
-    <button ref={ref} type={type} className={classes} {...rest}>
+    <button
+      ref={ref}
+      type={type}
+      disabled={disabled}
+      className={classes}
+      onClick={(event) => {
+        if (!silent && !disabled) {
+          playUiSound('tap');
+        }
+        onClick?.(event);
+      }}
+      {...rest}
+    >
       {children}
     </button>
   );

@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { playUiSound } from '../../audio';
 
 export interface AccordionItem {
   id: string;
@@ -17,6 +18,7 @@ export interface AccordionProps {
   openIds?: readonly string[];
   onOpenChange?: (ids: string[]) => void;
   chevronPosition?: 'end' | 'center';
+  silent?: boolean;
   className?: string;
   ariaLabel?: string;
 }
@@ -28,6 +30,7 @@ export function Accordion({
   openIds: controlledOpenIds,
   onOpenChange,
   chevronPosition = 'end',
+  silent = false,
   className,
   ariaLabel,
 }: AccordionProps) {
@@ -43,6 +46,9 @@ export function Accordion({
 
   const toggle = (item: AccordionItem) => {
     if (item.disabled) return;
+    if (!silent) {
+      playUiSound('tap');
+    }
     if (openSet.has(item.id)) {
       update(openIds.filter((value) => value !== item.id));
       return;

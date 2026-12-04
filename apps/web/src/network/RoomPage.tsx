@@ -34,6 +34,7 @@ import type {
 } from '../chat/types';
 import { isMessageMentioningMe } from '../chat/mentions';
 import { HostSettings, RoomInfoPopover, useCopyRoomLink } from '../games/codenames/HostSettings';
+import { DictionaryPopover } from '../games/codenames/DictionaryPopover';
 import { UiCheckIcon, UiLinkIcon } from '../components/UiIcons';
 import { HostTableActions } from '../games/codenames/HostTableActions';
 import { MemberMenu } from '../games/codenames/MemberMenu';
@@ -73,7 +74,6 @@ import {
   loadSoundMuted,
   playCardPickSound,
   playChatSendSound,
-  playEndTurnVoteSound,
   playUiSound,
   saveChatSoundMuted,
   saveMasterVolume,
@@ -184,6 +184,7 @@ export function RoomInner({ code }: { code: string }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [spectatorsOpen, setSpectatorsOpen] = useState(false);
+  const [dictionaryOpen, setDictionaryOpen] = useState(false);
 
   const [chatOpen, setChatOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
@@ -525,6 +526,7 @@ export function RoomInner({ code }: { code: string }) {
   useCodenamesAudio({
     view,
     currentPlayerId: you?.playerId,
+    currentTeam: you?.team ?? null,
     soundMuted,
     chatSoundMuted,
     chatEnabled: state?.room.chatEnabled ?? false,
@@ -569,16 +571,13 @@ export function RoomInner({ code }: { code: string }) {
     const hasMention = incoming.some((message) => (
       message.kind === 'text' && isMessageMentioningMe(message.mentions, you.playerId, you.team)
     ));
-    if (hasMention && !chatSoundMuted) {
-      playUiSound('confirm', soundMuted);
-    }
     if (!chatOpen) {
       setUnreadChatCount((count) => count + incoming.length);
       if (hasMention) {
         setUnreadMention(true);
       }
     }
-  }, [chatSoundMuted, room.chat, room.clearedBeforeSeq, chatOpen, localClearedSeq, soundMuted, you, mutedIds]);
+  }, [room.chat, room.clearedBeforeSeq, chatOpen, localClearedSeq, you, mutedIds]);
 
   useEffect(() => {
     if (room.clearedBeforeSeq !== null && room.clearedBeforeSeq > localClearedSeq) {
@@ -608,7 +607,7 @@ export function RoomInner({ code }: { code: string }) {
       const typing = Boolean(target) && (
         target!.tagName === 'INPUT' || target!.tagName === 'TEXTAREA' || target!.isContentEditable
       );
-      const modalOpen = settingsOpen || menuMemberId !== null || rulesOpen || spectatorsOpen;
+      const modalOpen = settingsOpen || menuMemberId !== null || rulesOpen || spectatorsOpen || dictionaryOpen;
       const chatEnabled = state?.room.chatEnabled ?? false;
       if (event.key === 'Enter' && !chatOpen && chatEnabled && !typing && !modalOpen) {
         event.preventDefault();
@@ -623,7 +622,7 @@ export function RoomInner({ code }: { code: string }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [chatOpen, claimBridge, state?.room.chatEnabled, settingsOpen, menuMemberId, rulesOpen, spectatorsOpen]);
+  }, [chatOpen, claimBridge, dictionaryOpen, state?.room.chatEnabled, settingsOpen, menuMemberId, rulesOpen, spectatorsOpen]);
 
   const terminalError = Boolean(room.errorCode && [
     'ERR_ROOM_NOT_FOUND',
@@ -798,7 +797,7 @@ export function RoomInner({ code }: { code: string }) {
       if (action.type === 'ping_card' && viewer.team === view.activeTeam) {
         playCardPickSound(soundMuted, view.phase === 'clue' ? 0.5 : 1);
       } else if (action.type === 'end_turn') {
-        playEndTurnVoteSound(soundMuted);
+        playUiSound('tap', soundMuted);
       }
     }
     room.sendGameAction(action);
@@ -1073,6 +1072,9 @@ export function RoomInner({ code }: { code: string }) {
               }
             }}
           />
+          {view.mode === 'advanced' && (
+            <DictionaryPopover open={dictionaryOpen} onOpenChange={setDictionaryOpen} />
+          )}
           <Tooltip content={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
             <UiIconButton
               className="demo-topbar__icon-button"

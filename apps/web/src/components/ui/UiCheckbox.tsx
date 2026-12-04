@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { playUiSound } from '../../games/codenames/sound';
+import { playUiSound } from '../../audio';
 
 export interface UiCheckboxProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label?: ReactNode;
   disabled?: boolean;
+  silent?: boolean;
   ariaLabel?: string;
   className?: string;
 }
@@ -16,6 +17,7 @@ export function UiCheckbox({
   onChange,
   label,
   disabled = false,
+  silent = false,
   ariaLabel,
   className,
 }: UiCheckboxProps) {
@@ -36,7 +38,9 @@ export function UiCheckbox({
         disabled={disabled}
         aria-label={ariaLabel}
         onChange={(event) => {
-          playUiSound('tap');
+          if (!silent) {
+            playUiSound('tap');
+          }
           onChange(event.target.checked);
         }}
       />

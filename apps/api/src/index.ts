@@ -2,6 +2,7 @@ import { Server } from 'socket.io';
 
 import { createBaseApp, installHttp } from './app';
 import { loadConfig } from './config';
+import { getSharedDictionaryService } from './dictionary/service';
 import { codenamesRuntime } from './games/codenames';
 import type { GameRuntime } from './games/types';
 import { createPersistence } from './persistence';
@@ -17,6 +18,8 @@ async function main(): Promise<void> {
   const config = loadConfig();
   initObservability(process.env);
   const persistence = await createPersistence(config);
+  const dictionary = getSharedDictionaryService();
+  await dictionary.ready();
   const app = await createBaseApp(config);
 
   process.on('unhandledRejection', (reason) => {
@@ -51,7 +54,7 @@ async function main(): Promise<void> {
   });
   const presence = new PresenceService(persistence.friends, io);
 
-  await installHttp(app, { config, service, persistence, presence });
+  await installHttp(app, { config, service, persistence, presence, dictionary });
   setupRealtimeGateway({ io, service, sessions: persistence.sessions, users: persistence.users, config, presence });
   const stopOutbox = startOutboxWorker(persistence, app.log);
 

@@ -392,7 +392,22 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       profile = publicProfile(user);
       profileCache.set(userId, profile);
     }
-    const payload = { profile: { ...profile, cosmeticCatalog: catalog } };
+    const viewer = await currentUser(request, deps);
+    const isSelf = viewer?.id === userId;
+    const availableCosmetics = isSelf && viewer
+      ? (await deps.persistence.admin.availableCosmetics(
+          viewer.id,
+          viewer.entitlements?.hasPlus === true,
+          viewer.cosmetics.badgeIds,
+        )).map((item) => item.slug)
+      : undefined;
+    const payload = {
+      profile: {
+        ...profile,
+        cosmeticCatalog: catalog,
+        ...(availableCosmetics ? { availableCosmetics } : {}),
+      },
+    };
     const etag = etagOf(payload);
     reply.header('ETag', etag);
     reply.header('Cache-Control', 'private, max-age=30');

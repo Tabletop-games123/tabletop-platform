@@ -472,33 +472,36 @@ function FramePicker({
   selected: string;
   onSelect: (id: string) => void;
 }) {
-  const owned = profile.availableCosmetics ? new Set(profile.availableCosmetics) : null;
+  const owned = new Set(profile.availableCosmetics ?? []);
   const supporterFrames = new Set(['supporter_gold', 'supporter_prism']);
   return (
     <div className="profile-picker">
       <span>Рамка аватарки</span>
       <div className="profile-frame-picker">
-        {FRAME_CATALOG.map((frame) => (
-          <Tooltip
-            key={frame.id}
-            content={owned && supporterFrames.has(frame.id) && !owned.has(frame.id)
-              ? `${frame.label} · откроется за поддержку проекта`
-              : frame.label}
-          >
-            <button
-              type="button"
-              className={`profile-frame-choice${selected === frame.id ? ' is-selected' : ''}${owned && supporterFrames.has(frame.id) && !owned.has(frame.id) ? ' is-locked' : ''}`}
-              aria-pressed={selected === frame.id}
-              disabled={Boolean(owned && supporterFrames.has(frame.id) && !owned.has(frame.id))}
-              onClick={() => onSelect(frame.id)}
+        {FRAME_CATALOG.map((frame) => {
+          const isLocked = supporterFrames.has(frame.id) && !owned.has(frame.id);
+          return (
+            <Tooltip
+              key={frame.id}
+              content={isLocked
+                ? `${frame.label} · откроется за поддержку проекта`
+                : frame.label}
             >
-              <Avatar profile={profile} size="md" frameId={frame.id} />
-              {owned && supporterFrames.has(frame.id) && !owned.has(frame.id) && (
-                <span className="profile-lock" aria-hidden="true">🔒</span>
-              )}
-            </button>
-          </Tooltip>
-        ))}
+              <button
+                type="button"
+                className={`profile-frame-choice${selected === frame.id ? ' is-selected' : ''}${isLocked ? ' is-locked' : ''}`}
+                aria-pressed={selected === frame.id}
+                disabled={isLocked}
+                onClick={() => onSelect(frame.id)}
+              >
+                <Avatar profile={profile} size="md" frameId={frame.id} />
+                {isLocked && (
+                  <span className="profile-lock" aria-hidden="true">🔒</span>
+                )}
+              </button>
+            </Tooltip>
+          );
+        })}
       </div>
     </div>
   );
@@ -509,14 +512,14 @@ function TitlePicker({ profile, selected, onSelect }: {
   selected: string | null;
   onSelect: (id: string | null) => void;
 }) {
-  const owned = profile.availableCosmetics ? new Set(profile.availableCosmetics) : null;
+  const owned = new Set(profile.availableCosmetics ?? []);
   const staticIds = new Set(TITLE_CATALOG.map((title) => title.id));
   const dynamicTitles = (profile.cosmeticCatalog ?? [])
     .filter((item) => item.category === 'title' && !staticIds.has(item.slug))
     .map((item) => ({ id: item.slug, label: item.label }));
   const titles = [...TITLE_CATALOG, ...dynamicTitles];
   const locked = (id: string | null) => Boolean(
-    id && owned && !owned.has(id) && (id === 'table_keeper' || !staticIds.has(id)),
+    id && !owned.has(id) && (id === 'table_keeper' || !staticIds.has(id)),
   );
   return (
     <div className="profile-picker">

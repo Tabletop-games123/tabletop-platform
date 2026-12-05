@@ -329,10 +329,16 @@ function ProfileHeader({
             <FriendButton targetUserId={profile.id} className="profile-friend-btn" />
           ))}
           {isOwn && !editing && (
-            <UiButton variant="secondary" size="sm" className="profile-edit-btn" onClick={onEdit}>
-              <UiPencilIcon />
-              Редактировать
-            </UiButton>
+            <Tooltip content="Редактировать профиль">
+              <UiIconButton
+                variant="close"
+                className="profile-edit-btn profile-hero__banner-icon"
+                aria-label="Редактировать профиль"
+                onClick={onEdit}
+              >
+                <UiPencilIcon />
+              </UiIconButton>
+            </Tooltip>
           )}
         </div>
       )}

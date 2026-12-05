@@ -10,5 +10,5 @@ export default defineConfig({
   dts: false,
   splitting: false,
   noExternal: ['@tabletop/shared'],
-  external: ['@tabletop/game-codenames'],
+  external: ['@tabletop/game-codenames', '@tabletop/game-hat'],
 });

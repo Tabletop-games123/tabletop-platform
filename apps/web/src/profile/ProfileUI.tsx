@@ -336,18 +336,22 @@ function ProfileHeader({
           <div className="profile-hero__name">
             <div className="profile-hero__name-line">
               <h2>{profile.displayName}</h2>
-              {hasDiscord(profile) && <DiscordMark />}
-              {shownBadges.includes('supporter') && (
-                <Tooltip content="Меценат">
-                  <span className="profile-supporter-mark" aria-label="Меценат">✦</span>
-                </Tooltip>
-              )}
-              {isFriend && (
-                <Tooltip content="В друзьях">
-                  <span className="profile-friend-mark" aria-label="В друзьях">
-                    <UiUserCheckIcon />
-                  </span>
-                </Tooltip>
+              {(hasDiscord(profile) || shownBadges.includes('supporter') || isFriend) && (
+                <span className="profile-hero__marks">
+                  {hasDiscord(profile) && <DiscordMark />}
+                  {shownBadges.includes('supporter') && (
+                    <Tooltip content="Меценат">
+                      <span className="profile-supporter-mark" aria-label="Меценат">✦</span>
+                    </Tooltip>
+                  )}
+                  {isFriend && (
+                    <Tooltip content="В друзьях">
+                      <span className="profile-friend-mark" aria-label="В друзьях">
+                        <UiUserCheckIcon />
+                      </span>
+                    </Tooltip>
+                  )}
+                </span>
               )}
             </div>
             {title && (
@@ -410,20 +414,24 @@ export function ProfileMenuHeader({
       <button type="button" className="member-profile-head__identity" onClick={onOpen}>
         <Avatar profile={profile} size="56" />
         <span className="member-profile-head__text">
-          <strong>
-            {profile.displayName}
-            {hasDiscord(profile) && <DiscordMark />}
-            {visibleBadges.includes('supporter') && (
-              <Tooltip content="Меценат">
-                <span className="profile-supporter-mark" aria-label="Меценат">✦</span>
-              </Tooltip>
-            )}
-            {friendMark && (
-              <Tooltip content="В друзьях">
-                <span className="profile-friend-mark" aria-label="В друзьях">
-                  <UiUserCheckIcon />
-                </span>
-              </Tooltip>
+          <strong className="member-profile-head__name-row">
+            <span className="member-profile-head__name">{profile.displayName}</span>
+            {(hasDiscord(profile) || visibleBadges.includes('supporter') || friendMark) && (
+              <span className="member-profile-head__marks">
+                {hasDiscord(profile) && <DiscordMark />}
+                {visibleBadges.includes('supporter') && (
+                  <Tooltip content="Меценат">
+                    <span className="profile-supporter-mark" aria-label="Меценат">✦</span>
+                  </Tooltip>
+                )}
+                {friendMark && (
+                  <Tooltip content="В друзьях">
+                    <span className="profile-friend-mark" aria-label="В друзьях">
+                      <UiUserCheckIcon />
+                    </span>
+                  </Tooltip>
+                )}
+              </span>
             )}
           </strong>
           <span className={`profile-title${title && profile.cosmetics.titleId ? ` profile-title--${profile.cosmetics.titleId}` : ''}`}>

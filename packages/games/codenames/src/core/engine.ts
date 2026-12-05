@@ -993,6 +993,7 @@ function passClueTurn(state: CodenamesState, actor: CodenamesViewer, context: St
     (pick) => !bonusPicks.some((used) => used.cardId === pick.cardId),
   );
 
+  const paused = isGamePaused(state.timer, state.phase);
   const passRecord: ClueDTO = {
     id: clueId,
     turn: clueTurn,
@@ -1002,7 +1003,7 @@ function passClueTurn(state: CodenamesState, actor: CodenamesViewer, context: St
     isPass: true,
     picks: [],
     bonusPicks,
-    isCurrent: false,
+    isCurrent: true,
     submittedAt: context.now,
     editExpiresAt: context.now,
     editRemainingGraceMs: 0,
@@ -1011,17 +1012,41 @@ function passClueTurn(state: CodenamesState, actor: CodenamesViewer, context: St
     disputeStatus: 'none',
   };
 
+  let nextTimer = state.timer;
+  if (state.timerConfig.enabled) {
+    if (state.timer.stage === 'guessers_waiting_clue') {
+      nextTimer = {
+        ...state.timer,
+        stage: 'guessers',
+        isFirstCaptainTurn: false,
+      };
+    } else {
+      const guessMs = state.timerConfig.guessSeconds * 1000;
+      nextTimer = {
+        ...state.timer,
+        stage: 'guessers',
+        isFirstCaptainTurn: false,
+        startedAt: context.now,
+        endsAt: context.now + guessMs,
+        pausedRemainingMs: paused ? guessMs : null,
+      };
+    }
+  }
+
   const nextState: CodenamesState = {
     ...state,
+    phase: 'guess',
+    clue: passRecord,
+    revealedThisTurn: 0,
+    timer: nextTimer,
+    pings: {},
+    endTurnVotes: {},
     turnLog: [...clearedPrevTurnLog, passRecord],
     unattachedBonusPicks: remainingUnattached,
     nextIds: { ...state.nextIds, clue: clueSeq + 1 },
   };
 
-  return withCue(
-    transitionToNextCaptain(expireOldDisputes(nextState, context.now), context.now),
-    'turn_passed',
-  );
+  return withCue(expireOldDisputes(nextState, context.now), 'clue_submitted');
 }
 
 function captainEditClue(

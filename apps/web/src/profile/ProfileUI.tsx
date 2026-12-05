@@ -33,7 +33,12 @@ import {
   UiUserCheckIcon,
   UiUserIcon,
 } from '../components/UiIcons';
-import { useUiTheme, UI_THEME_OPTIONS } from '../styles/theme';
+import {
+  UI_THEME_OPTIONS,
+  WORD_SCALE_OPTIONS,
+  useUiTheme,
+  useWordScale,
+} from '../styles/theme';
 import {
   computeBadgePresentation,
   computeBannerPresentation,
@@ -1202,6 +1207,7 @@ export function ProfileModal({
 
 export function SiteSettingsModal({ onClose }: { onClose: () => void }) {
   const [theme, setTheme] = useUiTheme();
+  const [wordScale, setWordScale] = useWordScale();
   return (
     <UiModal
       onClose={onClose}
@@ -1218,15 +1224,30 @@ export function SiteSettingsModal({ onClose }: { onClose: () => void }) {
           <div className="profile-picker__grid profile-picker__grid--themes">
             {UI_THEME_OPTIONS.map((option) => (
               <UiButton key={option.id} selected={theme === option.id} onClick={() => setTheme(option.id)}>
-                <span className="demo-theme-option__swatches" aria-hidden="true">
-                  {option.swatches.map((color) => <span key={color} className="demo-theme-option__swatch" style={{ backgroundColor: color }} />)}
+                <span className="profile-picker__theme-head">
+                  <span className="demo-theme-option__swatches" aria-hidden="true">
+                    {option.swatches.map((color) => (
+                      <span key={color} className="demo-theme-option__swatch" style={{ backgroundColor: color }} />
+                    ))}
+                  </span>
+                  {option.label}
                 </span>
+                <span className="profile-picker__theme-desc">{option.description}</span>
+              </UiButton>
+            ))}
+          </div>
+        </div>
+        <div className="profile-picker">
+          <span>Размер слов на столе</span>
+          <div className="profile-picker__grid profile-picker__grid--scale">
+            {WORD_SCALE_OPTIONS.map((option) => (
+              <UiButton key={option.id} selected={wordScale === option.id} onClick={() => setWordScale(option.id)}>
                 {option.label}
               </UiButton>
             ))}
           </div>
         </div>
-        <p className="profile-hint">Тема сохраняется на этом устройстве и работает для гостей и авторизованных игроков.</p>
+        <p className="profile-hint">Настройки сохраняются на этом устройстве и работают для гостей и авторизованных игроков.</p>
       </div>
     </UiModal>
   );

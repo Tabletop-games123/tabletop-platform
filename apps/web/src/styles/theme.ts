@@ -164,3 +164,108 @@ export function useUiTheme(): [UiThemeId, (nextTheme: UiThemeId) => void] {
 
   return [theme, updateTheme];
 }
+
+export type WordScaleId = 'sm' | 'md' | 'lg';
+
+export const DEFAULT_WORD_SCALE: WordScaleId = 'md';
+export const WORD_SCALE_STORAGE_KEY = 'tabletop.word-scale';
+
+const WORD_SCALE_CHANGE_EVENT = 'tabletop:word-scale-change';
+
+export interface WordScaleOption {
+  id: WordScaleId;
+  label: string;
+  scale: number;
+}
+
+export const WORD_SCALE_OPTIONS: readonly WordScaleOption[] = [
+  { id: 'sm', label: 'Мелкий', scale: 0.88 },
+  { id: 'md', label: 'Обычный', scale: 1 },
+  { id: 'lg', label: 'Крупный', scale: 1.14 },
+];
+
+export function isWordScaleId(value: unknown): value is WordScaleId {
+  return value === 'sm' || value === 'md' || value === 'lg';
+}
+
+export function loadWordScale(): WordScaleId {
+  try {
+    if (typeof window === 'undefined') {
+      return DEFAULT_WORD_SCALE;
+    }
+    const stored = window.localStorage.getItem(WORD_SCALE_STORAGE_KEY);
+    return isWordScaleId(stored) ? stored : DEFAULT_WORD_SCALE;
+  } catch {
+    return DEFAULT_WORD_SCALE;
+  }
+}
+
+export function applyWordScale(scaleId: WordScaleId): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const option = WORD_SCALE_OPTIONS.find((item) => item.id === scaleId) ?? WORD_SCALE_OPTIONS[1]!;
+  document.documentElement.style.setProperty('--cn-word-scale', String(option.scale));
+}
+
+export function initWordScale(): WordScaleId {
+  const scaleId = loadWordScale();
+  applyWordScale(scaleId);
+  return scaleId;
+}
+
+export function saveWordScale(scaleId: WordScaleId): void {
+  applyWordScale(scaleId);
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(WORD_SCALE_STORAGE_KEY, scaleId);
+      window.dispatchEvent(new CustomEvent<WordScaleId>(WORD_SCALE_CHANGE_EVENT, { detail: scaleId }));
+    }
+  } catch {
+    // Игнорируем ошибку квоты или приватного режима браузера.
+  }
+}
+
+/** Подписывает React-компонент на локальный выбор размера слов на игровом столе. */
+export function useWordScale(): [WordScaleId, (nextScale: WordScaleId) => void] {
+  const [scaleId, setScaleId] = useState<WordScaleId>(() => loadWordScale());
+
+  useEffect(() => {
+    applyWordScale(scaleId);
+  }, [scaleId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const handleScaleEvent = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (isWordScaleId(detail)) {
+        setScaleId(detail);
+      }
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === WORD_SCALE_STORAGE_KEY) {
+        const next = isWordScaleId(event.newValue) ? event.newValue : DEFAULT_WORD_SCALE;
+        applyWordScale(next);
+        setScaleId(next);
+      }
+    };
+
+    window.addEventListener(WORD_SCALE_CHANGE_EVENT, handleScaleEvent);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(WORD_SCALE_CHANGE_EVENT, handleScaleEvent);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const updateScale = (nextScale: WordScaleId) => {
+    saveWordScale(nextScale);
+    setScaleId(nextScale);
+  };
+
+  return [scaleId, updateScale];
+}

@@ -604,12 +604,13 @@ test('on guesser timeout, majority mark reveals card and tie passes turn', () =>
   assert.equal(state.phase, 'clue');
 });
 
-test('captain can skip turn via skip_turn creating non-disputable pass entry', () => {
+test('captain can skip clue via skip_turn handing turn to own operatives', () => {
   let state = createGame({ words: DEFAULT_WORDS, seed: 81, now: 0, startingTeam: 'red' });
   state = applyAction(state, redCap, { type: 'skip_turn' }, { now: 1000 });
-  assert.equal(state.activeTeam, 'blue');
-  assert.equal(state.phase, 'clue');
-  assert.equal(state.lastCue?.kind, 'turn_passed');
+  assert.equal(state.activeTeam, 'red');
+  assert.equal(state.phase, 'guess');
+  assert.equal(state.timer.stage, 'guessers');
+  assert.equal(state.lastCue?.kind, 'clue_submitted');
   assert.equal(state.turnLog.length, 1);
   assert.equal(state.turnLog[0].isPass, true);
   assert.equal(state.turnLog[0].team, 'red');

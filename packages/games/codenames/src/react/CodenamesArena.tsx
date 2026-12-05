@@ -1662,8 +1662,10 @@ export function CodenamesArena({
                       </svg>
                     )}
                     <span className="cn-card__word">{card.text.formatted}</span>
-                    {isClaimSelected && (
-                      <span className="cn-card__claim-index" aria-hidden="true">{claimIndex + 1}</span>
+                    {(isClaimSelected || isClaimWaveCard) && (
+                      <span className="cn-card__claim-index" aria-hidden="true">
+                        {(isClaimSelected ? claimIndex : claimWaveIndex) + 1}
+                      </span>
                     )}
                     {card.isBonus && card.revealed && (
                       <CnTooltip content="Бонусное слово">

@@ -6,13 +6,13 @@
 .hat-arena {
   position: relative;
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr) 264px;
+  grid-template-columns: 224px minmax(0, 1fr) 236px;
   gap: 14px;
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 10px 12px 12px;
+  padding: 8px;
   overflow: hidden;
   background-color: var(--hat-bg-canvas);
   background-image: radial-gradient(
@@ -236,26 +236,43 @@
   background: var(--team-main);
 }
 
-.hat-member__role {
+.hat-member__nick {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hat-member__role-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--team-soft);
   color: var(--team-text);
-  font-size: 10.5px;
-  font-weight: 700;
 }
 
 .hat-member__btn {
-  padding: 2px 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border: 1px solid var(--hat-border-subtle);
   border-radius: 6px;
   background: transparent;
-  color: var(--hat-text-secondary);
-  font-size: 10.5px;
+  color: var(--hat-text-muted);
   cursor: pointer;
 }
 
 .hat-member__btn:hover {
-  border-color: var(--hat-border-strong);
-  color: var(--hat-text-primary);
+  border-color: var(--team-line);
+  color: var(--team-text);
 }
 
 .hat-team__actions {
@@ -323,6 +340,16 @@
   min-width: 0;
   min-height: 0;
   padding: 4px 12px 10px;
+}
+
+.hat-host-corner {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 3;
 }
 
 .hat-topbar {

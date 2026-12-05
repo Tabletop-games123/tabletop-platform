@@ -84,15 +84,12 @@ function PauseIcon({ paused }: { paused: boolean }) {
   );
 }
 
-function SlidersIcon() {
+function MicIcon() {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <line x1="4" y1="6" x2="20" y2="6" />
-      <circle cx="9" cy="6" r="2" fill="currentColor" />
-      <line x1="4" y1="12" x2="20" y2="12" />
-      <circle cx="15" cy="12" r="2" fill="currentColor" />
-      <line x1="4" y1="18" x2="20" y2="18" />
-      <circle cx="11" cy="18" r="2" fill="currentColor" />
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0" />
+      <line x1="12" y1="18" x2="12" y2="21" />
     </svg>
   );
 }
@@ -115,7 +112,6 @@ export function HatArena({
   serverTimeOffset = 0,
 }: HatArenaProps) {
   const [now, setNow] = useState(() => Date.now() + serverTimeOffset);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const lastMarkAtRef = useRef(0);
 
   useEffect(() => {
@@ -145,24 +141,6 @@ export function HatArena({
     for (const p of participants) map.set(p.id, p);
     return map;
   }, [participants]);
-
-  const assignedIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const team of view.teams) {
-      for (const id of team.memberIds) set.add(id);
-    }
-    return set;
-  }, [view.teams]);
-
-  const spectators = useMemo(
-    () => participants.filter((p) => !assignedIds.has(p.id)),
-    [participants, assignedIds],
-  );
-
-  const myTeamId = useMemo(
-    () => view.teams.find((team) => team.memberIds.includes(viewer.playerId))?.id ?? null,
-    [view.teams, viewer.playerId],
-  );
 
   const activeExplainerName = view.activeExplainerId
     ? (participantMap.get(view.activeExplainerId)?.name ?? 'Игрок')
@@ -226,15 +204,6 @@ export function HatArena({
       <aside className="hat-sidebar hat-sidebar--teams" aria-label="Очередь команд">
         <div className="hat-sidebar__head">
           <span className="hat-sidebar__title">Очередь команд</span>
-          {myTeamId && (
-            <button
-              type="button"
-              className="hat-member__btn"
-              onClick={() => onAction({ type: 'hat_leave_team' })}
-            >
-              В зрители
-            </button>
-          )}
         </div>
 
         <div className="hat-sidebar__scroll">
@@ -274,19 +243,23 @@ export function HatArena({
 
                     return (
                       <div key={memberId} className={`hat-member${isExplainer ? ' is-explainer' : ''}`}>
-                        <span className="hat-member__name">
+                        <span className="hat-member__name" title={member?.name ?? 'Игрок'}>
                           <span className="hat-member__dot" aria-hidden="true" />
-                          <span>{member?.name ?? 'Игрок'}{isMe ? ' (вы)' : ''}</span>
+                          <span className="hat-member__nick">{member?.name ?? 'Игрок'}</span>
                         </span>
                         {isExplainer ? (
-                          <span className="hat-member__role">Объясняет</span>
+                          <span className="hat-member__role-icon" aria-label="Объясняет" title="Объясняет">
+                            <MicIcon />
+                          </span>
                         ) : canClaimExplainer ? (
                           <button
                             type="button"
                             className="hat-member__btn"
+                            title="Стать объясняющим"
+                            aria-label="Стать объясняющим"
                             onClick={() => onAction({ type: 'hat_set_explainer', team: team.id, targetPlayerId: memberId })}
                           >
-                            Объяснять
+                            <MicIcon />
                           </button>
                         ) : null}
                       </div>
@@ -301,33 +274,32 @@ export function HatArena({
                       className="hat-team__join"
                       onClick={() => onAction({ type: 'hat_join_team', team: team.id })}
                     >
-                      В команду
+                      Занять
                     </button>
                   </div>
                 )}
               </section>
             );
           })}
-
-          {spectators.length > 0 && (
-            <div className="hat-spectators">
-              <div className="hat-spectators__head">
-                <span className="hat-sidebar__title">Зрители ({spectators.length})</span>
-              </div>
-              <div className="hat-spectators__list">
-                {spectators.map((spec) => (
-                  <span key={spec.id} className="hat-spectators__chip">
-                    {spec.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </aside>
 
       {/* Центр: таймер, стопка карт, кнопки действий */}
       <main className="hat-center">
+        {viewer.isHost && onNewGame && (
+          <div className="hat-host-corner">
+            <button
+              type="button"
+              className="hat-icon-btn"
+              title="Новая партия"
+              aria-label="Начать новую партию"
+              onClick={onNewGame}
+            >
+              <RefreshIcon />
+            </button>
+          </div>
+        )}
+
         <header className="hat-topbar">
           <div className="hat-topbar__eyebrow">
             <span>В шляпе: {view.wordsRemaining} / {view.wordsTotal}</span>
@@ -357,30 +329,6 @@ export function HatArena({
             >
               <PauseIcon paused={view.timer.paused} />
             </button>
-
-            {viewer.isHost && (
-              <button
-                type="button"
-                className={`hat-icon-btn${settingsOpen ? ' is-active' : ''}`}
-                title="Параметры «Шляпы»"
-                aria-label="Параметры игры Шляпа"
-                onClick={() => setSettingsOpen((prev) => !prev)}
-              >
-                <SlidersIcon />
-              </button>
-            )}
-
-            {viewer.isHost && onNewGame && (
-              <button
-                type="button"
-                className="hat-icon-btn"
-                title="Новая партия"
-                aria-label="Начать новую партию"
-                onClick={onNewGame}
-              >
-                <RefreshIcon />
-              </button>
-            )}
           </div>
 
           <div className="hat-topbar__sub">
@@ -390,94 +338,6 @@ export function HatArena({
                 : `Победили ${view.winner ? TEAM_LABELS[view.winner] : ''}`
               : `Ход: ${TEAM_LABELS[view.activeTeam]}${activeExplainerName ? ` · объясняет ${activeExplainerName}` : ''}`}
           </div>
-
-          {viewer.isHost && settingsOpen && (
-            <div className="hat-settings-panel" role="region" aria-label="Настройки Шляпы">
-              <div className="hat-setting">
-                <span>Команды:</span>
-                <div className="hat-setting__group">
-                  {([2, 3, 4] as const).map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      className={`hat-setting__chip${view.config.teamCount === n ? ' is-selected' : ''}`}
-                      onClick={() => onAction({ type: 'hat_configure', teamCount: n })}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="hat-setting">
-                <span>Ход:</span>
-                <div className="hat-setting__group">
-                  {[30, 45, 60, 90].map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      className={`hat-setting__chip${view.config.turnSeconds === sec ? ' is-selected' : ''}`}
-                      onClick={() => onAction({ type: 'hat_configure', turnSeconds: sec })}
-                    >
-                      {sec}с
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="hat-setting">
-                <span>Шляпа:</span>
-                <div className="hat-setting__group">
-                  {[15, 30, 45, 60].map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      className={`hat-setting__chip${view.config.hatSize === size ? ' is-selected' : ''}`}
-                      onClick={() => onAction({ type: 'hat_configure', hatSize: size })}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="hat-setting">
-                <span>Пропуск:</span>
-                <div className="hat-setting__group">
-                  {([-1, 0] as const).map((pen) => (
-                    <button
-                      key={pen}
-                      type="button"
-                      className={`hat-setting__chip${view.config.skipPenalty === pen ? ' is-selected' : ''}`}
-                      onClick={() => onAction({ type: 'hat_configure', skipPenalty: pen })}
-                    >
-                      {pen}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="hat-setting">
-                <span>Режим:</span>
-                <div className="hat-setting__group">
-                  <button
-                    type="button"
-                    className={`hat-setting__chip${view.config.roundsMode === 'classic_3' ? ' is-selected' : ''}`}
-                    onClick={() => onAction({ type: 'hat_configure', roundsMode: 'classic_3' })}
-                  >
-                    3 раунда
-                  </button>
-                  <button
-                    type="button"
-                    className={`hat-setting__chip${view.config.roundsMode === 'free_score' ? ' is-selected' : ''}`}
-                    onClick={() => onAction({ type: 'hat_configure', roundsMode: 'free_score' })}
-                  >
-                    До {view.config.targetScore}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </header>
 
         {/* Центральная стопка карточек */}

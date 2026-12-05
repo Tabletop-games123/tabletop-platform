@@ -305,6 +305,7 @@ export function ChatWindow({
   );
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
+  const [opening, setOpening] = useState(false);
   const [closing, setClosing] = useState(false);
   const prevOpenRef = useRef(open);
   const layoutRef = useRef(layout);
@@ -918,18 +919,27 @@ export function ChatWindow({
   useEffect(() => {
     const wasOpen = prevOpenRef.current;
     prevOpenRef.current = open;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (open) {
       setClosing(false);
+      if (!wasOpen && !mobile && !reduced) {
+        setOpening(true);
+        const timer = window.setTimeout(() => {
+          setOpening(false);
+          syncOverlayScrollbars();
+        }, 220);
+        return () => window.clearTimeout(timer);
+      }
+      setOpening(false);
       return undefined;
     }
-    if (wasOpen && !mobile) {
-      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (reduced) {
-        setClosing(false);
-        return undefined;
-      }
+    setOpening(false);
+    if (wasOpen && !mobile && !reduced) {
       setClosing(true);
-      const timer = window.setTimeout(() => setClosing(false), 185);
+      const timer = window.setTimeout(() => {
+        setClosing(false);
+        syncOverlayScrollbars();
+      }, 185);
       return () => window.clearTimeout(timer);
     }
     setClosing(false);
@@ -937,9 +947,9 @@ export function ChatWindow({
   }, [open, mobile]);
 
   useEffect(() => {
-    if (!open || mobile) return;
+    if (mobile) return;
     syncOverlayScrollbars();
-  }, [layout.winX, layout.winY, layout.width, layout.height, open, mobile]);
+  }, [layout.winX, layout.winY, layout.width, layout.height, open, opening, closing, mobile]);
 
   useEffect(() => () => saveChatLayout(storageKey, layoutRef.current), [storageKey]);
 
@@ -1382,7 +1392,11 @@ export function ChatWindow({
         id={id}
         ref={chatRef}
         className={`tt-chat${mobile ? ' is-mobile' : ' is-desktop'}${closing ? ' is-closing' : ''}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}${isPeeking ? ' is-peeking' : ''}`}
-        onAnimationEnd={() => syncOverlayScrollbars()}
+        data-overlay-scrollbars={opening || closing ? 'hide' : undefined}
+        onAnimationEnd={() => {
+          if (opening) setOpening(false);
+          syncOverlayScrollbars();
+        }}
         style={mobile ? undefined : ({
           width: layout.width,
           height: layout.height,
@@ -1422,7 +1436,6 @@ export function ChatWindow({
         )}
         <header
           className="tt-chat__header"
-          title={!mobile ? 'Перетащить окно · двойной клик — вернуть в угол' : undefined}
           onDoubleClick={handleResetPosition}
           onPointerDown={handleDragStart}
           onPointerMove={handleDragMove}

@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { syncOverlayScrollbars } from '../../ui/overlayScrollbars';
 import { UiCloseIcon } from '../UiIcons';
 import { UiIconButton } from './UiIconButton';
+
+const UiModalCloseContext = createContext<(() => void) | null>(null);
+
+/** Возвращает анимированный обработчик закрытия ближайшего UiModal. */
+export function useUiModalClose(): (() => void) | null {
+  return useContext(UiModalCloseContext);
+}
 
 export interface UiModalProps {
   open?: boolean;
@@ -49,6 +57,7 @@ export function UiModal({
   const wasOpenRef = useRef(false);
   const modalTokenRef = useRef(Symbol('ui-modal'));
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const [opening, setOpening] = useState(false);
   const [closing, setClosing] = useState(false);
   const closeTimerRef = useRef<number | null>(null);
 
@@ -65,8 +74,24 @@ export function UiModal({
         window.clearTimeout(closeTimerRef.current);
         closeTimerRef.current = null;
       }
+      const isTest = import.meta.env.MODE === 'test';
+      const reduced = typeof window !== 'undefined'
+        && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (!isTest && !reduced && typeof window !== 'undefined') {
+        setOpening(true);
+        const timer = window.setTimeout(() => {
+          setOpening(false);
+          syncOverlayScrollbars();
+        }, 200);
+        return () => window.clearTimeout(timer);
+      }
     }
+    return undefined;
   }, [open]);
+
+  useEffect(() => {
+    syncOverlayScrollbars();
+  }, [opening, closing]);
 
   useEffect(() => {
     if (open && !wasOpenRef.current) {
@@ -124,27 +149,33 @@ export function UiModal({
   }
 
   return (
-    <div
-      className={[
-        'ui-modal-backdrop',
-        backdropClassName,
-        closing ? 'is-closing' : '',
-      ].filter(Boolean).join(' ')}
-      onClick={closeOnBackdrop ? handleClose : undefined}
-    >
+    <UiModalCloseContext.Provider value={handleClose}>
       <div
-        id={id}
         className={[
-          'ui-modal',
-          'ui-surface',
-          className,
+          'ui-modal-backdrop',
+          backdropClassName,
           closing ? 'is-closing' : '',
         ].filter(Boolean).join(' ')}
-        role="dialog"
-        aria-modal="true"
-        aria-label={ariaLabel}
-        onClick={(event) => event.stopPropagation()}
+        onClick={closeOnBackdrop ? handleClose : undefined}
       >
+        <div
+          id={id}
+          className={[
+            'ui-modal',
+            'ui-surface',
+            className,
+            closing ? 'is-closing' : '',
+          ].filter(Boolean).join(' ')}
+          data-overlay-scrollbars={opening || closing ? 'hide' : undefined}
+          onAnimationEnd={() => {
+            if (opening) setOpening(false);
+            syncOverlayScrollbars();
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={ariaLabel}
+          onClick={(event) => event.stopPropagation()}
+        >
         {(title || subtitle || headerExtra || !hideClose) && (
           <header className={headerClassName ? `ui-modal__header ${headerClassName}` : 'ui-modal__header'}>
             <div className="ui-modal__title-wrap">
@@ -172,5 +203,6 @@ export function UiModal({
         {children}
       </div>
     </div>
+    </UiModalCloseContext.Provider>
   );
 }

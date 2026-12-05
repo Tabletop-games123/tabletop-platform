@@ -12,7 +12,7 @@ export { UiIconButton } from './UiIconButton';
 export type { UiIconButtonProps, UiIconButtonSize, UiIconButtonVariant } from './UiIconButton';
 export { UiInput } from './UiInput';
 export type { UiInputProps, UiInputSize } from './UiInput';
-export { UiModal } from './UiModal';
+export { UiModal, useUiModalClose } from './UiModal';
 export type { UiModalProps } from './UiModal';
 export { UiChip, UiModeBadge } from './UiChip';
 export type { UiChipProps, UiModeBadgeProps } from './UiChip';

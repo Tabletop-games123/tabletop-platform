@@ -219,7 +219,6 @@ export function ChatBottomTab({
           type="button"
           className={`tt-chat-tab__mute${soundMuted ? ' is-muted' : ''}`}
           aria-label={soundMuted ? 'Включить звук чата' : 'Выключить звук чата'}
-          title={soundMuted ? 'Включить звук чата' : 'Выключить звук чата'}
           onClick={(event) => {
             event.stopPropagation();
             onToggleSound();

@@ -253,7 +253,7 @@ function updateEntry(state: State, entry: Entry): void {
     clientHeight = state.win.innerHeight;
     clientWidth = state.win.innerWidth;
   } else {
-    if (!el || !el.isConnected) {
+    if (!el || !el.isConnected || el.closest('[data-overlay-scrollbars="hide"]')) {
       hideAxis(entry.vertical);
       hideAxis(entry.horizontal);
       return;

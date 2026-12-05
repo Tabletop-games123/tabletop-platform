@@ -22,6 +22,7 @@ import {
   UiLightbox,
   UiModal,
   UiSlider,
+  useUiModalClose,
 } from '../components/ui';
 import {
   UiCloseIcon,
@@ -1102,9 +1103,7 @@ export function ProfileModal({
       closeOnBackdrop={!lightboxOpen}
       autoFocusClose={false}
     >
-        <UiIconButton variant="close" className="profile-banner-control profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">
-          <UiCloseIcon />
-        </UiIconButton>
+      <ProfileCloseOverlayButton fallback={onClose} />
         <input
           ref={avatarInputRef}
           type="file"
@@ -1205,6 +1204,20 @@ export function ProfileModal({
           />
         )}
     </UiModal>
+  );
+}
+
+function ProfileCloseOverlayButton({ fallback }: { fallback: () => void }) {
+  const modalClose = useUiModalClose();
+  return (
+    <UiIconButton
+      variant="close"
+      className="profile-banner-control profile-modal__close-overlay"
+      onClick={modalClose ?? fallback}
+      aria-label="Закрыть"
+    >
+      <UiCloseIcon />
+    </UiIconButton>
   );
 }
 

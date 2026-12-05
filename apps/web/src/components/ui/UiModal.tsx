@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { syncOverlayScrollbars } from '../../ui/overlayScrollbars';
@@ -67,7 +67,7 @@ export function UiModal({
     }
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) {
       setClosing(false);
       if (closeTimerRef.current !== null) {

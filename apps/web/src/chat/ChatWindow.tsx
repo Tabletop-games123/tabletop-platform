@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
   FormEvent,
   KeyboardEvent as ReactKeyboardEvent,
@@ -308,6 +308,35 @@ export function ChatWindow({
   const [opening, setOpening] = useState(false);
   const [closing, setClosing] = useState(false);
   const prevOpenRef = useRef(open);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const handleAnimatedClose = useCallback(() => {
+    if (closing) return;
+    const isTest = import.meta.env.MODE === 'test';
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (mobile || isTest || reduced) {
+      onClose();
+      return;
+    }
+    setOpening(false);
+    setClosing(true);
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      prevOpenRef.current = false;
+      setClosing(false);
+      onClose();
+      syncOverlayScrollbars();
+    }, 180);
+  }, [closing, mobile, onClose]);
+
+  useEffect(() => () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+  }, []);
   const layoutRef = useRef(layout);
   const scrollRef = useRef<HTMLDivElement>(null);
   const chatRef = useRef<HTMLElement>(null);
@@ -916,11 +945,15 @@ export function ChatWindow({
     };
   }, [minWidth]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const wasOpen = prevOpenRef.current;
     prevOpenRef.current = open;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (open) {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
       setClosing(false);
       if (!wasOpen && !mobile && !reduced) {
         setOpening(true);
@@ -939,7 +972,7 @@ export function ChatWindow({
       const timer = window.setTimeout(() => {
         setClosing(false);
         syncOverlayScrollbars();
-      }, 185);
+      }, 180);
       return () => window.clearTimeout(timer);
     }
     setClosing(false);
@@ -971,12 +1004,12 @@ export function ChatWindow({
         cancelCommand();
         return;
       }
-      onClose();
+      handleAnimatedClose();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeCommand, cancelCommand, mentionOpen, menuOpen, onClose, open]);
+  }, [activeCommand, cancelCommand, handleAnimatedClose, mentionOpen, menuOpen, open]);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -1463,7 +1496,7 @@ export function ChatWindow({
               <UiIconButton
                 variant="close"
                 className="tt-chat__header-btn"
-                onClick={onClose}
+                onClick={handleAnimatedClose}
                 aria-label={labels.close}
               >
                 <CloseIcon />

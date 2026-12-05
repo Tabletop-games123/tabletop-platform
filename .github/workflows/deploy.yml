@@ -1,9 +1,21 @@
-name: Deploy (Blue-Green)
+name: Deploy (Blue-Green / Force)
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Режим деплоя: blue-green (без даунтайма) или force (принудительный перезапуск)'
+        type: choice
+        default: blue-green
+        options:
+          - blue-green
+          - force
+      flush_rooms:
+        description: 'Сбросить активные комнаты в Redis при force-деплое (сессии игроков сохранятся)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -51,18 +63,42 @@ jobs:
           cache-to: type=gha,mode=max
 
   deploy:
-    name: Blue-Green Deploy to VPS
+    name: Deploy to VPS
     needs: build-and-push
     if: ${{ vars.ENABLE_AUTO_DEPLOY != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Sync deploy configs and run Blue-Green switch
+      - name: Resolve deploy mode
+        id: deploy_mode
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_FLUSH: ${{ inputs.flush_rooms }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          MODE="${INPUT_MODE:-blue-green}"
+          FLUSH="${INPUT_FLUSH:-false}"
+
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            if printf '%s' "$COMMIT_MSG" | grep -q '\[force-deploy\]'; then
+              MODE="force"
+            fi
+            if printf '%s' "$COMMIT_MSG" | grep -q '\[flush-rooms\]'; then
+              FLUSH="true"
+            fi
+          fi
+
+          echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
+          echo "flush_rooms=${FLUSH}" >> "$GITHUB_OUTPUT"
+          echo "Resolved deploy mode: ${MODE} (flush_rooms=${FLUSH})"
+      - name: Sync deploy configs and run deploy script
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          DEPLOY_MODE: ${{ steps.deploy_mode.outputs.mode }}
+          FLUSH_ROOMS: ${{ steps.deploy_mode.outputs.flush_rooms }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -84,5 +120,5 @@ jobs:
           set -euo pipefail
           chmod +x /opt/tabletop-platform/deploy/blue-green.sh
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-          /opt/tabletop-platform/deploy/blue-green.sh "$IMAGE_TAG"
+          DEPLOY_MODE="$DEPLOY_MODE" FLUSH_ROOMS="$FLUSH_ROOMS" /opt/tabletop-platform/deploy/blue-green.sh "$IMAGE_TAG"
           EOF

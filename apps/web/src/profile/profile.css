@@ -282,7 +282,11 @@
 }
 
 .profile-banner-control.ui-button,
-.profile-hero__banner-actions .ui-button {
+.profile-hero__banner-actions .ui-button,
+.profile-hero__banner-actions .ui-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 32px;
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 10px;
@@ -292,13 +296,26 @@
   backdrop-filter: blur(8px) saturate(140%);
 }
 
-.profile-banner-control.ui-button {
+.profile-hero__banner-actions .ui-chip {
+  padding: 0 11px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.profile-banner-control.ui-button,
+.profile-hero__banner-actions .friend-remove-icon.ui-button,
+.profile-hero__banner-actions .friend-remove-confirm-icon.ui-button {
   width: 32px;
   height: 32px;
   padding: 0;
 }
 
-.profile-banner-control.ui-button svg {
+.profile-banner-control.ui-button svg,
+.profile-hero__banner-actions .friend-remove-icon.ui-button svg,
+.profile-hero__banner-actions .friend-remove-confirm-icon.ui-button svg {
   width: 15px;
   height: 15px;
 }
@@ -313,7 +330,9 @@
 }
 
 .profile-modal__close-overlay.profile-banner-control.ui-button:not(:disabled):hover,
-.profile-modal__close-overlay.profile-banner-control.ui-button:not(:disabled):focus-visible {
+.profile-modal__close-overlay.profile-banner-control.ui-button:not(:disabled):focus-visible,
+.profile-hero__banner-actions .friend-remove-confirm-icon.is-confirm.ui-button:not(:disabled):hover,
+.profile-hero__banner-actions .friend-remove-confirm-icon.is-confirm.ui-button:not(:disabled):focus-visible {
   border-color: rgba(255, 130, 130, 0.55);
   background: rgba(155, 32, 42, 0.84);
   color: #ffffff;
@@ -1212,6 +1231,11 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   word-break: break-word;
+  text-wrap: balance;
+}
+
+.member-profile-head__name-line {
+  display: block;
 }
 
 .member-profile-head__marks {

@@ -153,6 +153,33 @@ function titleLabel(profile: PublicProfile): string {
   return dynamic?.label ?? profileTitle(profile) ?? profile.cosmetics.titleId ?? '';
 }
 
+function formatBalancedMiniNickname(raw: string): string[] {
+  const trimmed = raw.trim();
+  if (trimmed.length <= 14 || !trimmed.includes(' ')) {
+    return [trimmed];
+  }
+  const len = trimmed.length;
+  let bestIdx = -1;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (let i = 1; i < len - 1; i += 1) {
+    if (trimmed[i] !== ' ') continue;
+    const topLen = i;
+    const bottomLen = len - i - 1;
+    if (topLen < 3 || bottomLen < 3) continue;
+    const diff = Math.abs(topLen - bottomLen);
+    const penalty = topLen < bottomLen ? 2.5 : 0;
+    const score = diff + penalty;
+    if (score < bestScore) {
+      bestScore = score;
+      bestIdx = i;
+    }
+  }
+  if (bestIdx !== -1) {
+    return [trimmed.slice(0, bestIdx), trimmed.slice(bestIdx + 1)];
+  }
+  return [trimmed];
+}
+
 function BadgeRow({ ids, className, compact = false }: { ids: readonly string[]; className?: string; compact?: boolean }) {
   const badges = ids
     .filter((id) => id !== 'discord')
@@ -416,6 +443,7 @@ export function ProfileMenuHeader({
   const visibleBadges = displayedBadgeIds(profile);
   const hasBadges = visibleBadges.some((id) => id !== 'discord');
   const title = titleLabel(profile);
+  const nameLines = formatBalancedMiniNickname(profile.displayName);
 
   return (
     <div className="member-profile-head">
@@ -425,7 +453,16 @@ export function ProfileMenuHeader({
         <Avatar profile={profile} size="56" />
         <span className="member-profile-head__text">
           <strong className="member-profile-head__name-row">
-            <span className="member-profile-head__name">{profile.displayName}</span>
+            <span className="member-profile-head__name">
+              {nameLines.length > 1 ? (
+                <>
+                  <span className="member-profile-head__name-line">{nameLines[0]}</span>
+                  <span className="member-profile-head__name-line">{nameLines[1]}</span>
+                </>
+              ) : (
+                nameLines[0]
+              )}
+            </span>
             {(hasDiscord(profile) || visibleBadges.includes('supporter') || friendMark) && (
               <span className="member-profile-head__marks">
                 {hasDiscord(profile) && <DiscordMark />}

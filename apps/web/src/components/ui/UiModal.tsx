@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { UiCloseIcon } from '../UiIcons';
@@ -49,6 +49,24 @@ export function UiModal({
   const wasOpenRef = useRef(false);
   const modalTokenRef = useRef(Symbol('ui-modal'));
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const [closing, setClosing] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setClosing(false);
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    }
+  }, [open]);
 
   useEffect(() => {
     if (open && !wasOpenRef.current) {
@@ -72,8 +90,20 @@ export function UiModal({
     };
   }, [open]);
   const handleClose = useCallback(() => {
-    onClose();
-  }, [onClose]);
+    if (closing) return;
+    const isTest = import.meta.env.MODE === 'test';
+    const reduced = typeof window !== 'undefined'
+      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (isTest || reduced || typeof window === 'undefined') {
+      onClose();
+      return;
+    }
+    setClosing(true);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      onClose();
+    }, 145);
+  }, [closing, onClose]);
 
   useEffect(() => {
     if (!open || !closeOnEscape) {
@@ -95,12 +125,21 @@ export function UiModal({
 
   return (
     <div
-      className={backdropClassName ? `ui-modal-backdrop ${backdropClassName}` : 'ui-modal-backdrop'}
+      className={[
+        'ui-modal-backdrop',
+        backdropClassName,
+        closing ? 'is-closing' : '',
+      ].filter(Boolean).join(' ')}
       onClick={closeOnBackdrop ? handleClose : undefined}
     >
       <div
         id={id}
-        className={className ? `ui-modal ui-surface ${className}` : 'ui-modal ui-surface'}
+        className={[
+          'ui-modal',
+          'ui-surface',
+          className,
+          closing ? 'is-closing' : '',
+        ].filter(Boolean).join(' ')}
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}

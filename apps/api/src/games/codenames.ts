@@ -25,7 +25,7 @@ import type {
   CodenamesViewer,
   TimerConfig,
 } from '@tabletop/game-codenames/core';
-import { GameActionSchema } from '@tabletop/shared';
+import { CodenamesActionSchema } from '@tabletop/shared';
 
 import type {
   GameActor,
@@ -90,7 +90,7 @@ export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesVi
   }
 
   apply(state: CodenamesState, actor: GameActor, action: unknown, context: GameStepContext): CodenamesState {
-    const parsed = GameActionSchema.parse(action) as CodenamesAction;
+    const parsed = CodenamesActionSchema.parse(action) as CodenamesAction;
     const prepared: CodenamesAction = parsed.type === 'file_dispute'
       ? { ...parsed, filedByLabel: actor.nickname }
       : parsed;

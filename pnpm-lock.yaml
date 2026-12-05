@@ -192,6 +192,9 @@ importers:
       '@tabletop/game-codenames':
         specifier: workspace:*
         version: link:../../packages/games/codenames
+      '@tabletop/game-hat':
+        specifier: workspace:*
+        version: link:../../packages/games/hat
       '@tabletop/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -250,6 +253,9 @@ importers:
       '@tabletop/game-codenames':
         specifier: workspace:*
         version: link:../../packages/games/codenames
+      '@tabletop/game-hat':
+        specifier: workspace:*
+        version: link:../../packages/games/hat
       '@tabletop/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -322,6 +328,27 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15)
 
+  packages/games/hat:
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15)
+
   packages/shared:
     dependencies:
       zod:
@@ -333,7 +360,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15)
+        version: 3.2.7(@types/node@24.19.4)(jsdom@31.0.1)(lightningcss@1.33.0)(tsx@4.23.15)
 
 packages:
 
@@ -4969,47 +4996,6 @@ snapshots:
     optionalDependencies:
       '@types/node': 24.19.4
       jsdom: 31.0.1
-    transitivePeerDependencies:
-      - jiti
-      - less
-      - lightningcss
-      - msw
-      - sass
-      - sass-embedded
-      - stylus
-      - sugarss
-      - supports-color
-      - terser
-      - tsx
-      - yaml
-
-  vitest@3.2.7(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/expect': 3.2.7
-      '@vitest/mocker': 3.2.7(vite@7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15))
-      '@vitest/pretty-format': 3.2.7
-      '@vitest/runner': 3.2.7
-      '@vitest/snapshot': 3.2.7
-      '@vitest/spy': 3.2.7
-      '@vitest/utils': 3.2.7
-      chai: 5.3.3
-      debug: 4.4.3
-      expect-type: 1.4.0
-      magic-string: 0.30.21
-      pathe: 2.0.3
-      picomatch: 4.0.7
-      std-env: 3.10.0
-      tinybench: 2.9.0
-      tinyexec: 0.3.2
-      tinyglobby: 0.2.17
-      tinypool: 1.1.1
-      tinyrainbow: 2.0.0
-      vite: 7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15)
-      vite-node: 3.2.4(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15)
-      why-is-node-running: 2.3.0
-    optionalDependencies:
-      '@types/node': 24.19.4
     transitivePeerDependencies:
       - jiti
       - less

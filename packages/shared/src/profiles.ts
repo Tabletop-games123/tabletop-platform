@@ -148,6 +148,7 @@ export const EMPTY_USER_STATS: UserStats = {
 
 const GAME_TITLES: Readonly<Record<string, string>> = {
   cluekeys: 'Кодик',
+  hat: 'Шляпа',
 };
 
 export function gameTitle(gameId: string): string {

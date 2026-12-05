@@ -1,0 +1,133 @@
+.hat-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  background: var(--bg-canvas, #111113);
+  color: var(--text-primary, #ededef);
+  overflow: hidden;
+}
+
+.hat-shell__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 50px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: var(--topbar-bg, var(--bg-surface, #161619));
+  flex-shrink: 0;
+}
+
+.hat-shell__left,
+.hat-shell__center,
+.hat-shell__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hat-shell__brand {
+  border: 0;
+  padding: 2px 4px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--ui-font-heading, 'Rubik', system-ui, sans-serif);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.hat-shell__game-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hat-shell__code-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-family: var(--ui-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hat-shell__code-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.hat-shell__viewer-select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.hat-shell__body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.hat-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.hat-rules h3 {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.hat-rules ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+@media (max-width: 720px) {
+  .hat-shell__header {
+    flex-wrap: wrap;
+    padding: 6px 10px;
+  }
+
+  .hat-shell__center {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+}

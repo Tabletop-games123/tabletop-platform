@@ -48,6 +48,7 @@ export async function createSession(nickname: string): Promise<SessionInfo> {
 }
 
 export async function createRoom(input: {
+  gameId?: 'cluekeys' | 'hat';
   mode?: 'casual' | 'advanced';
   privacy?: 'public' | 'unlisted' | 'private';
 } = {}): Promise<{ code: string; gameId: string; url: string }> {

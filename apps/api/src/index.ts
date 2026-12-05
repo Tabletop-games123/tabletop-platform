@@ -4,6 +4,7 @@ import { createBaseApp, installHttp } from './app';
 import { loadConfig } from './config';
 import { getSharedDictionaryService } from './dictionary/service';
 import { codenamesRuntime } from './games/codenames';
+import { hatRuntime } from './games/hat';
 import type { GameRuntime } from './games/types';
 import { createPersistence } from './persistence';
 import { startOutboxWorker } from './persistence/outbox-worker';
@@ -13,6 +14,10 @@ import { PresenceService } from './social/presence';
 import { initObservability } from './observability';
 
 const runtime = codenamesRuntime as unknown as GameRuntime<unknown, unknown>;
+const runtimes: Readonly<Record<string, GameRuntime<unknown, unknown>>> = {
+  [codenamesRuntime.id]: codenamesRuntime as unknown as GameRuntime<unknown, unknown>,
+  [hatRuntime.id]: hatRuntime as unknown as GameRuntime<unknown, unknown>,
+};
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -46,6 +51,7 @@ async function main(): Promise<void> {
 
   const service = new RoomService({
     runtime,
+    runtimes,
     persistence,
     io,
     security: config.security,

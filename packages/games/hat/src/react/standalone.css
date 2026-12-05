@@ -1,0 +1,133 @@
+/* Семантические токены арены «Шляпа» — синхронизированы с 4 темами платформы и палитрой. */
+.hat-arena {
+  --hat-bg-canvas: var(--bg-canvas, #111113);
+  --hat-bg-surface: var(--bg-surface, #161619);
+  --hat-bg-elevated: var(--bg-elevated, #1d1d22);
+  --hat-border-subtle: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  --hat-border-strong: var(--border-strong, rgba(255, 255, 255, 0.18));
+  --hat-text-primary: var(--text-primary, #ededef);
+  --hat-text-secondary: var(--text-secondary, #a0a0a8);
+  --hat-text-muted: var(--text-muted, #6e6e77);
+  --hat-accent: var(--accent-brand, #f2f2f4);
+
+  /* Поверхность карточки со словом — в духе карточек Кодика */
+  --hat-card-bg: #ebe3d3;
+  --hat-card-back-bg: #1e2026;
+  --hat-card-stack-1: #dfd5c2;
+  --hat-card-stack-2: #cfc4af;
+  --hat-card-ink: #1e1e22;
+  --hat-card-muted: #655f55;
+  --hat-card-border: rgba(44, 38, 30, 0.22);
+
+  /* Цвета 4 команд (спокойная палитра по умолчанию) */
+  --hat-red: #d97a70;
+  --hat-red-soft: rgba(217, 122, 112, 0.16);
+  --hat-red-line: rgba(217, 122, 112, 0.56);
+  --hat-red-text: #f0b0a8;
+
+  --hat-blue: #78a8cc;
+  --hat-blue-soft: rgba(120, 168, 204, 0.16);
+  --hat-blue-line: rgba(120, 168, 204, 0.56);
+  --hat-blue-text: #a8cee8;
+
+  --hat-green: #63b583;
+  --hat-green-soft: rgba(99, 181, 131, 0.16);
+  --hat-green-line: rgba(99, 181, 131, 0.56);
+  --hat-green-text: #95d8ae;
+
+  --hat-yellow: #d9b55c;
+  --hat-yellow-soft: rgba(217, 181, 92, 0.16);
+  --hat-yellow-line: rgba(217, 181, 92, 0.56);
+  --hat-yellow-text: #edd28a;
+
+  /* Статусы слов в ленте и кнопках */
+  --hat-ok-bg: rgba(52, 148, 92, 0.22);
+  --hat-ok-border: rgba(88, 198, 132, 0.52);
+  --hat-ok-fg: #8ce2ad;
+
+  --hat-skip-bg: rgba(186, 72, 66, 0.2);
+  --hat-skip-border: rgba(226, 112, 104, 0.52);
+  --hat-skip-fg: #f4a49e;
+
+  --hat-timeout-bg: rgba(255, 255, 255, 0.06);
+  --hat-timeout-border: rgba(255, 255, 255, 0.14);
+  --hat-timeout-fg: var(--hat-text-secondary);
+}
+
+:root[data-theme='paper'] .hat-arena {
+  --hat-card-bg: #faf6ee;
+  --hat-card-back-bg: #ece7dc;
+  --hat-card-stack-1: #efe9dc;
+  --hat-card-stack-2: #e3dbcc;
+  --hat-card-ink: #1e1d1b;
+  --hat-card-muted: #6c665c;
+  --hat-card-border: rgba(68, 58, 42, 0.2);
+
+  --hat-red: #c9584a;
+  --hat-red-soft: rgba(201, 88, 74, 0.12);
+  --hat-red-line: rgba(201, 88, 74, 0.48);
+  --hat-red-text: #a53728;
+
+  --hat-blue: #4680b0;
+  --hat-blue-soft: rgba(70, 128, 176, 0.12);
+  --hat-blue-line: rgba(70, 128, 176, 0.48);
+  --hat-blue-text: #225c8c;
+
+  --hat-green: #3d9160;
+  --hat-green-soft: rgba(61, 145, 96, 0.12);
+  --hat-green-line: rgba(61, 145, 96, 0.48);
+  --hat-green-text: #226c42;
+
+  --hat-yellow: #b68a24;
+  --hat-yellow-soft: rgba(182, 138, 36, 0.13);
+  --hat-yellow-line: rgba(182, 138, 36, 0.48);
+  --hat-yellow-text: #846010;
+
+  --hat-ok-bg: rgba(45, 138, 84, 0.14);
+  --hat-ok-border: rgba(45, 138, 84, 0.44);
+  --hat-ok-fg: #1d6b3e;
+
+  --hat-skip-bg: rgba(190, 62, 54, 0.13);
+  --hat-skip-border: rgba(190, 62, 54, 0.42);
+  --hat-skip-fg: #9f2d26;
+
+  --hat-timeout-bg: rgba(20, 18, 14, 0.05);
+  --hat-timeout-border: rgba(20, 18, 14, 0.14);
+  --hat-timeout-fg: #5c574f;
+}
+
+:root[data-theme='felt'] .hat-arena {
+  --hat-card-bg: #ebe4d2;
+  --hat-card-back-bg: #1c2621;
+  --hat-card-stack-1: #ddd4bf;
+  --hat-card-stack-2: #cdc3ac;
+}
+
+:root[data-palette='vivid'] .hat-arena {
+  --hat-red: #ff6452;
+  --hat-red-soft: rgba(255, 100, 82, 0.2);
+  --hat-red-line: rgba(255, 100, 82, 0.78);
+  --hat-red-text: #ff7c6d;
+
+  --hat-blue: #52b6ff;
+  --hat-blue-soft: rgba(82, 182, 255, 0.2);
+  --hat-blue-line: rgba(82, 182, 255, 0.78);
+  --hat-blue-text: #6ec4ff;
+
+  --hat-green: #3cd480;
+  --hat-green-soft: rgba(60, 212, 128, 0.2);
+  --hat-green-line: rgba(60, 212, 128, 0.76);
+  --hat-green-text: #5ee39a;
+
+  --hat-yellow: #f5c842;
+  --hat-yellow-soft: rgba(245, 200, 66, 0.2);
+  --hat-yellow-line: rgba(245, 200, 66, 0.76);
+  --hat-yellow-text: #ffd866;
+}
+
+:root[data-theme='paper'][data-palette='vivid'] .hat-arena {
+  --hat-red-text: #c42719;
+  --hat-blue-text: #105bb3;
+  --hat-green-text: #157a42;
+  --hat-yellow-text: #946605;
+}

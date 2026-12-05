@@ -82,13 +82,17 @@ import {
   saveSoundMuted,
 } from '../games/codenames/sound';
 import { useCodenamesAudio } from '../games/codenames/useCodenamesAudio';
-import { useRoom } from './useRoom';
+import { useRoom, type RoomState } from './useRoom';
 import { useSession } from './useSession';
 import { Lobby } from './Lobby';
 import { cachedPublicProfile } from './cache';
 
 const CodenamesArena = lazy(() => import('@tabletop/game-codenames').then((module) => ({
   default: module.CodenamesArena,
+})));
+
+const HatRoomView = lazy(() => import('../games/hat').then((module) => ({
+  default: module.HatRoomView,
 })));
 
 function toRoomMember(member: RoomMemberDTO): RoomMember {
@@ -176,6 +180,17 @@ function IdleWarningBanner({
 
 export function RoomInner({ code }: { code: string }) {
   const room = useRoom(code);
+  if (room.state?.room.gameId === 'hat') {
+    return (
+      <Suspense fallback={<div className="ui-kit-loading">Загрузка игры…</div>}>
+        <HatRoomView room={room} code={code} />
+      </Suspense>
+    );
+  }
+  return <CodenamesRoomInner room={room} code={code} />;
+}
+
+function CodenamesRoomInner({ room, code }: { room: RoomState; code: string }) {
   const navigate = useNavigate();
   const { state } = room;
 

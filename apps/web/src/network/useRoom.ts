@@ -353,7 +353,7 @@ export function useRoom(code: string | null): RoomState {
     }
 
     const current = stateRef.current;
-    const game = current?.gameView;
+    const game = current?.room.gameId === 'cluekeys' ? current.gameView : null;
     const you = current?.members.find((m) => m.playerId === current.you.playerId);
     const canOptimistic = Boolean(
       current
@@ -532,7 +532,7 @@ export function useRoom(code: string | null): RoomState {
   const clearMigrate = useCallback(() => setMigrateTo(null), []);
 
   const effectiveState = useMemo(() => {
-    if (!state || !state.gameView || !optimistic) {
+    if (!state || state.room.gameId !== 'cluekeys' || !state.gameView || !optimistic) {
       return state;
     }
     if (

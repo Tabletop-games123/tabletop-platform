@@ -9,6 +9,7 @@ import { useAuth } from '../auth/AuthProvider';
 import '../network/network.css';
 
 const CodenamesDemo = lazy(() => import('../games/codenames'));
+const HatDemo = lazy(() => import('../games/hat'));
 const RoomPage = lazy(() => import('../network/RoomPage').then((m) => ({ default: m.RoomPage })));
 const AdminPage = lazy(() => import('../pages/AdminPage'));
 
@@ -27,6 +28,9 @@ function RoomRoute() {
   const { code = '' } = useParams();
   if (code === 'DEMO') {
     return <Suspense fallback={<div className="ui-kit-loading">Загрузка игры…</div>}><CodenamesDemo roomCode={code} /></Suspense>;
+  }
+  if (code === 'HAT-DEMO') {
+    return <Suspense fallback={<div className="ui-kit-loading">Загрузка игры…</div>}><HatDemo roomCode={code} /></Suspense>;
   }
   return <Suspense fallback={<div className="ui-kit-loading">Загрузка комнаты…</div>}><RoomPage code={code} /></Suspense>;
 }

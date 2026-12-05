@@ -782,7 +782,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
       return;
     }
     const input = CreateRoomSchema.parse(request.body ?? {});
-    if (input.gameId !== 'cluekeys') {
+    if (input.gameId !== 'cluekeys' && input.gameId !== 'hat') {
       throw new AppError('ERR_GAME_NOT_FOUND', 'Эта игра ещё не подключена', 404);
     }
     const hostUser = current.session.userId
@@ -798,6 +798,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
         ...(hostView.avatarUrl ? { avatarUrl: hostView.avatarUrl } : {}),
       },
       {
+        gameId: input.gameId,
         mode: input.mode ?? 'casual',
         packSlugs: input.packSlugs,
         timerConfig: normalizeTimerConfig({

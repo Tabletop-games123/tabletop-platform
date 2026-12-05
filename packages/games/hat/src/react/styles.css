@@ -1,0 +1,869 @@
+.hat-arena,
+.hat-arena * {
+  box-sizing: border-box;
+}
+
+.hat-arena {
+  position: relative;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr) 264px;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px 12px 12px;
+  overflow: hidden;
+  background-color: var(--hat-bg-canvas);
+  background-image: radial-gradient(
+    ellipse 64% 56% at 50% 48%,
+    rgba(255, 236, 198, 0.045) 0%,
+    transparent 74%
+  );
+  color: var(--hat-text-primary);
+  font-family: var(--ui-font-body, 'Golos Text', system-ui, sans-serif);
+}
+
+:root[data-theme='neon'] .hat-arena {
+  background-image: none;
+}
+
+.hat-arena button {
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hat-arena button:focus-visible {
+  outline: 2px solid var(--hat-accent);
+  outline-offset: 1px;
+}
+
+/* ── Боковые колонки ─────────────────────────────────────────────────────── */
+
+.hat-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 10px;
+  border: 1px solid var(--hat-border-subtle);
+  border-radius: 14px;
+  background: var(--hat-bg-surface);
+  overflow: hidden;
+}
+
+.hat-sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.hat-sidebar__title {
+  color: var(--hat-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hat-sidebar__scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+/* ── Карточка команды ────────────────────────────────────────────────────── */
+
+.hat-team {
+  --team-main: var(--hat-red);
+  --team-soft: var(--hat-red-soft);
+  --team-line: var(--hat-red-line);
+  --team-text: var(--hat-red-text);
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--hat-border-subtle);
+  border-top: 2px solid var(--team-line);
+  border-radius: 11px;
+  background: var(--hat-bg-elevated);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.hat-team--red {
+  --team-main: var(--hat-red);
+  --team-soft: var(--hat-red-soft);
+  --team-line: var(--hat-red-line);
+  --team-text: var(--hat-red-text);
+}
+
+.hat-team--blue {
+  --team-main: var(--hat-blue);
+  --team-soft: var(--hat-blue-soft);
+  --team-line: var(--hat-blue-line);
+  --team-text: var(--hat-blue-text);
+}
+
+.hat-team--green {
+  --team-main: var(--hat-green);
+  --team-soft: var(--hat-green-soft);
+  --team-line: var(--hat-green-line);
+  --team-text: var(--hat-green-text);
+}
+
+.hat-team--yellow {
+  --team-main: var(--hat-yellow);
+  --team-soft: var(--hat-yellow-soft);
+  --team-line: var(--hat-yellow-line);
+  --team-text: var(--hat-yellow-text);
+}
+
+.hat-team.is-active {
+  border-color: var(--team-line);
+  border-top-width: 2px;
+  box-shadow: 0 0 0 1px var(--team-soft), 0 8px 20px rgba(0, 0, 0, 0.18);
+}
+
+.hat-team__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hat-team__name {
+  color: var(--team-text);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hat-team__turn-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--team-main);
+  color: #151412;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.hat-team__score-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hat-team__score {
+  font-family: var(--ui-font-heading, 'Rubik', system-ui, sans-serif);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--team-text);
+}
+
+.hat-team__target {
+  color: var(--hat-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hat-team__bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.18);
+  overflow: hidden;
+}
+
+.hat-team__bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--team-main);
+  transition: width 220ms ease;
+}
+
+.hat-team__members {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hat-member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.07);
+  font-size: 12.5px;
+}
+
+.hat-member.is-explainer {
+  border-color: var(--team-line);
+  background: var(--team-soft);
+}
+
+.hat-member__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--hat-text-primary);
+  font-weight: 500;
+}
+
+.hat-member__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--team-main);
+}
+
+.hat-member__role {
+  flex-shrink: 0;
+  color: var(--team-text);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.hat-member__btn {
+  padding: 2px 6px;
+  border: 1px solid var(--hat-border-subtle);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--hat-text-secondary);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.hat-member__btn:hover {
+  border-color: var(--hat-border-strong);
+  color: var(--hat-text-primary);
+}
+
+.hat-team__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.hat-team__join {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px dashed var(--hat-border-strong);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--hat-text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.hat-team__join:hover {
+  border-color: var(--team-line);
+  background: var(--team-soft);
+  color: var(--hat-text-primary);
+}
+
+.hat-spectators {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hat-border-subtle);
+}
+
+.hat-spectators__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hat-spectators__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hat-spectators__chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.12);
+  color: var(--hat-text-secondary);
+  font-size: 11px;
+}
+
+/* ── Центральный стол ────────────────────────────────────────────────────── */
+
+.hat-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 12px 10px;
+}
+
+.hat-topbar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.hat-topbar__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--hat-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hat-topbar__timer-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.hat-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border: 1px solid var(--hat-border-subtle);
+  border-radius: 10px;
+  background: var(--hat-bg-surface);
+  font-family: var(--ui-font-mono, ui-monospace, monospace);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--hat-text-primary);
+}
+
+.hat-timer.is-warning {
+  color: #f3c46b;
+  border-color: rgba(243, 196, 107, 0.45);
+}
+
+.hat-timer.is-urgent {
+  color: #ff7366;
+  border-color: rgba(255, 115, 102, 0.55);
+}
+
+.hat-timer__arrow {
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.hat-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--hat-border-subtle);
+  border-radius: 9px;
+  background: var(--hat-bg-surface);
+  color: var(--hat-text-secondary);
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.hat-icon-btn:hover:not(:disabled) {
+  border-color: var(--hat-border-strong);
+  color: var(--hat-text-primary);
+}
+
+.hat-icon-btn.is-active {
+  border-color: var(--hat-accent);
+  color: var(--hat-text-primary);
+}
+
+.hat-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.hat-topbar__sub {
+  color: var(--hat-text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* ── Настройки хоста (компактная выдвижная панель) ───────────────────────── */
+
+.hat-settings-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  max-width: 620px;
+  padding: 10px 14px;
+  border: 1px solid var(--hat-border-strong);
+  border-radius: 12px;
+  background: var(--hat-bg-surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+.hat-setting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--hat-text-secondary);
+}
+
+.hat-setting__group {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.hat-setting__chip {
+  padding: 3px 8px;
+  border: 1px solid var(--hat-border-subtle);
+  border-radius: 7px;
+  background: var(--hat-bg-elevated);
+  color: var(--hat-text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hat-setting__chip.is-selected {
+  border-color: var(--hat-accent);
+  background: var(--hat-accent);
+  color: var(--accent-contrast, #111113);
+}
+
+/* ── Стопка карточек ─────────────────────────────────────────────────────── */
+
+.hat-stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+}
+
+.hat-deck {
+  position: relative;
+  width: min(520px, 100%);
+  min-height: 270px;
+  aspect-ratio: 16 / 9.5;
+}
+
+.hat-deck::before,
+.hat-deck::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--hat-card-border);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.hat-deck::before {
+  background: var(--hat-card-stack-2);
+  transform: translate(6px, 12px) rotate(-1.6deg);
+  opacity: 0.72;
+}
+
+.hat-deck::after {
+  background: var(--hat-card-stack-1);
+  transform: translate(3px, 6px) rotate(1deg);
+  opacity: 0.88;
+}
+
+.hat-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 18px 24px 20px;
+  border: 1px solid var(--hat-card-border);
+  border-radius: 16px;
+  background: var(--hat-card-bg);
+  color: var(--hat-card-ink);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+  overflow: hidden;
+}
+
+.hat-card--back {
+  background: var(--hat-card-back-bg);
+  color: var(--hat-text-primary);
+  border-color: var(--hat-border-strong);
+}
+
+.hat-card__progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.hat-card__progress-fill {
+  height: 100%;
+  transition: width 160ms linear;
+}
+
+.hat-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hat-card-muted);
+}
+
+.hat-card--back .hat-card__meta {
+  color: var(--hat-text-muted);
+}
+
+.hat-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 12px 4px;
+}
+
+.hat-card__word {
+  margin: 0;
+  font-family: 'Rubik', var(--ui-font-heading, system-ui), sans-serif;
+  font-size: calc(clamp(28px, 4vw, 52px) * var(--cn-word-scale, 1));
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.08;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.hat-card__subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--hat-card-muted);
+  max-width: 380px;
+  line-height: 1.4;
+}
+
+.hat-card--back .hat-card__subtitle {
+  color: var(--hat-text-secondary);
+}
+
+.hat-card__delta-big {
+  font-family: var(--ui-font-heading, 'Rubik', system-ui, sans-serif);
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.hat-card__delta-big.is-pos {
+  color: #207944;
+}
+
+.hat-card__delta-big.is-neg {
+  color: #b4322a;
+}
+
+.hat-card__cta {
+  padding: 11px 24px;
+  border: 0;
+  border-radius: 11px;
+  background: #1b1c20;
+  color: #f6f4ef;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 110ms ease, filter 120ms ease;
+}
+
+.hat-card__cta:hover {
+  filter: brightness(1.12);
+}
+
+.hat-card__cta:active {
+  transform: translateY(1px);
+}
+
+.hat-card__pause-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(18, 19, 24, 0.92);
+  color: #f4f2ec;
+  backdrop-filter: blur(8px);
+}
+
+.hat-card__pause-veil strong {
+  font-size: 20px;
+  letter-spacing: 0.04em;
+}
+
+/* ── Нижние кнопки действий (Пропуск / Угадали) ──────────────────────────── */
+
+.hat-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: min(520px, 100%);
+  min-height: 54px;
+}
+
+.hat-action-btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 100ms ease, filter 120ms ease, background 120ms ease;
+}
+
+.hat-action-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.hat-action-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.hat-action-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.hat-action-btn--skip {
+  border: 1px solid var(--hat-skip-border);
+  background: var(--hat-skip-bg);
+  color: var(--hat-skip-fg);
+}
+
+.hat-action-btn--ok {
+  border: 1px solid var(--hat-ok-border);
+  background: var(--hat-ok-bg);
+  color: var(--hat-ok-fg);
+}
+
+.hat-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  opacity: 0.72;
+  font-family: var(--ui-font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hat-controls__hint {
+  color: var(--hat-text-muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* ── Правая панель: Лента хода ───────────────────────────────────────────── */
+
+.hat-delta-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--hat-bg-elevated);
+  border: 1px solid var(--hat-border-subtle);
+  color: var(--hat-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hat-delta-pill.is-pos {
+  border-color: var(--hat-ok-border);
+  color: var(--hat-ok-fg);
+}
+
+.hat-delta-pill.is-neg {
+  border-color: var(--hat-skip-border);
+  color: var(--hat-skip-fg);
+}
+
+.hat-log-empty {
+  margin: auto 0;
+  padding: 18px 8px;
+  text-align: center;
+  color: var(--hat-text-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.hat-log-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--hat-timeout-border);
+  border-radius: 10px;
+  background: var(--hat-timeout-bg);
+  color: var(--hat-timeout-fg);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: left;
+  transition: filter 120ms ease, transform 100ms ease;
+}
+
+.hat-log-item--guessed {
+  border-color: var(--hat-ok-border);
+  background: var(--hat-ok-bg);
+  color: var(--hat-ok-fg);
+}
+
+.hat-log-item--skipped {
+  border-color: var(--hat-skip-border);
+  background: var(--hat-skip-bg);
+  color: var(--hat-skip-fg);
+}
+
+.hat-log-item.is-editable {
+  cursor: pointer;
+}
+
+.hat-log-item.is-editable:hover {
+  filter: brightness(1.1);
+}
+
+.hat-log-item__word {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hat-log-item__delta {
+  flex-shrink: 0;
+  font-family: var(--ui-font-mono, ui-monospace, monospace);
+  font-size: 13px;
+}
+
+.hat-log-hint {
+  color: var(--hat-text-muted);
+  font-size: 11px;
+  text-align: center;
+  padding-top: 2px;
+}
+
+/* ── Адаптивность (до 320px) и reduced motion ────────────────────────────── */
+
+@media (max-width: 980px) {
+  .hat-arena {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    height: auto;
+    min-height: 100%;
+    overflow-y: auto;
+    padding: 8px 10px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .hat-center {
+    order: 1;
+    padding: 4px 0 8px;
+  }
+
+  .hat-sidebar--teams {
+    order: 2;
+  }
+
+  .hat-sidebar--log {
+    order: 3;
+  }
+
+  .hat-deck {
+    min-height: 220px;
+  }
+
+  .hat-controls {
+    flex-direction: row;
+  }
+}
+
+@media (max-width: 420px) {
+  .hat-controls {
+    flex-direction: column;
+  }
+
+  .hat-action-btn {
+    width: 100%;
+  }
+
+  .hat-kbd {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hat-team,
+  .hat-team__bar-fill,
+  .hat-card__progress-fill,
+  .hat-action-btn,
+  .hat-card__cta,
+  .hat-log-item {
+    transition: none;
+  }
+}

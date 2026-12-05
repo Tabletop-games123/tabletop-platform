@@ -56,6 +56,7 @@ export type GameServer = Server<
 
 export interface RoomServiceOptions {
   runtime: GameRuntime<unknown, unknown>;
+  runtimes?: Readonly<Record<string, GameRuntime<unknown, unknown>>>;
   persistence: Persistence;
   io: GameServer;
   security: SecurityConfig;
@@ -106,6 +107,7 @@ export class RoomService {
       avatarUrl?: string | null;
     },
     settings: {
+      gameId?: string;
       mode: 'casual' | 'advanced';
       packSlugs?: readonly string[];
       timerConfig: TimerConfigDTO;
@@ -137,7 +139,7 @@ export class RoomService {
       }
       const actor = RoomActor.create(
         { code, host: { ...host, creatorKey }, ...settings },
-        this.actorDeps(code),
+        this.actorDeps(code, settings.gameId),
       );
       this.actors.set(code, actor);
       await actor.join(
@@ -193,7 +195,7 @@ export class RoomService {
       if (this.actors.size >= this.options.security.limits.maxRooms) {
         throw new AppError('ERR_RATE_LIMITED', 'Сервер перегружен, попробуйте позже', 503);
       }
-      const actor = new RoomActor(snapshot, this.actorDeps(normalized));
+      const actor = new RoomActor(snapshot, this.actorDeps(normalized, snapshot.meta.gameId));
       this.actors.set(normalized, actor);
       actor.schedule();
       return actor;
@@ -676,10 +678,18 @@ export class RoomService {
     }
   }
 
-  private actorDeps(code: string): RoomActorDeps {
+  private runtimeFor(gameId?: string): GameRuntime<unknown, unknown> {
+    if (gameId && this.options.runtimes && Object.prototype.hasOwnProperty.call(this.options.runtimes, gameId)) {
+      return this.options.runtimes[gameId]!;
+    }
+    return this.options.runtime;
+  }
+
+  private actorDeps(code: string, gameId?: string): RoomActorDeps {
     const persistence = this.options.persistence;
+    const runtime = this.runtimeFor(gameId);
     return {
-      runtime: this.options.runtime,
+      runtime,
       snapshots: persistence.snapshots,
       matches: persistence.matches,
       outbox: persistence.outbox,
@@ -700,7 +710,7 @@ export class RoomService {
       commandQueueLimit: this.options.security.limits.commandQueue,
       slotReleaseMs: this.options.lifecycle.slotReleaseMs,
       ...(this.options.logger
-        ? { logger: this.options.logger.child({ roomKey: code, gameId: this.options.runtime.id }) }
+        ? { logger: this.options.logger.child({ roomKey: code, gameId: runtime.id }) }
         : {}),
       ...(this.options.now ? { now: this.options.now } : {}),
     };

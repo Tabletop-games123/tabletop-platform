@@ -17,13 +17,11 @@ const clueCount = z.number().int().min(0).max(23);
 const clueId = z.string().min(1).max(32);
 const cardId = z.string().min(1).max(16);
 const targetPlayerId = z.string().min(1).max(64);
+const hatTeam = z.enum(['red', 'blue', 'green', 'yellow']);
+const hatOutcome = z.enum(['guessed', 'skipped', 'timeout']);
+const hatEntryId = z.string().min(1).max(32);
 
-/**
- * 12 авторитетных игровых действий Codenames.
- * `filedByLabel` не принимается от клиента: сервер формирует его из
- * аутентифицированного участника (имя + команда).
- */
-export const GameActionSchema = z.discriminatedUnion('type', [
+const codenamesActionOptions = [
   z.strictObject({ type: z.literal('submit_clue'), word: clueWord, count: clueCount }),
   z.strictObject({ type: z.literal('captain_edit_clue'), clueId, word: clueWord, count: clueCount }),
   z.strictObject({ type: z.literal('host_edit_clue'), clueId, word: clueWord, count: clueCount }),
@@ -45,6 +43,42 @@ export const GameActionSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('select_bonus_card'), cardId }),
   z.strictObject({ type: z.literal('confirm_bonus_reveal') }),
+] as const;
+
+const hatActionOptions = [
+  z.strictObject({ type: z.literal('hat_join_team'), team: hatTeam, targetPlayerId: targetPlayerId.optional() }),
+  z.strictObject({ type: z.literal('hat_leave_team'), targetPlayerId: targetPlayerId.optional() }),
+  z.strictObject({ type: z.literal('hat_set_explainer'), team: hatTeam, targetPlayerId }),
+  z.strictObject({
+    type: z.literal('hat_configure'),
+    teamCount: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional(),
+    turnSeconds: z.number().int().min(20).max(120).optional(),
+    hatSize: z.number().int().min(15).max(80).optional(),
+    targetScore: z.number().int().min(10).max(100).optional(),
+    skipPenalty: z.union([z.literal(0), z.literal(-1)]).optional(),
+    roundsMode: z.enum(['classic_3', 'free_score']).optional(),
+  }),
+  z.strictObject({ type: z.literal('hat_start_turn') }),
+  z.strictObject({ type: z.literal('hat_mark_word'), outcome: z.enum(['guessed', 'skipped']) }),
+  z.strictObject({ type: z.literal('hat_toggle_pause') }),
+  z.strictObject({ type: z.literal('hat_toggle_log_outcome'), entryId: hatEntryId, outcome: hatOutcome }),
+  z.strictObject({ type: z.literal('hat_finish_turn') }),
+] as const;
+
+export const CodenamesActionSchema = z.discriminatedUnion('type', codenamesActionOptions);
+export type CodenamesActionDTO = z.infer<typeof CodenamesActionSchema>;
+
+export const HatActionSchema = z.discriminatedUnion('type', hatActionOptions);
+export type HatActionDTO = z.infer<typeof HatActionSchema>;
+
+/**
+ * Авторитетные игровые действия всех подключённых плагинов (Кодик + Шляпа).
+ * `filedByLabel` не принимается от клиента: сервер формирует его из
+ * аутентифицированного участника (имя + команда).
+ */
+export const GameActionSchema = z.discriminatedUnion('type', [
+  ...codenamesActionOptions,
+  ...hatActionOptions,
 ]);
 export type GameAction = z.infer<typeof GameActionSchema>;
 

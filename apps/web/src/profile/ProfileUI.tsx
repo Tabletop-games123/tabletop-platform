@@ -315,6 +315,27 @@ function ProfileHeader({
   return (
     <div className="profile-hero">
       <div className={`profile-hero__banner ${bannerClass(profile.cosmetics.bannerId)}`} />
+      {((!isOwn) || (isOwn && !editing)) && (
+        <div className="profile-hero__banner-actions">
+          {!isOwn && (isFriend ? (
+            <RemoveFriendButton
+              targetUserId={profile.id}
+              iconOnly
+              icon="minus"
+              tooltip="Удалить из друзей"
+              className="profile-friend-remove"
+            />
+          ) : (
+            <FriendButton targetUserId={profile.id} className="profile-friend-btn" />
+          ))}
+          {isOwn && !editing && (
+            <UiButton variant="secondary" size="sm" className="profile-edit-btn" onClick={onEdit}>
+              <UiPencilIcon />
+              Редактировать
+            </UiButton>
+          )}
+        </div>
+      )}
       <div className="profile-hero__body">
         {editing ? (
           <Tooltip content="Загрузить аватарку">
@@ -360,23 +381,6 @@ function ProfileHeader({
               </span>
             )}
           </div>
-          {!isOwn && (isFriend ? (
-            <RemoveFriendButton
-              targetUserId={profile.id}
-              iconOnly
-              icon="minus"
-              tooltip="Удалить из друзей"
-              className="profile-friend-remove"
-            />
-          ) : (
-            <FriendButton targetUserId={profile.id} className="profile-friend-btn" />
-          ))}
-          {isOwn && !editing && (
-            <UiButton variant="secondary" size="sm" className="profile-edit-btn" onClick={onEdit}>
-              <UiPencilIcon />
-              Редактировать
-            </UiButton>
-          )}
         </div>
       </div>
       {(hasBadges || (editing && onVisibleBadgesChange && profile.cosmetics.badgeIds.some((id) => id !== 'discord'))) && (

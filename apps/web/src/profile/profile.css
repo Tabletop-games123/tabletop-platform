@@ -245,7 +245,7 @@
 .profile-modal.ui-modal {
   position: relative;
   gap: 0;
-  width: min(620px, calc(100vw - 24px));
+  width: min(580px, calc(100vw - 24px));
   max-height: min(820px, calc(100dvh - 30px));
   padding: 0;
   overflow-x: hidden;
@@ -290,9 +290,26 @@
 
 .profile-hero__banner {
   width: 100%;
-  aspect-ratio: 13 / 4;
-  background: var(--ui-surface-bg);
+  aspect-ratio: 4 / 1;
+  background-color: var(--ui-surface-bg);
+  background-size: cover;
+  background-position: center;
   pointer-events: none;
+}
+
+.profile-hero__banner-actions {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  right: 52px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-hero__banner-actions .ui-button {
+  background: color-mix(in srgb, var(--ui-surface-bg) 84%, transparent);
+  backdrop-filter: blur(6px);
 }
 
 .profile-hero__body {
@@ -315,37 +332,36 @@
   display: flex;
   min-width: 0;
   align-items: flex-start;
-  justify-content: space-between;
   gap: 10px;
   padding-top: 10px;
 }
 
 .profile-hero__name {
   display: grid;
+  flex: 1 1 auto;
   min-width: 0;
   gap: 3px;
 }
 
 .profile-hero__name-line {
-  display: flex;
-  flex-wrap: wrap;
+  display: block;
   min-width: 0;
-  align-items: center;
-  column-gap: 7px;
-  row-gap: 4px;
+  line-height: 1.25;
 }
 
 .profile-hero__marks {
   display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
   gap: 5px;
+  margin-left: 7px;
+  vertical-align: -2px;
 }
 
 .profile-hero__name h2 {
+  display: inline;
   margin: 0;
-  font-size: 20px;
-  line-height: 1.2;
+  font-size: 19px;
+  line-height: 1.25;
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -1076,7 +1092,7 @@
   gap: 7px;
   width: 100%;
   min-width: 0;
-  padding: 88px 10px 10px;
+  padding: 78px 10px 10px;
   overflow: hidden;
   background: transparent;
   color: var(--text-primary);
@@ -1110,8 +1126,11 @@
   top: 0;
   right: 0;
   left: 0;
-  height: 80px;
-  opacity: 0.9;
+  width: 100%;
+  aspect-ratio: 4 / 1;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.92;
   pointer-events: none;
 }
 

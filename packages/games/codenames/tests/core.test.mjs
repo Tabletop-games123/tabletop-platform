@@ -631,3 +631,22 @@ test('custom boardLayout keeps 25 cards with adjusted neutral count and 1 assass
   assert.equal(state.cards.filter((c) => c.role === 'neutral').length, 11);
   assert.equal(state.cards.filter((c) => c.role === 'assassin').length, 1);
 });
+
+test('exact boundary timer expiry transitions turn to the other team', () => {
+  const ctx = (now) => ({ now, activeOperativeIds: ['ro'] });
+  let state = createGame({
+    words: DEFAULT_WORDS,
+    seed: 123,
+    now: 0,
+    startingTeam: 'red',
+    timerConfig: { enabled: true, firstCaptainSeconds: 60, captainSeconds: 60, guessSeconds: 30, correctBonusSeconds: 15 },
+  });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'граница', count: 1 }, ctx(1000));
+  assert.equal(state.activeTeam, 'red');
+  assert.equal(state.phase, 'guess');
+  const exactDeadline = state.timer.endsAt + 500;
+  const expired = expireTurn(state, ctx(exactDeadline));
+  assert.equal(expired.activeTeam, 'blue');
+  assert.equal(expired.phase, 'clue');
+  assert.equal(expired.timer.stage, 'captain');
+});

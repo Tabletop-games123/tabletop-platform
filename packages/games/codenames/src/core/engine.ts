@@ -1793,7 +1793,7 @@ function expirePendingDisputes(state: CodenamesState, now: number, graceMs: numb
   }
 
   const overdue = state.disputes.filter(
-    (dispute) => dispute.status === 'pending' && now > dispute.expiresAt + graceMs,
+    (dispute) => dispute.status === 'pending' && now >= dispute.expiresAt + graceMs,
   );
   if (overdue.length === 0) {
     return state;
@@ -1906,7 +1906,7 @@ export function expireTurn(state: CodenamesState, context: StepContext): Codenam
     && !nextState.timer.manualPaused
     && !nextState.timer.pausedByDispute
     && !isMarkHoldActive(nextState)
-    && context.now > nextState.timer.endsAt + graceMs
+    && context.now >= nextState.timer.endsAt + graceMs
   ) {
     const expiredAt = nextState.timer.endsAt;
 

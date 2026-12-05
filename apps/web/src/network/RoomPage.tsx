@@ -1089,7 +1089,7 @@ export function RoomInner({ code }: { code: string }) {
               active={chatOpen && settings.chatEnabled}
               disabled={!settings.chatEnabled}
               aria-expanded={chatOpen && settings.chatEnabled}
-              aria-controls="room-chat"
+              aria-controls="room-feed-panel"
               aria-label={!settings.chatEnabled ? 'Чат отключён хостом' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}
               badge={settings.chatEnabled && !chatOpen && unreadChatCount > 0 ? (unreadMention ? '@' : unreadChatCount > 9 ? '9+' : unreadChatCount) : null}
               badgeAriaLabel={`Непрочитанных сообщений: ${unreadChatCount}`}

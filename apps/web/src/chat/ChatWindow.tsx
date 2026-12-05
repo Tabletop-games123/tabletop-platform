@@ -279,7 +279,14 @@ function loadLayout(storageKey: string, minWidth: number): ChatLayout {
     const stored: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? 'null');
     if (stored && typeof stored === 'object') {
       const candidate = stored as Partial<ChatLayout>;
-      if (['x', 'y', 'width', 'height'].every((key) => typeof candidate[key as keyof ChatLayout] === 'number')) {
+      if (
+        ['x', 'y', 'width', 'height'].every((key) => {
+          const val = candidate[key as keyof ChatLayout];
+          return typeof val === 'number' && Number.isFinite(val);
+        })
+        && (candidate.width ?? 0) > 0
+        && (candidate.height ?? 0) > 0
+      ) {
         return constrainLayout(candidate as ChatLayout, minWidth);
       }
     }
@@ -312,7 +319,7 @@ export function ChatWindow({
   onToggleSound,
   emojis = CHAT_EMOJIS,
   minWidth = DEFAULT_MIN_WIDTH,
-  id = 'room-chat',
+  id = 'room-feed-panel',
   storageKey = 'tabletop-chat-layout-v1',
   labels: labelOverrides,
   slashCommands = [],
@@ -1318,7 +1325,7 @@ export function ChatWindow({
           width: layout.width,
           height: layout.height,
         }}
-        role={mobile ? 'dialog' : 'complementary'}
+        role={mobile ? 'dialog' : 'region'}
         aria-modal={mobile || undefined}
         aria-label={labels.title}
       >

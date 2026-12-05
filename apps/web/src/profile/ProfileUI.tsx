@@ -332,7 +332,7 @@ function ProfileHeader({
             <Tooltip content="Редактировать профиль">
               <UiIconButton
                 variant="close"
-                className="profile-edit-btn profile-hero__banner-icon"
+                className="profile-banner-control profile-edit-btn"
                 aria-label="Редактировать профиль"
                 onClick={onEdit}
               >
@@ -941,7 +941,7 @@ export function ProfileModal({
       closeOnBackdrop={!lightboxOpen}
       autoFocusClose={false}
     >
-        <UiIconButton variant="close" className="ui-close-control profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">
+        <UiIconButton variant="close" className="profile-banner-control profile-modal__close-overlay" onClick={onClose} aria-label="Закрыть">
           <UiCloseIcon />
         </UiIconButton>
         <input

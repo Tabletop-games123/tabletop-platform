@@ -279,7 +279,44 @@
   z-index: 6;
   top: 12px;
   right: 12px;
-  backdrop-filter: blur(4px);
+}
+
+.profile-banner-control.ui-button,
+.profile-hero__banner-actions .ui-button {
+  min-height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 10px;
+  background: rgba(17, 17, 20, 0.56);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(8px) saturate(140%);
+}
+
+.profile-banner-control.ui-button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.profile-banner-control.ui-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.profile-banner-control.ui-button:not(:disabled):hover,
+.profile-banner-control.ui-button:not(:disabled):focus-visible,
+.profile-hero__banner-actions .ui-button:not(:disabled):hover,
+.profile-hero__banner-actions .ui-button:not(:disabled):focus-visible {
+  border-color: rgba(255, 255, 255, 0.44);
+  background: rgba(17, 17, 20, 0.78);
+  color: #ffffff;
+}
+
+.profile-modal__close-overlay.profile-banner-control.ui-button:not(:disabled):hover,
+.profile-modal__close-overlay.profile-banner-control.ui-button:not(:disabled):focus-visible {
+  border-color: rgba(255, 130, 130, 0.55);
+  background: rgba(155, 32, 42, 0.84);
+  color: #ffffff;
 }
 
 .profile-hero {
@@ -305,10 +342,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.profile-hero__banner-actions .ui-button {
-  backdrop-filter: blur(4px);
 }
 
 .profile-hero__body {

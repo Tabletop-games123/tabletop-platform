@@ -17,6 +17,7 @@ export interface ParsedCosmeticStyle {
   color: string;
   gradient: string;
   textColor: string;
+  textGradient: string;
   iconColor: string;
   iconGradient: string;
   animation: CosmeticAnimation;
@@ -25,7 +26,8 @@ export interface ParsedCosmeticStyle {
 const VALID_ANIMATIONS = new Set<string>(COSMETIC_ANIMATIONS.map((a) => a.value));
 
 function safeCssColor(raw: unknown): string {
-  const s = String(raw ?? '').trim();
+  if (typeof raw !== 'string') return '';
+  const s = raw.trim();
   if (!s || s.length > 160) return '';
   // Reject obvious CSS injection characters
   if (/[;{}<>\\]|url\s*\(|expression\s*\(/i.test(s)) return '';
@@ -34,11 +36,12 @@ function safeCssColor(raw: unknown): string {
 
 export function parseCosmeticStyle(config?: Record<string, unknown> | null): ParsedCosmeticStyle {
   const c = config ?? {};
-  const animRaw = String(c.animation ?? 'none').trim();
+  const animRaw = typeof c.animation === 'string' ? c.animation.trim() : 'none';
   return {
     color: safeCssColor(c.color),
     gradient: safeCssColor(c.gradient),
     textColor: safeCssColor(c.textColor),
+    textGradient: safeCssColor(c.textGradient),
     iconColor: safeCssColor(c.iconColor),
     iconGradient: safeCssColor(c.iconGradient),
     animation: (VALID_ANIMATIONS.has(animRaw) ? animRaw : 'none') as CosmeticAnimation,
@@ -52,6 +55,7 @@ export function animationClass(animation: CosmeticAnimation): string {
 export function computeBadgePresentation(item?: Pick<CosmeticItem, 'styleConfig' | 'assetId'> | null): {
   style: CSSProperties;
   className: string;
+  textStyle: CSSProperties | undefined;
   iconStyle: CSSProperties | undefined;
   useMaskIcon: boolean;
 } {
@@ -67,6 +71,16 @@ export function computeBadgePresentation(item?: Pick<CosmeticItem, 'styleConfig'
   }
   if (parsed.color && (parsed.animation === 'glow' || parsed.animation === 'pulse')) {
     (style as Record<string, string>)['--cosmetic-glow'] = parsed.color;
+  }
+  let textStyle: CSSProperties | undefined;
+  if (parsed.textGradient) {
+    textStyle = {
+      background: parsed.textGradient,
+      WebkitBackgroundClip: 'text',
+      backgroundClip: 'text',
+      color: 'transparent',
+      textShadow: 'none',
+    };
   }
   const iconFill = parsed.iconGradient || parsed.iconColor;
   const useMaskIcon = Boolean(item?.assetId && iconFill);
@@ -90,12 +104,15 @@ export function computeBadgePresentation(item?: Pick<CosmeticItem, 'styleConfig'
       iconStyle = { color: parsed.iconColor };
     }
   }
+  const hasCustomVisual = Boolean(bg || parsed.textColor || parsed.textGradient || parsed.animation !== 'none');
   return {
     style,
     className: [
+      hasCustomVisual ? 'profile-badge--custom-style' : '',
       bg ? 'profile-badge--custom-fill' : '',
       animationClass(parsed.animation),
     ].filter(Boolean).join(' '),
+    textStyle,
     iconStyle,
     useMaskIcon,
   };
@@ -103,25 +120,50 @@ export function computeBadgePresentation(item?: Pick<CosmeticItem, 'styleConfig'
 
 export function computeTitlePresentation(item?: Pick<CosmeticItem, 'styleConfig'> | null): {
   style: CSSProperties;
+  textStyle: CSSProperties | undefined;
   className: string;
 } {
   const parsed = parseCosmeticStyle(item?.styleConfig);
   const bg = parsed.gradient || parsed.color;
   const style: CSSProperties = {};
+  let textStyle: CSSProperties | undefined;
+
   if (bg) {
     style.background = bg;
+    style.WebkitBackgroundClip = 'border-box';
+    style.backgroundClip = 'border-box';
     style.color = parsed.textColor || '#ffffff';
-    style.textShadow = '0 1px 2px rgba(0, 0, 0, 0.35)';
+    style.textShadow = parsed.textGradient ? 'none' : '0 1px 2px rgba(0, 0, 0, 0.35)';
+    if (parsed.textGradient) {
+      textStyle = {
+        background: parsed.textGradient,
+        WebkitBackgroundClip: 'text',
+        backgroundClip: 'text',
+        color: 'transparent',
+      };
+    }
+  } else if (parsed.textGradient) {
+    style.background = parsed.textGradient;
+    style.WebkitBackgroundClip = 'text';
+    style.backgroundClip = 'text';
+    style.color = 'transparent';
+    style.textShadow = 'none';
   } else if (parsed.textColor) {
+    style.background = 'none';
+    style.WebkitBackgroundClip = 'border-box';
+    style.backgroundClip = 'border-box';
     style.color = parsed.textColor;
   }
+
   if (parsed.color && (parsed.animation === 'glow' || parsed.animation === 'pulse')) {
     (style as Record<string, string>)['--cosmetic-glow'] = parsed.color;
   }
   return {
     style,
+    textStyle,
     className: [
       bg ? 'profile-title--custom-pill' : '',
+      !bg && parsed.textGradient ? 'profile-title--text-gradient' : '',
       animationClass(parsed.animation),
     ].filter(Boolean).join(' '),
   };

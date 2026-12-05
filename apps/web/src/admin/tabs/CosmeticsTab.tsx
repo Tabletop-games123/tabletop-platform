@@ -107,6 +107,8 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
   const [gradColor2, setGradColor2] = useState('#6d3cc7');
   const [iconGrad1, setIconGrad1] = useState('#f59e0b');
   const [iconGrad2, setIconGrad2] = useState('#ec4899');
+  const [textGrad1, setTextGrad1] = useState('#c98216');
+  const [textGrad2, setTextGrad2] = useState('#f4d078');
   const [busy, setBusy] = useState(false);
   const [activeBusy, setActiveBusy] = useState<string | null>(null);
   const [assets, setAssets] = useState<AdminAsset[]>([]);
@@ -360,10 +362,14 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                     <div className="admin-live-title-wrap">
                       <strong style={{ color: activeTheme.fg }}>Игрок</strong>
                       <span
-                        className={`profile-title ${pres.className}`}
-                        style={{ color: activeTheme.fg, ...pres.style }}
+                        className={[
+                          'profile-title',
+                          draft.slug ? `profile-title--${draft.slug}` : '',
+                          pres.className,
+                        ].filter(Boolean).join(' ')}
+                        style={Object.keys(pres.style).length > 0 ? pres.style : (draft.slug === 'table_keeper' ? undefined : { color: activeTheme.fg })}
                       >
-                        {draft.label || 'Новый титул'}
+                        {pres.textStyle ? <span style={pres.textStyle}>{draft.label || 'Новый титул'}</span> : (draft.label || 'Новый титул')}
                       </span>
                     </div>
                   );
@@ -389,7 +395,7 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                         ) : (
                           <span className="profile-badge__icon" style={pres.iconStyle} aria-hidden="true">✦</span>
                         )}
-                        <span>{draft.label || 'Значок'}</span>
+                        <span style={pres.textStyle}>{draft.label || 'Значок'}</span>
                       </span>
                       {draft.description && (
                         <small className="admin-field-hint" style={{ color: activeTheme.fg, opacity: 0.7 }}>
@@ -560,6 +566,7 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                         color: '',
                         gradient: '',
                         textColor: '',
+                        textGradient: '',
                         iconColor: '',
                         iconGradient: '',
                       },
@@ -611,7 +618,7 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                         }}
                       />
                       <UiInput
-                        value={String(draft.styleConfig.gradient ?? '')}
+                        value={typeof draft.styleConfig.gradient === 'string' ? draft.styleConfig.gradient : ''}
                         onChange={(event) => setDraft({ ...draft, styleConfig: { ...draft.styleConfig, gradient: event.target.value } })}
                         placeholder="linear-gradient(135deg, #3b82b6, #8b5cf6)"
                       />
@@ -622,16 +629,45 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                     <div className="admin-color-row">
                       <input
                         type="color"
-                        value={/^#[0-9a-f]{6}$/i.test(String(draft.styleConfig.textColor ?? '')) ? String(draft.styleConfig.textColor) : '#ffffff'}
-                        onChange={(event) => setDraft({
-                          ...draft,
-                          styleConfig: { ...draft.styleConfig, textColor: event.target.value },
-                        })}
+                        value={/^#[0-9a-f]{6}$/i.test(String(draft.styleConfig.textColor ?? '')) ? String(draft.styleConfig.textColor) : textGrad1}
+                        onChange={(event) => {
+                          const c1 = event.target.value;
+                          setTextGrad1(c1);
+                          setDraft({
+                            ...draft,
+                            styleConfig: { ...draft.styleConfig, textColor: c1 },
+                          });
+                        }}
                       />
                       <UiInput
-                        value={String(draft.styleConfig.textColor ?? '')}
+                        value={typeof draft.styleConfig.textColor === 'string' ? draft.styleConfig.textColor : ''}
                         onChange={(event) => setDraft({ ...draft, styleConfig: { ...draft.styleConfig, textColor: event.target.value } })}
                         placeholder="Авто (#ffffff на заливке)"
+                      />
+                    </div>
+                  </label>
+                  <label className="admin-field">
+                    <span className="admin-field-label">Градиент текста (опционально)</span>
+                    <div className="admin-color-row">
+                      <input
+                        type="color"
+                        value={textGrad2}
+                        onChange={(event) => {
+                          const c2 = event.target.value;
+                          setTextGrad2(c2);
+                          setDraft({
+                            ...draft,
+                            styleConfig: {
+                              ...draft.styleConfig,
+                              textGradient: `linear-gradient(90deg, ${textGrad1}, ${c2})`,
+                            },
+                          });
+                        }}
+                      />
+                      <UiInput
+                        value={typeof draft.styleConfig.textGradient === 'string' ? draft.styleConfig.textGradient : ''}
+                        onChange={(event) => setDraft({ ...draft, styleConfig: { ...draft.styleConfig, textGradient: event.target.value } })}
+                        placeholder="linear-gradient(90deg, #b87314, #f4d078)"
                       />
                     </div>
                   </label>

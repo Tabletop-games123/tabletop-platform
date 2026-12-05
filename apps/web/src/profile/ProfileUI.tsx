@@ -282,7 +282,7 @@ function BadgePill({ badge, compact = false }: { badge: ResolvedBadge; compact?:
             {BADGE_ICONS[badge.id] ?? '✦'}
           </span>
         )}
-        {badge.label}
+        {badge.label && <span style={pres.textStyle}>{badge.label}</span>}
       </span>
     </Tooltip>
   );
@@ -492,7 +492,7 @@ function ProfileHeader({
                 ].filter(Boolean).join(' ')}
                 style={titlePres.style}
               >
-                {title}
+                {titlePres.textStyle ? <span style={titlePres.textStyle}>{title}</span> : title}
               </span>
             )}
           </div>
@@ -580,7 +580,7 @@ export function ProfileMenuHeader({
             ].filter(Boolean).join(' ')}
             style={title ? titlePres.style : undefined}
           >
-            {title || profileHandle(profile)}
+            {title && titlePres.textStyle ? <span style={titlePres.textStyle}>{title}</span> : (title || profileHandle(profile))}
           </span>
         </span>
       </button>
@@ -991,38 +991,51 @@ export function ProfileModal({
   onOpenProfile?: ((userId: string) => void) | undefined;
 }) {
   const { user: authUser, refresh: refreshAuth } = useAuth();
+  const isOwnProfile = profile.id === authUser?.id;
+  const resolvedProfile = useMemo<PublicProfile>(() => {
+    if (!isOwnProfile || !authUser) return profile;
+    const available = profile.availableCosmetics ?? authUser.availableCosmetics;
+    const catalog = profile.cosmeticCatalog ?? authUser.cosmeticCatalog;
+    return {
+      ...profile,
+      displayName: authUser.displayName,
+      avatarUrl: authUser.avatarUrl,
+      cosmetics: authUser.cosmetics,
+      ...(available ? { availableCosmetics: available } : {}),
+      ...(catalog ? { cosmeticCatalog: catalog } : {}),
+    };
+  }, [isOwnProfile, authUser, profile]);
   const [editing, setEditing] = useState(false);
-  const [draftName, setDraftName] = useState(profile.displayName);
-  const [draftCosmetics, setDraftCosmetics] = useState<UserCosmetics>(profile.cosmetics);
+  const [draftName, setDraftName] = useState(resolvedProfile.displayName);
+  const [draftCosmetics, setDraftCosmetics] = useState<UserCosmetics>(resolvedProfile.cosmetics);
   const [draftVisibleBadges, setDraftVisibleBadges] = useState<string[]>(
-    () => profile.cosmetics.visibleBadgeIds ?? profile.cosmetics.badgeIds,
+    () => resolvedProfile.cosmetics.visibleBadgeIds ?? resolvedProfile.cosmetics.badgeIds,
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [draftAvatarUrl, setDraftAvatarUrl] = useState<string | null>(profile.avatarUrl);
+  const [draftAvatarUrl, setDraftAvatarUrl] = useState<string | null>(resolvedProfile.avatarUrl);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    setDraftName(profile.displayName);
-    setDraftCosmetics(profile.cosmetics);
-    setDraftVisibleBadges(profile.cosmetics.visibleBadgeIds ?? profile.cosmetics.badgeIds);
-    setDraftAvatarUrl(profile.avatarUrl);
-  }, [profile]);
+    setDraftName(resolvedProfile.displayName);
+    setDraftCosmetics(resolvedProfile.cosmetics);
+    setDraftVisibleBadges(resolvedProfile.cosmetics.visibleBadgeIds ?? resolvedProfile.cosmetics.badgeIds);
+    setDraftAvatarUrl(resolvedProfile.avatarUrl);
+  }, [resolvedProfile]);
 
   const preview = useMemo<PublicProfile>(() => ({
-    ...profile,
-    displayName: draftName.trim() || profile.displayName,
+    ...resolvedProfile,
+    displayName: draftName.trim() || resolvedProfile.displayName,
     avatarUrl: draftAvatarUrl,
     cosmetics: draftCosmetics,
-  }), [profile, draftName, draftAvatarUrl, draftCosmetics]);
-  const isOwnProfile = profile.id === authUser?.id;
+  }), [resolvedProfile, draftName, draftAvatarUrl, draftCosmetics]);
 
   const reset = () => {
-    setDraftName(profile.displayName);
-    setDraftCosmetics(profile.cosmetics);
-    setDraftVisibleBadges(profile.cosmetics.visibleBadgeIds ?? profile.cosmetics.badgeIds);
+    setDraftName(resolvedProfile.displayName);
+    setDraftCosmetics(resolvedProfile.cosmetics);
+    setDraftVisibleBadges(resolvedProfile.cosmetics.visibleBadgeIds ?? resolvedProfile.cosmetics.badgeIds);
     setDraftAvatarUrl(profile.avatarUrl);
     setEditing(false);
     setError(null);

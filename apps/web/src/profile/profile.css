@@ -516,11 +516,28 @@
 }
 
 .profile-title--table_keeper {
+  display: inline-block;
+  width: fit-content;
+  font-weight: 600;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, #c58a2e 85%, var(--text-primary)),
-    color-mix(in srgb, #7f4a10 82%, var(--text-primary)) 48%,
-    color-mix(in srgb, #d9a34a 72%, var(--text-primary))
+    #f0c467 0%,
+    #fff1c2 30%,
+    #d4962a 65%,
+    #f4d078 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+:root[data-theme='paper'] .profile-title--table_keeper {
+  background: linear-gradient(
+    90deg,
+    #8f5308 0%,
+    #c98216 38%,
+    #784104 72%,
+    #b87314 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
@@ -1748,9 +1765,20 @@
   height: 15px;
 }
 
+.profile-badge--custom-style:not(.cosmetic-anim),
+:root[data-theme='paper'] .profile-badge--custom-style:not(.cosmetic-anim) {
+  animation: none;
+}
+
 .profile-badge--custom-fill {
   font-weight: 600;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.profile-title--text-gradient {
+  display: inline-block;
+  width: fit-content;
+  font-weight: 600;
 }
 
 .profile-title--custom-pill {

@@ -109,7 +109,7 @@ export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesVi
     return projectState(state, viewerOf(actor));
   }
 
-  nextWakeAt(state: CodenamesState, now: number): number | null {
+  nextWakeAt(state: CodenamesState, _now: number): number | null {
     if (state.phase === 'finished') {
       return null;
     }
@@ -144,8 +144,10 @@ export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesVi
       candidates.push(oldest + RECENT_PING_TTL_MS + 50);
     }
 
-    const future = candidates.filter((value) => value > now);
-    return future.length > 0 ? Math.min(...future) : null;
+    if (candidates.length === 0) {
+      return null;
+    }
+    return Math.min(...candidates);
   }
 
   activeTeamOf(state: CodenamesState): string | null {

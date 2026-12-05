@@ -1271,7 +1271,7 @@ export class RoomActor {
     }
     // Большинство команд не меняет ближайший дедлайн. Не пересоздаём
     // setTimeout без необходимости: иначе каждый ход даёт лишний churn.
-    if (this.deadlineTimer && this.deadlineAt === wakeAt) {
+    if (this.deadlineTimer && this.deadlineAt === wakeAt && wakeAt > now) {
       return;
     }
     if (this.deadlineTimer) {
@@ -1322,6 +1322,8 @@ export class RoomActor {
   // ── Приватные ───────────────────────────────────────────────────────────
 
   private async handleWake(): Promise<void> {
+    this.deadlineTimer = null;
+    this.deadlineAt = null;
     if (this.closed || this.meta.status !== 'active' || !this.gameState) {
       return;
     }

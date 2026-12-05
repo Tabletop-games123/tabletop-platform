@@ -85,6 +85,29 @@ function parseEnvelope<T>(schema: z.ZodType<T>, raw: unknown): CommandEnvelope<T
   return CommandEnvelopeSchema(schema).parse(raw) as unknown as CommandEnvelope<T>;
 }
 
+/**
+ * Убирает клиентское поле `filedByLabel` из `file_dispute` до строгой Zod-валидации:
+ * сервер всегда формирует `filedByLabel` авторитетно из профиля участника.
+ */
+function sanitizeGameActionEnvelope(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return raw;
+  }
+  const envelope = raw as Record<string, unknown>;
+  const payload = envelope.payload;
+  if (
+    payload
+    && typeof payload === 'object'
+    && !Array.isArray(payload)
+    && (payload as Record<string, unknown>).type === 'file_dispute'
+    && 'filedByLabel' in payload
+  ) {
+    const { filedByLabel: _ignored, ...rest } = payload as Record<string, unknown>;
+    return { ...envelope, payload: rest };
+  }
+  return raw;
+}
+
 function rejected(commandId: string, error: unknown): CommandAck {
   if (error instanceof z.ZodError) {
     serverMetrics.recordValidationError();
@@ -331,7 +354,8 @@ export function setupRealtimeGateway({ io, service, sessions, users, config, pre
             safeAck(ack, rateLimited(commandId));
             return;
           }
-          const envelope = parseEnvelope(GameActionSchema, raw as unknown);
+          const sanitizedRaw = sanitizeGameActionEnvelope(raw);
+          const envelope = parseEnvelope(GameActionSchema, sanitizedRaw);
           const roomCode = boundRoom(envelope.roomCode);
           const result = await service.act(
             roomCode,

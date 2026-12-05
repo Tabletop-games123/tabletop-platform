@@ -192,10 +192,24 @@ export const adminApi = {
     { signal },
   ),
   cosmetics: (signal?: AbortSignal) => request<{ cosmetics: AdminCosmetic[] }>('/cosmetics', { signal }),
-  saveCosmetic: (input: Omit<AdminCosmetic, 'id'> & { id?: string }) => request<{ cosmetic: AdminCosmetic }>(
-    input.id ? `/cosmetics/${encodeURIComponent(input.id)}` : '/cosmetics',
-    { method: input.id ? 'PATCH' : 'POST', body: JSON.stringify(input) },
-  ),
+  saveCosmetic: (input: Omit<AdminCosmetic, 'id'> & { id?: string }) => {
+    const payload = {
+      slug: input.slug,
+      category: input.category,
+      label: input.label,
+      description: input.description,
+      styleConfig: input.styleConfig,
+      assetId: input.assetId ?? null,
+      grantMode: input.grantMode,
+      grantRule: input.grantRule ?? null,
+      isActive: input.isActive,
+      sortOrder: input.sortOrder,
+    };
+    return request<{ cosmetic: AdminCosmetic }>(
+      input.id ? `/cosmetics/${encodeURIComponent(input.id)}` : '/cosmetics',
+      { method: input.id ? 'PATCH' : 'POST', body: JSON.stringify(payload) },
+    );
+  },
   deleteCosmetic: (id: string) => request<{ ok: boolean }>(`/cosmetics/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   uploadAsset: (mimeType: string, data: string) => request<{ asset: { id: string } }>('/assets', {
     method: 'POST',

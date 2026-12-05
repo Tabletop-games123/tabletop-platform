@@ -390,6 +390,15 @@ function beginDrag(state: State, entry: Entry, axis: ScrollAxis, event: PointerE
   thumb.addEventListener('pointercancel', finish, { once: true });
 }
 
+const SYNC_EVENT = 'tt:overlay-scrollbars-sync';
+
+/** Синхронизирует позиции всех overlay-скроллбаров (например, после драга/анимации окна). */
+export function syncOverlayScrollbars(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(SYNC_EVENT));
+  }
+}
+
 export function initOverlayScrollbars(root: ScrollRoot = document): () => void {
   const existing = states.get(root);
   if (existing) return existing.cleanup;
@@ -424,6 +433,7 @@ export function initOverlayScrollbars(root: ScrollRoot = document): () => void {
 
   doc.addEventListener('scroll', state.scrollHandler, true);
   win.addEventListener('resize', state.resizeHandler);
+  win.addEventListener(SYNC_EVENT, state.scrollHandler);
   state.observer = new MutationObserver((records) => {
     let needScan = false;
     let needUpdate = false;
@@ -461,6 +471,7 @@ export function initOverlayScrollbars(root: ScrollRoot = document): () => void {
     state.observer?.disconnect();
     doc.removeEventListener('scroll', state.scrollHandler, true);
     win.removeEventListener('resize', state.resizeHandler);
+    win.removeEventListener(SYNC_EVENT, state.scrollHandler);
     if (state.frame) win.cancelAnimationFrame(state.frame);
     if (state.scanTimer) win.clearTimeout(state.scanTimer);
     for (const el of [...state.entries.keys()]) {

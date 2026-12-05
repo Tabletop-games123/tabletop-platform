@@ -28,6 +28,11 @@
   animation: tt-chat-morph-in 210ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.tt-chat.is-desktop.is-closing {
+  pointer-events: none;
+  animation: tt-chat-morph-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
 @keyframes tt-chat-morph-in {
   from {
     opacity: 0;
@@ -39,6 +44,20 @@
     opacity: 1;
     border-radius: 14px;
     transform: translate3d(var(--chat-win-x, 0px), var(--chat-win-y, 0px), 0) scale(1, 1);
+  }
+}
+
+@keyframes tt-chat-morph-out {
+  from {
+    opacity: 1;
+    border-radius: 14px;
+    transform: translate3d(var(--chat-win-x, 0px), var(--chat-win-y, 0px), 0) scale(1, 1);
+  }
+
+  to {
+    opacity: 0;
+    border-radius: 22px;
+    transform: translate3d(var(--chat-win-x, 0px), calc(var(--chat-win-y, 0px) + 14px), 0) scale(0.28, 0.14);
   }
 }
 

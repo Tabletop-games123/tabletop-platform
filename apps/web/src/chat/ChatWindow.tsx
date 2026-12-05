@@ -8,6 +8,7 @@ import type {
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../lib/userText';
 import { Tooltip, UiButton, UiIconButton } from '../components/ui';
 import { readClearedSeq, writeClearedSeq } from './clear';
+import { syncOverlayScrollbars } from '../ui/overlayScrollbars';
 import { ChatBottomTab } from './ChatBottomTab';
 import {
   applyCenterAvoidance,
@@ -304,6 +305,8 @@ export function ChatWindow({
   );
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
+  const [closing, setClosing] = useState(false);
+  const prevOpenRef = useRef(open);
   const layoutRef = useRef(layout);
   const scrollRef = useRef<HTMLDivElement>(null);
   const chatRef = useRef<HTMLElement>(null);
@@ -912,6 +915,32 @@ export function ChatWindow({
     };
   }, [minWidth]);
 
+  useEffect(() => {
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (open) {
+      setClosing(false);
+      return undefined;
+    }
+    if (wasOpen && !mobile) {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) {
+        setClosing(false);
+        return undefined;
+      }
+      setClosing(true);
+      const timer = window.setTimeout(() => setClosing(false), 185);
+      return () => window.clearTimeout(timer);
+    }
+    setClosing(false);
+    return undefined;
+  }, [open, mobile]);
+
+  useEffect(() => {
+    if (!open || mobile) return;
+    syncOverlayScrollbars();
+  }, [layout.winX, layout.winY, layout.width, layout.height, open, mobile]);
+
   useEffect(() => () => saveChatLayout(storageKey, layoutRef.current), [storageKey]);
 
   useEffect(() => {
@@ -1305,7 +1334,7 @@ export function ChatWindow({
     );
   };
 
-  if (!open) {
+  if (!open && !closing) {
     if (!mobile && onOpen) {
       const effectiveTabX = applyCenterAvoidance(
         layout.tabX,
@@ -1352,7 +1381,8 @@ export function ChatWindow({
       <section
         id={id}
         ref={chatRef}
-        className={`tt-chat${mobile ? ' is-mobile' : ' is-desktop'}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}${isPeeking ? ' is-peeking' : ''}`}
+        className={`tt-chat${mobile ? ' is-mobile' : ' is-desktop'}${closing ? ' is-closing' : ''}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}${isPeeking ? ' is-peeking' : ''}`}
+        onAnimationEnd={() => syncOverlayScrollbars()}
         style={mobile ? undefined : ({
           width: layout.width,
           height: layout.height,

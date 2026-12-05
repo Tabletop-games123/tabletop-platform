@@ -8,6 +8,22 @@ import type {
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../lib/userText';
 import { Tooltip, UiButton, UiIconButton } from '../components/ui';
 import { readClearedSeq, writeClearedSeq } from './clear';
+import { ChatBottomTab } from './ChatBottomTab';
+import {
+  applyCenterAvoidance,
+  CHAT_LAYOUT_STORAGE_KEY,
+  clampWindowRect,
+  computeTabX,
+  createDefaultChatLayout,
+  DEFAULT_CHAT_MIN_WIDTH,
+  DEFAULT_TAB_WIDTH,
+  isWindowOverlappingCenter,
+  loadChatLayout,
+  resizeWindowFromHandle,
+  saveChatLayout,
+  type ChatLayoutState,
+  type ChatResizeHandle,
+} from './chatLayout';
 import { colorOf, filterVisibleMessages, groupChatMessages } from './group';
 import {
   isMessageMentioningMe,
@@ -190,120 +206,32 @@ export interface ChatWindowProps {
   onDismissEphemeral?: (id: string) => void;
   /** Управляет видимостью окна без размонтирования (сохраняет черновик). */
   open?: boolean;
-}
-
-interface ChatLayout {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  /** Открыть чат из нижнего выступа (десктоп >= 768px). */
+  onOpen?: () => void;
+  /** Число непрочитанных сообщений для нижнего выступа. */
+  unreadCount?: number;
+  /** Есть ли непрочитанное упоминание для подсветки бейджа выступа. */
+  unreadMention?: boolean;
 }
 
 interface DragState {
   pointerX: number;
   pointerY: number;
-  layout: ChatLayout;
+  layout: ChatLayoutState;
 }
-
-type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
 
 interface ResizeState extends DragState {
-  corner: ResizeCorner;
+  handle: ChatResizeHandle;
 }
 
-const DEFAULT_MIN_WIDTH = 224;
-const MAX_WIDTH = 520;
-const MIN_HEIGHT = 220;
-const MAX_HEIGHT = 560;
-const VIEWPORT_GAP = 8;
-const RESIZE_LABELS: Record<ResizeCorner, string> = {
-  nw: 'верхний левый',
-  ne: 'верхний правый',
-  sw: 'нижний левый',
-  se: 'нижний правый',
+const RESIZE_LABELS: Record<ChatResizeHandle, string> = {
+  n: 'верхнюю грань',
+  w: 'левую грань',
+  nw: 'верхний левый угол',
+  ne: 'верхний правый угол',
+  sw: 'нижний левый угол',
+  se: 'нижний правый угол',
 };
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
-}
-
-function constrainLayout(layout: ChatLayout, minWidth: number): ChatLayout {
-  const maxWidth = Math.min(MAX_WIDTH, window.innerWidth - VIEWPORT_GAP * 2);
-  const maxHeight = Math.min(MAX_HEIGHT, window.innerHeight - VIEWPORT_GAP * 2);
-  const width = clamp(layout.width, Math.min(minWidth, maxWidth), maxWidth);
-  const height = clamp(layout.height, Math.min(MIN_HEIGHT, maxHeight), maxHeight);
-
-  return {
-    width,
-    height,
-    x: clamp(layout.x, VIEWPORT_GAP, window.innerWidth - width - VIEWPORT_GAP),
-    y: clamp(layout.y, VIEWPORT_GAP, window.innerHeight - height - VIEWPORT_GAP),
-  };
-}
-
-function resizeFromCorner(
-  layout: ChatLayout,
-  corner: ResizeCorner,
-  deltaX: number,
-  deltaY: number,
-  minWidth: number,
-): ChatLayout {
-  const fromWest = corner === 'nw' || corner === 'sw';
-  const fromNorth = corner === 'nw' || corner === 'ne';
-  const right = layout.x + layout.width;
-  const bottom = layout.y + layout.height;
-  const maxWidth = Math.min(MAX_WIDTH, window.innerWidth - VIEWPORT_GAP * 2);
-  const maxHeight = Math.min(MAX_HEIGHT, window.innerHeight - VIEWPORT_GAP * 2);
-  const width = clamp(layout.width + (fromWest ? -deltaX : deltaX), minWidth, maxWidth);
-  const height = clamp(layout.height + (fromNorth ? -deltaY : deltaY), MIN_HEIGHT, maxHeight);
-
-  return constrainLayout({
-    width,
-    height,
-    x: fromWest ? right - width : layout.x,
-    y: fromNorth ? bottom - height : layout.y,
-  }, minWidth);
-}
-
-function createDefaultLayout(minWidth: number): ChatLayout {
-  return constrainLayout({
-    width: 340,
-    height: 380,
-    x: window.innerWidth - 356,
-    y: 96,
-  }, minWidth);
-}
-
-function loadLayout(storageKey: string, minWidth: number): ChatLayout {
-  try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? 'null');
-    if (stored && typeof stored === 'object') {
-      const candidate = stored as Partial<ChatLayout>;
-      if (
-        ['x', 'y', 'width', 'height'].every((key) => {
-          const val = candidate[key as keyof ChatLayout];
-          return typeof val === 'number' && Number.isFinite(val);
-        })
-        && (candidate.width ?? 0) > 0
-        && (candidate.height ?? 0) > 0
-      ) {
-        return constrainLayout(candidate as ChatLayout, minWidth);
-      }
-    }
-  } catch {
-    return createDefaultLayout(minWidth);
-  }
-
-  return createDefaultLayout(minWidth);
-}
-
-function saveLayout(storageKey: string, layout: ChatLayout) {
-  try {
-    window.localStorage.setItem(storageKey, JSON.stringify(layout));
-  } catch {
-    return;
-  }
-}
 
 export function ChatWindow({
   messages,
@@ -318,9 +246,9 @@ export function ChatWindow({
   soundMuted = false,
   onToggleSound,
   emojis = CHAT_EMOJIS,
-  minWidth = DEFAULT_MIN_WIDTH,
+  minWidth = DEFAULT_CHAT_MIN_WIDTH,
   id = 'room-feed-panel',
-  storageKey = 'tabletop-chat-layout-v1',
+  storageKey = CHAT_LAYOUT_STORAGE_KEY,
   labels: labelOverrides,
   slashCommands = [],
   onPickStateChange,
@@ -341,6 +269,9 @@ export function ChatWindow({
   ephemeralMessages: externalEphemerals = [],
   onDismissEphemeral,
   open = true,
+  onOpen,
+  unreadCount = 0,
+  unreadMention = false,
 }: ChatWindowProps) {
   const labels = { ...DEFAULT_LABELS, ...labelOverrides };
   const clearKey = clearStorageKey ?? `${storageKey}:room`;
@@ -365,8 +296,14 @@ export function ChatWindow({
   const [activeClaimMessageId, setActiveClaimMessageId] = useState<string | null>(null);
   const [expandedClaims, setExpandedClaims] = useState<Record<string, boolean>>({});
   const [popupMaxHeight, setPopupMaxHeight] = useState(180);
-  const [layout, setLayout] = useState<ChatLayout>(() => loadLayout(storageKey, minWidth));
-  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
+  const [tabWidth, setTabWidth] = useState(DEFAULT_TAB_WIDTH);
+  const tabWidthRef = useRef(tabWidth);
+  tabWidthRef.current = tabWidth;
+  const [layout, setLayout] = useState<ChatLayoutState>(() =>
+    loadChatLayout(storageKey, window.innerWidth, window.innerHeight, minWidth, DEFAULT_TAB_WIDTH),
+  );
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const layoutRef = useRef(layout);
   const scrollRef = useRef<HTMLDivElement>(null);
   const chatRef = useRef<HTMLElement>(null);
@@ -948,7 +885,7 @@ export function ChatWindow({
   }, [currentPlayerId, currentTeam, visibleMessages]);
 
   useEffect(() => {
-    const media = window.matchMedia('(max-width: 780px)');
+    const media = window.matchMedia('(max-width: 767px)');
     const handleChange = (event: MediaQueryListEvent) => setMobile(event.matches);
     media.addEventListener('change', handleChange);
     return () => media.removeEventListener('change', handleChange);
@@ -957,17 +894,25 @@ export function ChatWindow({
   useEffect(() => () => onHoverClaimCard?.(null), [onHoverClaimCard]);
 
   useEffect(() => {
-    const handleResize = () => setLayout((current) => constrainLayout(current, minWidth));
+    let rafId: number | null = null;
+    const handleResize = () => {
+      if (rafId != null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        setViewportWidth(window.innerWidth);
+        setLayout((current) =>
+          clampWindowRect(current, window.innerWidth, window.innerHeight, minWidth, tabWidthRef.current),
+        );
+      });
+    };
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (rafId != null) window.cancelAnimationFrame(rafId);
+    };
   }, [minWidth]);
 
-  useEffect(() => {
-    const timeout = window.setTimeout(() => saveLayout(storageKey, layout), 120);
-    return () => window.clearTimeout(timeout);
-  }, [layout, storageKey]);
-
-  useEffect(() => () => saveLayout(storageKey, layoutRef.current), [storageKey]);
+  useEffect(() => () => saveChatLayout(storageKey, layoutRef.current), [storageKey]);
 
   useEffect(() => {
     if (!open) {
@@ -1210,22 +1155,60 @@ export function ChatWindow({
       return;
     }
 
-    setLayout(constrainLayout({
-      ...drag.layout,
-      x: drag.layout.x + event.clientX - drag.pointerX,
-      y: drag.layout.y + event.clientY - drag.pointerY,
-    }, minWidth));
+    const next = clampWindowRect(
+      {
+        ...drag.layout,
+        winX: drag.layout.winX + event.clientX - drag.pointerX,
+        winY: drag.layout.winY + event.clientY - drag.pointerY,
+        docked: false,
+        tabManuallyParked: false,
+      },
+      window.innerWidth,
+      window.innerHeight,
+      minWidth,
+      tabWidthRef.current,
+    );
+    const nextTabX = computeTabX(next.winX, next.width, tabWidthRef.current, window.innerWidth);
+    setLayout({ ...next, tabX: nextTabX });
   };
 
   const handleDragEnd = (event: ReactPointerEvent<HTMLElement>) => {
     if (dragRef.current) {
       dragRef.current = null;
-      saveLayout(storageKey, layoutRef.current);
+      saveChatLayout(storageKey, layoutRef.current);
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
     }
   };
+
+  const handleResetPosition = () => {
+    if (mobile) return;
+    const next = createDefaultChatLayout(window.innerWidth, window.innerHeight, minWidth, tabWidthRef.current);
+    setLayout(next);
+    saveChatLayout(storageKey, next);
+  };
+
+  const handleMoveTab = useCallback((nextTabX: number, deltaX: number) => {
+    setLayout((current) => {
+      const shifted = clampWindowRect(
+        {
+          ...current,
+          winX: current.winX + deltaX,
+          tabX: nextTabX,
+          docked: false,
+          tabManuallyParked: true,
+        },
+        window.innerWidth,
+        window.innerHeight,
+        minWidth,
+        tabWidthRef.current,
+      );
+      const finalLayout = { ...shifted, tabX: nextTabX };
+      saveChatLayout(storageKey, finalLayout);
+      return finalLayout;
+    });
+  }, [minWidth, storageKey]);
 
   const handleResizeStart = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (mobile || event.button !== 0) {
@@ -1239,7 +1222,7 @@ export function ChatWindow({
       pointerX: event.clientX,
       pointerY: event.clientY,
       layout: layoutRef.current,
-      corner: event.currentTarget.dataset.corner as ResizeCorner,
+      handle: event.currentTarget.dataset.corner as ChatResizeHandle,
     };
   };
 
@@ -1249,19 +1232,22 @@ export function ChatWindow({
       return;
     }
 
-    setLayout(resizeFromCorner(
+    setLayout(resizeWindowFromHandle(
       resize.layout,
-      resize.corner,
+      resize.handle,
       event.clientX - resize.pointerX,
       event.clientY - resize.pointerY,
+      window.innerWidth,
+      window.innerHeight,
       minWidth,
+      tabWidthRef.current,
     ));
   };
 
   const handleResizeEnd = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (resizeRef.current) {
       resizeRef.current = null;
-      saveLayout(storageKey, layoutRef.current);
+      saveChatLayout(storageKey, layoutRef.current);
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
@@ -1281,8 +1267,21 @@ export function ChatWindow({
     }
 
     event.preventDefault();
-    const corner = event.currentTarget.dataset.corner as ResizeCorner;
-    setLayout((current) => resizeFromCorner(current, corner, delta[0], delta[1], minWidth));
+    const handle = event.currentTarget.dataset.corner as ChatResizeHandle;
+    setLayout((current) => {
+      const next = resizeWindowFromHandle(
+        current,
+        handle,
+        delta[0],
+        delta[1],
+        window.innerWidth,
+        window.innerHeight,
+        minWidth,
+        tabWidthRef.current,
+      );
+      saveChatLayout(storageKey, next);
+      return next;
+    });
   };
 
   const showMuteControls = Boolean(onMute || onUnmute);
@@ -1307,8 +1306,35 @@ export function ChatWindow({
   };
 
   if (!open) {
+    if (!mobile && onOpen) {
+      const effectiveTabX = applyCenterAvoidance(
+        layout.tabX,
+        tabWidth,
+        viewportWidth,
+        layout.tabManuallyParked,
+      );
+      return (
+        <ChatBottomTab
+          tabX={effectiveTabX}
+          unreadCount={unreadCount}
+          unreadMention={unreadMention}
+          soundMuted={soundMuted}
+          label={labels.title}
+          onOpen={onOpen}
+          {...(onToggleSound ? { onToggleSound } : {})}
+          onMoveTab={handleMoveTab}
+          onWidthChange={setTabWidth}
+        />
+      );
+    }
     return null;
   }
+
+  const isPeeking = Boolean(
+    !mobile
+    && claimWave
+    && isWindowOverlappingCenter(layout, viewportWidth),
+  );
 
   return (
     <>
@@ -1318,12 +1344,11 @@ export function ChatWindow({
       <section
         id={id}
         ref={chatRef}
-        className={`tt-chat${mobile ? ' is-mobile' : ''}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}`}
+        className={`tt-chat${mobile ? ' is-mobile' : ''}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}${isPeeking ? ' is-peeking' : ''}`}
         style={mobile ? undefined : {
-          left: layout.x,
-          top: layout.y,
           width: layout.width,
           height: layout.height,
+          transform: `translate3d(${layout.winX}px, ${layout.winY}px, 0)`,
         }}
         role={mobile ? 'dialog' : 'region'}
         aria-modal={mobile || undefined}
@@ -1357,6 +1382,8 @@ export function ChatWindow({
         )}
         <header
           className="tt-chat__header"
+          title={!mobile ? 'Перетащить окно · двойной клик — вернуть в угол' : undefined}
+          onDoubleClick={handleResetPosition}
           onPointerDown={handleDragStart}
           onPointerMove={handleDragMove}
           onPointerUp={handleDragEnd}
@@ -1843,7 +1870,7 @@ export function ChatWindow({
             <SendIcon />
           </UiIconButton>
         </form>
-        {!mobile && (['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
+        {!mobile && (['n', 'w', 'nw', 'ne', 'sw', 'se'] as const).map((corner) => (
           <button
             className={`tt-chat__resize tt-chat__resize--${corner}`}
             type="button"

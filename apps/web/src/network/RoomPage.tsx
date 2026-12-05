@@ -1100,7 +1100,7 @@ function CodenamesRoomInner({ room, code }: { room: RoomState; code: string }) {
           />
           <Tooltip content={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
             <UiIconButton
-              className="demo-topbar__icon-button"
+              className="demo-topbar__icon-button tt-chat-header-trigger"
               active={chatOpen && settings.chatEnabled}
               disabled={!settings.chatEnabled}
               aria-expanded={chatOpen && settings.chatEnabled}
@@ -1160,6 +1160,9 @@ function CodenamesRoomInner({ room, code }: { room: RoomState; code: string }) {
       {settings.chatEnabled && (
         <ChatWindow
           open={chatOpen}
+          onOpen={() => setChatOpen(true)}
+          unreadCount={unreadChatCount}
+          unreadMention={unreadMention}
           messages={room.chat}
           members={members.map((member) => ({
             id: member.id,

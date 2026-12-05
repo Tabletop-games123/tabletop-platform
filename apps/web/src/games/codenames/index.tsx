@@ -1001,7 +1001,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           />
           <Tooltip content={!settings.chatEnabled ? 'Чат отключён' : chatOpen ? 'Скрыть чат' : 'Чат'}>
             <UiIconButton
-              className="demo-topbar__icon-button"
+              className="demo-topbar__icon-button tt-chat-header-trigger"
               active={chatOpen && settings.chatEnabled}
               disabled={!settings.chatEnabled}
               aria-expanded={chatOpen && settings.chatEnabled}
@@ -1075,6 +1075,8 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           onMute={handleMute}
           onUnmute={handleUnmute}
           onClose={() => setChatOpen(false)}
+          onOpen={() => setChatOpen(true)}
+          unreadCount={unreadChatCount}
           slashCommands={slashCommands}
           onPickStateChange={setClaimBridge}
           getClaimChipTone={getClaimChipTone}

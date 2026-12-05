@@ -175,6 +175,7 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
         <div className="hat-shell__right">
           <Tooltip content="Чат комнаты">
             <UiIconButton
+              className="tt-chat-header-trigger"
               aria-label="Чат комнаты"
               active={chatOpen}
               onClick={() => setChatOpen((prev) => !prev)}
@@ -205,6 +206,8 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
 
       <ChatWindow
         open={chatOpen}
+        onOpen={() => setChatOpen(true)}
+        unreadCount={unreadCount}
         onClose={() => setChatOpen(false)}
         messages={room.chat}
         members={chatMembers}

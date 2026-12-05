@@ -20,6 +20,15 @@
   --beta-border: rgba(232, 185, 92, 0.52);
   --beta-fg: #f0c975;
 
+  /* Единая шкала слоёв z-index */
+  --ui-z-table: 10;
+  --ui-z-header: 20;
+  --ui-z-chat: 45;
+  --ui-z-popover: 60;
+  --ui-z-modal: 90;
+  --ui-z-lightbox: 120;
+  --ui-z-tooltip: 130;
+
   --topbar-bg: #141417;
   --pill-bg: #1d1d21;
   --pill-border: rgba(255, 255, 255, 0.07);
@@ -220,6 +229,15 @@
   --beta-border: rgba(232, 185, 92, 0.52);
   --beta-fg: #f0c975;
 
+  /* Единая шкала слоёв z-index */
+  --ui-z-table: 10;
+  --ui-z-header: 20;
+  --ui-z-chat: 45;
+  --ui-z-popover: 60;
+  --ui-z-modal: 90;
+  --ui-z-lightbox: 120;
+  --ui-z-tooltip: 130;
+
   --topbar-bg: #151719;
   --pill-bg: transparent;
   --pill-border: transparent;
@@ -270,6 +288,15 @@
   --beta-bg: #272115;
   --beta-border: rgba(232, 185, 92, 0.52);
   --beta-fg: #f0c975;
+
+  /* Единая шкала слоёв z-index */
+  --ui-z-table: 10;
+  --ui-z-header: 20;
+  --ui-z-chat: 45;
+  --ui-z-popover: 60;
+  --ui-z-modal: 90;
+  --ui-z-lightbox: 120;
+  --ui-z-tooltip: 130;
 }
 
 :root[data-palette='vivid'] {

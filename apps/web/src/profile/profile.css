@@ -237,7 +237,7 @@
 
 .profile-modal-backdrop {
   position: fixed;
-  z-index: 90;
+  z-index: var(--ui-z-modal, 90);
   display: grid;
   padding: 20px;
   place-items: center;
@@ -1642,7 +1642,7 @@
 
 .avatar-crop-backdrop {
   position: fixed;
-  z-index: 120;
+  z-index: var(--ui-z-lightbox, 120);
   display: grid;
   padding: 20px;
   place-items: center;

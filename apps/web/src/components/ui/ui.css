@@ -1,6 +1,6 @@
 .ui-tooltip {
   position: fixed;
-  z-index: 130;
+  z-index: var(--ui-z-tooltip, 130);
   display: inline-flex;
   max-width: 240px;
   align-items: center;

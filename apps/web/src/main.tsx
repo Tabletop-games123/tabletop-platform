@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './app/App';
-import { initUiTheme, initWordScale } from './styles/theme';
+import { initColorPalette, initUiTheme, initWordScale } from './styles/theme';
 import { initOverlayScrollbars } from './ui/overlayScrollbars';
 import './styles/tokens.css';
 import './styles/ui-kit-tokens.css';
@@ -17,6 +17,7 @@ import './social/social.css';
 import './components/ui/ui.css';
 
 initUiTheme();
+initColorPalette();
 initWordScale();
 
 const root = document.getElementById('root');

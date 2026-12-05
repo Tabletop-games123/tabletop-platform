@@ -34,8 +34,10 @@ import {
   UiUserIcon,
 } from '../components/UiIcons';
 import {
+  COLOR_PALETTE_OPTIONS,
   UI_THEME_OPTIONS,
   WORD_SCALE_OPTIONS,
+  useColorPalette,
   useUiTheme,
   useWordScale,
 } from '../styles/theme';
@@ -1207,6 +1209,7 @@ export function ProfileModal({
 
 export function SiteSettingsModal({ onClose }: { onClose: () => void }) {
   const [theme, setTheme] = useUiTheme();
+  const [palette, setPalette] = useColorPalette();
   const [wordScale, setWordScale] = useWordScale();
   return (
     <UiModal
@@ -1224,6 +1227,24 @@ export function SiteSettingsModal({ onClose }: { onClose: () => void }) {
           <div className="profile-picker__grid profile-picker__grid--themes">
             {UI_THEME_OPTIONS.map((option) => (
               <UiButton key={option.id} selected={theme === option.id} onClick={() => setTheme(option.id)}>
+                <span className="profile-picker__theme-head">
+                  <span className="demo-theme-option__swatches" aria-hidden="true">
+                    {option.swatches.map((color) => (
+                      <span key={color} className="demo-theme-option__swatch" style={{ backgroundColor: color }} />
+                    ))}
+                  </span>
+                  {option.label}
+                </span>
+                <span className="profile-picker__theme-desc">{option.description}</span>
+              </UiButton>
+            ))}
+          </div>
+        </div>
+        <div className="profile-picker">
+          <span>Цвета на столе</span>
+          <div className="profile-picker__grid profile-picker__grid--themes">
+            {COLOR_PALETTE_OPTIONS.map((option) => (
+              <UiButton key={option.id} selected={palette === option.id} onClick={() => setPalette(option.id)}>
                 <span className="profile-picker__theme-head">
                   <span className="demo-theme-option__swatches" aria-hidden="true">
                     {option.swatches.map((color) => (

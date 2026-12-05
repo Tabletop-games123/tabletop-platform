@@ -269,3 +269,117 @@ export function useWordScale(): [WordScaleId, (nextScale: WordScaleId) => void] 
 
   return [scaleId, updateScale];
 }
+
+export type ColorPaletteId = 'calm' | 'vivid';
+
+export const DEFAULT_COLOR_PALETTE: ColorPaletteId = 'calm';
+export const COLOR_PALETTE_STORAGE_KEY = 'tabletop.color-palette';
+
+const COLOR_PALETTE_CHANGE_EVENT = 'tabletop:color-palette-change';
+
+export interface ColorPaletteOption {
+  id: ColorPaletteId;
+  label: string;
+  description: string;
+  swatches: readonly [string, string, string];
+}
+
+export const COLOR_PALETTE_OPTIONS: readonly ColorPaletteOption[] = [
+  {
+    id: 'calm',
+    label: 'Спокойные',
+    description: 'Мягкие пастельные тона',
+    swatches: ['#cf8880', '#83abc6', '#d2cfc7'],
+  },
+  {
+    id: 'vivid',
+    label: 'Яркие',
+    description: 'Сочные контрастные цвета',
+    swatches: ['#d9382e', '#1d70d6', '#181a1f'],
+  },
+];
+
+export function isColorPaletteId(value: unknown): value is ColorPaletteId {
+  return value === 'calm' || value === 'vivid';
+}
+
+export function loadColorPalette(): ColorPaletteId {
+  try {
+    if (typeof window === 'undefined') {
+      return DEFAULT_COLOR_PALETTE;
+    }
+    const stored = window.localStorage.getItem(COLOR_PALETTE_STORAGE_KEY);
+    return isColorPaletteId(stored) ? stored : DEFAULT_COLOR_PALETTE;
+  } catch {
+    return DEFAULT_COLOR_PALETTE;
+  }
+}
+
+export function applyColorPalette(palette: ColorPaletteId): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  document.documentElement.dataset.palette = palette;
+}
+
+export function initColorPalette(): ColorPaletteId {
+  const palette = loadColorPalette();
+  applyColorPalette(palette);
+  return palette;
+}
+
+export function saveColorPalette(palette: ColorPaletteId): void {
+  applyColorPalette(palette);
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(COLOR_PALETTE_STORAGE_KEY, palette);
+      window.dispatchEvent(new CustomEvent<ColorPaletteId>(COLOR_PALETTE_CHANGE_EVENT, { detail: palette }));
+    }
+  } catch {
+    // Игнорируем ошибку квоты или приватного режима браузера.
+  }
+}
+
+/** Подписывает React-компонент на локальный выбор палитры цветов на столе. */
+export function useColorPalette(): [ColorPaletteId, (nextPalette: ColorPaletteId) => void] {
+  const [palette, setPalette] = useState<ColorPaletteId>(() => loadColorPalette());
+
+  useEffect(() => {
+    applyColorPalette(palette);
+  }, [palette]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const handlePaletteEvent = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (isColorPaletteId(detail)) {
+        setPalette(detail);
+      }
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === COLOR_PALETTE_STORAGE_KEY) {
+        const next = isColorPaletteId(event.newValue) ? event.newValue : DEFAULT_COLOR_PALETTE;
+        applyColorPalette(next);
+        setPalette(next);
+      }
+    };
+
+    window.addEventListener(COLOR_PALETTE_CHANGE_EVENT, handlePaletteEvent);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(COLOR_PALETTE_CHANGE_EVENT, handlePaletteEvent);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const updatePalette = (nextPalette: ColorPaletteId) => {
+    saveColorPalette(nextPalette);
+    setPalette(nextPalette);
+  };
+
+  return [palette, updatePalette];
+}

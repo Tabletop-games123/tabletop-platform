@@ -262,3 +262,29 @@
   --coin-heads-color: #d6b26c;
   --coin-tails-color: #93b7d8;
 }
+
+:root[data-palette='vivid'] {
+  --team-red-text: #ff6b63;
+  --team-blue-text: #5ca8ff;
+  --chat-red-bg: rgba(217, 56, 46, 0.28);
+  --chat-red-border: rgba(255, 92, 84, 0.45);
+  --chat-blue-bg: rgba(29, 112, 214, 0.28);
+  --chat-blue-border: rgba(74, 158, 255, 0.45);
+  --claim-chip-red-bg: rgba(217, 56, 46, 0.36);
+  --claim-chip-red-fg: #ffe6e4;
+  --claim-chip-blue-bg: rgba(29, 112, 214, 0.36);
+  --claim-chip-blue-fg: #e0f0ff;
+}
+
+:root[data-theme='paper'][data-palette='vivid'] {
+  --team-red-text: #c4231b;
+  --team-blue-text: #1055b3;
+  --chat-red-bg: rgba(217, 56, 46, 0.16);
+  --chat-red-border: rgba(217, 56, 46, 0.42);
+  --chat-blue-bg: rgba(29, 112, 214, 0.16);
+  --chat-blue-border: rgba(29, 112, 214, 0.42);
+  --claim-chip-red-bg: rgba(217, 56, 46, 0.22);
+  --claim-chip-red-fg: #8c1711;
+  --claim-chip-blue-bg: rgba(29, 112, 214, 0.22);
+  --claim-chip-blue-fg: #0c3d82;
+}

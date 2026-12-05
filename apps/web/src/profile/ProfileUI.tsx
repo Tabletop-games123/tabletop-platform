@@ -34,6 +34,14 @@ import {
 } from '../components/UiIcons';
 import { useUiTheme, UI_THEME_OPTIONS } from '../styles/theme';
 import {
+  computeBadgePresentation,
+  computeBannerPresentation,
+  computeFramePresentation,
+  computeTitlePresentation,
+  findCosmeticItem,
+  useCosmeticCatalog,
+} from './cosmeticStyles';
+import {
   createProfileComment,
   deleteProfileComment,
   discordLoginUrl,
@@ -112,9 +120,15 @@ function Avatar({
   size?: 'sm' | 'md' | '56' | 'lg';
   frameId?: string;
 }) {
+  const catalog = useCosmeticCatalog(profile.cosmeticCatalog);
+  const frameItem = findCosmeticItem(catalog, 'frame', frameId);
+  const framePres = computeFramePresentation(frameItem);
   const src = profile.avatarUrl;
   return (
-    <span className={`profile-avatar profile-avatar--${size} ${frameClass(frameId)}`}>
+    <span
+      className={['profile-avatar', `profile-avatar--${size}`, frameClass(frameId), framePres.className].filter(Boolean).join(' ')}
+      style={framePres.style}
+    >
       <AvatarImage src={src} seed={profile.id} alt="" />
     </span>
   );
@@ -146,10 +160,9 @@ function displayedBadgeIds(profile: PublicProfile): string[] {
   return visible.filter((id) => profile.cosmetics.badgeIds.includes(id));
 }
 
-function titleLabel(profile: PublicProfile): string {
-  const dynamic = profile.cosmeticCatalog?.find(
-    (item) => item.category === 'title' && item.slug === profile.cosmetics.titleId,
-  );
+function titleLabel(profile: PublicProfile, catalog?: PublicProfile['cosmeticCatalog']): string {
+  const list = catalog ?? profile.cosmeticCatalog;
+  const dynamic = findCosmeticItem(list, 'title', profile.cosmetics.titleId);
   return dynamic?.label ?? profileTitle(profile) ?? profile.cosmetics.titleId ?? '';
 }
 
@@ -180,26 +193,77 @@ function formatBalancedMiniNickname(raw: string): string[] {
   return [trimmed];
 }
 
-function BadgeRow({ ids, className, compact = false }: { ids: readonly string[]; className?: string; compact?: boolean }) {
+interface ResolvedBadge {
+  id: string;
+  label: string;
+  description: string;
+  dynamic?: ReturnType<typeof findCosmeticItem>;
+}
+
+function resolveBadge(id: string, catalog?: PublicProfile['cosmeticCatalog']): ResolvedBadge | null {
+  const dynamic = findCosmeticItem(catalog, 'badge', id);
+  const staticBadge = BADGE_CATALOG.find((badge) => badge.id === id);
+  if (!dynamic && !staticBadge) return null;
+  return {
+    id,
+    label: dynamic?.label || staticBadge?.label || id,
+    description: dynamic?.description || staticBadge?.description || dynamic?.label || id,
+    dynamic,
+  };
+}
+
+function BadgeRow({
+  ids,
+  catalog,
+  className,
+  compact = false,
+}: {
+  ids: readonly string[];
+  catalog?: PublicProfile['cosmeticCatalog'];
+  className?: string;
+  compact?: boolean;
+}) {
+  const liveCatalog = useCosmeticCatalog(catalog);
   const badges = ids
     .filter((id) => id !== 'discord')
-    .map((id) => BADGE_CATALOG.find((badge) => badge.id === id))
-    .filter((badge): badge is (typeof BADGE_CATALOG)[number] => Boolean(badge));
+    .map((id) => resolveBadge(id, liveCatalog as PublicProfile['cosmeticCatalog']))
+    .filter((badge): badge is ResolvedBadge => Boolean(badge));
   if (badges.length === 0) return null;
   return (
     <div className={['profile-badges', compact ? 'profile-badges--compact' : '', className ?? ''].filter(Boolean).join(' ')}>
       {badges.map((badge) => (
-        <BadgePill key={badge.id} badge={badge} />
+        <BadgePill key={badge.id} badge={badge} compact={compact} />
       ))}
     </div>
   );
 }
 
-function BadgePill({ badge, compact = false }: { badge: (typeof BADGE_CATALOG)[number]; compact?: boolean }) {
+function BadgePill({ badge, compact = false }: { badge: ResolvedBadge; compact?: boolean }) {
+  const pres = computeBadgePresentation(badge.dynamic);
+  const assetId = badge.dynamic?.assetId;
   return (
     <Tooltip content={badge.description}>
-      <span className={`profile-badge profile-badge--${badge.id}${compact ? ' profile-badge--compact' : ''}`}>
-        {badge.id === 'supporter' ? (
+      <span
+        className={[
+          'profile-badge',
+          `profile-badge--${badge.id}`,
+          compact ? 'profile-badge--compact' : '',
+          pres.className,
+        ].filter(Boolean).join(' ')}
+        style={pres.style}
+      >
+        {assetId ? (
+          pres.useMaskIcon ? (
+            <span className="profile-badge__asset-tinted" style={pres.iconStyle} aria-hidden="true" />
+          ) : (
+            <img
+              className="profile-badge__asset"
+              src={`/api/assets/${assetId}`}
+              alt=""
+              aria-hidden="true"
+            />
+          )
+        ) : badge.id === 'supporter' ? (
           <img
             className="profile-badge__asset"
             src="/api/assets/00000000-0000-0000-0000-000000000001"
@@ -214,7 +278,9 @@ function BadgePill({ badge, compact = false }: { badge: (typeof BADGE_CATALOG)[n
             aria-hidden="true"
           />
         ) : (
-          <span className="profile-badge__icon" aria-hidden="true">{BADGE_ICONS[badge.id] ?? '•'}</span>
+          <span className="profile-badge__icon" style={pres.iconStyle} aria-hidden="true">
+            {BADGE_ICONS[badge.id] ?? '✦'}
+          </span>
         )}
         {badge.label}
       </span>
@@ -237,7 +303,8 @@ function EditableBadgeRow({
   const shownRef = useRef(shown);
   shownRef.current = shown;
   const hidden = owned.filter((id) => !shown.includes(id));
-  const badgeOf = (id: string) => BADGE_CATALOG.find((badge) => badge.id === id);
+  const liveCatalog = useCosmeticCatalog(profile.cosmeticCatalog);
+  const badgeOf = (id: string) => resolveBadge(id, liveCatalog as PublicProfile['cosmeticCatalog']);
 
   const reorderAt = (targetId: string, after: boolean) => {
     if (!dragId || dragId === targetId) return;
@@ -335,13 +402,21 @@ function ProfileHeader({
   onVisibleBadgesChange?: (next: string[]) => void;
 }) {
   const { friends } = useSocial();
-  const title = titleLabel(profile);
+  const catalog = useCosmeticCatalog(profile.cosmeticCatalog);
+  const title = titleLabel(profile, catalog as PublicProfile['cosmeticCatalog']);
+  const titleItem = findCosmeticItem(catalog, 'title', profile.cosmetics.titleId);
+  const titlePres = computeTitlePresentation(titleItem);
+  const bannerItem = findCosmeticItem(catalog, 'banner', profile.cosmetics.bannerId);
+  const bannerPres = computeBannerPresentation(bannerItem);
   const shownBadges = visibleBadges ?? displayedBadgeIds(profile);
   const hasBadges = shownBadges.some((id) => id !== 'discord');
   const isFriend = !isOwn && Boolean(friends?.friends.some((entry) => entry.user.id === profile.id));
   return (
     <div className="profile-hero">
-      <div className={`profile-hero__banner ${bannerClass(profile.cosmetics.bannerId)}`} />
+      <div
+        className={['profile-hero__banner', bannerClass(profile.cosmetics.bannerId), bannerPres.className].filter(Boolean).join(' ')}
+        style={bannerPres.style}
+      />
       {((!isOwn) || (isOwn && !editing)) && (
         <div className="profile-hero__banner-actions">
           {!isOwn && (isFriend ? (
@@ -409,7 +484,14 @@ function ProfileHeader({
               )}
             </div>
             {title && (
-              <span className={`profile-title${profile.cosmetics.titleId ? ` profile-title--${profile.cosmetics.titleId}` : ''}`}>
+              <span
+                className={[
+                  'profile-title',
+                  profile.cosmetics.titleId ? `profile-title--${profile.cosmetics.titleId}` : '',
+                  titlePres.className,
+                ].filter(Boolean).join(' ')}
+                style={titlePres.style}
+              >
                 {title}
               </span>
             )}
@@ -421,7 +503,7 @@ function ProfileHeader({
           {editing && onVisibleBadgesChange ? (
             <EditableBadgeRow profile={profile} visible={shownBadges} onChange={onVisibleBadgesChange} />
           ) : (
-            <BadgeRow ids={shownBadges} />
+            <BadgeRow ids={shownBadges} catalog={catalog as PublicProfile['cosmeticCatalog']} />
           )}
         </div>
       )}
@@ -440,14 +522,23 @@ export function ProfileMenuHeader({
   badge?: string | undefined;
   friendMark?: boolean;
 }) {
+  const catalog = useCosmeticCatalog(profile.cosmeticCatalog);
   const visibleBadges = displayedBadgeIds(profile);
   const hasBadges = visibleBadges.some((id) => id !== 'discord');
-  const title = titleLabel(profile);
+  const title = titleLabel(profile, catalog as PublicProfile['cosmeticCatalog']);
+  const titleItem = findCosmeticItem(catalog, 'title', profile.cosmetics.titleId);
+  const titlePres = computeTitlePresentation(titleItem);
+  const bannerItem = findCosmeticItem(catalog, 'banner', profile.cosmetics.bannerId);
+  const bannerPres = computeBannerPresentation(bannerItem);
   const nameLines = formatBalancedMiniNickname(profile.displayName);
 
   return (
     <div className="member-profile-head">
-      <span className={`member-profile-head__banner ${bannerClass(profile.cosmetics.bannerId)}`} aria-hidden="true" />
+      <span
+        className={['member-profile-head__banner', bannerClass(profile.cosmetics.bannerId), bannerPres.className].filter(Boolean).join(' ')}
+        style={bannerPres.style}
+        aria-hidden="true"
+      />
       {badge && <span className="ui-menu__header-badge member-profile-head__badge">{badge}</span>}
       <button type="button" className="member-profile-head__identity" onClick={onOpen}>
         <Avatar profile={profile} size="56" />
@@ -481,14 +572,21 @@ export function ProfileMenuHeader({
               </span>
             )}
           </strong>
-          <span className={`profile-title${title && profile.cosmetics.titleId ? ` profile-title--${profile.cosmetics.titleId}` : ''}`}>
+          <span
+            className={[
+              'profile-title',
+              title && profile.cosmetics.titleId ? `profile-title--${profile.cosmetics.titleId}` : '',
+              title ? titlePres.className : '',
+            ].filter(Boolean).join(' ')}
+            style={title ? titlePres.style : undefined}
+          >
             {title || profileHandle(profile)}
           </span>
         </span>
       </button>
       {hasBadges && (
         <div className="member-profile-head__badges-wrap">
-          <BadgeRow ids={visibleBadges} compact />
+          <BadgeRow ids={visibleBadges} catalog={catalog as PublicProfile['cosmeticCatalog']} compact />
         </div>
       )}
     </div>

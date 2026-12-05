@@ -1738,3 +1738,117 @@
   font: inherit;
   font-size: 10px;
 }
+
+/* ===== Unified Dynamic Cosmetics & Safe Animations ===== */
+
+.profile-badge__asset-tinted {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+}
+
+.profile-badge--custom-fill {
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.profile-title--custom-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.cosmetic-anim {
+  position: relative;
+}
+
+.cosmetic-anim--shimmer {
+  overflow: hidden;
+}
+
+.cosmetic-anim--shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  animation: cosmetic-shimmer-sweep 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.cosmetic-anim--pulse {
+  animation: cosmetic-pulse-soft 2.4s ease-in-out infinite;
+}
+
+.cosmetic-anim--glow {
+  animation: cosmetic-glow-soft 2.6s ease-in-out infinite;
+}
+
+.cosmetic-anim--prism {
+  animation: cosmetic-prism-shift 4.8s linear infinite;
+}
+
+.profile-avatar.cosmetic-anim--spin,
+.admin-live-frame.cosmetic-anim--spin {
+  animation: cosmetic-spin-ring 6s linear infinite;
+}
+
+.profile-avatar.cosmetic-anim--spin > *,
+.admin-live-frame.cosmetic-anim--spin > * {
+  animation: cosmetic-spin-ring-counter 6s linear infinite;
+}
+
+@keyframes cosmetic-shimmer-sweep {
+  0%, 30% { transform: translateX(-120%); }
+  75%, 100% { transform: translateX(120%); }
+}
+
+@keyframes cosmetic-pulse-soft {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.16); }
+}
+
+@keyframes cosmetic-glow-soft {
+  0%, 100% {
+    box-shadow: 0 0 6px color-mix(in srgb, var(--cosmetic-glow, #c99438) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 14px color-mix(in srgb, var(--cosmetic-glow, #c99438) 85%, transparent);
+  }
+}
+
+@keyframes cosmetic-prism-shift {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+@keyframes cosmetic-spin-ring {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes cosmetic-spin-ring-counter {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(-360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cosmetic-anim,
+  .cosmetic-anim::after,
+  .profile-avatar.cosmetic-anim--spin > *,
+  .admin-live-frame.cosmetic-anim--spin > * {
+    animation: none !important;
+  }
+}

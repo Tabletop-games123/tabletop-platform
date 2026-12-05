@@ -352,7 +352,7 @@ export function registerHttpRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const items = await cosmeticCatalog(deps);
     const etag = cosmeticCatalogCache.get('active')?.etag ?? etagOf(items);
     reply.header('ETag', etag);
-    reply.header('Cache-Control', 'public, max-age=300');
+    reply.header('Cache-Control', 'public, max-age=15, must-revalidate');
     if (request.headers['if-none-match'] === etag) {
       return reply.code(304).send();
     }

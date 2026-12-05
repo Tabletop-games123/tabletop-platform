@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Select, UiButton, UiChip, UiInput, UiModal, UiToggle } from '../../components/ui';
+import {
+  COSMETIC_ANIMATIONS,
+  computeBadgePresentation,
+  computeBannerPresentation,
+  computeFramePresentation,
+  computeTitlePresentation,
+  refreshCosmeticCatalog,
+} from '../../profile/cosmeticStyles';
 import { adminApi, type AdminAsset, type AdminCosmetic } from '../api';
 import { ConfirmDialog } from './shared';
 
@@ -97,6 +105,8 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
   const [previewTheme, setPreviewTheme] = useState<(typeof PREVIEW_THEMES)[number]['id']>('graphite');
   const [gradColor1, setGradColor1] = useState('#2563a8');
   const [gradColor2, setGradColor2] = useState('#6d3cc7');
+  const [iconGrad1, setIconGrad1] = useState('#f59e0b');
+  const [iconGrad2, setIconGrad2] = useState('#ec4899');
   const [busy, setBusy] = useState(false);
   const [activeBusy, setActiveBusy] = useState<string | null>(null);
   const [assets, setAssets] = useState<AdminAsset[]>([]);
@@ -165,6 +175,7 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
         grantRule: draft.grantMode === 'rule' ? (draft.grantRule || 'supporter') : null,
       };
       await adminApi.saveCosmetic(payload);
+      void refreshCosmeticCatalog(true);
       onToast(draft.id ? 'Изменения сохранены' : 'Предмет создан');
       setDraft(null);
       reload();
@@ -318,51 +329,76 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                     ))}
                   </div>
                 </div>
-                {draft.category === 'banner' && (
-                  <div className="admin-live-banner" style={{ background: preview.bg }}>
-                    {draft.assetId && <img src={`/api/assets/${draft.assetId}`} alt="" />}
-                    <span>{draft.label || 'Название баннера'}</span>
-                  </div>
-                )}
-                {draft.category === 'frame' && (
-                  <div className="admin-live-frame-wrap">
-                    <div className="admin-live-frame" style={{ background: preview.bg }}>
-                      <div className="admin-live-avatar">К</div>
+                {draft.category === 'banner' && (() => {
+                  const pres = computeBannerPresentation(draft);
+                  return (
+                    <div
+                      className={`admin-live-banner ${pres.className}`}
+                      style={{ background: preview.bg, ...pres.style }}
+                    >
+                      <span>{draft.label || 'Название баннера'}</span>
                     </div>
-                    <span style={{ color: activeTheme.fg }}>{draft.label || 'Рамка аватара'}</span>
-                  </div>
-                )}
-                {draft.category === 'title' && (
-                  <div className="admin-live-title-wrap">
-                    <strong style={{ color: activeTheme.fg }}>Игрок</strong>
-                    <span
-                      className="admin-live-title-pill"
-                      style={{
-                        background: String(draft.styleConfig.gradient || draft.styleConfig.color || 'transparent'),
-                        color: draft.styleConfig.gradient || draft.styleConfig.color ? '#ffffff' : activeTheme.fg,
-                        textShadow: draft.styleConfig.gradient || draft.styleConfig.color ? '0 1px 2px rgba(0,0,0,0.4)' : 'none',
-                      }}
-                    >
-                      {draft.label || 'Новый титул'}
-                    </span>
-                  </div>
-                )}
-                {draft.category === 'badge' && (
-                  <div className="admin-live-badge-wrap">
-                    <span
-                      className="admin-live-badge"
-                      style={{
-                        borderColor: preview.accent,
-                        background: String(draft.styleConfig.gradient || 'transparent'),
-                        color: draft.styleConfig.gradient ? '#ffffff' : preview.accent,
-                      }}
-                    >
-                      {draft.assetId && <img src={`/api/assets/${draft.assetId}`} alt="" />}
-                      <span>{draft.label || 'Значок'}</span>
-                    </span>
-                    {draft.description && <small className="admin-field-hint" style={{ color: activeTheme.fg, opacity: 0.7 }}>{draft.description}</small>}
-                  </div>
-                )}
+                  );
+                })()}
+                {draft.category === 'frame' && (() => {
+                  const pres = computeFramePresentation(draft);
+                  return (
+                    <div className="admin-live-frame-wrap">
+                      <div
+                        className={`admin-live-frame ${pres.className}`}
+                        style={{ background: preview.bg, ...pres.style }}
+                      >
+                        <div className="admin-live-avatar">К</div>
+                      </div>
+                      <span style={{ color: activeTheme.fg }}>{draft.label || 'Рамка аватара'}</span>
+                    </div>
+                  );
+                })()}
+                {draft.category === 'title' && (() => {
+                  const pres = computeTitlePresentation(draft);
+                  return (
+                    <div className="admin-live-title-wrap">
+                      <strong style={{ color: activeTheme.fg }}>Игрок</strong>
+                      <span
+                        className={`profile-title ${pres.className}`}
+                        style={{ color: activeTheme.fg, ...pres.style }}
+                      >
+                        {draft.label || 'Новый титул'}
+                      </span>
+                    </div>
+                  );
+                })()}
+                {draft.category === 'badge' && (() => {
+                  const pres = computeBadgePresentation(draft);
+                  return (
+                    <div className="admin-live-badge-wrap">
+                      <span
+                        className={`profile-badge ${pres.className}`}
+                        style={{
+                          borderColor: preview.accent,
+                          color: activeTheme.fg,
+                          ...pres.style,
+                        }}
+                      >
+                        {draft.assetId ? (
+                          pres.useMaskIcon ? (
+                            <span className="profile-badge__asset-tinted" style={pres.iconStyle} aria-hidden="true" />
+                          ) : (
+                            <img className="profile-badge__asset" src={`/api/assets/${draft.assetId}`} alt="" />
+                          )
+                        ) : (
+                          <span className="profile-badge__icon" style={pres.iconStyle} aria-hidden="true">✦</span>
+                        )}
+                        <span>{draft.label || 'Значок'}</span>
+                      </span>
+                      {draft.description && (
+                        <small className="admin-field-hint" style={{ color: activeTheme.fg, opacity: 0.7 }}>
+                          {draft.description}
+                        </small>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
                 );
               })()}
@@ -517,9 +553,19 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                   <UiButton
                     size="sm"
                     variant="ghost"
-                    onClick={() => setDraft({ ...draft, styleConfig: { ...draft.styleConfig, color: '', gradient: '' } })}
+                    onClick={() => setDraft({
+                      ...draft,
+                      styleConfig: {
+                        ...draft.styleConfig,
+                        color: '',
+                        gradient: '',
+                        textColor: '',
+                        iconColor: '',
+                        iconGradient: '',
+                      },
+                    })}
                   >
-                    Сбросить цвет
+                    Сбросить цвета
                   </UiButton>
                 </div>
 
@@ -572,16 +618,77 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                     </div>
                   </label>
                   <label className="admin-field">
+                    <span className="admin-field-label">Цвет текста (значок / титул)</span>
+                    <div className="admin-color-row">
+                      <input
+                        type="color"
+                        value={/^#[0-9a-f]{6}$/i.test(String(draft.styleConfig.textColor ?? '')) ? String(draft.styleConfig.textColor) : '#ffffff'}
+                        onChange={(event) => setDraft({
+                          ...draft,
+                          styleConfig: { ...draft.styleConfig, textColor: event.target.value },
+                        })}
+                      />
+                      <UiInput
+                        value={String(draft.styleConfig.textColor ?? '')}
+                        onChange={(event) => setDraft({ ...draft, styleConfig: { ...draft.styleConfig, textColor: event.target.value } })}
+                        placeholder="Авто (#ffffff на заливке)"
+                      />
+                    </div>
+                  </label>
+                  <label className="admin-field">
+                    <span className="admin-field-label">Цвет иконки (SVG / символ)</span>
+                    <div className="admin-color-row">
+                      <input
+                        type="color"
+                        value={/^#[0-9a-f]{6}$/i.test(String(draft.styleConfig.iconColor ?? '')) ? String(draft.styleConfig.iconColor) : iconGrad1}
+                        onChange={(event) => {
+                          const c1 = event.target.value;
+                          setIconGrad1(c1);
+                          setDraft({
+                            ...draft,
+                            styleConfig: { ...draft.styleConfig, iconColor: c1 },
+                          });
+                        }}
+                      />
+                      <UiInput
+                        value={String(draft.styleConfig.iconColor ?? '')}
+                        onChange={(event) => setDraft({ ...draft, styleConfig: { ...draft.styleConfig, iconColor: event.target.value } })}
+                        placeholder="Без перекраски (оригинал)"
+                      />
+                    </div>
+                  </label>
+                  <label className="admin-field">
+                    <span className="admin-field-label">Градиент SVG-иконки (опционально)</span>
+                    <div className="admin-color-row">
+                      <input
+                        type="color"
+                        value={iconGrad2}
+                        onChange={(event) => {
+                          const c2 = event.target.value;
+                          setIconGrad2(c2);
+                          setDraft({
+                            ...draft,
+                            styleConfig: {
+                              ...draft.styleConfig,
+                              iconGradient: `linear-gradient(135deg, ${iconGrad1}, ${c2})`,
+                            },
+                          });
+                        }}
+                      />
+                      <UiInput
+                        value={String(draft.styleConfig.iconGradient ?? '')}
+                        onChange={(event) => setDraft({ ...draft, styleConfig: { ...draft.styleConfig, iconGradient: event.target.value } })}
+                        placeholder="linear-gradient(135deg, #f59e0b, #ec4899)"
+                      />
+                    </div>
+                  </label>
+                  <label className="admin-field">
                     <span className="admin-field-label">Анимация</span>
                     <Select
                       value={String(draft.styleConfig.animation ?? 'none')}
                       onChange={(value) => setDraft({ ...draft, styleConfig: { ...draft.styleConfig, animation: value } })}
                       ariaLabel="Анимация"
-                      options={[
-                        { value: 'none', label: 'Без анимации' },
-                        { value: 'shimmer', label: 'Мягкий перелив (Shimmer)' },
-                        { value: 'spin', label: 'Вращение (Spin)' },
-                      ]}
+                      options={COSMETIC_ANIMATIONS.map((anim) => ({ value: anim.value, label: anim.label }))}
                     />
                   </label>
                   <label className="admin-field">

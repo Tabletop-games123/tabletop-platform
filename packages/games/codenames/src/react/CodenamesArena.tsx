@@ -607,7 +607,17 @@ function TeamPanel({
                       {formatted.lines[1]}
                       {member.supporter && (
                         <CnTooltip content="Меценат">
-                          <span className="cn-supporter-mark" aria-label="Меценат">✦</span>
+                          <span className="cn-supporter-mark" aria-label="Меценат">
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+    <path d="M1.6 15.8L3.5 12.1L8.4 14.1L8.1 18.6L1.6 15.8Z" />
+    <path d="M4.2 11.2L8.0 9.6L11.1 16.1L9.2 18.2L9.4 13.4L4.2 11.2Z" />
+    <path d="M16.9 6.8L20.5 8.2L17.9 9.4L16.9 6.8Z" />
+    <path d="M20.8 9.0L22.4 12.6L18.5 14.3L17.6 10.3L20.8 9.0Z" />
+    <path d="M7.6 6.8L10.2 5.7L15.4 16.5L13.7 19.6L7.6 6.8Z" />
+    <path d="M11.1 5.3L14.4 4.0L19.6 14.8L16.3 16.1L11.1 5.3Z" />
+    <path d="M16.5 17.0L19.8 15.6L20.2 17.3L14.8 19.8L16.5 17.0Z" />
+  </svg>
+</span>
                         </CnTooltip>
                       )}
                     </span>
@@ -617,7 +627,17 @@ function TeamPanel({
                     {formatted.lines[0]}
                     {member.supporter && (
                       <CnTooltip content="Меценат">
-                        <span className="cn-supporter-mark" aria-label="Меценат">✦</span>
+                        <span className="cn-supporter-mark" aria-label="Меценат">
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+    <path d="M1.6 15.8L3.5 12.1L8.4 14.1L8.1 18.6L1.6 15.8Z" />
+    <path d="M4.2 11.2L8.0 9.6L11.1 16.1L9.2 18.2L9.4 13.4L4.2 11.2Z" />
+    <path d="M16.9 6.8L20.5 8.2L17.9 9.4L16.9 6.8Z" />
+    <path d="M20.8 9.0L22.4 12.6L18.5 14.3L17.6 10.3L20.8 9.0Z" />
+    <path d="M7.6 6.8L10.2 5.7L15.4 16.5L13.7 19.6L7.6 6.8Z" />
+    <path d="M11.1 5.3L14.4 4.0L19.6 14.8L16.3 16.1L11.1 5.3Z" />
+    <path d="M16.5 17.0L19.8 15.6L20.2 17.3L14.8 19.8L16.5 17.0Z" />
+  </svg>
+</span>
                       </CnTooltip>
                     )}
                   </>

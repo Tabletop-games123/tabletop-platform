@@ -543,14 +543,22 @@
 }
 
 .cn-supporter-mark {
-  margin-left: 3px;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
   color: #f0be59;
-  font-size: 11px;
-  line-height: 1;
+  vertical-align: -2px;
+  filter: drop-shadow(0 0 3px rgba(240, 190, 89, 0.35));
+}
+
+.cn-supporter-mark svg {
+  width: 13px;
+  height: 13px;
 }
 
 :root[data-theme='paper'] .cn-supporter-mark {
-  color: #9a5a08;
+  color: #8f5006;
+  filter: none;
 }
 
 .cn-player__host-icon {

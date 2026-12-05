@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { CosmeticItem } from '@tabletop/shared';
 
-export type CosmeticAnimation = 'none' | 'shimmer' | 'pulse' | 'glow' | 'prism' | 'spin';
+export type CosmeticAnimation = 'none' | 'gold_foil' | 'shimmer' | 'pulse' | 'glow' | 'prism' | 'spin';
 
 export const COSMETIC_ANIMATIONS: ReadonlyArray<{ value: CosmeticAnimation; label: string }> = [
   { value: 'none', label: 'Без анимации' },
+  { value: 'gold_foil', label: 'Золотая фольга (Премиум)' },
   { value: 'shimmer', label: 'Мягкий перелив (Shimmer)' },
   { value: 'pulse', label: 'Мягкое дыхание (Pulse)' },
   { value: 'glow', label: 'Свечение (Glow)' },

@@ -495,14 +495,19 @@
   place-items: center;
   margin-left: 0;
   color: #f0be59;
-  font-size: 14px;
   line-height: 1;
-  animation: supporter-badge-shimmer 2.8s ease-in-out infinite;
+  animation: supporter-mark-glow 3s ease-in-out infinite;
 }
 
-:root[data-theme='paper'] .profile-supporter-mark {
-  color: #9a5a08;
-  animation: supporter-badge-shimmer-paper 2.8s ease-in-out infinite;
+.profile-supporter-mark svg {
+  width: 15px;
+  height: 15px;
+}
+
+:root[data-theme='paper'] .profile-supporter-mark,
+[data-theme='paper'] .profile-supporter-mark {
+  color: #8f5006;
+  animation: supporter-mark-glow-paper 3s ease-in-out infinite;
 }
 
 .profile-friend-mark svg {
@@ -531,7 +536,8 @@
   color: transparent;
 }
 
-:root[data-theme='paper'] .profile-title--table_keeper {
+:root[data-theme='paper'] .profile-title--table_keeper,
+[data-theme='paper'] .profile-title--table_keeper {
   background: linear-gradient(
     90deg,
     #8f5308 0%,
@@ -718,45 +724,67 @@
   line-height: 1;
 }
 
-.profile-badge__asset {
+.profile-badge__asset,
+.profile-badge__svg {
   width: 15px;
   height: 15px;
   object-fit: contain;
 }
 
+.profile-badge__icon--ingots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .profile-badge--supporter {
-  border-color: color-mix(in srgb, #d4962a 72%, var(--ui-popover-border));
-  background: color-mix(in srgb, #d4962a 18%, var(--ui-menu-item-hover));
-  color: #f0be59;
-  animation: supporter-badge-shimmer 2.8s ease-in-out infinite;
+  position: relative;
+  overflow: hidden;
+  border-color: #e7b952;
+  background: linear-gradient(135deg, #d89b28 0%, #f3cb68 48%, #c7881c 100%);
+  color: #1c1304;
+  font-weight: 700;
+  box-shadow: 0 0 10px rgba(216, 155, 40, 0.34), inset 0 1px 0 rgba(255, 246, 214, 0.55);
 }
 
-:root[data-theme='paper'] .profile-badge--supporter {
-  border-color: rgba(154, 90, 8, 0.45);
-  background: rgba(184, 115, 20, 0.14);
-  color: #8a4f06;
-  animation: supporter-badge-shimmer-paper 2.8s ease-in-out infinite;
+.profile-badge--supporter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 250, 232, 0.52) 50%,
+    transparent 76%
+  );
+  transform: translateX(-130%);
+  animation: cosmetic-shimmer-sweep 3.2s ease-in-out infinite;
+  pointer-events: none;
 }
 
-@keyframes supporter-badge-shimmer {
+:root[data-theme='paper'] .profile-badge--supporter,
+[data-theme='paper'] .profile-badge--supporter {
+  border-color: #9e650c;
+  background: linear-gradient(135deg, #d99c2a 0%, #f2c862 48%, #c48519 100%);
+  color: #1c1304;
+  box-shadow: 0 1px 6px rgba(158, 101, 12, 0.25), inset 0 1px 0 rgba(255, 246, 214, 0.55);
+}
+
+@keyframes supporter-mark-glow {
   0%, 100% {
-    color: #e2a83b;
     filter: drop-shadow(0 0 0 transparent);
   }
   50% {
-    color: #ffe28a;
-    filter: drop-shadow(0 0 5px rgba(240, 190, 89, 0.55));
+    filter: drop-shadow(0 0 5px rgba(240, 190, 89, 0.65));
   }
 }
 
-@keyframes supporter-badge-shimmer-paper {
+@keyframes supporter-mark-glow-paper {
   0%, 100% {
-    color: #8a4f06;
     filter: drop-shadow(0 0 0 transparent);
   }
   50% {
-    color: #c26d08;
-    filter: drop-shadow(0 0 4px rgba(184, 115, 20, 0.4));
+    filter: drop-shadow(0 0 4px rgba(143, 80, 6, 0.45));
   }
 }
 
@@ -1303,10 +1331,10 @@
   width: auto;
 }
 
-.member-profile-head__text > span {
+:where(.member-profile-head__text > span) {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1766,8 +1794,33 @@
 }
 
 .profile-badge--custom-style:not(.cosmetic-anim),
-:root[data-theme='paper'] .profile-badge--custom-style:not(.cosmetic-anim) {
+:root[data-theme='paper'] .profile-badge--custom-style:not(.cosmetic-anim),
+[data-theme='paper'] .profile-badge--custom-style:not(.cosmetic-anim) {
   animation: none;
+}
+
+.profile-badge--custom-style:not(.cosmetic-anim--shimmer):not(.cosmetic-anim--gold_foil)::after {
+  display: none;
+}
+
+.cosmetic-anim--gold_foil {
+  overflow: hidden;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--cosmetic-glow, #d89b28) 42%, transparent);
+}
+
+.cosmetic-anim--gold_foil::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 250, 232, 0.52) 50%,
+    transparent 76%
+  );
+  transform: translateX(-130%);
+  animation: cosmetic-shimmer-sweep 3.2s ease-in-out infinite;
+  pointer-events: none;
 }
 
 .profile-badge--custom-fill {

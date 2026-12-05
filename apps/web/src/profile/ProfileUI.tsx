@@ -28,6 +28,7 @@ import {
   UiLogOutIcon,
   UiPencilIcon,
   UiSpannerIcon,
+  UiSupporterIngotsIcon,
   UiTrashIcon,
   UiUserCheckIcon,
   UiUserIcon,
@@ -264,12 +265,9 @@ function BadgePill({ badge, compact = false }: { badge: ResolvedBadge; compact?:
             />
           )
         ) : badge.id === 'supporter' ? (
-          <img
-            className="profile-badge__asset"
-            src="/api/assets/00000000-0000-0000-0000-000000000001"
-            alt=""
-            aria-hidden="true"
-          />
+          <span className="profile-badge__icon profile-badge__icon--ingots" style={pres.iconStyle} aria-hidden="true">
+            <UiSupporterIngotsIcon className="profile-badge__svg" />
+          </span>
         ) : badge.id === 'heisenberg' || badge.id === 'jesse' ? (
           <img
             className="profile-badge__asset"
@@ -470,7 +468,9 @@ function ProfileHeader({
                   {hasDiscord(profile) && <DiscordMark />}
                   {shownBadges.includes('supporter') && (
                     <Tooltip content="Меценат">
-                      <span className="profile-supporter-mark" aria-label="Меценат">✦</span>
+                      <span className="profile-supporter-mark" aria-label="Меценат">
+                    <UiSupporterIngotsIcon />
+                  </span>
                     </Tooltip>
                   )}
                   {isFriend && (
@@ -559,7 +559,9 @@ export function ProfileMenuHeader({
                 {hasDiscord(profile) && <DiscordMark />}
                 {visibleBadges.includes('supporter') && (
                   <Tooltip content="Меценат">
-                    <span className="profile-supporter-mark" aria-label="Меценат">✦</span>
+                    <span className="profile-supporter-mark" aria-label="Меценат">
+                    <UiSupporterIngotsIcon />
+                  </span>
                   </Tooltip>
                 )}
                 {friendMark && (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Select, UiButton, UiChip, UiInput, UiModal, UiToggle } from '../../components/ui';
+import { UiSupporterIngotsIcon } from '../../components/UiIcons';
 import {
   COSMETIC_ANIMATIONS,
   computeBadgePresentation,
@@ -312,6 +313,7 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                 return (
               <div
                 className="admin-cosmetic-live"
+                data-theme={previewTheme}
                 style={{ background: activeTheme.bg, color: activeTheme.fg }}
               >
                 <div className="admin-upload-row">
@@ -376,15 +378,18 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                 })()}
                 {draft.category === 'badge' && (() => {
                   const pres = computeBadgePresentation(draft);
+                  const hasCustomStyle = Object.keys(pres.style).length > 0;
                   return (
                     <div className="admin-live-badge-wrap">
                       <span
-                        className={`profile-badge ${pres.className}`}
-                        style={{
-                          borderColor: preview.accent,
-                          color: activeTheme.fg,
-                          ...pres.style,
-                        }}
+                        className={[
+                          'profile-badge',
+                          draft.slug ? `profile-badge--${draft.slug}` : '',
+                          pres.className,
+                        ].filter(Boolean).join(' ')}
+                        style={hasCustomStyle
+                          ? pres.style
+                          : (draft.slug === 'supporter' ? undefined : { borderColor: preview.accent, color: activeTheme.fg })}
                       >
                         {draft.assetId ? (
                           pres.useMaskIcon ? (
@@ -392,6 +397,10 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                           ) : (
                             <img className="profile-badge__asset" src={`/api/assets/${draft.assetId}`} alt="" />
                           )
+                        ) : draft.slug === 'supporter' ? (
+                          <span className="profile-badge__icon profile-badge__icon--ingots" style={pres.iconStyle} aria-hidden="true">
+                            <UiSupporterIngotsIcon className="profile-badge__svg" />
+                          </span>
                         ) : (
                           <span className="profile-badge__icon" style={pres.iconStyle} aria-hidden="true">✦</span>
                         )}

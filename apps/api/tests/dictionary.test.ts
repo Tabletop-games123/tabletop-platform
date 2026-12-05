@@ -159,6 +159,41 @@ describe('Academic dictionary service & API', () => {
     }
   });
 
+  it('не использует угадыватель окончаний (пикми, столми, кринжами, вайбами, скуфами -> false; настоящие склонения -> true)', async () => {
+    const dictionary = new DictionaryService();
+    await dictionary.ready();
+
+    const pikmi = await dictionary.checkWord('пикми');
+    expect(pikmi.isAllowed).toBe(false);
+    expect(pikmi.lemmas).toEqual(['пикми']);
+    expect(pikmi.lemmas).not.toContain('пике');
+
+    const pike = await dictionary.checkWord('пике');
+    expect(pike.isAllowed).toBe(true);
+
+    for (const slangOrFake of ['столми', 'кринжами', 'вайбами', 'скуфами']) {
+      const res = await dictionary.checkWord(slangOrFake);
+      expect(res.isAllowed).toBe(false);
+      expect(res.lemmas).toEqual([slangOrFake]);
+    }
+
+    const stolami = await dictionary.checkWord('столами');
+    expect(stolami.isAllowed).toBe(true);
+    expect(stolami.lemmas).toContain('стол');
+
+    const oknami = await dictionary.checkWord('окнами');
+    expect(oknami.isAllowed).toBe(true);
+    expect(oknami.lemmas).toContain('окно');
+
+    const lyudmi = await dictionary.checkWord('людьми');
+    expect(lyudmi.isAllowed).toBe(true);
+    expect(lyudmi.lemmas).toContain('человек');
+
+    const stekla = await dictionary.checkWord('стекла');
+    expect(stekla.isAllowed).toBe(true);
+    expect(stekla.lemmas).toEqual(expect.arrayContaining(['стекло', 'стечь']));
+  });
+
   it('GET /api/dictionary/check валидирует слово, отдаёт loadedDictionaries и держит rate-limit', async () => {
     const { app, close } = await makeDictionaryApp({ dictionaryCheckPerMinute: 6 });
     try {

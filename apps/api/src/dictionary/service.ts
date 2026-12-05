@@ -197,10 +197,14 @@ export class DictionaryService {
     const parses = Az.Morph(normalized);
     const dictionaryLemmas: string[] = [];
     const seenDictKeys = new Set<string>();
-    const predictedLemmas: string[] = [];
-    const seenPredKeys = new Set<string>();
 
+    // Используем только реальный словарь словоформ (parse.parser === 'Dictionary'),
+    // без эвристического угадывателя PrefixKnown/SuffixKnown (иначе сленг вроде «пикми»
+    // ложно приводится к «пике» через обрезку окончания).
     for (const parse of parses) {
+      if (parse.parser !== 'Dictionary') {
+        continue;
+      }
       let lemmaWord: string | undefined;
       try {
         lemmaWord = parse.normalize().word;
@@ -210,11 +214,7 @@ export class DictionaryService {
       if (!lemmaWord || lemmaWord === 'undefined') {
         continue;
       }
-      if (parse.parser === 'Dictionary') {
-        addCandidate(dictionaryLemmas, seenDictKeys, lemmaWord);
-      } else if (parse.parser === 'PrefixKnown' || parse.parser === 'SuffixKnown') {
-        addCandidate(predictedLemmas, seenPredKeys, lemmaWord);
-      }
+      addCandidate(dictionaryLemmas, seenDictKeys, lemmaWord);
     }
 
     const candidates: string[] = [];
@@ -228,17 +228,7 @@ export class DictionaryService {
         addCandidate(candidates, seenCandidateKeys, lemma);
       }
     } else {
-      if (this.index.entries.has(inputKey)) {
-        addCandidate(candidates, seenCandidateKeys, normalized);
-      }
-      for (const lemma of predictedLemmas) {
-        if (this.index.entries.has(toDictionaryIndexKey(lemma))) {
-          addCandidate(candidates, seenCandidateKeys, lemma);
-        }
-      }
-      if (candidates.length === 0) {
-        addCandidate(candidates, seenCandidateKeys, normalized);
-      }
+      addCandidate(candidates, seenCandidateKeys, normalized);
     }
 
     const lemmaMatches: DictionaryLemmaMatch[] = candidates

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  BoardLayoutConfigSchema,
   CHAT_MAX_LENGTH,
   GameModeSchema,
   WordPackSlugSchema,
@@ -12,7 +13,7 @@ import {
 } from './room';
 
 const clueWord = z.string().min(1).max(40);
-const clueCount = z.number().int().min(0).max(11);
+const clueCount = z.number().int().min(0).max(23);
 const clueId = z.string().min(1).max(32);
 const cardId = z.string().min(1).max(16);
 const targetPlayerId = z.string().min(1).max(64);
@@ -30,6 +31,7 @@ export const GameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ping_card'), cardId }),
   z.strictObject({ type: z.literal('reveal_card'), cardId }),
   z.strictObject({ type: z.literal('end_turn') }),
+  z.strictObject({ type: z.literal('skip_turn') }),
   z.strictObject({ type: z.literal('toggle_timer_pause') }),
   z.strictObject({
     type: z.literal('file_dispute'),
@@ -73,6 +75,7 @@ export const UpdateSettingsSchema = z
     mode: GameModeSchema.optional(),
     packSlugs: z.array(WordPackSlugSchema).min(1).max(8).optional(),
     timerConfig: TimerConfigSchema.partial().optional(),
+    boardLayout: BoardLayoutConfigSchema.optional(),
     rolesLocked: z.boolean().optional(),
     chatEnabled: z.boolean().optional(),
     ruleTags: z.array(z.string()).optional(),

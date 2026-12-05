@@ -1,3 +1,4 @@
+import { CARD_LAYOUT } from './constants';
 import { getEndTurnTimer, getPickTimers, getRemainingCounts, hasPendingDispute, isGamePaused } from './engine';
 import type { CodenamesState, CodenamesView, CodenamesViewer } from './types';
 
@@ -6,9 +7,9 @@ export function projectState(state: CodenamesState, viewer: CodenamesViewer): Co
   const showKey = viewer.role === 'captain' || state.phase === 'finished';
   const pings: Record<string, string> = {};
 
-  if (viewer.team && viewer.role !== 'spectator' && state.phase !== 'finished') {
+  if (state.phase === 'guess') {
     for (const [playerId, ping] of Object.entries(state.pings)) {
-      if (ping.team === viewer.team) {
+      if (ping.team === state.activeTeam) {
         pings[playerId] = ping.cardId;
       }
     }
@@ -40,7 +41,7 @@ export function projectState(state: CodenamesState, viewer: CodenamesViewer): Co
     canSeeTeamVotes && !isGamePaused(state.timer, state.phase)
       ? getPickTimers(state)
       : [];
-  const endTurnVotes = canSeeTeamVotes
+  const endTurnVotes = state.phase === 'guess'
     ? Object.entries(state.endTurnVotes)
       .filter(([, vote]) => vote.team === state.activeTeam)
       .map(([playerId]) => playerId)
@@ -50,9 +51,7 @@ export function projectState(state: CodenamesState, viewer: CodenamesViewer): Co
       ? getEndTurnTimer(state)
       : null;
 
-  const visiblePingEvents = state.recentPingEvents.filter(
-    (event) => event.isOpponent || (viewer.role !== 'spectator' && viewer.team === event.team),
-  );
+  const visiblePingEvents = state.recentPingEvents;
 
   const visibleTurnLog = isHost
     ? state.turnLog
@@ -68,6 +67,7 @@ export function projectState(state: CodenamesState, viewer: CodenamesViewer): Co
 
   return {
     mode: state.mode,
+    boardLayout: state.boardLayout ?? { starting: CARD_LAYOUT.starting, second: CARD_LAYOUT.second },
     cards: state.cards.map((card) => ({
       id: card.id,
       text: card.text,

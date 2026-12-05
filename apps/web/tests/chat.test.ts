@@ -75,6 +75,22 @@ describe('группировка чата', () => {
     expect(items[0]?.type === 'text' ? items[0].group.messages : []).toHaveLength(1);
     expect(items[1]?.type === 'text' ? items[1].group.messages : []).toHaveLength(1);
   });
+
+  it('разрывает группу после 5 сообщений или при паузе дольше 2 минут, чтобы не терять шапку с кнопкой мьюта', () => {
+    const burst = Array.from({ length: 6 }, (_, index) => (
+      text({ senderId: 'p2', senderName: 'Дима', teamAtSend: 'blue', ts: 10_000 + index * 1_000 })
+    ));
+    const burstItems = groupChatMessages(burst, 'p1');
+    expect(burstItems).toHaveLength(2);
+    expect(burstItems[0]?.type === 'text' ? burstItems[0].group.messages : []).toHaveLength(5);
+    expect(burstItems[1]?.type === 'text' ? burstItems[1].group.messages : []).toHaveLength(1);
+
+    const delayed = [
+      text({ senderId: 'p2', senderName: 'Дима', teamAtSend: 'blue', ts: 10_000 }),
+      text({ senderId: 'p2', senderName: 'Дима', teamAtSend: 'blue', ts: 10_000 + 125_000 }),
+    ];
+    expect(groupChatMessages(delayed, 'p1')).toHaveLength(2);
+  });
 });
 
 describe('цвета чипсов /claim', () => {

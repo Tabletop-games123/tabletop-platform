@@ -12,6 +12,7 @@ import {
   reshuffleWords,
 } from '@tabletop/game-codenames/core';
 import type {
+  BoardLayoutConfig,
   CodenamesAction,
   CodenamesErrorCode,
   CodenamesViewer,
@@ -20,7 +21,7 @@ import type {
   TimerConfig,
 } from '@tabletop/game-codenames/core';
 
-import { normalizeRuleTags } from '@tabletop/shared';
+import { DEFAULT_BOARD_LAYOUT, normalizeRuleTags } from '@tabletop/shared';
 import { CHAT_MESSAGE_MAX_LENGTH, sanitizeUserText } from '../../lib/userText';
 import { AdminPanel } from './AdminPanel';
 import { ChatWindow } from '../../chat/ChatWindow';
@@ -114,6 +115,7 @@ const INITIAL_SETTINGS: RoomSettings = {
   mode: 'casual',
   packSlugs: [...DEFAULT_PACK_SLUGS],
   timerConfig: DEFAULT_TIMER_CONFIG,
+  boardLayout: DEFAULT_BOARD_LAYOUT,
   rolesLocked: false,
   chatEnabled: true,
   ruleTags: [],
@@ -129,6 +131,7 @@ function createDemoGame(
   mode: GameMode,
   timerConfig: TimerConfig,
   recentNorms: readonly string[] = [],
+  boardLayout: BoardLayoutConfig = DEFAULT_BOARD_LAYOUT,
 ) {
   return createGame({
     packs: [pack],
@@ -137,6 +140,7 @@ function createDemoGame(
     now: Date.now(),
     mode,
     timerConfig,
+    boardLayout,
   });
 }
 
@@ -229,6 +233,12 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
     return () => window.clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    if (state.phase === 'finished') {
+      setSettings((curr) => (curr.rolesLocked ? { ...curr, rolesLocked: false } : curr));
+    }
+  }, [state.phase]);
+
   useCodenamesAudio({
     view,
     currentPlayerId,
@@ -290,6 +300,9 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         activeOperativeIds: activeOperativesRef.current,
       });
       setState(nextState);
+      if (nextState.phase === 'finished') {
+        setSettings((curr) => (curr.rolesLocked ? { ...curr, rolesLocked: false } : curr));
+      }
       setErrorCode(null);
       if (action.type === 'ping_card' && viewer.team === state.activeTeam) {
         playCardPickSound(soundMuted, state.phase === 'clue' ? 0.5 : 1);
@@ -312,13 +325,15 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const handleNewGame = (
     overrideMode?: GameMode,
     overrideTimers?: TimerConfig,
+    overrideLayout?: BoardLayoutConfig,
   ) => {
     const nextSeed = nextRandomSeed();
     const mode = overrideMode ?? settings.mode;
     const timerConfig = overrideTimers ?? settings.timerConfig;
+    const boardLayout = overrideLayout ?? settings.boardLayout ?? DEFAULT_BOARD_LAYOUT;
     setMatchSeed(nextSeed);
     setMembers((curr) => shuffleTeams(curr));
-    setState(createDemoGame(nextSeed, activePack(), mode, timerConfig, state.recentNorms));
+    setState(createDemoGame(nextSeed, activePack(), mode, timerConfig, state.recentNorms, boardLayout));
     setMessages((current) => current.filter((message) => message.kind !== 'claim'));
     setEditClaim(null);
     setErrorCode(null);
@@ -469,6 +484,12 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
   const handleApplyTimerConfig = (timerConfig: TimerConfig) => {
     setSettings((curr) => ({ ...curr, timerConfig }));
     handleNewGame(settings.mode, timerConfig);
+    setSettingsOpen(false);
+  };
+
+  const handleApplyBoardLayout = (boardLayout: BoardLayoutConfig) => {
+    setSettings((curr) => ({ ...curr, boardLayout }));
+    handleNewGame(settings.mode, settings.timerConfig, boardLayout);
     setSettingsOpen(false);
   };
 
@@ -840,6 +861,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             <RulesIcon />
             <span>Правила</span>
           </UiButton>
+          {view.mode === 'advanced' && <DictionaryPopover />}
           <UiButton
             className="demo-topbar__admin"
             active={adminOpen}
@@ -977,7 +999,6 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             onToggleMute={handleToggleSound}
             onVolumeChange={handleVolumeChange}
           />
-          {view.mode === 'advanced' && <DictionaryPopover />}
           <Tooltip content={!settings.chatEnabled ? 'Чат отключён' : chatOpen ? 'Скрыть чат' : 'Чат'}>
             <UiIconButton
               className="demo-topbar__icon-button"
@@ -1035,8 +1056,9 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
         </div>
       </div>
 
-      {settings.chatEnabled && chatOpen && (
+      {settings.chatEnabled && (
         <ChatWindow
+          open={chatOpen}
           messages={visibleMessages}
           members={members.map((member) => ({
             id: member.id,
@@ -1099,6 +1121,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
           onChangeSettings={handleUpdateSettings}
           onChangeMode={handleChangeMode}
           onApplyTimerConfig={handleApplyTimerConfig}
+          onApplyBoardLayout={handleApplyBoardLayout}
           onReshuffleWords={handleReshuffleWords}
           onNewGame={() => {
             handleNewGame();

@@ -419,6 +419,12 @@ describe('чат и slash-команды', () => {
     expect(chatMessages.some((message) => message.kind === 'claim')).toBe(false);
     expect(chatMessages.some((message) => message.kind === 'text')).toBe(true);
     expect(removedClaims.flat()).toContain(claim.id);
+
+    const prevSeq = viewOf(actor, 'p1').lastCue?.seq ?? 0;
+    await actor.hostAction('p1', { action: 'new_game' });
+    const nextCue = viewOf(actor, 'p1').lastCue;
+    expect(nextCue?.kind).toBe('game_reshuffled');
+    expect(nextCue?.seq).toBeGreaterThan(prevSeq);
   });
 
   it('закрывает отправку нового клейма после шифра капитана', async () => {
@@ -511,6 +517,43 @@ describe('чат и slash-команды', () => {
       .rejects.toMatchObject({ code: 'ERR_ROLES_LOCKED' });
     await expect(actor.seat('p2', { action: 'set_team', targetPlayerId: 'p2', team: 'blue' }))
       .rejects.toMatchObject({ code: 'ERR_ROLES_LOCKED' });
+  });
+
+  it('автоматически открывает слоты (rolesLocked = false) после завершения партии', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    await actor.updateSettings('p1', { rolesLocked: true });
+    expect(actor.snapshotFor('p1').room.rolesLocked).toBe(true);
+
+    const matchId = actor.snapshotFor('p1').matchId!;
+    const activeTeam = viewOf(actor, 'p1').activeTeam;
+    const captain = activeTeam === 'red' ? 'p1' : 'p3';
+    const operative = activeTeam === 'red' ? 'p2' : 'p4';
+    await actor.act(captain, matchId, 'clue-finish', { type: 'submit_clue', word: 'финиш', count: 1 });
+    const assassin = viewOf(actor, captain).cards.find((card) => card.role === 'assassin')!;
+    await actor.act(operative, matchId, 'reveal-assassin', { type: 'reveal_card', cardId: assassin.id });
+
+    expect(actor.snapshotFor('p1').room.status).toBe('finished');
+    expect(actor.snapshotFor('p1').room.rolesLocked).toBe(false);
+    await actor.seat('p2', { action: 'set_team', targetPlayerId: 'p2', team: 'blue' });
+  });
+
+  it('обновляет раскладку карт через updateSettings и пересобирает 25 карточек с 1 убийцей', async () => {
+    const { actor } = makeActor();
+    await seatFullLobby(actor);
+    await actor.hostAction('p1', { action: 'new_game' });
+    await actor.updateSettings('p1', { boardLayout: { starting: 8, second: 7 } });
+
+    expect(actor.snapshotFor('p1').room.boardLayout).toEqual({ starting: 8, second: 7 });
+    const captainView = viewOf(actor, viewOf(actor, 'p1').activeTeam === 'red' ? 'p1' : 'p3');
+    const startingTeam = captainView.startingTeam;
+    const secondTeam = startingTeam === 'red' ? 'blue' : 'red';
+    expect(captainView.cards).toHaveLength(25);
+    expect(captainView.cards.filter((card) => card.role === startingTeam)).toHaveLength(8);
+    expect(captainView.cards.filter((card) => card.role === secondTeam)).toHaveLength(7);
+    expect(captainView.cards.filter((card) => card.role === 'neutral')).toHaveLength(9);
+    expect(captainView.cards.filter((card) => card.role === 'assassin')).toHaveLength(1);
   });
 
   it('разрешает free_captain только хосту или капитану своей команды', async () => {

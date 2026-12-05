@@ -68,8 +68,8 @@ test('projections hide secret roles, non-team pings, pending disputes, and block
   assert.ok(specView.cards.every((c) => c.role === undefined));
   assert.ok(capView.cards.every((c) => c.role !== undefined));
   assert.deepEqual(opView.pings, { ro: unrevealedCard.id });
-  assert.deepEqual(specView.pings, {});
-  assert.deepEqual(hostView.pings, {});
+  assert.deepEqual(specView.pings, { ro: unrevealedCard.id });
+  assert.deepEqual(hostView.pings, { ro: unrevealedCard.id });
 
   assert.equal(opView.disputes.length, 0);
   assert.equal(opView.activeDispute, null);
@@ -474,13 +474,13 @@ test('timer disabled mode still resolves 1.5s pickTimers and consensus end_turn'
   assert.equal(state.phase, 'clue');
 });
 
-test('projectState hides team ping events and pending dispute metadata from non-hosts/opponents', () => {
+test('projectState exposes team ping events during clue phase and hides pending dispute metadata from non-hosts/opponents', () => {
   let state = createGame({ words: DEFAULT_WORDS, seed: 44, now: 0, startingTeam: 'red' });
   const target = state.cards[0];
   state = applyAction(state, redOp, { type: 'ping_card', cardId: target.id }, { now: 500 });
   assert.equal(projectState(state, redOp).recentPingEvents.length, 1);
-  assert.equal(projectState(state, blueOp).recentPingEvents.length, 0);
-  assert.equal(projectState(state, spectator).recentPingEvents.length, 0);
+  assert.equal(projectState(state, blueOp).recentPingEvents.length, 1);
+  assert.equal(projectState(state, spectator).recentPingEvents.length, 1);
 
   state = applyAction(state, redCap, { type: 'submit_clue', word: 'тест', count: 1 }, { now: 1000 });
   state = applyAction(state, blueOp, { type: 'file_dispute', clueId: 'clue-1', reason: 'скрыто' }, { now: 2000 });
@@ -505,4 +505,129 @@ test('emits distinct card_neutral and card_enemy cues when missing', () => {
   const redCard = state.cards.find((c) => c.role === 'red');
   state = applyAction(state, blueOp, { type: 'reveal_card', cardId: redCard.id }, { now: 4000 });
   assert.equal(state.lastCue?.kind, 'card_enemy');
+});
+
+test('opponents and spectators see active team pings and endTurnVotes during guess phase', () => {
+  const ctx = (now) => ({ now, activeOperativeIds: ['ro'] });
+  let state = createGame({ words: DEFAULT_WORDS, seed: 31, now: 0, startingTeam: 'red' });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'метка', count: 2 }, ctx(1000));
+  const target = state.cards[0];
+  state = applyAction(state, redOp, { type: 'toggle_ping', cardId: target.id }, ctx(1200));
+
+  assert.equal(projectState(state, blueOp).pings.ro, target.id);
+  assert.equal(projectState(state, blueCap).pings.ro, target.id);
+  assert.equal(projectState(state, spectator).pings.ro, target.id);
+
+  state = applyAction(state, redOp, { type: 'end_turn' }, ctx(1400));
+  assert.deepEqual(projectState(state, blueOp).endTurnVotes, ['ro']);
+  assert.deepEqual(projectState(state, spectator).endTurnVotes, ['ro']);
+});
+
+test('pause on last seconds with mark holds turn until mark is resolved or removed', () => {
+  const ctx = (now) => ({ now, activeOperativeIds: ['ro'] });
+  let state = createGame({ words: DEFAULT_WORDS, seed: 61, now: 0, startingTeam: 'red' });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'пауза', count: 2 }, ctx(1000));
+  const ownCard = state.cards.find((c) => c.role === 'red');
+  const endsAt = state.timer.endsAt;
+
+  // За 800мс до конца игрок ставит метку, и хост ставит паузу
+  state = applyAction(state, redOp, { type: 'toggle_ping', cardId: ownCard.id }, ctx(endsAt - 800));
+  state = applyAction(state, hostBlueOp, { type: 'toggle_timer_pause' }, ctx(endsAt - 600));
+  assert.equal(state.timer.manualPaused, true);
+  assert.equal(state.timer.markHoldAfterPause, true);
+
+  // Снимаем паузу через 5 секунд — осталось 600мс (меньше 1.5с на пик)
+  const resumedAt = endsAt + 5000;
+  state = applyAction(state, hostBlueOp, { type: 'toggle_timer_pause' }, ctx(resumedAt));
+  assert.equal(state.timer.manualPaused, false);
+
+  // Через 1.1с общее время уже истекло, но ход НЕ сгорает (ждёт пика)
+  state = expireTurn(state, ctx(resumedAt + 1100));
+  assert.equal(state.activeTeam, 'red');
+  assert.equal(state.phase, 'guess');
+  assert.equal(state.cards.find((c) => c.id === ownCard.id).revealed, false);
+
+  // Через 1.6с после снятия паузы слово пикается и добавляет +15с
+  state = expireTurn(state, ctx(resumedAt + 1600));
+  assert.equal(state.cards.find((c) => c.id === ownCard.id).revealed, true);
+  assert.equal(state.activeTeam, 'red');
+  assert.equal(state.timer.markHoldAfterPause, false);
+  assert.ok(state.timer.endsAt >= resumedAt + 16000);
+
+  // Второй случай: на последних секундах поставили метку и паузу, затем после снятия паузы и истечения времени метку убрали -> ход переходит
+  const secondEndsAt = state.timer.endsAt;
+  const secondCard = state.cards.find((c) => !c.revealed && c.role === 'red');
+  state = applyAction(state, redOp, { type: 'toggle_ping', cardId: secondCard.id }, ctx(secondEndsAt - 500));
+  state = applyAction(state, hostBlueOp, { type: 'toggle_timer_pause' }, ctx(secondEndsAt - 400));
+  const secondResume = secondEndsAt + 2000;
+  state = applyAction(state, hostBlueOp, { type: 'toggle_timer_pause' }, ctx(secondResume));
+  state = expireTurn(state, ctx(secondResume + 900));
+  assert.equal(state.activeTeam, 'red');
+  state = applyAction(state, redOp, { type: 'toggle_ping', cardId: secondCard.id }, ctx(secondResume + 1000));
+  assert.equal(state.activeTeam, 'blue');
+  assert.equal(state.phase, 'clue');
+});
+
+test('on guesser timeout, majority mark reveals card and tie passes turn', () => {
+  const redOp2 = { playerId: 'ro2', team: 'red', role: 'operative' };
+  const redOp3 = { playerId: 'ro3', team: 'red', role: 'operative' };
+  const ctx3 = (now) => ({ now, activeOperativeIds: ['ro', 'ro2', 'ro3'] });
+
+  let state = createGame({ words: DEFAULT_WORDS, seed: 71, now: 0, startingTeam: 'red' });
+  state = applyAction(state, redCap, { type: 'submit_clue', word: 'спор', count: 2 }, ctx3(1000));
+  const ownCards = state.cards.filter((c) => c.role === 'red');
+  const cardA = ownCards[0];
+  const cardB = ownCards[1];
+  const endsAt = state.timer.endsAt;
+
+  // 2 за cardA, 1 за cardB -> по истечении таймера выбирается cardA и даёт +15с
+  state = applyAction(state, redOp, { type: 'toggle_ping', cardId: cardA.id }, ctx3(endsAt - 400));
+  state = applyAction(state, redOp2, { type: 'toggle_ping', cardId: cardA.id }, ctx3(endsAt - 300));
+  state = applyAction(state, redOp3, { type: 'toggle_ping', cardId: cardB.id }, ctx3(endsAt - 200));
+
+  state = expireTurn(state, ctx3(endsAt + 1000));
+  assert.equal(state.cards.find((c) => c.id === cardA.id).revealed, true);
+  assert.equal(state.cards.find((c) => c.id === cardB.id).revealed, false);
+  assert.equal(state.activeTeam, 'red');
+
+  // 1 за cardB, 1 за cardC (равенство при 2 активных) -> по истечении таймера ход переходит синим
+  const ctx2 = (now) => ({ now, activeOperativeIds: ['ro', 'ro2'] });
+  const cardC = ownCards[2];
+  const nextEndsAt = state.timer.endsAt;
+  state = applyAction(state, redOp, { type: 'toggle_ping', cardId: cardB.id }, ctx2(nextEndsAt - 300));
+  state = applyAction(state, redOp2, { type: 'toggle_ping', cardId: cardC.id }, ctx2(nextEndsAt - 200));
+
+  state = expireTurn(state, ctx2(nextEndsAt + 1000));
+  assert.equal(state.cards.find((c) => c.id === cardB.id).revealed, false);
+  assert.equal(state.cards.find((c) => c.id === cardC.id).revealed, false);
+  assert.equal(state.activeTeam, 'blue');
+  assert.equal(state.phase, 'clue');
+});
+
+test('captain can skip turn via skip_turn creating non-disputable pass entry', () => {
+  let state = createGame({ words: DEFAULT_WORDS, seed: 81, now: 0, startingTeam: 'red' });
+  state = applyAction(state, redCap, { type: 'skip_turn' }, { now: 1000 });
+  assert.equal(state.activeTeam, 'blue');
+  assert.equal(state.phase, 'clue');
+  assert.equal(state.lastCue?.kind, 'turn_passed');
+  assert.equal(state.turnLog.length, 1);
+  assert.equal(state.turnLog[0].isPass, true);
+  assert.equal(state.turnLog[0].team, 'red');
+  assert.equal(isClueDisputable(state, state.turnLog[0].id), false);
+});
+
+test('custom boardLayout keeps 25 cards with adjusted neutral count and 1 assassin', () => {
+  const layout = { starting: 7, second: 6 };
+  let state = createGame({ words: DEFAULT_WORDS, seed: 82, now: 0, startingTeam: 'red', boardLayout: layout });
+  assert.equal(state.cards.length, 25);
+  assert.equal(state.cards.filter((c) => c.role === 'red').length, 7);
+  assert.equal(state.cards.filter((c) => c.role === 'blue').length, 6);
+  assert.equal(state.cards.filter((c) => c.role === 'neutral').length, 11);
+  assert.equal(state.cards.filter((c) => c.role === 'assassin').length, 1);
+
+  state = reshuffleWords(state, { words: DEFAULT_WORDS, seed: 83, now: 500, startingTeam: 'blue' });
+  assert.equal(state.cards.filter((c) => c.role === 'blue').length, 7);
+  assert.equal(state.cards.filter((c) => c.role === 'red').length, 6);
+  assert.equal(state.cards.filter((c) => c.role === 'neutral').length, 11);
+  assert.equal(state.cards.filter((c) => c.role === 'assassin').length, 1);
 });

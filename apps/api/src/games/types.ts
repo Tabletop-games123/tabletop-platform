@@ -22,6 +22,9 @@ export interface GameCreateOptions {
   recentNorms?: readonly string[];
   usedNorms?: readonly string[];
   timerConfig: TimerConfigDTO;
+  boardLayout?: { starting: number; second: number };
+  initialCue?: 'game_reshuffled' | null;
+  minCueSeq?: number;
 }
 
 export interface MatchFact {

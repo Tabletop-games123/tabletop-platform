@@ -1,4 +1,4 @@
-import type { CodenamesJournalEntry, GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
+import type { BoardLayoutConfig, CodenamesJournalEntry, GameMode, Team, TimerConfig } from '@tabletop/game-codenames/core';
 import type { PublicProfile } from '@tabletop/shared';
 
 import { sanitizeUserText } from '../../lib/userText';
@@ -23,6 +23,7 @@ export interface RoomSettings {
   mode: GameMode;
   packSlugs: string[];
   timerConfig: TimerConfig;
+  boardLayout?: BoardLayoutConfig;
   rolesLocked: boolean;
   chatEnabled: boolean;
   ruleTags: string[];

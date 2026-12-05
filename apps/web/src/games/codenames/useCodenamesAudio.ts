@@ -156,11 +156,11 @@ export function useCodenamesAudio({
       return;
     }
 
-    if (fresh.some((message) => message.kind === 'dice_roll')) {
+    if (fresh.some((message) => message.kind === 'dice_roll' && message.senderId === currentPlayerId)) {
       playChatRollSound(false);
       return;
     }
-    if (fresh.some((message) => message.kind === 'coin_flip')) {
+    if (fresh.some((message) => message.kind === 'coin_flip' && message.senderId === currentPlayerId)) {
       playChatFlipSound(false);
       return;
     }

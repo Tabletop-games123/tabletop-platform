@@ -188,6 +188,8 @@ export interface ChatWindowProps {
   currentTeam?: ChatTeam | null;
   ephemeralMessages?: readonly ChatEphemeralMessage[];
   onDismissEphemeral?: (id: string) => void;
+  /** Управляет видимостью окна без размонтирования (сохраняет черновик). */
+  open?: boolean;
 }
 
 interface ChatLayout {
@@ -331,6 +333,7 @@ export function ChatWindow({
   currentTeam = null,
   ephemeralMessages: externalEphemerals = [],
   onDismissEphemeral,
+  open = true,
 }: ChatWindowProps) {
   const labels = { ...DEFAULT_LABELS, ...labelOverrides };
   const clearKey = clearStorageKey ?? `${storageKey}:room`;
@@ -841,7 +844,7 @@ export function ChatWindow({
     if (!onPickStateChange) {
       return undefined;
     }
-    if (!activeCommandName || activeCommandArgMode !== 'ordered-tokens') {
+    if (!open || !activeCommandName || activeCommandArgMode !== 'ordered-tokens') {
       onPickStateChange(null);
       return undefined;
     }
@@ -880,7 +883,7 @@ export function ChatWindow({
     };
     onPickStateChange(bridge);
     return () => onPickStateChange(null);
-  }, [activeCommandArgMode, activeCommandName, onPickStateChange, tokens]);
+  }, [activeCommandArgMode, activeCommandName, onPickStateChange, open, tokens]);
 
   const scrollToBottom = useCallback((smooth = true) => {
     const container = scrollRef.current;
@@ -960,6 +963,9 @@ export function ChatWindow({
   useEffect(() => () => saveLayout(storageKey, layoutRef.current), [storageKey]);
 
   useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') {
         return;
@@ -979,7 +985,7 @@ export function ChatWindow({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeCommand, cancelCommand, mentionOpen, menuOpen, onClose]);
+  }, [activeCommand, cancelCommand, mentionOpen, menuOpen, onClose, open]);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -1274,6 +1280,28 @@ export function ChatWindow({
 
   const showMuteControls = Boolean(onMute || onUnmute);
 
+  const renderMuteButton = (senderId: string | null | undefined, senderName: string, colorKey: string) => {
+    if (!showMuteControls || colorKey === 'self' || !senderId) {
+      return null;
+    }
+    return (
+      <button
+        className="tt-chat__mute"
+        type="button"
+        aria-label={labels.muteMember(senderName)}
+        onClick={(event) => {
+          event.stopPropagation();
+          onMute?.(senderId);
+        }}
+      >
+        <SpeakerOffIcon />
+      </button>
+    );
+  };
+
+  if (!open) {
+    return null;
+  }
 
   return (
     <>
@@ -1397,6 +1425,7 @@ export function ChatWindow({
                           <span className="tt-chat__supporter" title="Меценат">✦</span>
                         )}
                       </strong>
+                      {renderMuteButton(message.senderId, message.senderName, colorKey)}
                     </span>
                     <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
                   </div>
@@ -1420,6 +1449,7 @@ export function ChatWindow({
                       <strong className={`is-${colorKey}`}>
                         {colorKey === 'self' ? labels.self : message.senderName}
                       </strong>
+                      {renderMuteButton(message.senderId, message.senderName, colorKey)}
                     </span>
                     <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
                   </div>
@@ -1453,6 +1483,7 @@ export function ChatWindow({
                       <strong className={`is-${colorOf(message, currentPlayerId)}`}>
                         {message.senderId === currentPlayerId ? labels.self : message.senderName}
                       </strong>
+                      {renderMuteButton(message.senderId, message.senderName, colorOf(message, currentPlayerId))}
                     </span>
                     <span className="tt-chat__claim-actions">
                       <time>{new Date(message.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
@@ -1547,16 +1578,7 @@ export function ChatWindow({
                         {group.senderName}
                       </button>
                     )}
-                    {showMuteControls && group.colorKey !== 'self' && group.senderId && (
-                      <button
-                        className="tt-chat__mute"
-                        type="button"
-                        aria-label={labels.muteMember(group.senderName)}
-                        onClick={() => onMute?.(group.senderId)}
-                      >
-                        <SpeakerOffIcon />
-                      </button>
-                    )}
+                    {renderMuteButton(group.senderId, group.senderName, group.colorKey)}
                   </span>
                   <time>{new Date(group.firstTs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
                 </div>

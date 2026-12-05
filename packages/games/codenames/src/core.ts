@@ -14,6 +14,7 @@ export {
   isGamePaused,
   isTimerPaused,
   isValidClue,
+  normalizeBoardLayout,
   normalizeClueText,
   normalizeTimerConfig,
   reshuffleWords,

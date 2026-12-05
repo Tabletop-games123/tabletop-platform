@@ -101,7 +101,7 @@ export function ClueHistory({
   onStartDispute,
   onHoverCard,
 }: ClueHistoryProps) {
-  const [expandedClueId, setExpandedClueId] = useState<string | null>(null);
+  const [expandedClueIds, setExpandedClueIds] = useState<Set<string>>(() => new Set());
   const [newClueId, setNewClueId] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const [tooltipPosition, setTooltipPosition] = useState<TooltipPosition | null>(null);
@@ -114,8 +114,31 @@ export function ClueHistory({
   const latestClueId = records[0]?.id ?? null;
   const clueIdsKey = records.map((record) => record.id).join('|');
 
+  const toggleClueExpanded = (clueId: string) => {
+    setExpandedClueIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(clueId)) {
+        next.delete(clueId);
+      } else {
+        next.add(clueId);
+      }
+      return next;
+    });
+  };
+
   useEffect(() => {
-    setExpandedClueId(latestClueId);
+    if (!latestClueId) {
+      setExpandedClueIds((prev) => (prev.size === 0 ? prev : new Set()));
+      return;
+    }
+    setExpandedClueIds((prev) => {
+      if (prev.has(latestClueId)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.add(latestClueId);
+      return next;
+    });
   }, [latestClueId]);
 
   useEffect(() => {
@@ -254,7 +277,8 @@ export function ClueHistory({
           </li>
         )}
         {records.map((record) => {
-          const expanded = expandedClueId === record.id;
+          const isPass = record.isPass === true;
+          const expanded = !isPass && expandedClueIds.has(record.id);
           const detailsId = `${tooltipId}-${record.id}-details`;
           const allDots = [
             ...record.bonusPicks.map((pick) => ({ ...pick, isBonus: true })),
@@ -266,7 +290,8 @@ export function ClueHistory({
           const graceSec = Math.ceil(graceMs / 1000);
           const isLatestOfTeam = records.find((entry) => entry.team === record.team)?.id === record.id;
           const canCaptainEdit = Boolean(
-            viewer
+            !isPass
+            && viewer
             && onStartEditClue
             && !pausedByDispute
             && isCurrentClue
@@ -277,7 +302,8 @@ export function ClueHistory({
             && graceMs > 0,
           );
           const canHostEdit = Boolean(
-            viewer
+            !isPass
+            && viewer
             && onStartEditClue
             && !pausedByDispute
             && viewer.isHost === true
@@ -285,7 +311,8 @@ export function ClueHistory({
             && isLatestOfTeam,
           );
           const disputable = Boolean(
-            viewer
+            !isPass
+            && viewer
             && onStartDispute
             && !pausedByDispute
             && phase !== 'finished'
@@ -307,13 +334,21 @@ export function ClueHistory({
               key={record.id}
             >
               <div className="cn-clue-log__head">
+                {isPass ? (
+                  <div className="cn-clue-log__pass-row">
+                    <span className={`cn-clue-log__pass cn-clue-log__pass--${record.team}`}>
+                      ПРОПУСК ХОДА
+                    </span>
+                  </div>
+                ) : (
+                <>
                 <div className="cn-clue-log__head-lead">
                   <button
                     className="cn-clue-log__head-btn"
                     type="button"
                     aria-expanded={expanded}
                     aria-controls={detailsId}
-                    onClick={() => setExpandedClueId(expanded ? null : record.id)}
+                    onClick={() => toggleClueExpanded(record.id)}
                   >
                     <span className="cn-clue-log__word-wrap">
                       <strong
@@ -367,7 +402,7 @@ export function ClueHistory({
                     type="button"
                     tabIndex={-1}
                     aria-hidden="true"
-                    onClick={() => setExpandedClueId(expanded ? null : record.id)}
+                    onClick={() => toggleClueExpanded(record.id)}
                   />
                 </div>
 
@@ -379,15 +414,18 @@ export function ClueHistory({
                   )}
                   <b className="cn-clue-log__count">{record.count}</b>
                 </div>
+                </>
+                )}
               </div>
 
+              {(!isPass || hasPicks) && (
               <div className="cn-clue-log__body">
                 <button
                   className="cn-clue-log__toggle-body"
                   type="button"
                   aria-expanded={expanded}
                   aria-controls={detailsId}
-                  onClick={() => setExpandedClueId(expanded ? null : record.id)}
+                  onClick={() => toggleClueExpanded(record.id)}
                 >
                   {!hasPicks ? (
                     <span className="cn-clue-log__status">
@@ -466,13 +504,14 @@ export function ClueHistory({
                   aria-expanded={expanded}
                   aria-controls={detailsId}
                   aria-label={expanded ? 'Свернуть слова' : 'Показать слова'}
-                  onClick={() => setExpandedClueId(expanded ? null : record.id)}
+                  onClick={() => toggleClueExpanded(record.id)}
                 >
                   <svg className="cn-icon" viewBox="0 0 16 16" aria-hidden="true">
                     <path d="M4 6 L8 10 L12 6" />
                   </svg>
                 </button>
               </div>
+              )}
             </li>
           );
         })}

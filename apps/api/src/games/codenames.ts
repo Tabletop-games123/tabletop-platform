@@ -70,6 +70,9 @@ export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesVi
       now: options.now,
       mode: options.mode,
       timerConfig: toEngineTimerConfig(options.timerConfig),
+      ...(options.boardLayout ? { boardLayout: options.boardLayout } : {}),
+      initialCue: options.initialCue ?? null,
+      minCueSeq: options.minCueSeq ?? 1,
     });
   }
 
@@ -135,7 +138,7 @@ export class CodenamesRuntime implements GameRuntime<CodenamesState, CodenamesVi
       }
     }
 
-    if (!isTimerPaused(state.timer, state.phase) && state.timer.enabled && state.timer.stage !== 'off') {
+    if (!isTimerPaused(state.timer, state.phase) && state.timer.enabled && state.timer.stage !== 'off' && !state.timer.markHoldAfterPause) {
       candidates.push(state.timer.endsAt + TIMER_GRACE_MS);
     }
 

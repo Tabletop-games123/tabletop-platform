@@ -47,6 +47,10 @@ export function colorOf(message: ChatMessage, currentPlayerId: string): ChatColo
       : 'spectator';
 }
 
+/** Максимальное число сообщений подряд и пауза (мс) внутри одной склеенной группы. */
+const MAX_GROUP_MESSAGES = 5;
+const MAX_GROUP_GAP_MS = 120_000;
+
 /** Склеивает подряд идущие текстовые сообщения одного автора и цвета. */
 export function groupChatMessages(messages: readonly ChatMessage[], currentPlayerId: string): ChatItem[] {
   const items: ChatItem[] = [];
@@ -69,9 +73,13 @@ export function groupChatMessages(messages: readonly ChatMessage[], currentPlaye
     }
     const colorKey = colorOf(message, currentPlayerId);
     const last = items[items.length - 1];
+    const lastGroupedMsg = last?.type === 'text' ? last.group.messages[last.group.messages.length - 1] : null;
     if (last?.type === 'text'
       && last.group.senderId === message.senderId
-      && last.group.colorKey === colorKey) {
+      && last.group.colorKey === colorKey
+      && last.group.messages.length < MAX_GROUP_MESSAGES
+      && lastGroupedMsg != null
+      && message.ts - lastGroupedMsg.ts <= MAX_GROUP_GAP_MS) {
       last.group.messages.push(message);
     } else {
       items.push({

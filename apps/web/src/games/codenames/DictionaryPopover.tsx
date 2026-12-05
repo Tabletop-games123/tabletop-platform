@@ -182,7 +182,7 @@ export function DictionaryPopover({
         open={open}
         onClose={() => setOpen(false)}
         anchor={triggerRef.current}
-        placement="bottom-end"
+        placement="bottom-start"
         mobileMode="sheet"
         ariaLabel="Проверка слова в словарях"
         id="room-dictionary-popover"

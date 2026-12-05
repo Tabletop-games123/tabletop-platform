@@ -19,6 +19,7 @@ export interface GenerateBoardInput {
   packs: readonly WordPack[];
   mode: GenerationMode;
   startingTeam: TeamId;
+  layout?: { starting: number; second: number };
   recentNorms?: readonly string[] | Set<string>;
   seed?: string | number;
 }
@@ -147,12 +148,19 @@ function selectWords(
   return selected;
 }
 
-function roleList(startingTeam: TeamId): CardRole[] {
+function roleList(
+  startingTeam: TeamId,
+  layout: { starting: number; second: number } = {
+    starting: ROLE_LAYOUT.startingTeam,
+    second: ROLE_LAYOUT.otherTeam,
+  },
+): CardRole[] {
   const otherTeam: TeamId = startingTeam === 'red' ? 'blue' : 'red';
+  const neutralCount = Math.max(0, GENERATOR_BOARD_SIZE - 1 - layout.starting - layout.second);
   return [
-    ...Array.from({ length: ROLE_LAYOUT.startingTeam }, () => startingTeam),
-    ...Array.from({ length: ROLE_LAYOUT.otherTeam }, () => otherTeam),
-    ...Array.from({ length: ROLE_LAYOUT.neutral }, () => 'neutral' as const),
+    ...Array.from({ length: layout.starting }, () => startingTeam),
+    ...Array.from({ length: layout.second }, () => otherTeam),
+    ...Array.from({ length: neutralCount }, () => 'neutral' as const),
     ...Array.from({ length: ROLE_LAYOUT.assassin }, () => 'assassin' as const),
   ];
 }
@@ -180,8 +188,9 @@ function colorize(
   mode: GenerationMode,
   startingTeam: TeamId,
   rng: RandomSource,
+  layout?: { starting: number; second: number },
 ): CardRole[] {
-  const roles = roleList(startingTeam);
+  const roles = roleList(startingTeam, layout);
   if (mode === 'advanced' || rng() < 0.3) {
     return shuffled(roles, rng);
   }
@@ -212,7 +221,7 @@ export function generateBoard(input: GenerateBoardInput): GenerateBoardOutput {
     throw new Error('INSUFFICIENT_UNIQUE_GROUPS');
   }
 
-  const roles = colorize(words, input.mode, input.startingTeam, rng);
+  const roles = colorize(words, input.mode, input.startingTeam, rng, input.layout);
   const board = words.map((word, index): BoardCell => ({
     index,
     word,

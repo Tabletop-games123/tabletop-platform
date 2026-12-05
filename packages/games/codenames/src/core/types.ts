@@ -32,12 +32,18 @@ export interface PickedWordDTO {
   isBonus?: boolean;
 }
 
+export interface BoardLayoutConfig {
+  starting: number;
+  second: number;
+}
+
 export interface ClueDTO {
   id: string;
   turn: number;
   team: Team;
   clue: HyphenatedText;
   count: ClueCount;
+  isPass?: boolean;
   picks: PickedWordDTO[];
   bonusPicks: PickedWordDTO[];
   isCurrent: boolean;
@@ -117,6 +123,7 @@ export interface CodenamesTimer {
   pausedRemainingMs: number | null;
   manualPaused: boolean;
   pausedByDispute: boolean;
+  markHoldAfterPause?: boolean;
 }
 
 export interface PingMark {
@@ -178,6 +185,7 @@ export interface CodenamesState {
   recentNorms: string[];
   /** Внутренняя память текущего цикла без FIFO-обрезки; нужна для 64 партий. */
   usedNorms: string[];
+  boardLayout?: BoardLayoutConfig;
   cards: CodenamesCard[];
   phase: GamePhase;
   activeTeam: Team;
@@ -214,6 +222,7 @@ export type CodenamesPublicCard = BoardCardDTO;
 
 export interface CodenamesView {
   mode: GameMode;
+  boardLayout?: BoardLayoutConfig;
   cards: CodenamesPublicCard[];
   phase: GamePhase;
   activeTeam: Team;
@@ -251,6 +260,7 @@ export type CodenamesAction =
   | { type: 'ping_card'; cardId: string }
   | { type: 'reveal_card'; cardId: string }
   | { type: 'end_turn' }
+  | { type: 'skip_turn' }
   | { type: 'toggle_timer_pause' }
   | { type: 'file_dispute'; clueId: string; reason: string; filedByLabel?: string }
   | { type: 'resolve_dispute'; disputeId: number; uphold: boolean }
@@ -267,6 +277,9 @@ export interface CreateGameOptions {
   mode?: GameMode;
   startingTeam?: Team;
   timerConfig?: Partial<TimerConfig>;
+  boardLayout?: BoardLayoutConfig;
+  initialCue?: CueKind | null;
+  minCueSeq?: number;
 }
 
 export interface ReshuffleWordsOptions {
@@ -277,6 +290,7 @@ export interface ReshuffleWordsOptions {
   seed: number;
   now: number;
   startingTeam?: Team;
+  boardLayout?: BoardLayoutConfig;
 }
 
 export interface StepContext {

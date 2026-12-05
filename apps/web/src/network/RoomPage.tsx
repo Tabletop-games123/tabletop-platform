@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { normalizeBoardLayout } from '@tabletop/game-codenames/core';
 import type {
+  BoardLayoutConfig,
   CodenamesAction,
   CodenamesView,
   CodenamesViewer,
@@ -738,6 +740,7 @@ export function RoomInner({ code }: { code: string }) {
     mode: state.room.mode,
     packSlugs: state.room.packSlugs,
     timerConfig: state.room.timerConfig,
+    boardLayout: normalizeBoardLayout(state.room.boardLayout),
     rolesLocked: state.room.rolesLocked,
     chatEnabled: state.room.chatEnabled,
     ruleTags: state.room.ruleTags ?? [],
@@ -789,6 +792,11 @@ export function RoomInner({ code }: { code: string }) {
 
   const handleApplyTimerConfig = (timerConfig: TimerConfig) => {
     room.sendSettings({ timerConfig });
+    setSettingsOpen(false);
+  };
+
+  const handleApplyBoardLayout = (boardLayout: BoardLayoutConfig) => {
+    room.sendSettings({ boardLayout });
     setSettingsOpen(false);
   };
 
@@ -886,6 +894,9 @@ export function RoomInner({ code }: { code: string }) {
             <RulesIcon />
             <span>Правила</span>
           </UiButton>
+          {view.mode === 'advanced' && (
+            <DictionaryPopover open={dictionaryOpen} onOpenChange={setDictionaryOpen} />
+          )}
         </div>
 
         <div className="demo-topbar__center">
@@ -1072,9 +1083,6 @@ export function RoomInner({ code }: { code: string }) {
               }
             }}
           />
-          {view.mode === 'advanced' && (
-            <DictionaryPopover open={dictionaryOpen} onOpenChange={setDictionaryOpen} />
-          )}
           <Tooltip content={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
             <UiIconButton
               className="demo-topbar__icon-button"
@@ -1134,8 +1142,9 @@ export function RoomInner({ code }: { code: string }) {
         </div>
       </div>
 
-      {settings.chatEnabled && chatOpen && (
+      {settings.chatEnabled && (
         <ChatWindow
+          open={chatOpen}
           messages={room.chat}
           members={members.map((member) => ({
             id: member.id,
@@ -1199,6 +1208,7 @@ export function RoomInner({ code }: { code: string }) {
           onChangeSettings={(patch) => room.sendSettings(patch)}
           onChangeMode={handleChangeMode}
           onApplyTimerConfig={handleApplyTimerConfig}
+          onApplyBoardLayout={handleApplyBoardLayout}
           onReshuffleWords={() => {
             room.sendHostAction({ action: 'reshuffle_words' });
             setSettingsOpen(false);

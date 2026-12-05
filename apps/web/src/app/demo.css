@@ -389,6 +389,26 @@
   min-height: 40px;
 }
 
+.demo-layout-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 58%, transparent);
+  border-radius: var(--ui-button-radius, 8px);
+  background: color-mix(in srgb, var(--bg-elevated) 44%, transparent);
+  color: var(--text-secondary);
+  font-size: var(--ui-text-sm);
+}
+
+.demo-layout-summary strong {
+  color: var(--text-primary);
+  font-family: var(--ui-font-mono);
+  font-weight: 700;
+}
+
 .demo-readonly-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

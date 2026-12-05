@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GameActionSchema } from '../src/actions';
+import { GameActionSchema, UpdateSettingsSchema } from '../src/actions';
 import { ChatMessageSchema } from '../src/chat';
 import { extractMentionsFromText, findChatCommand, parseRollArgs } from '../src/chat-commands';
 import { CommandEnvelopeSchema } from '../src/protocol';
@@ -16,6 +16,7 @@ describe('GameActionSchema', () => {
       { type: 'ping_card', cardId: 'k1' },
       { type: 'reveal_card', cardId: 'k1' },
       { type: 'end_turn' },
+      { type: 'skip_turn' },
       { type: 'toggle_timer_pause' },
       { type: 'file_dispute', clueId: 'c1', reason: 'нарушение' },
       { type: 'resolve_dispute', disputeId: 1, uphold: true },
@@ -35,6 +36,9 @@ describe('GameActionSchema', () => {
     const word40 = 'а'.repeat(40);
     expect(() => GameActionSchema.parse({ type: 'submit_clue', word: word40, count: 1 })).not.toThrow();
     expect(() => GameActionSchema.parse({ type: 'submit_clue', word: 'а'.repeat(41), count: 1 })).toThrow();
+    expect(() => GameActionSchema.parse({ type: 'submit_clue', word: 'много', count: 23 })).not.toThrow();
+    expect(() => UpdateSettingsSchema.parse({ boardLayout: { starting: 12, second: 8 } })).not.toThrow();
+    expect(() => UpdateSettingsSchema.parse({ boardLayout: { starting: 15, second: 10 } })).toThrow();
   });
 
   it('отклоняет filedByLabel от клиента', () => {

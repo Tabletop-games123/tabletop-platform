@@ -1111,6 +1111,41 @@
   font-weight: 600;
 }
 
+.cn-clue-log__pass-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 2px 0;
+}
+
+.cn-clue-log__pass {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid var(--ui-border-subtle, var(--cn-border-subtle));
+  border-radius: var(--ui-radius-pill, 999px);
+  background: var(--ui-surface-soft, rgba(255, 255, 255, 0.05));
+  color: var(--cn-text-secondary);
+  font-family: var(--ui-font-heading, 'Manrope', 'Golos Text', sans-serif);
+  font-size: var(--ui-text-xs, 11px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.cn-clue-log__pass--red {
+  border-color: rgba(207, 136, 128, 0.42);
+  background: rgba(207, 136, 128, 0.14);
+  color: var(--cn-red-text);
+}
+
+.cn-clue-log__pass--blue {
+  border-color: rgba(131, 171, 198, 0.42);
+  background: rgba(131, 171, 198, 0.14);
+  color: var(--cn-blue-text);
+}
+
 .cn-team-panel--red .cn-clue-log__count {
   background: rgba(207, 136, 128, 0.12);
   color: var(--cn-red-text);
@@ -2852,6 +2887,14 @@
 
 .cn-status-message > span {
   flex: 1;
+}
+
+.cn-status-message > .cn-status-end-turn-votes {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid var(--cn-border-subtle);
+  border-radius: 999px;
+  background: var(--cn-panel-soft);
 }
 
 .cn-finished {

@@ -22,7 +22,7 @@ export type CodenamesSoundId =
 
 export const CODENAMES_SOUND_ASSETS: Record<CodenamesSoundId, SoundAssetSpec> = {
   // Tier 1: Quiet / frequent game cues (0.12 - 0.18)
-  card_pick: { src: sources.card_pick, volume: 0.18, pitchJitter: 0.04, debounceMs: 45 },
+  card_pick: { src: sources.card_pick, volume: 0.30, pitchJitter: 0.04, debounceMs: 45 },
 
   // Tier 2: Medium game events (0.28 - 0.38)
   card_own: { src: sources.card_own, volume: 0.36, pitchJitter: 0.03, debounceMs: 45 },
@@ -31,8 +31,8 @@ export const CODENAMES_SOUND_ASSETS: Record<CodenamesSoundId, SoundAssetSpec> = 
   bonus_revealed: { src: sources.bonus_revealed, volume: 0.38, debounceMs: 50 },
   game_reshuffled: { src: sources.game_reshuffled, volume: 0.36, debounceMs: 50 },
   clue_submitted: { src: sources.clue_submitted, volume: 0.32, debounceMs: 50 },
-  captain_clue_edited: { src: sources.captain_clue_edited, volume: 0.32, debounceMs: 50 },
-  host_clue_edited: { src: sources.host_clue_edited, volume: 0.38, debounceMs: 50 },
+  captain_clue_edited: { src: sources.captain_clue_edited, volume: 0.14, debounceMs: 50 },
+  host_clue_edited: { src: sources.host_clue_edited, volume: 0.16, debounceMs: 50 },
   turn_passed: { src: sources.turn_passed, volume: 0.28, debounceMs: 50 },
   dispute_rejected: { src: sources.dispute_rejected, volume: 0.32, debounceMs: 50 },
 

@@ -341,6 +341,10 @@ function constrainClueInput(rawValue: string): string {
   return `${word} ${count}`;
 }
 
+function isPassClueInput(rawValue: string): boolean {
+  return rawValue.trim() === '.' || (rawValue.length > 0 && rawValue.trim() === '');
+}
+
 function parseClueInput(rawValue: string, mode: GameMode, remainingTeamWords: number): ParsedClueInput {
   const input = normalizeClueText(rawValue);
   const match = input.match(/^(\S+)\s+(\S+)$/u);
@@ -1310,6 +1314,18 @@ export function CodenamesArena({
   const handleClueSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (clueSubmittingRef.current) return;
+
+    if (isPassClueInput(clueText)) {
+      clueSubmittingRef.current = true;
+      const accepted = onAction({ type: 'skip_turn' });
+      if (accepted !== false) {
+        setClueText('');
+        setClueInputError(null);
+      }
+      window.setTimeout(() => { clueSubmittingRef.current = false; }, 600);
+      return;
+    }
+
     const parsed = parseClueInput(clueText, view.mode, remainingTeamWords);
 
     if (parsed.error) {
@@ -1341,7 +1357,12 @@ export function CodenamesArena({
     if (!editTarget || editSubmittingRef.current) {
       return;
     }
-    const maxCount = editTarget.mode === 'captain' ? view.remaining[editTarget.record.team] : 10;
+    const boardMax = Math.max(
+      view.boardLayout?.starting ?? 10,
+      view.boardLayout?.second ?? 9,
+      view.remaining[editTarget.record.team],
+    );
+    const maxCount = editTarget.mode === 'captain' ? view.remaining[editTarget.record.team] : boardMax;
     const parsed = parseClueInput(editDraft, view.mode, maxCount);
     if (parsed.error) {
       setEditInputError(parsed.error);
@@ -1539,7 +1560,7 @@ export function CodenamesArena({
                 const isSelected = isSelectingBonus && view.selectedBonusCardId === card.id;
                 const isBonusEligible = isSelectingBonus && !card.revealed && card.role === viewer.team;
                 const isBonusIneligible = isSelectingBonus && !card.revealed && card.role !== viewer.team;
-                const hasPings = pings.length > 0 && !card.revealed && viewer.team !== null;
+                const hasPings = pings.length > 0 && !card.revealed;
                 const cardLabel = visibleKind ? `${card.text.raw}, ${KIND_LABELS[visibleKind]}` : card.text.raw;
                 const claimIndex = claimPick?.selectedIds.indexOf(card.id) ?? -1;
                 const isClaimSelected = claimIndex >= 0;
@@ -1575,7 +1596,7 @@ export function CodenamesArena({
                   `cn-card--text-${textSize}`,
                   card.revealed ? 'is-revealed' : '',
                   card.revealed && viewer.role === 'captain' ? 'is-spent' : '',
-                  hasPings ? `cn-card--ping-${viewer.team}` : '',
+                  hasPings ? `cn-card--ping-${view.activeTeam}` : '',
                   isBonusEligible ? 'is-bonus-eligible' : '',
                   isBonusIneligible ? 'is-bonus-ineligible' : '',
                   isSelected ? 'is-selected' : '',
@@ -1745,7 +1766,13 @@ export function CodenamesArena({
                 aria-describedby={clueInputError ? clueHintId : undefined}
               className={`ui-action-input__field${clueInputError ? ' is-invalid' : ''}`}
               />
-              <button className="cn-primary-button ui-button ui-button--primary ui-action-input__submit" type="submit" disabled={!clueText.trim()}>{labels.submitClue}</button>
+              <button
+                className="cn-primary-button ui-button ui-button--primary ui-action-input__submit"
+                type="submit"
+                disabled={!clueText.trim() && !isPassClueInput(clueText)}
+              >
+                {isPassClueInput(clueText) ? 'Пропуск' : labels.submitClue}
+              </button>
               {clueInputError && (
                 <span className="cn-clue-hint" id={clueHintId} role="alert">
                   {clueErrorText(clueInputError, remainingTeamWords)}
@@ -1842,19 +1869,61 @@ export function CodenamesArena({
                   </button>
                 </>
               ) : (
-                <span>
-                  {viewer.role === 'spectator'
-                    ? labels.observer
-                    : isWaitingClueOvertime
-                      ? labels.waitingCaptainOvertime
-                      : !isActivePlayer
-                        ? labels.waitingTeam
-                        : view.phase === 'clue'
-                          ? labels.waitingCaptain
-                          : view.clue
-                            ? `Подсказка: ${view.clue.clue.raw.toUpperCase()} (${view.clue.count})`
-                            : labels.selectCard}
-                </span>
+                <>
+                  {!(
+                    !isActivePlayer
+                    && viewer.role !== 'spectator'
+                    && view.phase === 'guess'
+                    && view.endTurnVotes.length > 0
+                  ) && (
+                    <span>
+                      {viewer.role === 'spectator'
+                        ? labels.observer
+                        : isWaitingClueOvertime
+                          ? labels.waitingCaptainOvertime
+                          : !isActivePlayer
+                            ? labels.waitingTeam
+                            : view.phase === 'clue'
+                              ? labels.waitingCaptain
+                              : view.clue
+                                ? `Подсказка: ${view.clue.clue.raw.toUpperCase()} (${view.clue.count})`
+                                : labels.selectCard}
+                    </span>
+                  )}
+                  {view.phase === 'guess' && view.endTurnVotes.length > 0 && (() => {
+                    const votedCount = view.endTurnVotes.length;
+                    const teamSize = view.endTurnTimer?.teamSize
+                      ?? Math.max(
+                        1,
+                        players.filter(
+                          (player) => player.team === view.activeTeam && player.role === 'operative' && player.connected,
+                        ).length,
+                      );
+                    return (
+                      <span
+                        className="cn-end-turn-btn__votes cn-status-end-turn-votes"
+                        aria-label={`Завершить ход: ${votedCount} из ${teamSize}`}
+                      >
+                        <span className="cn-end-turn-btn__dots">
+                          {view.endTurnVotes.map((playerId) => {
+                            const pColor = playerColor(playerId);
+                            return (
+                              <CnTooltip key={playerId} content={playerName(playerId)}>
+                                <span
+                                  className="cn-ping cn-end-turn-btn__dot"
+                                  style={pColor ? { backgroundColor: pColor } : undefined}
+                                />
+                              </CnTooltip>
+                            );
+                          })}
+                        </span>
+                        <span className="cn-end-turn-btn__count">
+                          {votedCount}/{teamSize}
+                        </span>
+                      </span>
+                    );
+                  })()}
+                </>
               )}
             </div>
           )}

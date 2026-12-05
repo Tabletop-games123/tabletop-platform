@@ -50,20 +50,34 @@ export const RULE_TAG_PRESETS = [
   '18+',
 ] as const;
 
+export const BoardLayoutConfigSchema = z
+  .strictObject({
+    starting: z.number().int().min(1).max(23),
+    second: z.number().int().min(1).max(23),
+  })
+  .refine((value) => value.starting + value.second <= 24, 'Сумма слов команд не должна превышать 24');
+export type BoardLayoutConfigDTO = z.infer<typeof BoardLayoutConfigSchema>;
+export const DEFAULT_BOARD_LAYOUT: BoardLayoutConfigDTO = { starting: 10, second: 9 };
+
 export const RoomSettingsSchema = z.strictObject({
   mode: GameModeSchema,
   packSlugs: z.array(WordPackSlugSchema).min(1).max(8),
   timerConfig: TimerConfigSchema,
+  boardLayout: BoardLayoutConfigSchema.optional(),
   rolesLocked: z.boolean(),
   chatEnabled: z.boolean(),
   ruleTags: z.array(z.string()).optional(),
 });
 export type RoomSettingsDTO = z.infer<typeof RoomSettingsSchema>;
 
-export const DEFAULT_ROOM_SETTINGS: RoomSettingsDTO & { ruleTags: string[] } = {
+export const DEFAULT_ROOM_SETTINGS: RoomSettingsDTO & {
+  ruleTags: string[];
+  boardLayout: BoardLayoutConfigDTO;
+} = {
   mode: 'casual',
   packSlugs: [...DEFAULT_PACK_SLUGS],
   timerConfig: DEFAULT_TIMER_CONFIG,
+  boardLayout: DEFAULT_BOARD_LAYOUT,
   rolesLocked: false,
   chatEnabled: true,
   ruleTags: [],
@@ -214,6 +228,7 @@ export interface RoomMetaDTO {
   mode: GameMode;
   packSlugs: string[];
   timerConfig: TimerConfigDTO;
+  boardLayout?: BoardLayoutConfigDTO;
   rolesLocked: boolean;
   chatEnabled: boolean;
   ruleTags?: string[];

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { playUiSound } from './sound';
 
-import { DEFAULT_TIMER_CONFIG, normalizeTimerConfig } from '@tabletop/game-codenames/core';
-import type { GameMode, TimerConfig } from '@tabletop/game-codenames/core';
+import { DEFAULT_TIMER_CONFIG, normalizeBoardLayout, normalizeTimerConfig } from '@tabletop/game-codenames/core';
+import type { BoardLayoutConfig, GameMode, TimerConfig } from '@tabletop/game-codenames/core';
 import {
+  DEFAULT_BOARD_LAYOUT,
   RULE_TAG_MAX_LENGTH,
   RULE_TAG_PRESETS,
   RULE_TAGS_MAX_COUNT,
@@ -45,6 +46,7 @@ interface HostSettingsProps {
   onChangeSettings: (patch: Partial<RoomSettings>) => void;
   onChangeMode: (mode: GameMode) => void;
   onApplyTimerConfig: (config: TimerConfig) => void;
+  onApplyBoardLayout?: (layout: BoardLayoutConfig) => void;
   onReshuffleWords: () => void;
   onNewGame: () => void;
   onTransferHost: (memberId: string) => void;
@@ -75,6 +77,18 @@ function formatTimerSummary(config: TimerConfig): string {
     return 'Без таймера';
   }
   return `${normalized.firstCaptainSeconds} / ${normalized.captainSeconds} / ${normalized.guessSeconds} / +${normalized.correctBonusSeconds}с`;
+}
+
+function areBoardLayoutsEqual(a: BoardLayoutConfig, b: BoardLayoutConfig): boolean {
+  const left = normalizeBoardLayout(a);
+  const right = normalizeBoardLayout(b);
+  return left.starting === right.starting && left.second === right.second;
+}
+
+function formatBoardLayoutSummary(layout?: BoardLayoutConfig): string {
+  const normalized = normalizeBoardLayout(layout);
+  const neutral = Math.max(0, 24 - normalized.starting - normalized.second);
+  return `${normalized.starting} / ${normalized.second} / ${neutral} / 1`;
 }
 
 function TimerField({
@@ -198,6 +212,8 @@ export function RoomInfoPopover({
 }: RoomInfoPopoverProps) {
   const { copied, handleCopyLink } = useCopyRoomLink();
   const timer = normalizeTimerConfig(settings.timerConfig);
+  const layout = normalizeBoardLayout(settings.boardLayout);
+  const neutralCount = Math.max(0, 24 - layout.starting - layout.second);
   const currentHost = members.find((member) => member.isHost) ?? null;
 
   return (
@@ -246,6 +262,28 @@ export function RoomInfoPopover({
       </div>
 
       <div className="demo-room-info__section ui-divider">
+        <span className="demo-room-info__caption">Карты на столе</span>
+        <div className="demo-room-info__timers">
+          <div className="demo-room-info__tile">
+            <span>1-я команда</span>
+            <strong>{layout.starting}</strong>
+          </div>
+          <div className="demo-room-info__tile">
+            <span>2-я команда</span>
+            <strong>{layout.second}</strong>
+          </div>
+          <div className="demo-room-info__tile">
+            <span>Белые</span>
+            <strong>{neutralCount}</strong>
+          </div>
+          <div className="demo-room-info__tile">
+            <span>Чёрная</span>
+            <strong>1</strong>
+          </div>
+        </div>
+      </div>
+
+      <div className="demo-room-info__section ui-divider">
         <div className="demo-room-info__row">
           <span>Хост комнаты</span>
           <strong>{currentHost ? `${currentHost.name}${currentHost.id === currentPlayerId ? ' (вы)' : ''}` : '—'}</strong>
@@ -254,7 +292,7 @@ export function RoomInfoPopover({
 
       {settings.ruleTags.length > 0 && (
         <div className="demo-room-info__section ui-divider">
-          <span className="demo-room-info__caption">Правила компании</span>
+          <span className="demo-room-info__caption">Правила комнаты</span>
           <div className="demo-rule-tags">
             {settings.ruleTags.map((tag) => (
               <UiChip key={tag} size="sm" selected>
@@ -290,6 +328,7 @@ export function HostSettings({
   onChangeSettings,
   onChangeMode,
   onApplyTimerConfig,
+  onApplyBoardLayout,
   onReshuffleWords,
   onNewGame,
   onUnban,
@@ -298,6 +337,7 @@ export function HostSettings({
   const [activeTab, setActiveTab] = useState<SettingsTabId>('game');
   const [journalViewOpen, setJournalViewOpen] = useState(false);
   const [timerDraft, setTimerDraft] = useState<TimerConfig>(settings.timerConfig);
+  const [layoutDraft, setLayoutDraft] = useState<BoardLayoutConfig>(() => normalizeBoardLayout(settings.boardLayout));
   const [confirmMode, setConfirmMode] = useState<GameMode | null>(null);
   const [customTagInput, setCustomTagInput] = useState('');
   const casualBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -307,6 +347,10 @@ export function HostSettings({
   useEffect(() => {
     setTimerDraft(settings.timerConfig);
   }, [settings.timerConfig]);
+
+  useEffect(() => {
+    setLayoutDraft(normalizeBoardLayout(settings.boardLayout));
+  }, [settings.boardLayout]);
 
   useEffect(() => {
     if (!viewerIsHost && journalViewOpen) {
@@ -330,6 +374,10 @@ export function HostSettings({
 
   const timerDirty = !areTimerConfigsEqual(timerDraft, settings.timerConfig);
   const isDefaultTimer = areTimerConfigsEqual(timerDraft, DEFAULT_TIMER_CONFIG);
+  const currentLayout = normalizeBoardLayout(settings.boardLayout);
+  const layoutDirty = !areBoardLayoutsEqual(layoutDraft, currentLayout);
+  const isDefaultLayout = areBoardLayoutsEqual(layoutDraft, DEFAULT_BOARD_LAYOUT);
+  const draftNeutralCount = Math.max(0, 24 - layoutDraft.starting - layoutDraft.second);
 
   const handleTimerSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -337,6 +385,19 @@ export function HostSettings({
       return;
     }
     onApplyTimerConfig(normalizeTimerConfig(timerDraft));
+  };
+
+  const handleLayoutSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!viewerIsHost || !layoutDirty) {
+      return;
+    }
+    const normalized = normalizeBoardLayout(layoutDraft);
+    if (onApplyBoardLayout) {
+      onApplyBoardLayout(normalized);
+    } else {
+      onChangeSettings({ boardLayout: normalized });
+    }
   };
 
   return (
@@ -510,6 +571,70 @@ export function HostSettings({
                   </UiButton>
                 </div>
               </form>
+
+              <form className="demo-modal__section ui-divider" onSubmit={handleLayoutSubmit}>
+                <div className="demo-modal__caption-row">
+                  <span className="demo-modal__caption">Раскладка карт</span>
+                  <span className="demo-rule-tags__counter">
+                    {layoutDraft.starting} · {layoutDraft.second} · {draftNeutralCount} · 1
+                  </span>
+                </div>
+
+                <div className="demo-timer-grid">
+                  <div className="demo-timer-field">
+                    <div className="demo-timer-field__head">
+                      <span>Первая</span>
+                      <Stepper
+                        value={layoutDraft.starting}
+                        onChange={(starting) => setLayoutDraft((curr) => ({ ...curr, starting }))}
+                        min={1}
+                        max={24 - layoutDraft.second}
+                        step={1}
+                        size="sm"
+                        ariaLabel="Слов первой команды"
+                      />
+                    </div>
+                  </div>
+                  <div className="demo-timer-field">
+                    <div className="demo-timer-field__head">
+                      <span>Вторая</span>
+                      <Stepper
+                        value={layoutDraft.second}
+                        onChange={(second) => setLayoutDraft((curr) => ({ ...curr, second }))}
+                        min={1}
+                        max={24 - layoutDraft.starting}
+                        step={1}
+                        size="sm"
+                        ariaLabel="Слов второй команды"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="demo-layout-summary">
+                  <span>Белых: <strong>{draftNeutralCount}</strong></span>
+                  <span>Чёрная: <strong>1</strong></span>
+                  <span>Всего: <strong>25</strong></span>
+                </div>
+
+                <div className="demo-admin-grid demo-timer-actions">
+                  <Tooltip content="Стандартная раскладка 10 / 9 / 5 / 1">
+                    <UiButton
+                      disabled={isDefaultLayout}
+                      onClick={() => setLayoutDraft(DEFAULT_BOARD_LAYOUT)}
+                    >
+                      Сбросить
+                    </UiButton>
+                  </Tooltip>
+                  <UiButton
+                    variant="primary"
+                    type="submit"
+                    disabled={!layoutDirty}
+                  >
+                    Применить
+                  </UiButton>
+                </div>
+              </form>
             </>
           ) : (
             <>
@@ -527,7 +652,7 @@ export function HostSettings({
 
               <div className="demo-modal__section ui-divider">
                 <div className="demo-modal__caption-row">
-                  <span className="demo-modal__caption">Правила компании</span>
+                  <span className="demo-modal__caption">Правила комнаты</span>
                   <span className="demo-rule-tags__counter">
                     {settings.ruleTags.length} / {RULE_TAGS_MAX_COUNT}
                   </span>
@@ -654,6 +779,10 @@ export function HostSettings({
               <strong className="demo-readonly-card__value">{formatTimerSummary(settings.timerConfig)}</strong>
             </div>
             <div className="demo-readonly-card">
+              <span className="demo-readonly-card__label">Карты на столе</span>
+              <strong className="demo-readonly-card__value">{formatBoardLayoutSummary(settings.boardLayout)}</strong>
+            </div>
+            <div className="demo-readonly-card">
               <span className="demo-readonly-card__label">Чат</span>
               <UiStatusDot
                 status={settings.chatEnabled ? 'online' : 'muted'}
@@ -661,7 +790,7 @@ export function HostSettings({
               />
             </div>
             <div className="demo-readonly-card">
-              <span className="demo-readonly-card__label">Правила компании</span>
+              <span className="demo-readonly-card__label">Правила комнаты</span>
               {settings.ruleTags.length > 0 ? (
                 <div className="demo-rule-tags">
                   {settings.ruleTags.map((tag) => (

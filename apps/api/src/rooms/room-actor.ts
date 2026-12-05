@@ -20,6 +20,7 @@ import type {
   UpdateSettings,
 } from '@tabletop/shared';
 import {
+  DEFAULT_BOARD_LAYOUT,
   DEFAULT_ROOM_SETTINGS,
   NicknameSchema,
   PlayerColorSchema,
@@ -165,6 +166,7 @@ export class RoomActor {
         mode: options.mode,
         packSlugs: [...(options.packSlugs ?? DEFAULT_ROOM_SETTINGS.packSlugs)],
         timerConfig: options.timerConfig,
+        boardLayout: { ...DEFAULT_BOARD_LAYOUT },
         rolesLocked: DEFAULT_ROOM_SETTINGS.rolesLocked,
         chatEnabled: DEFAULT_ROOM_SETTINGS.chatEnabled,
         ruleTags: [...DEFAULT_ROOM_SETTINGS.ruleTags],
@@ -517,6 +519,12 @@ export class RoomActor {
         || nextTimerConfig.captainSeconds !== this.meta.timerConfig.captainSeconds
         || nextTimerConfig.guessSeconds !== this.meta.timerConfig.guessSeconds
         || nextTimerConfig.correctBonusSeconds !== this.meta.timerConfig.correctBonusSeconds;
+      const currentLayout = this.meta.boardLayout ?? DEFAULT_BOARD_LAYOUT;
+      const nextLayout = update.boardLayout
+        ? { starting: update.boardLayout.starting, second: update.boardLayout.second }
+        : currentLayout;
+      const layoutChanged = nextLayout.starting !== currentLayout.starting
+        || nextLayout.second !== currentLayout.second;
 
       let meta = { ...this.meta };
       let lobbyJournal = this.lobbyJournal;
@@ -541,6 +549,7 @@ export class RoomActor {
               correctBonusSeconds: update.timerConfig.correctBonusSeconds ?? meta.timerConfig.correctBonusSeconds,
             }
           : meta.timerConfig,
+        boardLayout: nextLayout,
         rolesLocked: update.rolesLocked ?? meta.rolesLocked,
         chatEnabled: update.chatEnabled ?? meta.chatEnabled,
         ruleTags: update.ruleTags !== undefined ? normalizeRuleTags(update.ruleTags) : (meta.ruleTags ?? []),
@@ -548,12 +557,12 @@ export class RoomActor {
         updatedAt: now,
       };
 
-      // Смена mode/timerConfig начинает новую партию с сохранением составов (только если матч активен).
-      const shouldRestart = modeChanged || packsChanged || timerChanged;
+      // Смена mode/timerConfig/boardLayout начинает новую партию с сохранением составов (только если матч активен).
+      const shouldRestart = modeChanged || packsChanged || timerChanged || layoutChanged;
 
       let snapshot: RoomSnapshot;
       if (shouldRestart && this.meta.status === 'active') {
-        const next = this.startNewGameState(now, meta.mode, meta.timerConfig);
+        const next = this.startNewGameState(now, meta.mode, meta.timerConfig, true, meta.boardLayout);
         await this.deps.actions.clearActions(this.code).catch(() => undefined);
         await this.clearClaims();
         this.beginMatch(next.seed, meta.mode, meta.timerConfig, now);
@@ -689,7 +698,7 @@ export class RoomActor {
         const members = this.meta.status === 'lobby'
           ? this.memberList
           : this.shuffleTeams(this.memberList);
-        const next = this.startNewGameState(now, this.meta.mode, this.meta.timerConfig);
+        const next = this.startNewGameState(now, this.meta.mode, this.meta.timerConfig, true, this.meta.boardLayout);
         const snapshot = this.buildSnapshot({
           meta: { ...this.meta, status: 'active', updatedAt: now },
           members,
@@ -875,6 +884,7 @@ export class RoomActor {
       const nextMeta = {
         ...this.meta,
         status: finished ? 'finished' as const : 'active' as const,
+        ...(finished ? { rolesLocked: false } : {}),
         updatedAt: now,
       };
 
@@ -1336,6 +1346,7 @@ export class RoomActor {
       meta: {
         ...this.meta,
         status: finished ? 'finished' : 'active',
+        ...(finished ? { rolesLocked: false } : {}),
         updatedAt: now,
       },
       gameState: next,
@@ -1373,6 +1384,7 @@ export class RoomActor {
         meta: {
           ...this.meta,
           status: finished ? 'finished' : 'active',
+          ...(finished ? { rolesLocked: false } : {}),
           updatedAt: now,
         },
         gameState: next,
@@ -1397,6 +1409,7 @@ export class RoomActor {
         meta: {
           ...this.meta,
           status: finished ? 'finished' : 'active',
+          ...(finished ? { rolesLocked: false } : {}),
           updatedAt: now,
         },
         gameState: next,
@@ -1429,6 +1442,7 @@ export class RoomActor {
               meta: {
                 ...this.meta,
                 status: finished ? 'finished' : 'active',
+                ...(finished ? { rolesLocked: false } : {}),
                 updatedAt: now,
               },
               gameState: next,
@@ -1606,10 +1620,20 @@ export class RoomActor {
     ];
   }
 
-  private startNewGameState(now: number, mode: RoomMetaDTO['mode'], timerConfig: TimerConfigDTO) {
+  private startNewGameState(
+    now: number,
+    mode: RoomMetaDTO['mode'],
+    timerConfig: TimerConfigDTO,
+    withReshuffleCue = false,
+    boardLayout = this.meta.boardLayout ?? DEFAULT_BOARD_LAYOUT,
+  ) {
     const seed = randomInt(1, 2_147_483_647);
     const matchId = randomUUID();
-    const previous = this.gameState as { recentNorms?: string[]; usedNorms?: string[] } | null;
+    const previous = this.gameState as {
+      recentNorms?: string[];
+      usedNorms?: string[];
+      nextIds?: { cue?: number };
+    } | null;
     const state = this.deps.runtime.create({
       seed,
       now,
@@ -1618,6 +1642,9 @@ export class RoomActor {
       recentNorms: previous?.recentNorms ?? [],
       usedNorms: previous?.usedNorms ?? [],
       timerConfig,
+      boardLayout,
+      initialCue: withReshuffleCue ? 'game_reshuffled' : null,
+      minCueSeq: previous?.nextIds?.cue ?? 1,
     });
     return { seed, matchId, state };
   }
@@ -1741,6 +1768,7 @@ export class RoomActor {
       kind: snapshot.meta.kind ?? 'ephemeral',
       pinPriority: snapshot.meta.pinPriority ?? 0,
       packSlugs: legacyMeta.packSlugs ?? [...DEFAULT_ROOM_SETTINGS.packSlugs],
+      boardLayout: legacyMeta.boardLayout ?? { ...DEFAULT_BOARD_LAYOUT },
       ruleTags: normalizeRuleTags(legacyMeta.ruleTags ?? []),
     };
     this.members = new Map(snapshot.members.map((member) => [member.playerId, member]));

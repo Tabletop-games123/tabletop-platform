@@ -976,6 +976,8 @@
 }
 
 .tt-chat__author-btn {
+  min-width: 0;
+  overflow: hidden;
   padding: 0;
   border: 0;
   background: transparent;
@@ -985,6 +987,8 @@
   font-size: var(--ui-text-sm);
   font-weight: 600;
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tt-chat__author-btn:hover {
@@ -1078,12 +1082,12 @@
 }
 
 .tt-chat__ephemeral-close {
-  padding: 0 4px;
+  padding: 2px 6px;
   border: 0;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 18px;
   line-height: 1;
 }
 

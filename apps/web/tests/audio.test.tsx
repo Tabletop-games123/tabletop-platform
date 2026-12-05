@@ -104,12 +104,13 @@ describe('Audio registry & platform architecture', () => {
   it('соблюдает 3 яруса громкости для платформенных и игровых слотов', () => {
     const tier1 = [
       'ui_tap', 'ui_switch', 'ui_error',
-      'timer_urgent_tick', 'chat_send', 'chat_receive', 'card_pick',
+      'timer_urgent_tick', 'chat_send', 'chat_receive',
+      'captain_clue_edited', 'host_clue_edited',
     ] as const;
     const tier2 = [
       'timer_overtime', 'chat_mention', 'chat_roll', 'chat_flip',
-      'card_own', 'card_neutral', 'card_enemy', 'bonus_revealed', 'game_reshuffled',
-      'clue_submitted', 'captain_clue_edited', 'host_clue_edited', 'turn_passed', 'dispute_rejected',
+      'card_pick', 'card_own', 'card_neutral', 'card_enemy', 'bonus_revealed', 'game_reshuffled',
+      'clue_submitted', 'turn_passed', 'dispute_rejected',
     ] as const;
     const tier3 = ['card_assassin', 'game_won', 'dispute_filed', 'dispute_upheld'] as const;
 

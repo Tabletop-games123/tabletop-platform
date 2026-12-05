@@ -598,7 +598,6 @@ function TeamPanel({
             return (
               <span
                 className={`cn-player__name${formatted.compact ? ' cn-player__name--compact' : ''}`}
-                title={member.name}
               >
                 {formatted.lines.length > 1 ? (
                   <>

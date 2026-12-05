@@ -241,7 +241,10 @@ function BadgeRow({
 
 function BadgePill({ badge, compact = false }: { badge: ResolvedBadge; compact?: boolean }) {
   const pres = computeBadgePresentation(badge.dynamic);
-  const assetId = badge.dynamic?.assetId;
+  const rawAssetId = badge.dynamic?.assetId;
+  const assetId = badge.id === 'supporter' && rawAssetId === '00000000-0000-0000-0000-000000000001'
+    ? null
+    : rawAssetId;
   return (
     <Tooltip content={badge.description}>
       <span

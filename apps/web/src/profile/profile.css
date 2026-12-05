@@ -740,11 +740,17 @@
 .profile-badge--supporter {
   position: relative;
   overflow: hidden;
-  border-color: #e7b952;
-  background: linear-gradient(135deg, #d89b28 0%, #f3cb68 48%, #c7881c 100%);
-  color: #1c1304;
+  border-color: #d9a441;
+  background: linear-gradient(135deg, #221a0e 0%, #362712 50%, #1c1409 100%);
+  color: #f6d47a;
   font-weight: 700;
-  box-shadow: 0 0 10px rgba(216, 155, 40, 0.34), inset 0 1px 0 rgba(255, 246, 214, 0.55);
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 10px rgba(217, 164, 65, 0.28), inset 0 1px 0 rgba(255, 232, 168, 0.26);
+}
+
+.profile-badge--supporter .profile-badge__icon--ingots {
+  color: #f8d97e;
+  filter: drop-shadow(0 0 4px rgba(246, 212, 122, 0.45));
 }
 
 .profile-badge--supporter::after {
@@ -754,20 +760,20 @@
   background: linear-gradient(
     112deg,
     transparent 24%,
-    rgba(255, 250, 232, 0.52) 50%,
+    rgba(255, 236, 178, 0.28) 50%,
     transparent 76%
   );
   transform: translateX(-130%);
-  animation: cosmetic-shimmer-sweep 3.2s ease-in-out infinite;
+  animation: cosmetic-shimmer-sweep 3.4s ease-in-out infinite;
   pointer-events: none;
 }
 
 :root[data-theme='paper'] .profile-badge--supporter,
 [data-theme='paper'] .profile-badge--supporter {
-  border-color: #9e650c;
-  background: linear-gradient(135deg, #d99c2a 0%, #f2c862 48%, #c48519 100%);
-  color: #1c1304;
-  box-shadow: 0 1px 6px rgba(158, 101, 12, 0.25), inset 0 1px 0 rgba(255, 246, 214, 0.55);
+  border-color: #b88222;
+  background: linear-gradient(135deg, #261d10 0%, #3a2a14 50%, #1f170b 100%);
+  color: #f8da85;
+  box-shadow: 0 1px 6px rgba(38, 29, 16, 0.24), inset 0 1px 0 rgba(255, 232, 168, 0.22);
 }
 
 @keyframes supporter-mark-glow {

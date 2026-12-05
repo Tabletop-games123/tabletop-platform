@@ -379,6 +379,9 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                 {draft.category === 'badge' && (() => {
                   const pres = computeBadgePresentation(draft);
                   const hasCustomStyle = Object.keys(pres.style).length > 0;
+                  const effectiveAssetId = draft.slug === 'supporter' && draft.assetId === '00000000-0000-0000-0000-000000000001'
+                    ? null
+                    : draft.assetId;
                   return (
                     <div className="admin-live-badge-wrap">
                       <span
@@ -391,11 +394,11 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                           ? pres.style
                           : (draft.slug === 'supporter' ? undefined : { borderColor: preview.accent, color: activeTheme.fg })}
                       >
-                        {draft.assetId ? (
+                        {effectiveAssetId ? (
                           pres.useMaskIcon ? (
                             <span className="profile-badge__asset-tinted" style={pres.iconStyle} aria-hidden="true" />
                           ) : (
-                            <img className="profile-badge__asset" src={`/api/assets/${draft.assetId}`} alt="" />
+                            <img className="profile-badge__asset" src={`/api/assets/${effectiveAssetId}`} alt="" />
                           )
                         ) : draft.slug === 'supporter' ? (
                           <span className="profile-badge__icon profile-badge__icon--ingots" style={pres.iconStyle} aria-hidden="true">

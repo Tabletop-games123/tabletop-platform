@@ -30,6 +30,7 @@ RUN pnpm install --prod --frozen-lockfile
 
 COPY --from=builder /app/packages/games/codenames/dist ./packages/games/codenames/dist
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
+COPY --from=builder /app/apps/api/data/dictionaries/academic-ru-index.tsv ./apps/api/data/dictionaries/academic-ru-index.tsv
 COPY --from=builder /app/apps/web/dist ./apps/web/dist
 
 ENV HOST=0.0.0.0

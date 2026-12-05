@@ -242,7 +242,7 @@ export function setupRealtimeGateway({ io, service, sessions, users, config, pre
           const profile = session.userId ? await service.profileForUser(session.userId) : null;
           const fallbackName = profile?.displayName ?? session.nickname;
           const nickname = input.displayName
-            ? normalizeUserText(input.displayName, 20) || fallbackName
+            ? normalizeUserText(input.displayName, 25) || fallbackName
             : fallbackName;
           const avatarUrl = profile ? null : sessionAvatarUrl(session, config.sessionSecret);
           const { state, chat } = await service.join(

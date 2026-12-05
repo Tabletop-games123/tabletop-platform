@@ -192,8 +192,8 @@ export function normalizeUserStats(value: Partial<UserStats> | null | undefined)
 const displayNameSchema = z
   .string()
   .trim()
-  .min(2, 'Ник должен быть от 2 до 24 символов')
-  .max(24, 'Ник должен быть от 2 до 24 символов')
+  .min(2, 'Ник должен быть от 2 до 25 символов')
+  .max(25, 'Ник должен быть от 2 до 25 символов')
   .refine((value) => !/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/u.test(value), {
     message: 'Ник содержит недопустимые символы',
   })

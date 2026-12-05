@@ -524,15 +524,33 @@
   overflow: hidden;
   font-size: 13.5px;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.22;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.cn-player__name--compact {
+  font-size: 11.8px;
+  font-family: var(--ui-font-tight, 'Inter Tight', system-ui, sans-serif);
+  letter-spacing: -0.01em;
+}
+
+.cn-player__name-line {
+  display: block;
 }
 
 .cn-supporter-mark {
-  margin-left: 5px;
-  color: color-mix(in srgb, #b8741f 78%, var(--text-primary));
+  margin-left: 3px;
+  color: #f0be59;
   font-size: 11px;
   line-height: 1;
+}
+
+:root[data-theme='paper'] .cn-supporter-mark {
+  color: #9a5a08;
 }
 
 .cn-player__host-icon {

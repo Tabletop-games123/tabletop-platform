@@ -38,12 +38,21 @@ const RULE_LABEL: Record<string, string> = {
 };
 
 const COLOR_PRESETS = [
-  { label: 'Золото', color: '#d4a94e', color2: '#f3d88b' },
-  { label: 'Рубин', color: '#c84b4b', color2: '#e8827a' },
-  { label: 'Океан', color: '#3b82b6', color2: '#7cc4e8' },
-  { label: 'Изумруд', color: '#2f9e6f', color2: '#6ee0a8' },
-  { label: 'Неон', color: '#8b5cf6', color2: '#ec4899' },
-  { label: 'Графит', color: '#2c2f36', color2: '#484d58' },
+  { label: 'Янтарное золото (все темы)', color: '#b87314', color2: '#d99426' },
+  { label: 'Глубокий рубин (все темы)', color: '#b83232', color2: '#d94f4f' },
+  { label: 'Королевский сапфир (все темы)', color: '#2563a8', color2: '#3b82c4' },
+  { label: 'Тёмный изумруд (все темы)', color: '#1f7a53', color2: '#2fa370' },
+  { label: 'Аметист (все темы)', color: '#6d3cc7', color2: '#935ce6' },
+  { label: 'Маджента (все темы)', color: '#a8286b', color2: '#d1438d' },
+  { label: 'Бирюза (все темы)', color: '#197882', color2: '#299aa6' },
+  { label: 'Бронзовый графит (все темы)', color: '#4c515c', color2: '#697080' },
+] as const;
+
+const PREVIEW_THEMES = [
+  { id: 'graphite', label: 'Графит', bg: '#161619', fg: '#ededef' },
+  { id: 'paper', label: 'Бумага', bg: '#f2f0ea', fg: '#26231e' },
+  { id: 'felt', label: 'Фетр', bg: '#1b2520', fg: '#ece8de' },
+  { id: 'neon', label: 'Неон', bg: '#191c1f', fg: '#edf0f2' },
 ] as const;
 
 const CYR_MAP: Record<string, string> = {
@@ -85,8 +94,9 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
   const [category, setCategory] = useState<'all' | 'badge' | 'title' | 'frame' | 'banner'>('all');
   const [draft, setDraft] = useState<CosmeticDraft | null>(null);
   const [slugTouched, setSlugTouched] = useState(false);
-  const [gradColor1, setGradColor1] = useState('#3b82b6');
-  const [gradColor2, setGradColor2] = useState('#8b5cf6');
+  const [previewTheme, setPreviewTheme] = useState<(typeof PREVIEW_THEMES)[number]['id']>('graphite');
+  const [gradColor1, setGradColor1] = useState('#2563a8');
+  const [gradColor2, setGradColor2] = useState('#6d3cc7');
   const [busy, setBusy] = useState(false);
   const [activeBusy, setActiveBusy] = useState<string | null>(null);
   const [assets, setAssets] = useState<AdminAsset[]>([]);
@@ -283,9 +293,31 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
             className="admin-dialog admin-dialog--wide"
           >
             <div className="admin-cosmetic-editor">
-              {/* Живое превью */}
-              <div className="admin-cosmetic-live">
-                <span className="admin-field-label">Предпросмотр в профиле</span>
+              {/* Живое превью с проверкой контраста на всех 4 темах */}
+              {(() => {
+                const activeTheme = PREVIEW_THEMES.find((t) => t.id === previewTheme) ?? PREVIEW_THEMES[0];
+                return (
+              <div
+                className="admin-cosmetic-live"
+                style={{ background: activeTheme.bg, color: activeTheme.fg }}
+              >
+                <div className="admin-upload-row">
+                  <span className="admin-field-label" style={{ color: activeTheme.fg, opacity: 0.78 }}>
+                    Предпросмотр в профиле
+                  </span>
+                  <div className="admin-row-actions">
+                    {PREVIEW_THEMES.map((theme) => (
+                      <UiChip
+                        key={theme.id}
+                        size="sm"
+                        active={previewTheme === theme.id}
+                        onClick={() => setPreviewTheme(theme.id)}
+                      >
+                        {theme.label}
+                      </UiChip>
+                    ))}
+                  </div>
+                </div>
                 {draft.category === 'banner' && (
                   <div className="admin-live-banner" style={{ background: preview.bg }}>
                     {draft.assetId && <img src={`/api/assets/${draft.assetId}`} alt="" />}
@@ -297,16 +329,18 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                     <div className="admin-live-frame" style={{ background: preview.bg }}>
                       <div className="admin-live-avatar">К</div>
                     </div>
-                    <span>{draft.label || 'Рамка аватара'}</span>
+                    <span style={{ color: activeTheme.fg }}>{draft.label || 'Рамка аватара'}</span>
                   </div>
                 )}
                 {draft.category === 'title' && (
                   <div className="admin-live-title-wrap">
-                    <strong>Игрок</strong>
+                    <strong style={{ color: activeTheme.fg }}>Игрок</strong>
                     <span
                       className="admin-live-title-pill"
                       style={{
-                        background: String(draft.styleConfig.gradient || draft.styleConfig.color || 'var(--bg-elevated)'),
+                        background: String(draft.styleConfig.gradient || draft.styleConfig.color || 'transparent'),
+                        color: draft.styleConfig.gradient || draft.styleConfig.color ? '#ffffff' : activeTheme.fg,
+                        textShadow: draft.styleConfig.gradient || draft.styleConfig.color ? '0 1px 2px rgba(0,0,0,0.4)' : 'none',
                       }}
                     >
                       {draft.label || 'Новый титул'}
@@ -319,16 +353,19 @@ export function CosmeticsTab({ onToast }: { onToast: (text: string, tone?: 'succ
                       className="admin-live-badge"
                       style={{
                         borderColor: preview.accent,
-                        background: String(draft.styleConfig.gradient || 'var(--bg-elevated)'),
+                        background: String(draft.styleConfig.gradient || 'transparent'),
+                        color: draft.styleConfig.gradient ? '#ffffff' : preview.accent,
                       }}
                     >
                       {draft.assetId && <img src={`/api/assets/${draft.assetId}`} alt="" />}
                       <span>{draft.label || 'Значок'}</span>
                     </span>
-                    {draft.description && <small className="admin-field-hint">{draft.description}</small>}
+                    {draft.description && <small className="admin-field-hint" style={{ color: activeTheme.fg, opacity: 0.7 }}>{draft.description}</small>}
                   </div>
                 )}
               </div>
+                );
+              })()}
 
               {/* Секция 1: Основное */}
               <section className="admin-form-section">

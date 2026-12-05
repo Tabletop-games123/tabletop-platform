@@ -93,7 +93,7 @@ export const DEFAULT_ROOM_POLICY: RoomPolicyDTO = {
   unlockedDecks: [],
 };
 
-export const NICKNAME_MAX_LENGTH = 20;
+export const NICKNAME_MAX_LENGTH = 25;
 export const ROOM_CODE_LENGTH = 6;
 export const CHAT_MAX_LENGTH = 100;
 

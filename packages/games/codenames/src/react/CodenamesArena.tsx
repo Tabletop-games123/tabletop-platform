@@ -232,6 +232,44 @@ export const DEFAULT_CODENAMES_LABELS: CodenamesLabels = {
   },
 };
 
+function formatBalancedNickname(raw: string): { lines: string[]; compact: boolean } {
+  const clean = raw.trim();
+  const chars = Array.from(clean);
+  if (chars.length <= 14) {
+    return { lines: [clean], compact: false };
+  }
+  const spaceIndexes: number[] = [];
+  for (let i = 0; i < clean.length; i += 1) {
+    if (clean[i] === ' ') spaceIndexes.push(i);
+  }
+  if (spaceIndexes.length === 0) {
+    return { lines: [clean], compact: chars.length >= 16 };
+  }
+  // Ищем пробел, дающий наиболее равномерный перенос, где верхняя строка >= нижней.
+  let bestIdx = spaceIndexes[0]!;
+  let bestScore = Infinity;
+  for (const idx of spaceIndexes) {
+    const top = clean.slice(0, idx).trim();
+    const bottom = clean.slice(idx + 1).trim();
+    if (!top || !bottom) continue;
+    const topLen = Array.from(top).length;
+    const bottomLen = Array.from(bottom).length;
+    const penalty = topLen < bottomLen ? 100 : 0;
+    const score = penalty + Math.abs(topLen - bottomLen);
+    if (score < bestScore) {
+      bestScore = score;
+      bestIdx = idx;
+    }
+  }
+  const top = clean.slice(0, bestIdx).trim();
+  const bottom = clean.slice(bestIdx + 1).trim();
+  if (!top || !bottom) {
+    return { lines: [clean], compact: chars.length >= 16 };
+  }
+  const maxLine = Math.max(Array.from(top).length, Array.from(bottom).length);
+  return { lines: [top, bottom], compact: maxLine >= 16 };
+}
+
 function useLocalNow(enabled: boolean, serverTimeOffset = 0): number {
   const [now, setNow] = useState(() => Date.now() + serverTimeOffset);
   const offsetRef = useRef(serverTimeOffset);
@@ -555,14 +593,38 @@ function TeamPanel({
             onPlayerClick(member.id, event.currentTarget, { x: event.clientX, y: event.clientY });
           }}
         >
-          <span className="cn-player__name">
-            {member.name}
-            {member.supporter && (
-              <CnTooltip content="Меценат">
-                <span className="cn-supporter-mark" aria-label="Меценат">✦</span>
-              </CnTooltip>
-            )}
-          </span>
+          {(() => {
+            const formatted = formatBalancedNickname(member.name);
+            return (
+              <span
+                className={`cn-player__name${formatted.compact ? ' cn-player__name--compact' : ''}`}
+                title={member.name}
+              >
+                {formatted.lines.length > 1 ? (
+                  <>
+                    <span className="cn-player__name-line">{formatted.lines[0]}</span>
+                    <span className="cn-player__name-line">
+                      {formatted.lines[1]}
+                      {member.supporter && (
+                        <CnTooltip content="Меценат">
+                          <span className="cn-supporter-mark" aria-label="Меценат">✦</span>
+                        </CnTooltip>
+                      )}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    {formatted.lines[0]}
+                    {member.supporter && (
+                      <CnTooltip content="Меценат">
+                        <span className="cn-supporter-mark" aria-label="Меценат">✦</span>
+                      </CnTooltip>
+                    )}
+                  </>
+                )}
+              </span>
+            );
+          })()}
           {member.isHost && (
             <CnTooltip content="Хост комнаты">
               <span className="cn-player__host-icon" aria-label="Хост комнаты">

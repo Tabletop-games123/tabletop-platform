@@ -406,11 +406,16 @@
   width: 16px;
   height: 16px;
   place-items: center;
-  margin-left: 5px;
-  color: color-mix(in srgb, #b8741f 78%, var(--text-primary));
+  margin-left: -2px;
+  color: #f0be59;
   font-size: 14px;
   line-height: 1;
-  animation: supporter-badge-shimmer 3.2s ease-in-out infinite;
+  animation: supporter-badge-shimmer 2.8s ease-in-out infinite;
+}
+
+:root[data-theme='paper'] .profile-supporter-mark {
+  color: #9a5a08;
+  animation: supporter-badge-shimmer-paper 2.8s ease-in-out infinite;
 }
 
 .profile-friend-mark svg {
@@ -616,15 +621,39 @@
 }
 
 .profile-badge--supporter {
-  border-color: color-mix(in srgb, #c58a2e 68%, var(--ui-popover-border));
-  background: color-mix(in srgb, #c58a2e 22%, var(--ui-menu-item-hover));
-  color: color-mix(in srgb, #b8741f 78%, var(--text-primary));
-  animation: supporter-badge-shimmer 3.2s ease-in-out infinite;
+  border-color: color-mix(in srgb, #d4962a 72%, var(--ui-popover-border));
+  background: color-mix(in srgb, #d4962a 18%, var(--ui-menu-item-hover));
+  color: #f0be59;
+  animation: supporter-badge-shimmer 2.8s ease-in-out infinite;
+}
+
+:root[data-theme='paper'] .profile-badge--supporter {
+  border-color: rgba(154, 90, 8, 0.45);
+  background: rgba(184, 115, 20, 0.14);
+  color: #8a4f06;
+  animation: supporter-badge-shimmer-paper 2.8s ease-in-out infinite;
 }
 
 @keyframes supporter-badge-shimmer {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.18); }
+  0%, 100% {
+    color: #e2a83b;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  50% {
+    color: #ffe28a;
+    filter: drop-shadow(0 0 5px rgba(240, 190, 89, 0.55));
+  }
+}
+
+@keyframes supporter-badge-shimmer-paper {
+  0%, 100% {
+    color: #8a4f06;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  50% {
+    color: #c26d08;
+    filter: drop-shadow(0 0 4px rgba(184, 115, 20, 0.4));
+  }
 }
 
 .profile-badge--early_player .profile-badge__icon {

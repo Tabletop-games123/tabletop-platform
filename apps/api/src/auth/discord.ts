@@ -112,10 +112,10 @@ export function discordAvatarUrl(profile: DiscordProfile): string | null {
 }
 
 export function discordDisplayName(profile: DiscordProfile): string {
-  const raw = (profile.global_name || profile.username).trim().slice(0, 24);
-  const candidate = raw.length >= 2 ? raw : profile.username.slice(0, 24);
+  const raw = (profile.global_name || profile.username).trim().slice(0, 25);
+  const candidate = raw.length >= 2 ? raw : profile.username.slice(0, 25);
   if ((RESERVED_NICKNAMES as readonly string[]).includes(candidate.toLowerCase())) {
-    return `${candidate.slice(0, 17)}_player`;
+    return `${candidate.slice(0, 18)}_player`;
   }
   return candidate;
 }

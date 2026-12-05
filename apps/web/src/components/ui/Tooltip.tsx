@@ -34,7 +34,7 @@ interface TooltipGroup {
 }
 
 const TooltipContext = createContext<TooltipGroup | null>(null);
-const SKIP_DELAY_MS = 350;
+const SKIP_DELAY_MS = 200;
 
 export function TooltipProvider({ children }: { children: ReactNode }) {
   const lastClose = useRef(0);
@@ -62,7 +62,7 @@ export function Tooltip({
   children,
   side = 'top',
   align = 'center',
-  delay = 1000,
+  delay = 1250,
   shortcut,
   disabled = false,
 }: TooltipProps) {

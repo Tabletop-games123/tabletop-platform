@@ -20,6 +20,7 @@ import {
 import { isMessageMentioningMe } from '../../chat/mentions';
 
 interface AudioChatMessage {
+  id?: string;
   kind?: 'text' | 'claim' | 'system' | 'dice_roll' | 'coin_flip';
   senderId?: string | null;
   mentions?: ChatMentionsDTO | undefined;
@@ -57,7 +58,9 @@ export function useCodenamesAudio({
   const lastPlayedCueSeqRef = useRef<number>(0);
   const seenPingIdsRef = useRef<Set<string>>(new Set());
   const prevManualPausedRef = useRef<boolean | null>(null);
-  const prevMessageCountRef = useRef<number>(skipInitialSnapshot ? messages.length : 0);
+  const lastSeenMessageIdRef = useRef<string | null>(
+    skipInitialSnapshot ? (messages[messages.length - 1]?.id ?? null) : null,
+  );
   const prevErrorRef = useRef<string | null>(null);
   const lastUrgentSecRef = useRef<number>(-1);
 
@@ -77,8 +80,8 @@ export function useCodenamesAudio({
       seenPingIdsRef.current.add(event.id);
     }
     prevManualPausedRef.current = view.timer.manualPaused;
-    prevMessageCountRef.current = messages.length;
-  }, [view, messages.length]);
+    lastSeenMessageIdRef.current = messages[messages.length - 1]?.id ?? null;
+  }, [view, messages]);
 
   // Игровые события ядра (ход, шифр, спор, победа, решафл, овертайм)
   useEffect(() => {
@@ -139,17 +142,26 @@ export function useCodenamesAudio({
 
   // События чата: /roll, /flip, @упоминания и входящие при закрытом окне чата
   useEffect(() => {
-    const prevCount = prevMessageCountRef.current;
-    prevMessageCountRef.current = messages.length;
-    if (!initializedViewRef.current || messages.length <= prevCount || !chatEnabled) {
+    const lastId = lastSeenMessageIdRef.current;
+    const latestId = messages[messages.length - 1]?.id ?? null;
+    if (!initializedViewRef.current || !chatEnabled) {
+      lastSeenMessageIdRef.current = latestId;
       return;
     }
-    const audioMuted = soundMuted || chatSoundMuted;
-    if (audioMuted) {
+    if (latestId === lastId) {
       return;
     }
 
-    const fresh = messages.slice(prevCount).filter(
+    const lastIdx = lastId ? messages.findIndex((message) => message.id === lastId) : -1;
+    const added = lastIdx >= 0 ? messages.slice(lastIdx + 1) : messages.slice(-1);
+    lastSeenMessageIdRef.current = latestId;
+
+    const audioMuted = soundMuted || chatSoundMuted;
+    if (audioMuted || added.length === 0) {
+      return;
+    }
+
+    const fresh = added.filter(
       (message) => !message.senderId || !mutedIds.includes(message.senderId),
     );
     if (fresh.length === 0) {

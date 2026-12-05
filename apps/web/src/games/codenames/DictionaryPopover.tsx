@@ -201,7 +201,7 @@ export function DictionaryPopover({
             value={query}
             maxLength={DICTIONARY_WORD_RAW_MAX_LENGTH}
             invalid={Boolean(error)}
-            placeholder="Введите русское слово…"
+            placeholder="Введите слово"
             aria-label="Слово для проверки в словарях"
             onChange={(event) => {
               setQuery(event.target.value);

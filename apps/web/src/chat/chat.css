@@ -1265,6 +1265,7 @@
 }
 
 .tt-chat__rng--coin {
+  min-width: 168px;
   perspective: 320px;
 }
 
@@ -1350,7 +1351,7 @@
 
 .tt-chat__coin-label {
   display: inline-block;
-  min-width: 60px;
+  min-width: 112px;
   color: var(--text-primary);
   font-size: var(--ui-text-md);
   font-weight: 600;

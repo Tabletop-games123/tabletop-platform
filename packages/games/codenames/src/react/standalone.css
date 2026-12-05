@@ -269,38 +269,38 @@
 }
 
 :root[data-palette='vivid'] .cn-arena {
-  --cn-closed-card: #efe6d4;
-  --cn-closed-text: #221f1a;
-  --cn-red-card: #d9382e;
-  --cn-red-card-text: #ffffff;
-  --cn-blue-card: #1d70d6;
-  --cn-blue-card-text: #ffffff;
-  --cn-neutral-card: #e2d5bc;
-  --cn-neutral-card-text: #2e2920;
-  --cn-assassin-card: #181a1f;
-  --cn-assassin-card-text: #ffffff;
-  --cn-red-spent-text: #ffe4e2;
-  --cn-blue-spent-text: #dceeff;
-  --cn-neutral-spent-text: #453f34;
-  --cn-assassin-spent-text: #e2e4ea;
-  --cn-red-text: #ff6b63;
-  --cn-blue-text: #5ca8ff;
-  --cn-red-line: rgba(255, 92, 84, 0.72);
-  --cn-blue-line: rgba(74, 158, 255, 0.72);
-  --cn-red-panel: rgba(217, 56, 46, 0.16);
-  --cn-blue-panel: rgba(29, 112, 214, 0.16);
-  --cn-chip-red-bg: rgba(217, 56, 46, 0.28);
-  --cn-chip-blue-bg: rgba(29, 112, 214, 0.28);
-  --cn-red-current-ring: rgba(255, 92, 84, 0.85);
-  --cn-blue-current-ring: rgba(74, 158, 255, 0.85);
-  --cn-red-pulse-ring: rgba(255, 92, 84, 0.75);
-  --cn-red-pulse-glow: rgba(217, 56, 46, 0.28);
-  --cn-blue-pulse-ring: rgba(74, 158, 255, 0.75);
-  --cn-blue-pulse-glow: rgba(29, 112, 214, 0.28);
-  --cn-red-highlight: #ff6b63;
-  --cn-red-highlight-glow: rgba(255, 92, 84, 0.24);
-  --cn-blue-highlight: #5ca8ff;
-  --cn-blue-highlight-glow: rgba(74, 158, 255, 0.24);
+  --cn-closed-card: #ebe4d5;
+  --cn-closed-text: #2a2721;
+  --cn-red-card: #ff6452;
+  --cn-red-card-text: #4a120c;
+  --cn-blue-card: #52b6ff;
+  --cn-blue-card-text: #0b2d4a;
+  --cn-neutral-card: #dad8d2;
+  --cn-neutral-card-text: #4a4843;
+  --cn-assassin-card: #36383d;
+  --cn-assassin-card-text: #d8dadf;
+  --cn-red-spent-text: #591b14;
+  --cn-blue-spent-text: #10385c;
+  --cn-neutral-spent-text: #4a4843;
+  --cn-assassin-spent-text: #d8dadf;
+  --cn-red-text: #ff7363;
+  --cn-blue-text: #5ebcff;
+  --cn-red-line: rgba(255, 100, 82, 0.72);
+  --cn-blue-line: rgba(82, 182, 255, 0.72);
+  --cn-red-panel: rgba(255, 100, 82, 0.14);
+  --cn-blue-panel: rgba(82, 182, 255, 0.14);
+  --cn-chip-red-bg: rgba(255, 100, 82, 0.24);
+  --cn-chip-blue-bg: rgba(82, 182, 255, 0.24);
+  --cn-red-current-ring: rgba(255, 100, 82, 0.85);
+  --cn-blue-current-ring: rgba(82, 182, 255, 0.85);
+  --cn-red-pulse-ring: rgba(255, 100, 82, 0.75);
+  --cn-red-pulse-glow: rgba(255, 100, 82, 0.26);
+  --cn-blue-pulse-ring: rgba(82, 182, 255, 0.75);
+  --cn-blue-pulse-glow: rgba(82, 182, 255, 0.26);
+  --cn-red-highlight: #ff7363;
+  --cn-red-highlight-glow: rgba(255, 100, 82, 0.24);
+  --cn-blue-highlight: #5ebcff;
+  --cn-blue-highlight-glow: rgba(82, 182, 255, 0.24);
 }
 
 :root[data-theme='paper'][data-palette='vivid'] .cn-arena {

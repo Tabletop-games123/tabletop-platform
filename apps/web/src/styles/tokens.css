@@ -16,6 +16,9 @@
   --accent-hover: #ffffff;
   --team-red-text: #e3aaa3;
   --team-blue-text: #a6c6dc;
+  --beta-bg: #272115;
+  --beta-border: rgba(232, 185, 92, 0.52);
+  --beta-fg: #f0c975;
 
   --topbar-bg: #141417;
   --pill-bg: #1d1d21;
@@ -213,6 +216,9 @@
   --accent-hover: #c5b5ff;
   --team-red-text: #e3aaa3;
   --team-blue-text: #a6c6dc;
+  --beta-bg: #272115;
+  --beta-border: rgba(232, 185, 92, 0.52);
+  --beta-fg: #f0c975;
 
   --topbar-bg: #151719;
   --pill-bg: transparent;
@@ -261,6 +267,9 @@
   --claim-index-badge-fg: #111318;
   --coin-heads-color: #d6b26c;
   --coin-tails-color: #93b7d8;
+  --beta-bg: #272115;
+  --beta-border: rgba(232, 185, 92, 0.52);
+  --beta-fg: #f0c975;
 }
 
 :root[data-palette='vivid'] {
@@ -274,6 +283,12 @@
   --claim-chip-red-fg: #ffe6e4;
   --claim-chip-blue-bg: rgba(29, 112, 214, 0.36);
   --claim-chip-blue-fg: #e0f0ff;
+}
+
+:root[data-theme='paper'] {
+  --beta-bg: #f5ead2;
+  --beta-border: rgba(168, 118, 32, 0.45);
+  --beta-fg: #85550e;
 }
 
 :root[data-theme='paper'][data-palette='vivid'] {

@@ -16,6 +16,8 @@ export { UiModal } from './UiModal';
 export type { UiModalProps } from './UiModal';
 export { UiChip, UiModeBadge } from './UiChip';
 export type { UiChipProps, UiModeBadgeProps } from './UiChip';
+export { UiBetaBadge } from './UiBetaBadge';
+export type { UiBetaBadgeProps } from './UiBetaBadge';
 export { UiCheckbox } from './UiCheckbox';
 export type { UiCheckboxProps } from './UiCheckbox';
 export { UiToggle } from './UiToggle';

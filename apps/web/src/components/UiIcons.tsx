@@ -331,3 +331,24 @@ export function UiSupporterIngotsIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** Лабораторная колба — иконка для бета-функций. */
+export function UiFlaskIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M9 3h6" />
+      <path d="M10 3v6.2L4.9 18.2A2 2 0 0 0 6.6 21h10.8a2 2 0 0 0 1.7-2.8L14 9.2V3" />
+      <path d="M7.5 15h9" />
+    </svg>
+  );
+}

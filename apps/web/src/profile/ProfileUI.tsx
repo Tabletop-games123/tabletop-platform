@@ -15,6 +15,7 @@ import {
 import { UiPopover } from '../components/UiPopover';
 import {
   Tooltip,
+  UiBetaBadge,
   UiButton,
   UiIconButton,
   UiInput,
@@ -1227,6 +1228,13 @@ export function SiteSettingsModal({ onClose }: { onClose: () => void }) {
           <div className="profile-picker__grid profile-picker__grid--themes">
             {UI_THEME_OPTIONS.map((option) => (
               <UiButton key={option.id} selected={theme === option.id} onClick={() => setTheme(option.id)}>
+                {option.beta && (
+                  <UiBetaBadge
+                    variant="pill"
+                    placement="edge"
+                    tooltip="Тема в бета-тестировании — палитра и детали могут дорабатываться"
+                  />
+                )}
                 <span className="profile-picker__theme-head">
                   <span className="demo-theme-option__swatches" aria-hidden="true">
                     {option.swatches.map((color) => (
@@ -1241,7 +1249,14 @@ export function SiteSettingsModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="profile-picker">
-          <span>Цвета на столе</span>
+          <span className="profile-picker__label-row">
+            Цвета на столе
+            <UiBetaBadge
+              variant="pill"
+              placement="inline"
+              tooltip="Настройка палитры в бета-тестировании — оттенки могут дорабатываться"
+            />
+          </span>
           <div className="profile-picker__grid profile-picker__grid--themes">
             {COLOR_PALETTE_OPTIONS.map((option) => (
               <UiButton key={option.id} selected={palette === option.id} onClick={() => setPalette(option.id)}>
@@ -1259,7 +1274,14 @@ export function SiteSettingsModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="profile-picker">
-          <span>Размер слов на столе</span>
+          <span className="profile-picker__label-row">
+            Размер слов на столе
+            <UiBetaBadge
+              variant="pill"
+              placement="inline"
+              tooltip="Настройка масштаба слов в бета-тестировании — возможны корректировки"
+            />
+          </span>
           <div className="profile-picker__grid profile-picker__grid--scale">
             {WORD_SCALE_OPTIONS.map((option) => (
               <UiButton key={option.id} selected={wordScale === option.id} onClick={() => setWordScale(option.id)}>

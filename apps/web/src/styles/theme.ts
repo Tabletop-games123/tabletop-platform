@@ -21,6 +21,7 @@ export interface UiThemeOption {
   description: string;
   metaColor: string;
   swatches: readonly [string, string, string, string];
+  beta?: boolean;
 }
 
 export const UI_THEME_OPTIONS: readonly UiThemeOption[] = [
@@ -44,6 +45,7 @@ export const UI_THEME_OPTIONS: readonly UiThemeOption[] = [
     description: 'Уютный оливковый стол с мягкой фактурой',
     metaColor: '#141C18',
     swatches: ['#141C18', '#1B2520', '#CFAF72', '#ECE8DE'],
+    beta: true,
   },
   {
     id: 'neon',
@@ -51,6 +53,7 @@ export const UI_THEME_OPTIONS: readonly UiThemeOption[] = [
     description: 'Контрастный тёмный стиль с цветной подсветкой',
     metaColor: '#111315',
     swatches: ['#111315', '#b4a0ff', '#cf8880', '#83abc6'],
+    beta: true,
   },
 ];
 
@@ -295,7 +298,7 @@ export const COLOR_PALETTE_OPTIONS: readonly ColorPaletteOption[] = [
     id: 'vivid',
     label: 'Яркие',
     description: 'Сочные контрастные цвета',
-    swatches: ['#d9382e', '#1d70d6', '#181a1f'],
+    swatches: ['#ff6452', '#52b6ff', '#36383d'],
   },
 ];
 

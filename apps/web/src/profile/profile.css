@@ -1074,12 +1074,19 @@
   gap: 5px;
 }
 
+.profile-picker__label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .profile-picker__grid--themes {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px 8px;
 }
 
 .profile-picker__grid--themes .ui-button {
+  position: relative;
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
@@ -1087,6 +1094,7 @@
   min-width: 0;
   height: auto;
   padding: 10px 11px;
+  overflow: visible;
   text-align: left;
 }
 

@@ -87,7 +87,7 @@ export function ChatBottomTab({
   const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
     const node = rootRef.current;
-    const tabWidth = node ? Math.round(node.getBoundingClientRect().width) || 168 : 168;
+    const tabWidth = node ? Math.round(node.getBoundingClientRect().width) || 92 : 92;
     dragRef.current = {
       pointerId: event.pointerId,
       startClientX: event.clientX,
@@ -202,21 +202,16 @@ export function ChatBottomTab({
           </svg>
         </span>
 
-        <svg className="tt-chat-tab__icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.4 0-2.7-.3-3.9-.9L3 21l1.5-5.1A8.5 8.5 0 1 1 21 12Z" />
-        </svg>
-
-        <span className="tt-chat-tab__label">{label}</span>
-
-        {unreadCount > 0 && (
-          <span className={`tt-chat-tab__badge${unreadMention ? ' is-mention' : ''}`}>
-            {formatUnread(unreadCount)}
-          </span>
-        )}
-
-        <svg className="tt-chat-tab__chevron" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 10l4-4 4 4" />
-        </svg>
+        <span className="tt-chat-tab__icon-wrap">
+          <svg className="tt-chat-tab__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.4 0-2.7-.3-3.9-.9L3 21l1.5-5.1A8.5 8.5 0 1 1 21 12Z" />
+          </svg>
+          {unreadCount > 0 && (
+            <span className={`tt-chat-tab__badge${unreadMention ? ' is-mention' : ''}`}>
+              {formatUnread(unreadCount)}
+            </span>
+          )}
+        </span>
       </button>
 
       {onToggleSound && (

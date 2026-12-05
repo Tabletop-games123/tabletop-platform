@@ -1336,6 +1336,14 @@ export function ChatWindow({
     && isWindowOverlappingCenter(layout, viewportWidth),
   );
 
+  const effectiveTabX = applyCenterAvoidance(
+    layout.tabX,
+    tabWidth,
+    viewportWidth,
+    layout.tabManuallyParked,
+  );
+  const morphOriginX = Math.max(24, Math.min(layout.width - 24, Math.round(effectiveTabX + tabWidth / 2 - layout.winX)));
+
   return (
     <>
       {mobile && !(claimMinimized && activeCommand) && (
@@ -1344,12 +1352,14 @@ export function ChatWindow({
       <section
         id={id}
         ref={chatRef}
-        className={`tt-chat${mobile ? ' is-mobile' : ''}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}${isPeeking ? ' is-peeking' : ''}`}
-        style={mobile ? undefined : {
+        className={`tt-chat${mobile ? ' is-mobile' : ' is-desktop'}${claimMinimized && activeCommand ? ' is-claim-minimized' : ''}${isPeeking ? ' is-peeking' : ''}`}
+        style={mobile ? undefined : ({
           width: layout.width,
           height: layout.height,
-          transform: `translate3d(${layout.winX}px, ${layout.winY}px, 0)`,
-        }}
+          '--chat-win-x': `${layout.winX}px`,
+          '--chat-win-y': `${layout.winY}px`,
+          '--chat-origin-x': `${morphOriginX}px`,
+        } as React.CSSProperties)}
         role={mobile ? 'dialog' : 'region'}
         aria-modal={mobile || undefined}
         aria-label={labels.title}

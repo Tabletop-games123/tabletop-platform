@@ -45,7 +45,7 @@ describe('chatLayout geometry', () => {
     const clamped = clampWindowRect(wide, 900, 620);
     expect(clamped.winX + clamped.width).toBeLessThanOrEqual(900 - EDGE_MARGIN);
     expect(clamped.winY + clamped.height).toBeLessThanOrEqual(620 - EDGE_MARGIN);
-    expect(clamped.tabX).toBeLessThanOrEqual(900 - 168 - EDGE_MARGIN);
+    expect(clamped.tabX).toBeLessThanOrEqual(900 - 92 - EDGE_MARGIN);
   });
 
   it('computes tabX from window center and snaps near left/right edges', () => {

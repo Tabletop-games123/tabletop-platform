@@ -34,6 +34,7 @@ import {
 import { AccountMenu } from '../../profile/ProfileUI';
 import { FriendsButton } from '../../social/FriendsPanel';
 import type { RoomState } from '../../network/useRoom';
+import '@tabletop/game-hat/styles.css';
 import './hat-shell.css';
 
 const HatArena = lazy(() =>
@@ -134,10 +135,31 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
     [state?.members],
   );
 
-  if (!state || !you || !view) {
+  if (!state || !you) {
     return (
       <div className="home ui-canvas">
         <p className="home__subtitle">Подключаемся к «Шляпе»…</p>
+      </div>
+    );
+  }
+
+  if (!view) {
+    return (
+      <div className="home ui-canvas">
+        <div className="home__card ui-surface">
+          <strong className="home__label">Комната «Шляпы» ({code})</strong>
+          {you.isHost ? (
+            <UiButton
+              variant="primary"
+              fullWidth
+              onClick={() => room.sendHostAction({ action: 'new_game' })}
+            >
+              Открыть стол «Шляпы»
+            </UiButton>
+          ) : (
+            <p className="home__subtitle">Ждём, пока хост откроет игровой стол…</p>
+          )}
+        </div>
       </div>
     );
   }

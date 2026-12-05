@@ -154,13 +154,41 @@ export class RoomActor {
 
   static create(options: RoomCreateOptions, deps: RoomActorDeps): RoomActor {
     const now = clock(deps);
+    const autoStartHat = deps.runtime.id === 'hat';
+    const initialSeed = autoStartHat ? randomInt(1, 2_147_483_647) : 0;
+    const initialMatchId = autoStartHat ? randomUUID() : null;
+    let initialGameState: unknown = null;
+    if (autoStartHat) {
+      const created = deps.runtime.create({
+        seed: initialSeed,
+        now,
+        mode: options.mode,
+        packSlugs: [...(options.packSlugs ?? DEFAULT_ROOM_SETTINGS.packSlugs)],
+        timerConfig: options.timerConfig,
+        initialCue: null,
+        minCueSeq: 1,
+      });
+      initialGameState = deps.runtime.apply(
+        created,
+        {
+          playerId: options.host.playerId,
+          nickname: options.host.nickname,
+          role: 'captain',
+          team: 'red',
+          isHost: true,
+        },
+        { type: 'hat_join_team', team: 'red' },
+        { now },
+      );
+    }
+
     const snapshot: RoomSnapshot = {
       version: 1,
       meta: {
         code: options.code,
         gameId: deps.runtime.id,
         hostPlayerId: options.host.playerId,
-        status: 'lobby',
+        status: autoStartHat ? 'active' : 'lobby',
         kind: 'ephemeral',
         pinPriority: 0,
         mode: options.mode,
@@ -190,9 +218,9 @@ export class RoomActor {
       }],
       bannedIds: [],
       lobbyJournal: [],
-      matchId: null,
-      seed: 0,
-      gameState: null,
+      matchId: initialMatchId,
+      seed: initialSeed,
+      gameState: initialGameState,
       revision: 1,
       persistedMatchFinished: false,
       commandCache: {},

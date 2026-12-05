@@ -493,7 +493,7 @@ export function HostSettings({
                 )}
 
                 <div className="demo-admin-grid demo-timer-actions">
-                  <Tooltip content="Сбросить к стандарту: 120 / 60 / 60 / +15с">
+                  <Tooltip content="Стандартные таймеры">
                     <UiButton
                       disabled={isDefaultTimer}
                       onClick={() => setTimerDraft(DEFAULT_TIMER_CONFIG)}
@@ -501,15 +501,13 @@ export function HostSettings({
                       Сбросить
                     </UiButton>
                   </Tooltip>
-                  <Tooltip content="Применить таймеры и начать новую партию">
-                    <UiButton
-                      variant="primary"
-                      type="submit"
-                      disabled={!timerDirty}
-                    >
-                      Применить
-                    </UiButton>
-                  </Tooltip>
+                  <UiButton
+                    variant="primary"
+                    type="submit"
+                    disabled={!timerDirty}
+                  >
+                    Применить
+                  </UiButton>
                 </div>
               </form>
             </>
@@ -606,16 +604,12 @@ export function HostSettings({
               <div className="demo-modal__section ui-divider">
                 <span className="demo-modal__caption">Партия</span>
                 <div className="demo-admin-grid">
-                  <Tooltip content="Обновить 25 слов на столе, сохранив команды">
-                    <UiButton onClick={onReshuffleWords}>
-                      Новые слова
-                    </UiButton>
-                  </Tooltip>
-                  <Tooltip content="Перемешать игроков и слова на столе">
-                    <UiButton onClick={onNewGame}>
-                      Новая партия
-                    </UiButton>
-                  </Tooltip>
+                  <UiButton onClick={onReshuffleWords}>
+                    Новые слова
+                  </UiButton>
+                  <UiButton onClick={onNewGame}>
+                    Новая партия
+                  </UiButton>
                 </div>
               </div>
 

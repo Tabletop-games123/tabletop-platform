@@ -336,11 +336,11 @@ export function ClueHistory({
                     </span>
                   </button>
                   {canEdit && (
-                    <CnTooltip content={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать подсказку (Хост)'}>
+                    <CnTooltip content={canCaptainEdit ? 'Исправить опечатку' : 'Редактировать подсказку'}>
                       <button
                         className="cn-mini-icon-btn"
                         type="button"
-                        aria-label={canCaptainEdit ? `Исправить опечатку (${graceSec}с)` : 'Редактировать подсказку (Хост)'}
+                        aria-label={canCaptainEdit ? 'Исправить опечатку' : 'Редактировать подсказку'}
                         onClick={() => onStartEditClue?.(record, canCaptainEdit ? 'captain' : 'host')}
                       >
                         <EditIcon />
@@ -348,12 +348,10 @@ export function ClueHistory({
                     </CnTooltip>
                   )}
                   {graceSec > 0 && !record.captainEdited && (
-                    <CnTooltip content="Окно быстрой правки опечатки">
-                      <span className="cn-clue-log__grace">({graceSec}с)</span>
-                    </CnTooltip>
+                    <span className="cn-clue-log__grace">{graceSec}с</span>
                   )}
                   {disputable && (
-                    <CnTooltip content="Оспорить подсказку (жалоба Хосту)">
+                    <CnTooltip content="Оспорить подсказку">
                       <button
                         className="cn-mini-icon-btn cn-mini-icon-btn--dispute"
                         type="button"

@@ -83,7 +83,7 @@ export function Lobby(props: LobbyProps) {
         <div className="demo-topbar__center">
           <UiChip className="demo-topbar__pill">
             <span className="demo-topbar__pill-label">КОМНАТА</span>
-            <Tooltip content={linkCopied ? 'Ссылка скопирована' : 'Скопировать ссылку на комнату'}>
+            <Tooltip content={linkCopied ? 'Скопировано' : 'Скопировать ссылку'}>
               <button
                 type="button"
                 className={`demo-topbar__pill-copy${linkCopied ? ' is-copied' : ''}`}
@@ -98,7 +98,7 @@ export function Lobby(props: LobbyProps) {
         </div>
         <div className="demo-topbar__right">
           <div className="demo-popover-anchor">
-            <Tooltip content={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}>
+            <Tooltip content="Настройки">
               <UiIconButton
                 ref={settingsTriggerRef}
                 className={`demo-topbar__icon-button${settingsOpen ? ' is-open' : ''}`}

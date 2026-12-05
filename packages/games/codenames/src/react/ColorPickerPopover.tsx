@@ -368,7 +368,7 @@ export function ColorPickerPopover({
           aria-label="HEX-код цвета (Enter — применить)"
           placeholder="#8DB99B"
         />
-        <CnTooltip content="Применить цвет (Enter)">
+        <CnTooltip content="Применить">
           <button
             type="button"
             className="cn-color-popover__apply"

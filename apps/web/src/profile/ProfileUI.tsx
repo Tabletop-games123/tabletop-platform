@@ -144,7 +144,7 @@ function avatarSource(url: string | null): string | null {
 
 function DiscordMark() {
   return (
-    <Tooltip content="Привязан Discord">
+    <Tooltip content="Discord">
       <span className="profile-discord-mark" aria-label="Привязан Discord">
         <UiDiscordIcon />
       </span>
@@ -432,7 +432,7 @@ function ProfileHeader({
             <FriendButton targetUserId={profile.id} className="profile-friend-btn" />
           ))}
           {isOwn && !editing && (
-            <Tooltip content="Редактировать профиль">
+            <Tooltip content="Редактировать">
               <UiIconButton
                 variant="close"
                 className="profile-banner-control profile-edit-btn"
@@ -447,7 +447,7 @@ function ProfileHeader({
       )}
       <div className="profile-hero__body">
         {editing ? (
-          <Tooltip content="Загрузить аватарку">
+          <Tooltip content="Сменить аватар">
             <button type="button" className="profile-avatar-edit" aria-label="Загрузить аватарку" onClick={onEditAvatar}>
               <Avatar profile={profile} size="lg" />
             </button>
@@ -1306,7 +1306,7 @@ export function AccountMenu({ returnTo }: { returnTo?: string }) {
           <Avatar profile={user} size="sm" />
         </button>
       ) : (
-        <Tooltip content="Гость · Настройки и вход">
+        <Tooltip content="Аккаунт">
           <button
             ref={setAnchor}
             type="button"

@@ -322,11 +322,7 @@ export function RulesModal({ mode, onClose }: RulesModalProps) {
       ariaLabel="Правила игры «Кодик»"
       className="demo-rules-modal"
       headerClassName="demo-rules-header"
-      headerExtra={mode ? (
-        <Tooltip content="Текущий режим правил в комнате">
-          <UiModeBadge mode={mode} />
-        </Tooltip>
-      ) : undefined}
+      headerExtra={mode ? <UiModeBadge mode={mode} /> : undefined}
     >
       <UiSwitch
         className="demo-rules-switch"

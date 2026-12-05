@@ -561,7 +561,7 @@ function TeamPanel({
         key={member.id}
       >
         {isSelf ? (
-          <CnTooltip content="Выбрать цвет метки">
+          <CnTooltip content="Цвет метки">
             <button
               type="button"
               className="cn-player__status-btn"
@@ -645,7 +645,7 @@ function TeamPanel({
             );
           })()}
           {member.isHost && (
-            <CnTooltip content="Хост комнаты">
+            <CnTooltip content="Хост">
               <span className="cn-player__host-icon" aria-label="Хост комнаты">
                 <HostIcon />
               </span>
@@ -1457,7 +1457,7 @@ export function CodenamesArena({
               </span>
               {view.timer.enabled && view.phase !== 'finished' && (
                 viewer.isHost ? (
-                  <CnTooltip content={blockedByDispute ? 'Пауза спора' : view.timer.manualPaused ? 'Продолжить таймер (Хост)' : 'Пауза таймера (Хост)'}>
+                  <CnTooltip content={blockedByDispute ? 'Спор' : view.timer.manualPaused ? 'Продолжить' : 'Пауза'}>
                     <button
                       className={`cn-timer-pause ui-button ui-button--icon${view.timer.manualPaused ? ' is-paused' : ''}`}
                       type="button"
@@ -1645,7 +1645,7 @@ export function CodenamesArena({
                       <span className="cn-card__claim-index" aria-hidden="true">{claimIndex + 1}</span>
                     )}
                     {card.isBonus && card.revealed && (
-                      <CnTooltip content="Бонусное слово за нарушение">
+                      <CnTooltip content="Бонусное слово">
                         <span className="cn-card__bonus-tag" aria-label="Бонусное слово за нарушение">
                           <StarIcon />
                         </span>

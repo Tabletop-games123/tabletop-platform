@@ -220,7 +220,7 @@ export function MemberMenu({
         onClose();
       }}
     >
-      <header className="member-menu-confirm__title" title={`${confirm.title}: ${member.name}`}>
+      <header className="member-menu-confirm__title">
         {confirm.title} · {member.name}
       </header>
       <p className="member-menu-confirm__description">{confirm.description}</p>

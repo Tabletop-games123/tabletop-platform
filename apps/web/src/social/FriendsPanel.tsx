@@ -77,7 +77,7 @@ function FriendCard({
           displayName={friend.user.displayName}
           iconOnly
         />
-        <Tooltip content={!canInvite ? 'Сначала войдите в комнату' : friend.status === 'offline' ? 'Друг не в сети' : 'Пригласить в комнату'}>
+        <Tooltip content={!canInvite ? 'Войдите в комнату' : friend.status === 'offline' ? 'Не в сети' : 'Пригласить'}>
           <UiButton
             size="sm"
             variant="secondary"

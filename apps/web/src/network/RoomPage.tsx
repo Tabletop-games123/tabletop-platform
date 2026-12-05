@@ -893,7 +893,7 @@ export function RoomInner({ code }: { code: string }) {
             <Tooltip content={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}>
               <UiModeBadge mode={view.mode} uppercase className="demo-topbar__pill-mode" />
             </Tooltip>
-            <Tooltip content={linkCopied ? 'Ссылка скопирована' : 'Скопировать ссылку на комнату'}>
+            <Tooltip content={linkCopied ? 'Скопировано' : 'Скопировать ссылку'}>
               <button
                 type="button"
                 className={`demo-topbar__pill-copy${linkCopied ? ' is-copied' : ''}`}

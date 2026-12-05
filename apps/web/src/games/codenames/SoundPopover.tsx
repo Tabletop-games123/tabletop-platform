@@ -38,7 +38,7 @@ export function SoundPopover({
 
   return (
     <div className="demo-sound-wrap">
-      <Tooltip content={level === 0 ? 'Звук выключен' : `Громкость: ${pct}%`}>
+      <Tooltip content={level === 0 ? 'Без звука' : `Громкость ${pct}%`}>
         <UiIconButton
           ref={triggerRef}
           className={`demo-topbar__icon-button${open ? ' is-open' : ''}`}
@@ -68,7 +68,7 @@ export function SoundPopover({
             <strong>Громкость</strong>
             <span className="demo-popover-meta">{level === 0 ? 'Выкл' : `${pct}%`}</span>
           </div>
-          <Tooltip content={level === 0 ? 'Вернуть громкость' : 'Выключить весь звук (Full Mute)'}>
+          <Tooltip content={level === 0 ? 'Включить звук' : 'Выключить звук'}>
             <UiIconButton
               variant="compact"
               size="sm"

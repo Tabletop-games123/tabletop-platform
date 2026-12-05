@@ -1543,7 +1543,6 @@ export function ChatWindow({
                         type="button"
                         className={`tt-chat__author-btn is-${group.colorKey}`}
                         onClick={() => insertMention(`@${group.senderName}`, `<@u:${group.senderId}>`)}
-                        title={`Упомянуть ${group.senderName}`}
                       >
                         {group.senderName}
                       </button>
@@ -1580,7 +1579,7 @@ export function ChatWindow({
           </div>
         )}
         {!isNearBottom && (
-          <Tooltip content={unseenBelowCount > 0 ? `К новым сообщениям (${unseenBelowCount})` : 'К новым сообщениям'}>
+          <Tooltip content="Вниз">
             <UiIconButton
               variant="compact"
               size="sm"

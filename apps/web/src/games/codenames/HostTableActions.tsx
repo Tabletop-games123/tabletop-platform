@@ -51,7 +51,7 @@ export function HostTableActions({
 
   return (
     <>
-      <Tooltip content={rolesLocked ? 'Слоты закрыты (нажмите, чтобы открыть)' : 'Закрыть переходы по слотам'}>
+      <Tooltip content={rolesLocked ? 'Открыть слоты' : 'Закрыть слоты'}>
         <UiIconButton
           className="cn-table-icon-btn"
           active={rolesLocked}
@@ -62,7 +62,7 @@ export function HostTableActions({
           <LockSlotsIcon locked={rolesLocked} />
         </UiIconButton>
       </Tooltip>
-      <Tooltip content="Новые слова (сохранить команды)">
+      <Tooltip content="Новые слова">
         <UiIconButton
           ref={reshuffleRef}
           className="cn-table-icon-btn"
@@ -73,7 +73,7 @@ export function HostTableActions({
           <ReshuffleCardsIcon />
         </UiIconButton>
       </Tooltip>
-      <Tooltip content="Новая партия (перемешать игроков и слова)">
+      <Tooltip content="Новая партия">
         <UiIconButton
           ref={newGameRef}
           className="cn-table-icon-btn"
@@ -126,7 +126,7 @@ export function ChatTableAction({
   onToggle,
 }: ChatTableActionProps) {
   return (
-    <Tooltip content={!chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
+    <Tooltip content={!chatEnabled ? 'Чат отключён' : chatOpen ? 'Скрыть чат' : 'Чат'}>
       <UiIconButton
         className="cn-table-icon-btn"
         active={chatOpen && chatEnabled}

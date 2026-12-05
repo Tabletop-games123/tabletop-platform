@@ -861,7 +861,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             <Tooltip content={view.mode === 'advanced' ? 'Режим Advanced' : 'Режим Casual'}>
               <UiModeBadge mode={view.mode} uppercase className="demo-topbar__pill-mode" />
             </Tooltip>
-            <Tooltip content={linkCopied ? 'Ссылка скопирована' : 'Скопировать ссылку на комнату'}>
+            <Tooltip content={linkCopied ? 'Скопировано' : 'Скопировать ссылку'}>
               <button
                 type="button"
                 className={`demo-topbar__pill-copy${linkCopied ? ' is-copied' : ''}`}
@@ -905,7 +905,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
                   <strong>Зрители</strong>
                   <span className="demo-popover-meta">{spectators.length}</span>
                 </div>
-                <Tooltip content={viewer.role === 'spectator' ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}>
+                <Tooltip content={viewer.role === 'spectator' ? 'Вы в зрителях' : 'Стать зрителем'}>
                   <UiIconButton
                     variant="compact"
                     size="sm"
@@ -944,7 +944,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             </UiPopover>
           </div>
           <div className="demo-popover-anchor">
-            <Tooltip content={viewerIsHost ? 'Настройки комнаты' : 'Параметры комнаты'}>
+            <Tooltip content="Настройки">
               <UiIconButton
                 ref={settingsTriggerRef}
                 className={`demo-topbar__icon-button${settingsOpen ? ' is-open' : ''}`}
@@ -978,7 +978,7 @@ export default function CodenamesDemo(_props: CodenamesDemoProps) {
             onVolumeChange={handleVolumeChange}
           />
           {view.mode === 'advanced' && <DictionaryPopover />}
-          <Tooltip content={!settings.chatEnabled ? 'Чат отключён хостом комнаты' : chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
+          <Tooltip content={!settings.chatEnabled ? 'Чат отключён' : chatOpen ? 'Скрыть чат' : 'Чат'}>
             <UiIconButton
               className="demo-topbar__icon-button"
               active={chatOpen && settings.chatEnabled}

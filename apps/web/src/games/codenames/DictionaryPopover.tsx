@@ -164,7 +164,7 @@ export function DictionaryPopover({
 
   return (
     <div className="demo-popover-anchor">
-      <Tooltip content="Проверить слово в словарях">
+      <Tooltip content="Словарь">
         <UiIconButton
           ref={triggerRef}
           className={`demo-topbar__icon-button${open ? ' is-open' : ''}`}

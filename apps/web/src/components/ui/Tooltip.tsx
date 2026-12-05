@@ -142,6 +142,19 @@ export function Tooltip({
     };
   }, [open, close]);
 
+  useEffect(() => {
+    const onWindowBlur = () => close(false);
+    const onVisibilityChange = () => {
+      if (document.hidden) close(false);
+    };
+    window.addEventListener('blur', onWindowBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', onWindowBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [close]);
+
   useEffect(() => () => clearTimer(), [clearTimer]);
 
   if (disabled || !isValidElement(children)) return children;
@@ -161,7 +174,14 @@ export function Tooltip({
     'aria-describedby': open ? id : undefined,
     onMouseEnter: mergeHandler(child.props.onMouseEnter as (() => void) | undefined, show),
     onMouseLeave: mergeHandler(child.props.onMouseLeave as (() => void) | undefined, () => close()),
-    onFocus: mergeHandler(child.props.onFocus as (() => void) | undefined, show),
+    onFocus: mergeHandler(child.props.onFocus as ((event: React.FocusEvent<HTMLElement>) => void) | undefined, (event: React.FocusEvent<HTMLElement>) => {
+      try {
+        if (!event.currentTarget.matches(':focus-visible')) return;
+      } catch {
+        // Если браузер не поддерживает :focus-visible, оставляем стандартное поведение.
+      }
+      show();
+    }),
     onBlur: mergeHandler(child.props.onBlur as (() => void) | undefined, () => close()),
     onClick: mergeHandler(child.props.onClick as (() => void) | undefined, () => close()),
     onPointerDown: mergeHandler(child.props.onPointerDown as (() => void) | undefined, (event: React.PointerEvent) => {

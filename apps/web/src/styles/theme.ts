@@ -285,6 +285,7 @@ export interface ColorPaletteOption {
   label: string;
   description: string;
   swatches: readonly [string, string, string];
+  beta?: boolean;
 }
 
 export const COLOR_PALETTE_OPTIONS: readonly ColorPaletteOption[] = [
@@ -299,6 +300,7 @@ export const COLOR_PALETTE_OPTIONS: readonly ColorPaletteOption[] = [
     label: 'Яркие',
     description: 'Сочные контрастные цвета',
     swatches: ['#ff6452', '#52b6ff', '#36383d'],
+    beta: true,
   },
 ];
 

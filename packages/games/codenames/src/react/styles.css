@@ -1993,7 +1993,7 @@
 
 .cn-card.is-spent .cn-card__word {
   text-decoration: line-through;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: 3px;
   opacity: 0.78;
 }
 

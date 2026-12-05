@@ -1249,17 +1249,17 @@ export function SiteSettingsModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="profile-picker">
-          <span className="profile-picker__label-row">
-            Цвета на столе
-            <UiBetaBadge
-              variant="pill"
-              placement="inline"
-              tooltip="Настройка палитры в бета-тестировании — оттенки могут дорабатываться"
-            />
-          </span>
+          <span>Цвета на столе</span>
           <div className="profile-picker__grid profile-picker__grid--themes">
             {COLOR_PALETTE_OPTIONS.map((option) => (
               <UiButton key={option.id} selected={palette === option.id} onClick={() => setPalette(option.id)}>
+                {option.beta && (
+                  <UiBetaBadge
+                    variant="pill"
+                    placement="edge"
+                    tooltip="Яркая палитра в бета-тестировании — оттенки могут дорабатываться"
+                  />
+                )}
                 <span className="profile-picker__theme-head">
                   <span className="demo-theme-option__swatches" aria-hidden="true">
                     {option.swatches.map((color) => (

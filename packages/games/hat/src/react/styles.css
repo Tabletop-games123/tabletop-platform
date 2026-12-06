@@ -935,3 +935,490 @@
     transition: none;
   }
 }
+/* ── Редизайн под систему Кодика ──────────────────────────────────────────── */
+
+.hat-arena {
+  grid-template-columns: 224px minmax(0, 1fr) 224px;
+}
+
+/* Верхняя акцентная полоса команды вместо левой (как у .cn-team-panel::before). */
+.hat-team {
+  position: relative;
+  border-left: 1px solid var(--hat-border-subtle);
+  border-top: 3px solid var(--team-line);
+}
+
+.hat-team.is-active {
+  border-top-color: var(--team-main);
+  border-left-color: var(--hat-border-subtle);
+}
+
+.hat-team__pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Верхняя 3-колоночная полоса стола. */
+.hat-table-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+}
+
+.hat-status-host {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hat-status-spacer {
+  width: 34px;
+  height: 34px;
+}
+
+.hat-timer-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.hat-timer-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hat-turn-arrow {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+}
+
+.hat-turn-arrow svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+}
+
+.hat-turn-arrow.is-pulsing {
+  animation: hat-arrow-pulse 1.1s ease-in-out infinite;
+}
+
+.hat-turn-arrow.is-static {
+  opacity: 0.85;
+}
+
+@keyframes hat-arrow-pulse {
+  0%, 100% { transform: translateX(0); opacity: 1; }
+  50% { transform: translateX(4px); opacity: 0.55; }
+}
+
+.hat-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  border: 1px solid var(--hat-border-subtle);
+  border-radius: 10px;
+  background: var(--hat-bg-surface);
+  font-family: var(--ui-font-mono, ui-monospace, monospace);
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--hat-text-primary);
+}
+
+.hat-timer.is-warning {
+  color: #f3c46b;
+  border-color: rgba(243, 196, 107, 0.45);
+}
+
+.hat-timer.is-urgent {
+  color: #ff7366;
+  border-color: rgba(255, 115, 102, 0.55);
+}
+
+.hat-timer.is-paused {
+  color: var(--hat-text-muted);
+}
+
+.hat-timer-pause {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+}
+
+.hat-timer-paused-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--hat-bg-elevated);
+  color: var(--hat-text-secondary);
+}
+
+.hat-status-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hat-round-chip,
+.hat-words-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--hat-border-subtle);
+  background: var(--hat-bg-surface);
+  color: var(--hat-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.hat-words-chip {
+  font-family: var(--ui-font-mono, ui-monospace, monospace);
+}
+
+/* Участник команды: точка цвета, ник в 2 строки, бейджи. */
+.hat-member {
+  align-items: center;
+}
+
+.hat-member__dot-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hat-member__dot-btn--static {
+  cursor: default;
+}
+
+.hat-member__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--team-main);
+  display: inline-block;
+}
+
+.hat-member__dot.is-offline {
+  opacity: 0.35;
+}
+
+.hat-member__select {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hat-member__name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+  color: var(--hat-text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.hat-member__name-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hat-member__name--compact {
+  font-size: 11px;
+}
+
+.hat-member__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--team-text);
+}
+
+.hat-member__icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* Карточка слова: адаптивный размер текста. */
+.hat-card__word--lg {
+  font-size: calc(clamp(34px, 4.4vw, 56px) * var(--cn-word-scale, 1));
+}
+
+.hat-card__word--md {
+  font-size: calc(clamp(28px, 3.6vw, 44px) * var(--cn-word-scale, 1));
+}
+
+.hat-card__word--sm {
+  font-size: calc(clamp(20px, 2.6vw, 30px) * var(--cn-word-scale, 1));
+  hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+.hat-card__team-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.hat-card__team-title {
+  margin: 0;
+  font-family: var(--ui-font-heading, 'Rubik', system-ui, sans-serif);
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--hat-card-ink);
+}
+
+.hat-card--back .hat-card__team-title {
+  color: var(--hat-text-primary);
+}
+
+.hat-card__series {
+  margin: 0;
+  font-family: var(--ui-font-heading, 'Rubik', system-ui, sans-serif);
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--hat-text-primary);
+}
+
+/* Панель разбора хода / итога партии. */
+.hat-stage-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  border: 1px solid var(--hat-border-subtle);
+  border-radius: 16px;
+  text-align: center;
+}
+
+.hat-stage-panel__delta {
+  font-family: var(--ui-font-heading, 'Rubik', system-ui, sans-serif);
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--hat-text-primary);
+}
+
+.hat-stage-panel__delta.is-pos {
+  color: var(--hat-ok-fg);
+}
+
+.hat-stage-panel__delta.is-neg {
+  color: var(--hat-skip-fg);
+}
+
+.hat-stage-panel__hint {
+  margin: 0;
+  max-width: 380px;
+  color: var(--hat-text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.hat-stage-panel__badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hat-stage-panel__title {
+  margin: 0;
+  font-family: var(--ui-font-heading, 'Rubik', system-ui, sans-serif);
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--hat-text-primary);
+}
+
+.hat-stage-panel__scores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.hat-stage-panel__score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--hat-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hat-stage-panel__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+/* Обёртка строки ленты хода (для Tooltip без нативного title). */
+.hat-log-item-wrap {
+  display: block;
+}
+
+/* Компактная палитра цвета метки. */
+.hat-color-picker {
+  position: fixed;
+  z-index: 50;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--hat-border-strong);
+  border-radius: 12px;
+  background: var(--hat-bg-surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+}
+
+.hat-color-picker__swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.hat-color-picker__swatch.is-selected {
+  border-color: var(--hat-text-primary);
+}
+
+@media (max-width: 1100px) {
+  .hat-arena {
+    grid-template-columns: 190px minmax(0, 1fr) 190px;
+    gap: 10px;
+  }
+}
+/* ── Мобильный экран активного объясняющего (без скролла во время отсчёта) ──── */
+
+@media (max-width: 780px) {
+  .hat-arena.hat-arena--explaining {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100dvh;
+    min-height: 0;
+    padding: 8px 10px calc(max(12px, env(safe-area-inset-bottom)));
+    overflow: hidden;
+  }
+
+  .hat-arena.hat-arena--explaining .hat-table-status {
+    flex: 0 0 auto;
+    height: auto;
+  }
+
+  .hat-arena.hat-arena--explaining .hat-status-host,
+  .hat-arena.hat-arena--explaining .hat-status-meta {
+    min-width: 0;
+  }
+
+  .hat-arena.hat-arena--explaining .hat-status-meta .hat-round-chip,
+  .hat-arena.hat-arena--explaining .hat-status-meta .hat-words-chip {
+    font-size: 10px;
+    padding: 2px 7px;
+  }
+
+  .hat-arena.hat-arena--explaining .hat-center {
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .hat-arena.hat-arena--explaining .hat-stage {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .hat-arena.hat-arena--explaining .hat-deck {
+    width: 100%;
+    min-height: 0;
+  }
+
+  .hat-arena.hat-arena--explaining .hat-card {
+    padding: 14px 16px 16px;
+  }
+
+  .hat-arena.hat-arena--explaining .hat-controls {
+    flex: 0 0 auto;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .hat-arena.hat-arena--explaining .hat-action-btn {
+    min-height: 54px;
+    padding: 12px 10px;
+  }
+
+  .hat-arena.hat-arena--explaining .hat-kbd {
+    display: none;
+  }
+
+  .hat-arena.hat-arena--explaining .hat-sidebar {
+    display: none;
+  }
+}
+
+

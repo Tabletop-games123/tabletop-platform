@@ -1,0 +1,63 @@
+/*
+ * Светлая тема «Бумага» для «Шляпы»: токены заданы в standalone.css,
+ * здесь только места, где базовая вёрстка рассчитана на тёмную подложку.
+ */
+
+:root[data-theme='paper'] .hat-arena {
+  background-image: none;
+}
+
+:root[data-theme='paper'] .hat-sidebar {
+  box-shadow: 0 3px 12px rgba(60, 50, 40, 0.08);
+}
+
+:root[data-theme='paper'] .hat-team {
+  background: var(--hat-bg-elevated);
+}
+
+:root[data-theme='paper'] .hat-member:hover {
+  background: rgba(43, 40, 34, 0.05);
+}
+
+:root[data-theme='paper'] .hat-member.is-explainer {
+  background: var(--team-soft);
+}
+
+:root[data-theme='paper'] .hat-team__join-link:hover {
+  background: var(--team-soft);
+  color: var(--team-text);
+}
+
+:root[data-theme='paper'] .hat-team__empty {
+  border-color: rgba(43, 40, 34, 0.16);
+}
+
+:root[data-theme='paper'] .hat-timer {
+  background: var(--hat-bg-surface);
+}
+
+:root[data-theme='paper'] .hat-timer.is-warning {
+  color: #7a5a22;
+  border-color: rgba(122, 90, 34, 0.45);
+}
+
+:root[data-theme='paper'] .hat-timer.is-urgent {
+  color: #a83730;
+  border-color: rgba(168, 55, 48, 0.55);
+}
+
+:root[data-theme='paper'] .hat-timer-pause:hover {
+  background: rgba(43, 40, 34, 0.06);
+}
+
+:root[data-theme='paper'] .hat-card {
+  box-shadow: 0 3px 0 rgba(60, 50, 40, 0.14), 0 8px 16px rgba(60, 50, 40, 0.1);
+}
+
+:root[data-theme='paper'] .hat-stage-panel {
+  box-shadow: 0 3px 12px rgba(60, 50, 40, 0.08);
+}
+
+:root[data-theme='paper'] .hat-log-item:hover {
+  filter: brightness(0.98);
+}

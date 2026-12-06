@@ -16,7 +16,7 @@ import {
 import type { HatParticipant } from '@tabletop/game-hat';
 
 import { UiSwitch } from '../../components/UiSwitch';
-import { UiChip, UiModal, UiToast, UiBetaBadge, UiButton, UiIconButton } from '../../components/ui';
+import { Tooltip, UiChip, UiModal, UiToast, UiBetaBadge, UiButton, UiIconButton } from '../../components/ui';
 import { SettingsIcon } from '../codenames/icons';
 import { HostTableActions } from '../codenames/HostTableActions';
 import type { RoomJournalItem, RoomMember } from '../codenames/lobby';
@@ -275,6 +275,9 @@ function HatGame({
         serverTimeOffset={room.serverTimeOffset}
         onAction={(action: HatAction) => room.sendGameAction(action)}
         onPlayerClick={openMemberMenu}
+        rolesLocked={rolesLocked}
+        onPlayerColorChange={(playerId, color) => room.sendMemberUpdate({ action: 'set_color', targetPlayerId: playerId, color })}
+        Tooltip={Tooltip}
         hostActions={you.isHost ? (
           <HostTableActions
             rolesLocked={rolesLocked}
@@ -311,6 +314,7 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
         ...(member.color ? { color: member.color } : {}),
         connected: member.connected,
         isHost: member.isHost,
+        ...(member.supporter ? { supporter: true } : {}),
       })),
     [members],
   );

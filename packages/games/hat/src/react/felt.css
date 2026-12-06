@@ -1,0 +1,47 @@
+/*
+ * Тема «Фетр» для «Шляпы»: тёплый оливковый стол, латунные акценты и объёмная
+ * нижняя кромка карточек. Токены заданы в standalone.css.
+ */
+
+:root[data-theme='felt'] .hat-arena {
+  background-image: radial-gradient(
+    ellipse 70% 60% at 50% 44%,
+    rgba(255, 236, 198, 0.07) 0%,
+    rgba(207, 175, 114, 0.03) 42%,
+    transparent 78%
+  );
+}
+
+:root[data-theme='felt'] .hat-team {
+  box-shadow: inset 0 0 0 1px rgba(207, 175, 114, 0.06), 0 2px 0 rgba(0, 0, 0, 0.18);
+}
+
+:root[data-theme='felt'] .hat-team.is-active {
+  box-shadow: inset 0 0 0 1px rgba(207, 175, 114, 0.16), 0 2px 0 rgba(0, 0, 0, 0.18);
+}
+
+:root[data-theme='felt'] .hat-team__pill {
+  background: var(--hat-accent);
+  color: var(--hat-accent-contrast, #17140f);
+}
+
+:root[data-theme='felt'] .hat-team__join-link:hover {
+  background: var(--team-soft);
+  color: var(--team-text);
+}
+
+:root[data-theme='felt'] .hat-card {
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.22), 0 18px 40px rgba(0, 0, 0, 0.34);
+}
+
+:root[data-theme='felt'] .hat-card--back {
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.22), 0 18px 40px rgba(0, 0, 0, 0.34);
+}
+
+:root[data-theme='felt'] .hat-stage-panel {
+  box-shadow: inset 0 0 0 1px rgba(207, 175, 114, 0.08), 0 2px 0 rgba(0, 0, 0, 0.16);
+}
+
+:root[data-theme='felt'] .hat-action-btn:not(:disabled):hover {
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18);
+}

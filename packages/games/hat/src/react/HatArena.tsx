@@ -11,6 +11,8 @@ import {
   type HatWordOutcome,
 } from '../core/index';
 
+export { DEFAULT_HAT_LABELS };
+
 export type HatTooltipComponent = ComponentType<{ content: ReactNode; children: ReactElement }>;
 
 export interface HatParticipant {
@@ -37,8 +39,6 @@ export interface HatArenaProps {
   serverTimeOffset?: number;
 }
 
-export { DEFAULT_HAT_LABELS };
-
 const TEAM_LABELS: Readonly<Record<HatTeamId, string>> = {
   red: 'Красные',
   blue: 'Синие',
@@ -60,37 +60,49 @@ const TEAM_COLORS: Readonly<Record<HatTeamId, string>> = {
   yellow: 'var(--hat-yellow)',
 };
 
+const RIGHT_FLY_PATTERNS = [
+  'hat-fly--right-flick',
+  'hat-fly--right-toss',
+  'hat-fly--right-slide',
+  'hat-fly--right-pop',
+] as const;
+
+const LEFT_FLY_PATTERNS = [
+  'hat-fly--left-drop',
+  'hat-fly--left-snap',
+  'hat-fly--left-sweep',
+  'hat-fly--left-flip',
+] as const;
+
+type FlyPatternClass =
+  | (typeof RIGHT_FLY_PATTERNS)[number]
+  | (typeof LEFT_FLY_PATTERNS)[number];
+
 interface FlyingCard {
   uid: string;
   word: string;
   outcome: 'guessed' | 'skipped';
   isExplainer: boolean;
-  flyX: string;
-  flyY: string;
-  flyRot: string;
+  pattern: FlyPatternClass;
   flyDur: string;
 }
 
-function randomBetween(min: number, max: number): number {
-  return min + Math.random() * (max - min);
+interface HostConfirmState {
+  title: string;
+  action: HatAction;
 }
 
-function spawnFlyingCard(entry: HatTurnLogEntry, isExplainer: boolean): FlyingCard {
-  const right = entry.outcome === 'guessed';
-  const x = right ? randomBetween(115, 145) : -randomBetween(115, 145);
-  const y = right ? randomBetween(-26, 22) : randomBetween(-24, 26);
-  const rot = right ? randomBetween(10, 22) : -randomBetween(10, 22);
-  const dur = isExplainer ? Math.round(randomBetween(420, 500)) : Math.round(randomBetween(680, 780));
-  return {
-    uid: `${entry.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    word: entry.word,
-    outcome: entry.outcome === 'guessed' ? 'guessed' : 'skipped',
-    isExplainer,
-    flyX: `${x.toFixed(1)}%`,
-    flyY: `${y.toFixed(1)}%`,
-    flyRot: `${rot.toFixed(1)}deg`,
-    flyDur: `${dur}ms`,
-  };
+function randomIntBetween(min: number, max: number): number {
+  return Math.round(min + Math.random() * (max - min));
+}
+
+function pickNonRepeatingIndex(length: number, lastIndex: number): number {
+  if (length <= 1) return 0;
+  const candidates: number[] = [];
+  for (let i = 0; i < length; i += 1) {
+    if (i !== lastIndex) candidates.push(i);
+  }
+  return candidates[Math.floor(Math.random() * candidates.length)]!;
 }
 
 function formatClock(ms: number): string {
@@ -190,6 +202,24 @@ function TurnArrowIcon() {
   );
 }
 
+function PassTurnIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 8h10" />
+      <path d="M9 4l4 4-4 4" />
+    </svg>
+  );
+}
+
+function ReplayTurnIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 8a5 5 0 1 0 1.4-3.5L3 6" />
+      <path d="M3 2.5V6h3.5" />
+    </svg>
+  );
+}
+
 function FlagIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -222,6 +252,49 @@ function SupporterIcon() {
   );
 }
 
+function HatProgressDivider({
+  endless,
+  goalMode,
+  score,
+  targetScore,
+  completedSegments,
+  totalSegments,
+  isActive,
+}: {
+  endless: boolean;
+  goalMode: 'score' | 'rounds';
+  score: number;
+  targetScore: number;
+  completedSegments: number;
+  totalSegments: number;
+  isActive: boolean;
+}) {
+  if (endless) {
+    return <div className="hat-progress hat-progress--endless" aria-hidden="true" />;
+  }
+  if (goalMode === 'rounds' && totalSegments > 0) {
+    const style = { '--segments': totalSegments } as CSSProperties;
+    return (
+      <div className="hat-progress hat-progress--segmented" style={style} aria-hidden="true">
+        {Array.from({ length: totalSegments }, (_, idx) => {
+          const stateClass = idx < completedSegments
+            ? ' is-done'
+            : isActive && idx === completedSegments
+              ? ' is-current'
+              : '';
+          return <span key={idx} className={'hat-progress__seg' + stateClass} />;
+        })}
+      </div>
+    );
+  }
+  const pct = Math.min(100, Math.round((score / Math.max(1, targetScore)) * 100));
+  return (
+    <div className="hat-progress" aria-hidden="true">
+      <div className="hat-progress__fill" style={{ width: pct + '%' }} />
+    </div>
+  );
+}
+
 export function HatArena({
   view,
   viewer,
@@ -240,12 +313,15 @@ export function HatArena({
   const lastMarkAtRef = useRef(0);
   const [disputeDraftEntryId, setDisputeDraftEntryId] = useState<string | null>(null);
   const [disputeReason, setDisputeReason] = useState('');
+  const [hostConfirm, setHostConfirm] = useState<HostConfirmState | null>(null);
 
-  // Tinder-анимация улетающих карточек (без реплея при F5).
+  // 8 физических паттернов вылета карточек (4 вправо / 4 влево без повтора подряд, без реплея при F5).
   const seenLogIdsRef = useRef<Set<string> | null>(null);
   if (seenLogIdsRef.current === null) {
     seenLogIdsRef.current = new Set(view.turnLog.map((e) => e.id));
   }
+  const lastRightPatternRef = useRef(-1);
+  const lastLeftPatternRef = useRef(-1);
   const [flyingCards, setFlyingCards] = useState<FlyingCard[]>([]);
 
   useEffect(() => {
@@ -255,7 +331,26 @@ export function HatArena({
       if (seen.has(entry.id)) continue;
       seen.add(entry.id);
       if (entry.outcome === 'guessed' || entry.outcome === 'skipped') {
-        spawned.push(spawnFlyingCard(entry, view.isExplainer));
+        const isGuessed = entry.outcome === 'guessed';
+        let pattern: FlyPatternClass;
+        if (isGuessed) {
+          const idx = pickNonRepeatingIndex(RIGHT_FLY_PATTERNS.length, lastRightPatternRef.current);
+          lastRightPatternRef.current = idx;
+          pattern = RIGHT_FLY_PATTERNS[idx]!;
+        } else {
+          const idx = pickNonRepeatingIndex(LEFT_FLY_PATTERNS.length, lastLeftPatternRef.current);
+          lastLeftPatternRef.current = idx;
+          pattern = LEFT_FLY_PATTERNS[idx]!;
+        }
+        const dur = view.isExplainer ? randomIntBetween(440, 520) : randomIntBetween(720, 820);
+        spawned.push({
+          uid: `${entry.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          word: entry.word,
+          outcome: entry.outcome,
+          isExplainer: view.isExplainer,
+          pattern,
+          flyDur: `${dur}ms`,
+        });
       }
     }
     if (spawned.length > 0) {
@@ -263,22 +358,29 @@ export function HatArena({
     }
   }, [view.turnLog, view.isExplainer]);
 
-  // Страховка на случай, если onAnimationEnd не сработает (например, вкладка в фоне).
   useEffect(() => {
     if (flyingCards.length === 0) return;
     const id = window.setTimeout(() => {
       setFlyingCards((prev) => prev.slice(1));
-    }, 950);
+    }, 1050);
     return () => window.clearTimeout(id);
   }, [flyingCards]);
 
-  // Сбрасываем форму спора при выходе из review или появлении активного спора.
   useEffect(() => {
     if (view.phase !== 'review' || view.activeDispute !== null) {
       setDisputeDraftEntryId(null);
       setDisputeReason('');
     }
   }, [view.phase, view.activeDispute]);
+
+  useEffect(() => {
+    if (!hostConfirm) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHostConfirm(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [hostConfirm]);
 
   const needFastTick =
     (view.phase === 'explaining' && !view.timer.paused)
@@ -317,8 +419,13 @@ export function HatArena({
     [view.teams, view.activeTeam],
   );
 
+  const isSolo = view.format === 'solo';
+  const showScoreDenominator = !view.config.endless && view.config.goalMode === 'score';
   const activeExplainerName = view.activeExplainerId
     ? (participantMap.get(view.activeExplainerId)?.name ?? 'Игрок')
+    : null;
+  const activeGuesserName = view.activeGuesserId
+    ? (participantMap.get(view.activeGuesserId)?.name ?? 'Игрок')
     : null;
 
   const skipCooldownMs = Math.max(0, view.skipCooldownUntil - now);
@@ -381,7 +488,7 @@ export function HatArena({
 
   const isWarning = view.phase === 'explaining' && !view.timer.paused && remainingMs <= 10_000 && remainingMs > 5_000;
   const isUrgent = view.phase === 'explaining' && !view.timer.paused && remainingMs <= 5_000;
-  const activeColor = TEAM_COLORS[view.activeTeam];
+  const activeColor = isSolo ? 'var(--hat-accent)' : TEAM_COLORS[view.activeTeam];
   const deltaSignClass = view.turnDelta > 0 ? 'is-pos' : view.turnDelta < 0 ? 'is-neg' : '';
   const deckMode = view.phase === 'review' || view.phase === 'finished'
     ? ' hat-deck--panel'
@@ -391,6 +498,23 @@ export function HatArena({
 
   const isViewerReady = view.readyPlayerIds.includes(viewer.playerId);
   const lastLogEntry = view.turnLog.length > 0 ? view.turnLog[view.turnLog.length - 1] : null;
+  const isViewerInSolo = isSolo && view.soloPlayers.some((p) => p.id === viewer.playerId);
+  const canJoinSolo = isSolo && !isViewerInSolo && (!rolesLocked || viewer.isHost || view.phase === 'finished');
+
+  const requestPassTurn = (action: HatAction) => {
+    if (view.phase === 'review') {
+      setHostConfirm({ title: 'Сбросить разбор и передать ход?', action });
+      return;
+    }
+    onAction(action);
+  };
+
+  const requestReplayTurn = () => {
+    setHostConfirm({
+      title: 'Откатить очки и переиграть ход?',
+      action: { type: 'hat_replay_turn' },
+    });
+  };
 
   const handleSubmitDispute = (event: FormEvent) => {
     event.preventDefault();
@@ -499,101 +623,314 @@ export function HatArena({
     </button>
   );
 
+  const sortedSoloPlayers = useMemo(
+    () => [...view.soloPlayers].sort((a, b) => b.score - a.score),
+    [view.soloPlayers],
+  );
+
   return (
     <section
       className={
         'hat-arena ui-canvas hat-arena--teams-' + view.teams.length
+        + (isSolo ? ' hat-arena--solo' : '')
         + (view.phase === 'explaining' && view.isExplainer ? ' hat-arena--explaining' : '')
       }
       aria-label="Шляпа"
     >
-      {/* Левая колонка: Очередь команд */}
-      <aside className="hat-sidebar hat-sidebar--teams ui-surface" aria-label="Очередь команд">
+      {/* Левая колонка: Очередь команд или Игроки (Соло) */}
+      <aside className="hat-sidebar hat-sidebar--teams ui-surface" aria-label={isSolo ? 'Игроки' : 'Очередь команд'}>
         <div className="hat-sidebar__head">
-          <span className="hat-sidebar__title">Очередь команд</span>
+          <span className="hat-sidebar__title">{isSolo ? 'Игроки' : 'Очередь команд'}</span>
+          {canJoinSolo && (
+            <button
+              type="button"
+              className="hat-team__join-link"
+              onClick={() => onAction({ type: 'hat_join_solo' })}
+            >
+              Войти
+            </button>
+          )}
         </div>
+
         <div className="hat-sidebar__scroll">
-          {view.teams.map((team) => {
-            const isActive = team.id === view.activeTeam && view.phase !== 'finished';
-            const isWinner = view.phase === 'finished' && view.winner === team.id;
-            const fillPct = Math.min(100, Math.round((team.score / Math.max(1, view.config.targetScore)) * 100));
-            const isInTeam = team.memberIds.includes(viewer.playerId);
-            const canJoin = (!rolesLocked || viewer.isHost || view.phase === 'finished') && !isInTeam;
+          {isSolo ? (
+            <>
+              {view.soloPlayers.length === 0 ? (
+                canJoinSolo ? (
+                  <button
+                    type="button"
+                    className="hat-team__empty hat-team__empty--btn"
+                    onClick={() => onAction({ type: 'hat_join_solo' })}
+                  >
+                    Войти в игру
+                  </button>
+                ) : (
+                  <span className="hat-team__empty">Пока нет игроков</span>
+                )
+              ) : (
+                view.soloPlayers.map((player) => {
+                  const member = participantMap.get(player.id);
+                  const isExp = view.phase !== 'finished' && view.activeExplainerId === player.id;
+                  const isGue = view.phase !== 'finished' && view.activeGuesserId === player.id;
+                  const isWinner = view.phase === 'finished' && view.winnerPlayerIds.includes(player.id);
+                  const isMe = player.id === viewer.playerId;
+                  const isOnline = member ? member.connected !== false : true;
+                  const formatted = formatBalancedNickname(member?.name ?? 'Игрок');
 
-            // Объясняющий всегда рендерится первым.
-            const orderedMemberIds = team.explainerId && team.memberIds.includes(team.explainerId)
-              ? [team.explainerId, ...team.memberIds.filter((id) => id !== team.explainerId)]
-              : team.memberIds;
-
-            return (
-              <section
-                key={team.id}
-                className={'hat-team hat-team--' + team.id + (isActive ? ' is-active' : '') + (isWinner ? ' is-winner' : '')}
-              >
-                <header className="hat-team__top">
-                  <span className="hat-team__name">{TEAM_LABELS[team.id]}</span>
-                  <span className="hat-team__top-right">
-                    <span className="hat-team__score-inline">
-                      <strong className="hat-team__score-val">{team.score}</strong>
-                      <span className="hat-team__score-max">/{view.config.targetScore}</span>
-                    </span>
-                    {isWinner ? (
-                      <span className="ui-chip hat-team__pill">ПОБЕДА</span>
-                    ) : isActive ? (
-                      <span className="ui-chip hat-team__pill">ХОД</span>
-                    ) : null}
-                  </span>
-                </header>
-
-                <div className="hat-team__progress" aria-hidden="true">
-                  <div className="hat-team__progress-fill" style={{ width: fillPct + '%' }} />
-                </div>
-
-                {canJoin && (
-                  <div className="hat-team__join-row">
-                    <button
-                      type="button"
-                      className="hat-team__join-link"
-                      onClick={() => onAction({ type: 'hat_join_team', team: team.id })}
+                  return (
+                    <section
+                      key={player.id}
+                      className={
+                        'hat-team hat-team--solo'
+                        + (isExp ? ' is-active is-solo-explainer' : '')
+                        + (isGue ? ' is-solo-guesser' : '')
+                        + (isWinner ? ' is-winner' : '')
+                        + (isMe ? ' is-me' : '')
+                      }
                     >
-                      Занять
-                    </button>
-                  </div>
-                )}
+                      <div className="hat-solo-card__row">
+                        <span className="hat-member__status-wrap" aria-hidden="true">
+                          <span className={'hat-member__status' + (isOnline ? ' is-online' : '')} />
+                        </span>
+                        <button
+                          type="button"
+                          className="hat-member__select"
+                          onClick={(event) => onPlayerClick?.(player.id, event.currentTarget)}
+                          onContextMenu={(event) => {
+                            if (!onPlayerClick) return;
+                            event.preventDefault();
+                            onPlayerClick(player.id, event.currentTarget, { x: event.clientX, y: event.clientY });
+                          }}
+                        >
+                          <span className={'hat-member__name' + (formatted.compact ? ' hat-member__name--compact' : '')}>
+                            {formatted.lines.length > 1 ? (
+                              <>
+                                <span className="hat-member__name-line">{formatted.lines[0]}</span>
+                                <span className="hat-member__name-line">
+                                  {formatted.lines[1]}
+                                  {member?.supporter && (
+                                    <Tip content="Меценат">
+                                      <span className="hat-member__supporter" aria-label="Меценат"><SupporterIcon /></span>
+                                    </Tip>
+                                  )}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                {formatted.lines[0]}
+                                {member?.supporter && (
+                                  <Tip content="Меценат">
+                                    <span className="hat-member__supporter" aria-label="Меценат"><SupporterIcon /></span>
+                                  </Tip>
+                                )}
+                              </>
+                            )}
+                          </span>
+                          {member?.isHost && (
+                            <Tip content="Хост">
+                              <span className="hat-member__host" aria-label="Хост комнаты"><HostIcon /></span>
+                            </Tip>
+                          )}
+                        </button>
 
-                <div className="hat-team__members">
-                  {orderedMemberIds.length === 0 ? (
-                    <span className="hat-team__empty">Свободно</span>
-                  ) : (
-                    orderedMemberIds.map((memberId) =>
-                      renderMember(team.id, memberId, team.explainerId === memberId),
-                    )
-                  )}
-                </div>
-              </section>
-            );
-          })}
+                        <span className="hat-team__top-right">
+                          {view.canHostPassTurn && !isExp && view.soloPlayers.length >= 2 && (
+                            <Tip content="Передать ход игроку">
+                              <button
+                                type="button"
+                                className="hat-card-host-btn"
+                                aria-label={'Передать ход игроку ' + (member?.name ?? '')}
+                                onClick={() => requestPassTurn({ type: 'hat_set_active_turn', explainerId: player.id })}
+                              >
+                                <PassTurnIcon />
+                              </button>
+                            </Tip>
+                          )}
+                          {view.canHostReplayTurn && isExp && (
+                            <Tip content="Переиграть ход">
+                              <button
+                                type="button"
+                                className="hat-card-host-btn"
+                                aria-label="Переиграть ход"
+                                onClick={requestReplayTurn}
+                              >
+                                <ReplayTurnIcon />
+                              </button>
+                            </Tip>
+                          )}
+                          <span className="hat-team__score-inline">
+                            <strong className="hat-team__score-val">{player.score}</strong>
+                            {showScoreDenominator && (
+                              <span className="hat-team__score-max">/{view.config.targetScore}</span>
+                            )}
+                          </span>
+                        </span>
+                      </div>
+
+                      {(isExp || isGue || isWinner) && (
+                        <div className="hat-solo-card__badges">
+                          {isWinner ? (
+                            <span className="ui-chip hat-team__pill">ПОБЕДА</span>
+                          ) : isExp ? (
+                            <span className="ui-chip hat-team__pill">ОБЪЯСНЯЕТ</span>
+                          ) : (
+                            <span className="ui-chip hat-solo-guesser-pill">ОТГАДЫВАЕТ</span>
+                          )}
+                        </div>
+                      )}
+
+                      <HatProgressDivider
+                        endless={view.config.endless}
+                        goalMode={view.config.goalMode}
+                        score={player.score}
+                        targetScore={view.config.targetScore}
+                        completedSegments={player.turnsAsExplainer}
+                        totalSegments={player.targetTurns ?? 0}
+                        isActive={isExp}
+                      />
+                    </section>
+                  );
+                })
+              )}
+            </>
+          ) : (
+            view.teams.map((team) => {
+              const isActive = team.id === view.activeTeam && view.phase !== 'finished';
+              const isWinner = view.phase === 'finished' && view.winner === team.id;
+              const isInTeam = team.memberIds.includes(viewer.playerId);
+              const canJoin = (!rolesLocked || viewer.isHost || view.phase === 'finished') && !isInTeam;
+
+              const orderedMemberIds = team.explainerId && team.memberIds.includes(team.explainerId)
+                ? [team.explainerId, ...team.memberIds.filter((id) => id !== team.explainerId)]
+                : team.memberIds;
+
+              return (
+                <section
+                  key={team.id}
+                  className={'hat-team hat-team--' + team.id + (isActive ? ' is-active' : '') + (isWinner ? ' is-winner' : '')}
+                >
+                  <header className="hat-team__top">
+                    <span className="hat-team__top-left">
+                      <span className="hat-team__name">{TEAM_LABELS[team.id]}</span>
+                      {isWinner ? (
+                        <span className="ui-chip hat-team__pill">ПОБЕДА</span>
+                      ) : isActive ? (
+                        <span className="ui-chip hat-team__pill">ХОД</span>
+                      ) : null}
+                    </span>
+                    <span className="hat-team__top-right">
+                      {view.canHostPassTurn && !isActive && (
+                        <Tip content="Передать ход команде">
+                          <button
+                            type="button"
+                            className="hat-card-host-btn"
+                            aria-label={'Передать ход команде ' + TEAM_LABELS[team.id]}
+                            onClick={() => requestPassTurn({ type: 'hat_set_active_turn', team: team.id })}
+                          >
+                            <PassTurnIcon />
+                          </button>
+                        </Tip>
+                      )}
+                      {view.canHostReplayTurn && isActive && (
+                        <Tip content="Переиграть ход">
+                          <button
+                            type="button"
+                            className="hat-card-host-btn"
+                            aria-label="Переиграть ход"
+                            onClick={requestReplayTurn}
+                          >
+                            <ReplayTurnIcon />
+                          </button>
+                        </Tip>
+                      )}
+                      <span className="hat-team__score-inline">
+                        <strong className="hat-team__score-val">{team.score}</strong>
+                        {showScoreDenominator && (
+                          <span className="hat-team__score-max">/{view.config.targetScore}</span>
+                        )}
+                      </span>
+                    </span>
+                  </header>
+
+                  <HatProgressDivider
+                    endless={view.config.endless}
+                    goalMode={view.config.goalMode}
+                    score={team.score}
+                    targetScore={view.config.targetScore}
+                    completedSegments={team.turnsCompleted}
+                    totalSegments={view.config.targetRounds}
+                    isActive={isActive}
+                  />
+
+                  <div className="hat-team__members">
+                    {orderedMemberIds.length === 0 ? (
+                      canJoin ? (
+                        <button
+                          type="button"
+                          className="hat-team__empty hat-team__empty--btn"
+                          onClick={() => onAction({ type: 'hat_join_team', team: team.id })}
+                        >
+                          Занять
+                        </button>
+                      ) : (
+                        <span className="hat-team__empty">Свободно</span>
+                      )
+                    ) : (
+                      <>
+                        {orderedMemberIds.map((memberId) =>
+                          renderMember(team.id, memberId, team.explainerId === memberId),
+                        )}
+                        {canJoin && (
+                          <div className="hat-team__join-row">
+                            <button
+                              type="button"
+                              className="hat-team__join-link"
+                              onClick={() => onAction({ type: 'hat_join_team', team: team.id })}
+                            >
+                              Занять
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </section>
+              );
+            })
+          )}
         </div>
       </aside>
 
       {/* Центр: статус-полоса, стопка карт / разбор, кнопки действий */}
       <main className="hat-center">
-        {/* Мобильная компактная полоса команд в explaining для объясняющего */}
+        {/* Мобильная компактная полоса команд/игроков в explaining для объясняющего */}
         {view.phase === 'explaining' && view.isExplainer && (
-          <div className="hat-mobile-scores" aria-label="Счёт команд">
-            {view.teams.map((team) => (
-              <span
-                key={team.id}
-                className={'hat-mobile-score hat-mobile-score--' + team.id + (team.id === view.activeTeam ? ' is-active' : '')}
-              >
-                <span>{TEAM_SHORT_LABELS[team.id]}</span>
-                <strong>{team.score}</strong>
-              </span>
-            ))}
+          <div className="hat-mobile-scores" aria-label="Счёт">
+            {isSolo ? (
+              sortedSoloPlayers.slice(0, 4).map((p) => (
+                <span
+                  key={p.id}
+                  className={'hat-mobile-score' + (p.id === view.activeExplainerId ? ' is-active' : '')}
+                >
+                  <span>{(participantMap.get(p.id)?.name ?? 'Игрок').slice(0, 6)}</span>
+                  <strong>{p.score}</strong>
+                </span>
+              ))
+            ) : (
+              view.teams.map((team) => (
+                <span
+                  key={team.id}
+                  className={'hat-mobile-score hat-mobile-score--' + team.id + (team.id === view.activeTeam ? ' is-active' : '')}
+                >
+                  <span>{TEAM_SHORT_LABELS[team.id]}</span>
+                  <strong>{team.score}</strong>
+                </span>
+              ))
+            )}
           </div>
         )}
 
-        <header className="hat-table-status" aria-label={'Ход: ' + TEAM_LABELS[view.activeTeam]}>
+        <header className="hat-table-status" aria-label={isSolo ? 'Ход пары' : 'Ход: ' + TEAM_LABELS[view.activeTeam]}>
           <div className="hat-status-host">
             {hostActions ?? <div className="hat-status-spacer" aria-hidden="true" />}
           </div>
@@ -676,7 +1013,9 @@ export function HatArena({
                   <p className="hat-card__subtitle">
                     {view.timer.paused
                       ? 'Таймер на паузе'
-                      : (<><strong>{activeExplainerName ?? 'Объясняющий'}</strong> объясняет…</>)}
+                      : isSolo && activeExplainerName && activeGuesserName
+                        ? (<><strong>{activeExplainerName}</strong> → <strong>{activeGuesserName}</strong></>)
+                        : (<><strong>{activeExplainerName ?? 'Объясняющий'}</strong> объясняет…</>)}
                   </p>
                   <p className="hat-card__series">
                     {view.turnDelta > 0 ? '+' + view.turnDelta : view.turnDelta}
@@ -699,26 +1038,60 @@ export function HatArena({
                 </div>
                 <div className="hat-card__body">
                   <span className="hat-card__team-accent" style={{ backgroundColor: activeColor }} aria-hidden="true" />
-                  <h2 className="hat-card__team-title">{TEAM_LABELS[view.activeTeam]}</h2>
-                  {activeTeamState && activeTeamState.memberIds.length > 0 ? (
-                    <ul className="hat-ready-roster" aria-label="Готовность команды">
-                      {activeTeamState.memberIds.map((memberId) => {
-                        const isReady = view.readyPlayerIds.includes(memberId);
-                        const isExp = activeTeamState.explainerId === memberId;
-                        const name = participantMap.get(memberId)?.name ?? 'Игрок';
-                        return (
-                          <li key={memberId} className={'hat-ready-roster__item' + (isReady ? ' is-ready' : '')}>
-                            <span className="hat-ready-roster__mark" aria-hidden="true">
-                              {isReady ? '✓' : '○'}
-                            </span>
-                            <span className="hat-ready-roster__name">{name}</span>
-                            {isExp && <span className="hat-ready-roster__role">объясняет</span>}
-                          </li>
-                        );
-                      })}
-                    </ul>
+                  {isSolo ? (
+                    view.soloPlayers.length < 2 || !activeExplainerName || !activeGuesserName ? (
+                      <>
+                        <h2 className="hat-card__team-title">Соло</h2>
+                        <p className="hat-card__subtitle">Нужно минимум 2 игрока для старта</p>
+                      </>
+                    ) : (
+                      <>
+                        <h2 className="hat-card__team-title hat-card__team-title--pair">
+                          {activeExplainerName} → {activeGuesserName}
+                        </h2>
+                        <p className="hat-card__subtitle">
+                          {activeExplainerName} объясняет · {activeGuesserName} отгадывает
+                        </p>
+                        <ul className="hat-ready-roster" aria-label="Готовность пары">
+                          {[view.activeExplainerId, view.activeGuesserId].filter((id): id is string => Boolean(id)).map((memberId) => {
+                            const isReady = view.readyPlayerIds.includes(memberId);
+                            const name = participantMap.get(memberId)?.name ?? 'Игрок';
+                            return (
+                              <li key={memberId} className={'hat-ready-roster__item' + (isReady ? ' is-ready' : '')}>
+                                <span className="hat-ready-roster__mark" aria-hidden="true">
+                                  {isReady ? '✓' : '○'}
+                                </span>
+                                <span className="hat-ready-roster__name">{name}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </>
+                    )
                   ) : (
-                    <p className="hat-card__subtitle">Выберите команду слева</p>
+                    <>
+                      <h2 className="hat-card__team-title">{TEAM_LABELS[view.activeTeam]}</h2>
+                      {activeTeamState && activeTeamState.memberIds.length > 0 ? (
+                        <ul className="hat-ready-roster" aria-label="Готовность команды">
+                          {activeTeamState.memberIds.map((memberId) => {
+                            const isReady = view.readyPlayerIds.includes(memberId);
+                            const isExp = activeTeamState.explainerId === memberId;
+                            const name = participantMap.get(memberId)?.name ?? 'Игрок';
+                            return (
+                              <li key={memberId} className={'hat-ready-roster__item' + (isReady ? ' is-ready' : '')}>
+                                <span className="hat-ready-roster__mark" aria-hidden="true">
+                                  {isReady ? '✓' : '○'}
+                                </span>
+                                <span className="hat-ready-roster__name">{name}</span>
+                                {isExp && <span className="hat-ready-roster__role">объясняет</span>}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : (
+                        <p className="hat-card__subtitle">Выберите команду слева</p>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -727,10 +1100,16 @@ export function HatArena({
                 <header className="hat-review-card__head">
                   <div className="hat-review-card__title">
                     <span className="hat-review-card__dot" style={{ backgroundColor: activeColor }} aria-hidden="true" />
-                    <strong>Разбор хода · {TEAM_LABELS[view.activeTeam]}</strong>
+                    <strong>
+                      {isSolo && activeExplainerName && activeGuesserName
+                        ? `Разбор хода · ${activeExplainerName} → ${activeGuesserName}`
+                        : `Разбор хода · ${TEAM_LABELS[view.activeTeam]}`}
+                    </strong>
                   </div>
                   <span className={'hat-review-card__delta ' + deltaSignClass}>
-                    {formatDelta(view.turnDelta)} за ход
+                    {isSolo && activeExplainerName && activeGuesserName && view.turnDelta !== view.turnGuesserDelta
+                      ? `${activeExplainerName} ${formatDelta(view.turnDelta)} · ${activeGuesserName} ${formatDelta(view.turnGuesserDelta)}`
+                      : `${formatDelta(view.turnDelta)} за ход`}
                   </span>
                 </header>
                 <div className="ui-divider" />
@@ -846,35 +1225,57 @@ export function HatArena({
               </div>
             ) : (
               <div className="hat-stage-panel ui-surface">
-                <h2 className="hat-stage-panel__title">
-                  {view.winner === 'draw' ? 'НИЧЬЯ' : 'ПОБЕДА: ' + (view.winner ? TEAM_LABELS[view.winner] : '')}
-                </h2>
-                <div className="hat-stage-panel__scores">
-                  {view.teams.map((team) => (
-                    <span key={team.id} className="hat-stage-panel__score">
-                      <span className="hat-stage-panel__dot" style={{ backgroundColor: TEAM_COLORS[team.id] }} aria-hidden="true" />
-                      {TEAM_LABELS[team.id]}: {team.score}
-                    </span>
-                  ))}
-                </div>
+                {isSolo ? (
+                  <>
+                    <h2 className="hat-stage-panel__title">
+                      {view.winnerPlayerIds.length > 1
+                        ? 'НИЧЬЯ'
+                        : view.winnerPlayerIds.length === 1
+                          ? 'ПОБЕДА: ' + (participantMap.get(view.winnerPlayerIds[0]!)?.name ?? 'Игрок')
+                          : 'ПАРТИЯ ЗАВЕРШЕНА'}
+                    </h2>
+                    <div className="hat-solo-standings">
+                      {sortedSoloPlayers.map((player, idx) => {
+                        const isWin = view.winnerPlayerIds.includes(player.id);
+                        return (
+                          <div key={player.id} className={'hat-solo-standings__row' + (isWin ? ' is-winner' : '')}>
+                            <span className="hat-solo-standings__rank">#{idx + 1}</span>
+                            <span className="hat-solo-standings__name">{participantMap.get(player.id)?.name ?? 'Игрок'}</span>
+                            <strong className="hat-solo-standings__score">{player.score}</strong>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="hat-stage-panel__title">
+                      {view.winner === 'draw' ? 'НИЧЬЯ' : 'ПОБЕДА: ' + (view.winner ? TEAM_LABELS[view.winner] : '')}
+                    </h2>
+                    <div className="hat-stage-panel__scores">
+                      {view.teams.map((team) => (
+                        <span key={team.id} className="hat-stage-panel__score">
+                          <span className="hat-stage-panel__dot" style={{ backgroundColor: TEAM_COLORS[team.id] }} aria-hidden="true" />
+                          {TEAM_LABELS[team.id]}: {team.score}
+                        </span>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
-            {/* Неблокирующий слой Tinder-вылета карточек (влево / вправо) */}
+            {/* Неблокирующий слой 8 физических анимаций вылета карточек */}
             {flyingCards.length > 0 && (
               <div className="hat-fly-layer" aria-hidden="true">
                 {flyingCards.map((card) => {
-                  const style = {
-                    '--fly-x': card.flyX,
-                    '--fly-y': card.flyY,
-                    '--fly-rot': card.flyRot,
-                    '--fly-dur': card.flyDur,
-                  } as CSSProperties;
+                  const style = { '--fly-dur': card.flyDur } as CSSProperties;
                   return (
                     <div
                       key={card.uid}
                       className={
                         'hat-fly-card hat-fly-card--' + card.outcome
+                        + ' ' + card.pattern
                         + (card.isExplainer ? ' is-explainer-fly' : ' is-viewer-fly')
                       }
                       style={style}
@@ -925,12 +1326,18 @@ export function HatArena({
             </>
           ) : view.phase === 'ready' ? (
             <div className="hat-ready-controls">
-              {view.canToggleReady ? (
+              {isSolo && view.soloPlayers.length < 2 ? (
+                <span className="hat-controls__hint">Нужно минимум 2 игрока для старта</span>
+              ) : !isSolo && view.requiredReadyCount === 0 ? (
+                <span className="hat-controls__hint">В команде «{TEAM_LABELS[view.activeTeam]}» нет игроков</span>
+              ) : view.canToggleReady ? (
                 <button
                   type="button"
                   className={
                     'ui-button hat-ready-btn '
-                    + (isViewerReady ? 'is-voted is-voted--' + view.activeTeam : 'ui-button--primary')
+                    + (isViewerReady
+                      ? (isSolo ? 'is-voted is-voted--solo' : 'is-voted is-voted--' + view.activeTeam)
+                      : 'ui-button--primary')
                   }
                   onClick={() => onAction({ type: 'hat_toggle_ready' })}
                 >
@@ -944,13 +1351,15 @@ export function HatArena({
                       </span>
                     )}
                     <span className="hat-ready-btn__count">
-                      {view.readyPlayerIds.length}/{Math.max(1, view.requiredReadyCount)}
+                      {view.readyPlayerIds.length}/{view.requiredReadyCount}
                     </span>
                   </span>
                 </button>
               ) : (
                 <span className="hat-controls__hint">
-                  Ждём готовность команды «{TEAM_LABELS[view.activeTeam]}» ({view.readyPlayerIds.length}/{Math.max(1, view.requiredReadyCount)})
+                  {isSolo && activeExplainerName && activeGuesserName
+                    ? `Ждём готовность пары ${activeExplainerName} → ${activeGuesserName} (${view.readyPlayerIds.length}/${view.requiredReadyCount})`
+                    : `Ждём готовность команды «${TEAM_LABELS[view.activeTeam]}» (${view.readyPlayerIds.length}/${view.requiredReadyCount})`}
                 </span>
               )}
               {view.canForceStart && (
@@ -1070,6 +1479,45 @@ export function HatArena({
           )}
         </div>
       </aside>
+
+      {/* Компактное подтверждение хост-действия (переигровка / передача хода в review) */}
+      {hostConfirm && (
+        <div
+          className="hat-host-confirm-backdrop"
+          onClick={() => setHostConfirm(null)}
+        >
+          <div
+            className="hat-host-confirm ui-surface"
+            role="dialog"
+            aria-modal="true"
+            aria-label={hostConfirm.title}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <strong className="hat-host-confirm__title">{hostConfirm.title}</strong>
+            <div className="hat-host-confirm__actions">
+              <button
+                type="button"
+                className="ui-button ui-button--ghost ui-button--sm"
+                onClick={() => setHostConfirm(null)}
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                className="ui-button ui-button--primary ui-button--sm"
+                autoFocus
+                onClick={() => {
+                  const action = hostConfirm.action;
+                  setHostConfirm(null);
+                  onAction(action);
+                }}
+              >
+                Подтвердить
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

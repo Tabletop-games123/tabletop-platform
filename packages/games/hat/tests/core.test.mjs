@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   applyHatAction,
+  buildSoloPairs,
   createHatGame,
   expireHatTurn,
   HAT_REVIEW_GRACE_MS,
@@ -259,4 +260,154 @@ test('rolesLocked блокирует смену команды не-хосту �
   state = expireHatTurn(state, { now: 70_000 });
   state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_finish_turn' }, { now: 71_000 });
   assert.equal(state.activeTeamIndex, 2);
+});
+
+test('командный режим по раундам: turnsCompleted, финиш после равных кругов, передача и переигровка хода без инкремента', () => {
+  let state = createHatGame({
+    seed: 101,
+    now: 1000,
+    words: SECRET_WORDS,
+    config: { format: 'teams', endless: false, goalMode: 'rounds', teamCount: 2, targetRounds: 2, turnSeconds: 30 },
+  });
+  // Пустая команда честно отдаёт requiredReadyCount === 0
+  assert.equal(projectHatState(state, { playerId: 'h', isHost: true }).requiredReadyCount, 0);
+
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
+  state = applyHatAction(state, { playerId: 'b1', isHost: false }, { type: 'hat_join_team', team: 'blue' }, { now: 1002 });
+
+  // Хост передаёт ход Синим в ready — turnsCompleted Красных остаётся 0
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_set_active_turn', team: 'blue' }, { now: 1050 });
+  assert.equal(state.activeTeamIndex, 1);
+  assert.equal(state.teams[0].turnsCompleted, 0);
+
+  // Возвращаем ход Красным и играем ход с переигровкой
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_set_active_turn', team: 'red' }, { now: 1060 });
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_toggle_ready' }, { now: 2000, connectedPlayerIds: ['r1', 'b1'] });
+  const shownWord = state.remainingWords[0];
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: 2500 });
+  assert.equal(state.teams[0].score, 1);
+  state = expireHatTurn(state, { now: 33_000 });
+
+  // Хост переигрывает ход: очки откатываются к 0, turnsCompleted остаётся 0, показанное слово остаётся в отбое!
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_replay_turn' }, { now: 34_000 });
+  assert.equal(state.phase, 'ready');
+  assert.equal(state.activeTeamIndex, 0);
+  assert.equal(state.teams[0].score, 0);
+  assert.equal(state.teams[0].turnsCompleted, 0);
+  assert.equal(state.remainingWords.includes(shownWord), false);
+
+  // Проводим по 2 раунда для Красных и Синих -> партия завершается с rounds_complete
+  let now = 40_000;
+  for (let turn = 0; turn < 4; turn += 1) {
+    const activeId = state.activeTeamIndex === 0 ? 'r1' : 'b1';
+    state = applyHatAction(state, { playerId: activeId, isHost: activeId === 'r1' }, { type: 'hat_toggle_ready' }, { now, connectedPlayerIds: ['r1', 'b1'] });
+    if (turn === 0) {
+      state = applyHatAction(state, { playerId: activeId, isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: now + 500 });
+    }
+    state = expireHatTurn(state, { now: now + 31_000 });
+    state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_finish_turn' }, { now: now + 32_000 });
+    now += 40_000;
+  }
+
+  assert.equal(state.phase, 'finished');
+  assert.equal(state.finishReason, 'rounds_complete');
+  assert.equal(state.winner, 'red');
+  assert.equal(state.teams[0].turnsCompleted, 2);
+  assert.equal(state.teams[1].turnsCompleted, 2);
+});
+
+test('бесконечный режим не завершается по targetScore и завершается по hat_end_game Хоста', () => {
+  let state = createHatGame({
+    seed: 202,
+    now: 1000,
+    words: SECRET_WORDS,
+    config: { format: 'teams', endless: true, goalMode: 'score', targetScore: 10, turnSeconds: 60 },
+  });
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_toggle_ready' }, { now: 2000, connectedPlayerIds: ['r1'] });
+
+  let t = 2500;
+  for (let i = 0; i < 12; i += 1) {
+    state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: t });
+    t += 500;
+  }
+  state = expireHatTurn(state, { now: 70_000 });
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_finish_turn' }, { now: 71_000 });
+
+  // Набрано 12 >= 10, но endless === true -> игра продолжается
+  assert.equal(state.phase, 'ready');
+  assert.equal(state.teams[0].score, 12);
+
+  // Хост завершает партию вручную
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_end_game' }, { now: 72_000 });
+  assert.equal(state.phase, 'finished');
+  assert.equal(state.finishReason, 'host_ended');
+  assert.equal(state.winner, 'red');
+});
+
+test('соло-режим: round-robin без подряд идущих объяснений, очки +1/+1 и -1/0, спор третьим, динамический состав', () => {
+  // Проверяем round-robin для 4 игроков: ни один объясняющий не повторяется подряд
+  const pairs4 = buildSoloPairs(['p1', 'p2', 'p3', 'p4']);
+  assert.equal(pairs4.length, 12);
+  for (let i = 1; i < pairs4.length; i += 1) {
+    assert.notEqual(pairs4[i].explainerId, pairs4[i - 1].explainerId);
+  }
+
+  let state = createHatGame({
+    seed: 303,
+    now: 1000,
+    words: SECRET_WORDS,
+    config: { format: 'solo', endless: false, goalMode: 'rounds', skipPenalty: -1, turnSeconds: 30 },
+  });
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_solo' }, { now: 1001 });
+  // При 1 игроке старт запрещён
+  assert.throws(
+    () => applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_force_start_turn' }, { now: 1002 }),
+    (err) => err instanceof HatRuleError && err.code === 'ERR_NOT_ENOUGH_PLAYERS',
+  );
+
+  state = applyHatAction(state, { playerId: 'p2', isHost: false }, { type: 'hat_join_solo' }, { now: 1003 });
+  state = applyHatAction(state, { playerId: 'p3', isHost: false }, { type: 'hat_join_solo' }, { now: 1004 });
+  assert.deepEqual(state.activePair, { explainerId: 'p1', guesserId: 'p2' });
+
+  // Ready-check пары (p1 и p2)
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_toggle_ready' }, { now: 1500, connectedPlayerIds: ['p1', 'p2', 'p3'] });
+  assert.equal(state.phase, 'ready');
+  state = applyHatAction(state, { playerId: 'p2', isHost: false }, { type: 'hat_toggle_ready' }, { now: 2000, connectedPlayerIds: ['p1', 'p2', 'p3'] });
+  assert.equal(state.phase, 'explaining');
+
+  // 1 угадали (+1 обоим), 1 пропуск (-1 только объясняющему p1, у p2 остаётся 1)
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: 3000 });
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'skipped' }, { now: 4000 });
+  assert.equal(state.soloPlayers.find((p) => p.id === 'p1').score, 0);
+  assert.equal(state.soloPlayers.find((p) => p.id === 'p2').score, 1);
+
+  state = expireHatTurn(state, { now: 33_000 });
+  assert.equal(state.phase, 'review');
+
+  // Третий игрок p3 (не в паре) может оспорить угаданное слово
+  const guessedId = state.turnLog[0].id;
+  state = applyHatAction(state, { playerId: 'p3', isHost: false }, { type: 'hat_file_dispute', entryId: guessedId, filedByLabel: 'P3' }, { now: 34_000 });
+  assert.ok(state.activeDispute);
+  // Хост снимает очко -> у p2 становится 0
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_resolve_dispute', disputeId: state.activeDispute.id, uphold: true }, { now: 35_000 });
+  assert.equal(state.soloPlayers.find((p) => p.id === 'p2').score, 0);
+
+  // Тиммейт p2 правит пропуск на guessed -> обоим +1 от turnBaseScores (0 -> 1)
+  const skippedId = state.turnLog[1].id;
+  state = applyHatAction(state, { playerId: 'p2', isHost: false }, { type: 'hat_toggle_log_outcome', entryId: skippedId, outcome: 'guessed' }, { now: 36_000 });
+  assert.equal(state.soloPlayers.find((p) => p.id === 'p1').score, 1);
+  assert.equal(state.soloPlayers.find((p) => p.id === 'p2').score, 1);
+
+  // Завершаем ход -> переходим к следующей паре, p1 получил turnsAsExplainer = 1
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_finish_turn' }, { now: 37_000 });
+  assert.equal(state.phase, 'ready');
+  assert.equal(state.soloPlayers.find((p) => p.id === 'p1').turnsAsExplainer, 1);
+  assert.notEqual(state.activePair.explainerId, 'p1');
+
+  // Выход и возврат игрока p2 в ready сохраняет его очки
+  state = applyHatAction(state, { playerId: 'p2', isHost: false }, { type: 'hat_leave_team' }, { now: 38_000 });
+  assert.equal(state.soloPlayers.some((p) => p.id === 'p2'), false);
+  state = applyHatAction(state, { playerId: 'p2', isHost: false }, { type: 'hat_join_solo' }, { now: 39_000 });
+  assert.equal(state.soloPlayers.find((p) => p.id === 'p2').score, 1);
 });

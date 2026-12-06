@@ -72,6 +72,24 @@ function teamLabel(id: string | number | boolean): string {
   return String(id);
 }
 
+function pluralRoundsUpper(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${n} РАУНД`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} РАУНДА`;
+  return `${n} РАУНДОВ`;
+}
+
+function formatHatHeaderBadge(config: HatConfig): string {
+  if (config.endless) {
+    return config.format === 'solo' ? 'СОЛО · ∞' : '∞ БЕСКОНЕЧНЫЙ';
+  }
+  if (config.format === 'solo') {
+    return config.goalMode === 'rounds' ? 'СОЛО · КРУГ' : `СОЛО · ДО ${config.targetScore}`;
+  }
+  return config.goalMode === 'rounds' ? pluralRoundsUpper(config.targetRounds) : `ДО ${config.targetScore}`;
+}
+
 function formatHatError(code: string | null): string | null {
   if (!code || code === 'ERR_RATE_LIMITED') return null;
   const known = DEFAULT_HAT_LABELS.errors[code as HatErrorCode];
@@ -82,21 +100,34 @@ function formatHatJournalEntry(entry: HatJournalEntry): string {
   const p = entry.params;
   switch (entry.code) {
     case 'HAT_TURN_STARTED':
-      return 'Команда ' + teamLabel(p.team ?? '') + ' начала ход.';
+      return p.format === 'solo'
+        ? 'Начался ход пары (Соло).'
+        : 'Команда ' + teamLabel(p.team ?? '') + ' начала ход.';
     case 'HAT_TURN_FINISHED':
-      return 'Команда ' + teamLabel(p.team ?? '') + ' завершила ход (' + (Number(p.delta ?? 0) > 0 ? '+' : '') + String(p.delta ?? 0) + ').';
+      return p.team === 'solo'
+        ? 'Пара завершила ход (' + (Number(p.delta ?? 0) > 0 ? '+' : '') + String(p.delta ?? 0) + ').'
+        : 'Команда ' + teamLabel(p.team ?? '') + ' завершила ход (' + (Number(p.delta ?? 0) > 0 ? '+' : '') + String(p.delta ?? 0) + ').';
+    case 'HAT_TURN_REPLAYED':
+      return 'Хост переиграл текущий ход.';
     case 'HAT_DISPUTE_FILED':
-      return 'Соперники оспорили слово команды ' + teamLabel(p.team ?? '') + '.';
+      return p.team === 'solo'
+        ? 'Игрок оспорил слово в разборе.'
+        : 'Соперники оспорили слово команды ' + teamLabel(p.team ?? '') + '.';
     case 'HAT_DISPUTE_RESOLVED':
       return p.upheld ? 'Хост снял очко по спору.' : 'Хост отклонил спор.';
     case 'HAT_FINISHED':
-      return p.winner === 'draw' ? 'Партия завершена вничью.' : 'Победа: ' + teamLabel(p.winner ?? '') + '.';
+      return p.winner === 'draw'
+        ? 'Партия завершена вничью.'
+        : p.winner === 'solo'
+          ? 'Соло-партия завершена.'
+          : 'Победа: ' + teamLabel(p.winner ?? '') + '.';
     default:
       return entry.code;
   }
 }
 
 function resolveHatChatTeam(member: RoomMember, view: HatView): 'red' | 'blue' | 'spectator' {
+  if (view.format === 'solo') return 'spectator';
   for (const team of view.teams) {
     if (team.memberIds.includes(member.id)) {
       return team.id === 'red' ? 'red' : team.id === 'blue' ? 'blue' : 'spectator';
@@ -150,21 +181,36 @@ function HatRulesModal({ onClose, config }: { onClose: () => void; config: HatCo
         {activeTab === 'how' && (
           <>
             <div className="demo-rules-callout">
-              <strong>Цель и ход игры</strong>
+              <strong>Два формата: Команды и Соло</strong>
               <p>
-                Командная голосовая игра на объяснение слов на время. Игроки делятся на {config.teamCount} команды.
-                Перед стартом хода все подключённые участники активной команды подтверждают готовность, после чего
-                объясняющий за {config.turnSeconds} секунд объясняет слова без однокоренных, а команда их отгадывает.
+                В командном формате игроки делятся на 2–4 команды; перед ходом все подключённые участники активной
+                команды подтверждают готовность, и объясняющий за {config.turnSeconds} секунд объясняет слова без
+                однокоренных. В соло-формате («Каждый за себя») пары чередуются по кругу (каждый объясняет каждому),
+                готовность подтверждают оба участника пары.
               </p>
             </div>
             <div className="demo-rules-stat-grid">
               <div className="demo-rules-stat">
-                <strong>{config.teamCount}</strong>
-                <span>Команды</span>
+                <strong>{config.format === 'solo' ? 'Соло' : config.teamCount}</strong>
+                <span>{config.format === 'solo' ? 'Формат' : 'Команды'}</span>
               </div>
               <div className="demo-rules-stat">
-                <strong>{config.targetScore}</strong>
-                <span>Цель очков</span>
+                <strong>
+                  {config.endless
+                    ? '∞'
+                    : config.goalMode === 'score'
+                      ? config.targetScore
+                      : config.format === 'solo'
+                        ? 'Круг'
+                        : config.targetRounds}
+                </strong>
+                <span>
+                  {config.endless
+                    ? 'Бесконечный'
+                    : config.goalMode === 'score'
+                      ? 'Цель очков'
+                      : 'Раунды'}
+                </span>
               </div>
               <div className="demo-rules-stat">
                 <strong>{config.turnSeconds}с</strong>
@@ -177,9 +223,10 @@ function HatRulesModal({ onClose, config }: { onClose: () => void; config: HatCo
             </div>
             <div className="demo-rules-block ui-divider">
               <p>
-                Все сыгранные слова (угаданные, пропущенные и неразыгранные по таймауту) уходят в отбой и не
-                повторяются в текущей колоде. Объясняющий ротируется после каждого хода. Побеждает команда,
-                первой набравшая {config.targetScore} очков.
+                Условия завершения настраиваются Хостом: <strong>До цели</strong> (до набора очков),{' '}
+                <strong>По раундам / Полный круг</strong> (равное число ходов с сегментным прогрессом) или{' '}
+                <strong>Бесконечный режим</strong> (подведение итогов вручную Хостом). Все сыгранные слова уходят
+                в отбой и не повторяются в текущей колоде.
               </p>
             </div>
           </>
@@ -192,12 +239,15 @@ function HatRulesModal({ onClose, config }: { onClose: () => void; config: HatCo
                 <tbody>
                   <tr>
                     <td><strong>+1</strong></td>
-                    <td>слово угадано — уходит в отбой</td>
+                    <td>
+                      угадано — слово уходит в отбой (в Соло <strong>+1 получают оба</strong>: объясняющий и отгадывающий)
+                    </td>
                   </tr>
                   <tr>
                     <td><strong>{config.skipPenalty}</strong></td>
                     <td>
-                      пропуск (кулдаун 1.5с{config.skipPenalty === 0 ? `, лимит ${config.freeSkipsPerTurn} за ход` : ''}) — слово уходит в отбой
+                      пропуск (кулдаун 1.5с{config.skipPenalty === 0 ? `, лимит ${config.freeSkipsPerTurn} за ход` : ''};
+                      в Соло штраф <strong>−1 только объясняющему</strong>)
                     </td>
                   </tr>
                   <tr>
@@ -210,9 +260,9 @@ function HatRulesModal({ onClose, config }: { onClose: () => void; config: HatCo
             <div className="demo-rules-callout">
               <strong>Разбор хода и споры</strong>
               <p>
-                После окончания таймера активная команда или Хост могут исправить случайный клик в ленте.
-                Соперники могут оспорить любое угаданное слово (например, за однокоренную подсказку) —
-                Хост выносит вердикт «Снять очко» или «Отклонить».
+                После окончания таймера активная команда/пара или Хост могут поправить случайный клик.
+                Соперники (или игроки вне пары в Соло) могут оспорить любое угаданное слово — Хост выносит вердикт
+                «Снять очко» или «Отклонить».
               </p>
             </div>
           </>
@@ -327,8 +377,12 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
   const spectators = useMemo(() => {
     if (!view) return [] as RoomMember[];
     const assigned = new Set<string>();
-    for (const team of view.teams) {
-      for (const id of team.memberIds) assigned.add(id);
+    if (view.format === 'solo') {
+      for (const p of view.soloPlayers) assigned.add(p.id);
+    } else {
+      for (const team of view.teams) {
+        for (const id of team.memberIds) assigned.add(id);
+      }
     }
     return members.filter((m) => !assigned.has(m.id));
   }, [members, view]);
@@ -341,14 +395,18 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
     text: formatHatJournalEntry(entry),
   })), [view?.journal]);
 
-  const memberTeamInfo = useCallback((memberId: string): { team: HatTeamId | null; isExplainer: boolean } => {
-    if (!view) return { team: null, isExplainer: false };
+  const memberTeamInfo = useCallback((memberId: string): { team: HatTeamId | null; inSolo: boolean; isExplainer: boolean } => {
+    if (!view) return { team: null, inSolo: false, isExplainer: false };
+    if (view.format === 'solo') {
+      const inSolo = view.soloPlayers.some((p) => p.id === memberId);
+      return { team: null, inSolo, isExplainer: view.activeExplainerId === memberId };
+    }
     for (const t of view.teams) {
       if (t.memberIds.includes(memberId)) {
-        return { team: t.id, isExplainer: t.explainerId === memberId };
+        return { team: t.id, inSolo: false, isExplainer: t.explainerId === memberId };
       }
     }
-    return { team: null, isExplainer: false };
+    return { team: null, inSolo: false, isExplainer: false };
   }, [view]);
 
   if (state && you && !view) {
@@ -382,7 +440,7 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
       brand={<HatBrand onClick={() => navigate('/')} />}
       centerBadge={view ? (
         <span className="ui-mode-badge ui-mode-badge--casual ui-mode-badge--uppercase">
-          ДО {view.config.targetScore}
+          {formatHatHeaderBadge(view.config)}
         </span>
       ) : null}
       spectators={spectators}
@@ -394,7 +452,9 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
         <HatGameSettingsTab
           config={view.config}
           gameInProgress={gameInProgress}
+          gameFinished={view.phase === 'finished'}
           onApply={(config) => room.sendGameAction({ type: 'hat_configure', ...config })}
+          onEndGame={() => room.sendGameAction({ type: 'hat_end_game' })}
           close={close}
         />
       ) : null}
@@ -405,14 +465,17 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
         const info = memberTeamInfo(member.id);
         return (
           <HatMemberGameMenu
+            format={view.format}
             memberId={member.id}
             memberTeam={info.team}
+            inSolo={info.inSolo}
             isExplainer={info.isExplainer}
             activeTeams={view.teams.map((t) => t.id)}
             isSelf={isSelf}
             viewerIsHost={you?.isHost ?? false}
             rolesLocked={rolesLocked}
             onJoinTeam={(team) => room.sendGameAction({ type: 'hat_join_team', team, targetPlayerId: member.id })}
+            onJoinSolo={() => room.sendGameAction({ type: 'hat_join_solo', targetPlayerId: member.id })}
             onSetExplainer={(team) => room.sendGameAction({ type: 'hat_set_explainer', team, targetPlayerId: member.id })}
             onLeaveTeam={() => room.sendGameAction({ type: 'hat_leave_team', targetPlayerId: member.id })}
             close={close}
@@ -457,9 +520,13 @@ function createDemoHatState(): HatState {
     seed: 20261206,
     now,
     config: {
+      format: 'teams',
+      endless: false,
+      goalMode: 'score',
       teamCount: 4,
       turnSeconds: 45,
       targetScore: 30,
+      targetRounds: 3,
       skipPenalty: -1,
       freeSkipsPerTurn: 3,
     },
@@ -540,7 +607,7 @@ export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: stri
         <div className="demo-topbar__center">
           <UiChip className="demo-topbar__pill">
             <span className="ui-mode-badge ui-mode-badge--casual ui-mode-badge--uppercase">
-              ДО {view.config.targetScore}
+              {formatHatHeaderBadge(view.config)}
             </span>
             <span className="demo-topbar__pill-code">{roomCode}</span>
           </UiChip>
@@ -601,7 +668,9 @@ export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: stri
           <HatGameSettingsTab
             config={view.config}
             gameInProgress={view.phase !== 'ready' || view.turnNumber > 1}
+            gameFinished={view.phase === 'finished'}
             onApply={(config) => handleAction({ type: 'hat_configure', ...config })}
+            onEndGame={() => handleAction({ type: 'hat_end_game' })}
             close={() => setSettingsOpen(false)}
           />
         </UiModal>

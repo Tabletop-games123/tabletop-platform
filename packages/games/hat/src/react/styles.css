@@ -127,6 +127,20 @@
 .hat-team--blue { --team-main: var(--hat-blue); --team-soft: var(--hat-blue-soft); --team-line: var(--hat-blue-line); --team-text: var(--hat-blue-text); }
 .hat-team--green { --team-main: var(--hat-green); --team-soft: var(--hat-green-soft); --team-line: var(--hat-green-line); --team-text: var(--hat-green-text); }
 .hat-team--yellow { --team-main: var(--hat-yellow); --team-soft: var(--hat-yellow-soft); --team-line: var(--hat-yellow-line); --team-text: var(--hat-yellow-text); }
+.hat-team--solo { --team-main: var(--hat-accent); --team-soft: rgba(255, 255, 255, 0.08); --team-line: var(--hat-border-strong); --team-text: var(--hat-text-primary); }
+
+.hat-team--solo::before {
+  opacity: 0;
+}
+
+.hat-team--solo.is-solo-explainer::before,
+.hat-team--solo.is-winner::before {
+  opacity: 1;
+}
+
+.hat-team--solo.is-solo-guesser {
+  border-color: var(--hat-border-strong);
+}
 
 .hat-team.is-active {
   border-color: var(--hat-border-strong);
@@ -142,6 +156,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hat-team__top-left {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
   min-width: 0;
 }
@@ -162,7 +183,41 @@
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.hat-card-host-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--hat-border-subtle);
+  border-radius: 6px;
+  background: var(--hat-bg-surface);
+  color: var(--hat-text-secondary);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 130ms ease, border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.hat-team:hover .hat-card-host-btn,
+.hat-team:focus-within .hat-card-host-btn,
+.hat-card-host-btn:focus-visible {
+  opacity: 1;
+}
+
+.hat-card-host-btn:hover {
+  border-color: var(--hat-border-strong);
+  background: var(--hat-bg-elevated);
+  color: var(--hat-text-primary);
+}
+
+@media (hover: none) {
+  .hat-card-host-btn {
+    opacity: 0.65;
+  }
 }
 
 .hat-team__score-inline {
@@ -186,6 +241,7 @@
 }
 
 .hat-team__pill {
+  flex-shrink: 0;
   min-height: 0;
   padding: 2px 6px;
   border-radius: 999px;
@@ -199,27 +255,59 @@
   text-transform: uppercase;
 }
 
-/* Прогресс-бар прямо в линии-разделителе под шапкой. */
-.hat-team__progress {
+/* Прогресс-бар 3px в линии-разделителе: сплошной / сегментный / бесконечный 1px. */
+.hat-progress {
   width: 100%;
-  height: 2px;
+  height: 3px;
   border-radius: 999px;
   background: var(--hat-border-subtle);
   overflow: hidden;
 }
 
-.hat-team__progress-fill {
+.hat-progress__fill {
   height: 100%;
   border-radius: 999px;
   background: var(--team-main);
   transition: width 260ms ease;
 }
 
+.hat-progress--segmented {
+  display: grid;
+  grid-template-columns: repeat(var(--segments, 3), 1fr);
+  gap: 4px;
+  height: 3px;
+  background: transparent;
+  overflow: visible;
+}
+
+.hat-progress__seg {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--hat-border-subtle);
+  transition: background 200ms ease, opacity 200ms ease;
+}
+
+.hat-progress__seg.is-done {
+  background: var(--team-main);
+  opacity: 1;
+}
+
+.hat-progress__seg.is-current {
+  background: var(--team-main);
+  opacity: 0.38;
+}
+
+.hat-progress--endless {
+  height: 1px;
+  border-radius: 0;
+  background: var(--hat-border-subtle);
+}
+
 .hat-team__join-row {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  margin-top: -1px;
+  padding-top: 2px;
 }
 
 .hat-team__join-link {
@@ -248,13 +336,110 @@
 }
 
 .hat-team__empty {
-  padding: 4px 8px;
+  width: 100%;
+  padding: 5px 8px;
   border: 1px dashed var(--hat-border-subtle);
   border-radius: 7px;
+  background: transparent;
   color: var(--hat-text-muted);
   font-size: 11px;
   text-align: center;
-  opacity: 0.72;
+  opacity: 0.78;
+}
+
+.hat-team__empty--btn {
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.hat-team__empty--btn:hover {
+  border-color: var(--team-line);
+  background: var(--team-soft);
+  color: var(--team-text);
+  opacity: 1;
+}
+
+/* ── Карточка игрока в Соло-режиме ───────────────────────────────────────── */
+
+.hat-solo-card__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hat-solo-card__badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hat-solo-guesser-pill {
+  min-height: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--hat-border-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--hat-text-secondary);
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.hat-card__team-title--pair {
+  font-size: clamp(20px, 2.5vw, 26px);
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+
+.hat-solo-standings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(320px, 100%);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.hat-solo-standings__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--hat-border-subtle);
+  border-radius: 8px;
+  background: var(--hat-bg-elevated);
+  font-size: 13px;
+}
+
+.hat-solo-standings__row.is-winner {
+  border-color: var(--hat-border-strong);
+  background: var(--bg-active, #1c1c21);
+}
+
+.hat-solo-standings__rank {
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
+  font-size: 11px;
+  color: var(--hat-text-muted);
+}
+
+.hat-solo-standings__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-weight: 600;
+}
+
+.hat-solo-standings__score {
+  font-family: var(--ui-font-mono, 'JetBrains Mono', monospace);
+  font-size: 13.5px;
+  font-weight: 700;
 }
 
 /* ── Участник команды (идентично .cn-player) ─────────────────────────────── */
@@ -823,7 +1008,7 @@
   font-size: 10.5px;
 }
 
-/* ── Tinder-анимация вылета карточек (влево / вправо) ────────────────────── */
+/* ── 8 физических паттернов анимации вылета карточек ─────────────────────── */
 
 .hat-fly-layer {
   position: absolute;
@@ -847,14 +1032,6 @@
   box-shadow: 0 20px 44px rgba(0, 0, 0, 0.34);
   text-align: center;
   will-change: transform, opacity;
-}
-
-.hat-fly-card.is-explainer-fly {
-  animation: hat-fly-explainer var(--fly-dur, 460ms) cubic-bezier(0.32, 0, 0.2, 1) forwards;
-}
-
-.hat-fly-card.is-viewer-fly {
-  animation: hat-fly-viewer var(--fly-dur, 720ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .hat-fly-card__stamp {
@@ -881,34 +1058,128 @@
   color: #9e2d25;
 }
 
-@keyframes hat-fly-explainer {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--fly-x, 125%), var(--fly-y, -12%), 0) rotate(var(--fly-rot, 14deg)) scale(0.92);
-  }
+/* Объясняющий: вылет начинается сразу (440–520ms) */
+.hat-fly--right-flick.is-explainer-fly { animation: hat-exp-right-flick var(--fly-dur, 470ms) cubic-bezier(0.28, 0, 0.18, 1) forwards; }
+.hat-fly--right-toss.is-explainer-fly  { animation: hat-exp-right-toss  var(--fly-dur, 510ms) cubic-bezier(0.22, 0.61, 0.36, 1) forwards; }
+.hat-fly--right-slide.is-explainer-fly { animation: hat-exp-right-slide var(--fly-dur, 450ms) cubic-bezier(0.32, 0, 0.2, 1) forwards; }
+.hat-fly--right-pop.is-explainer-fly   { animation: hat-exp-right-pop   var(--fly-dur, 490ms) cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.hat-fly--left-drop.is-explainer-fly   { animation: hat-exp-left-drop   var(--fly-dur, 510ms) cubic-bezier(0.42, 0, 0.58, 1) forwards; }
+.hat-fly--left-snap.is-explainer-fly   { animation: hat-exp-left-snap   var(--fly-dur, 480ms) cubic-bezier(0.28, 0, 0.2, 1) forwards; }
+.hat-fly--left-sweep.is-explainer-fly  { animation: hat-exp-left-sweep  var(--fly-dur, 440ms) cubic-bezier(0.32, 0, 0.2, 1) forwards; }
+.hat-fly--left-flip.is-explainer-fly   { animation: hat-exp-left-flip   var(--fly-dur, 510ms) cubic-bezier(0.28, 0, 0.2, 1) forwards; }
+
+/* Отгадывающие / соперники / зрители: pop-in (0–14%) -> экспозиция (14–38%) -> вылет (38–100%) */
+.hat-fly--right-flick.is-viewer-fly { animation: hat-view-right-flick var(--fly-dur, 760ms) cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.hat-fly--right-toss.is-viewer-fly  { animation: hat-view-right-toss  var(--fly-dur, 800ms) cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.hat-fly--right-slide.is-viewer-fly { animation: hat-view-right-slide var(--fly-dur, 740ms) cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.hat-fly--right-pop.is-viewer-fly   { animation: hat-view-right-pop   var(--fly-dur, 780ms) cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.hat-fly--left-drop.is-viewer-fly   { animation: hat-view-left-drop   var(--fly-dur, 800ms) cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.hat-fly--left-snap.is-viewer-fly   { animation: hat-view-left-snap   var(--fly-dur, 770ms) cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.hat-fly--left-sweep.is-viewer-fly  { animation: hat-view-left-sweep  var(--fly-dur, 730ms) cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.hat-fly--left-flip.is-viewer-fly   { animation: hat-view-left-flip   var(--fly-dur, 810ms) cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+@keyframes hat-exp-right-flick {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  100% { opacity: 0; transform: translate3d(132%, -18%, 0) rotate(17deg) scale(0.95); }
 }
 
-@keyframes hat-fly-viewer {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.94);
-  }
-  16% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-  42% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--fly-x, 125%), var(--fly-y, -12%), 0) rotate(var(--fly-rot, 14deg)) scale(0.92);
-  }
+@keyframes hat-exp-right-toss {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  28% { opacity: 1; transform: translate3d(18%, -26px, 0) rotate(6deg) scale(1.03); }
+  100% { opacity: 0; transform: translate3d(135%, 24%, 0) rotate(23deg) scale(0.92); }
+}
+
+@keyframes hat-exp-right-slide {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  100% { opacity: 0; transform: translate3d(125%, -4%, 0) rotate(4deg) scale(0.86); }
+}
+
+@keyframes hat-exp-right-pop {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  22% { opacity: 1; transform: translate3d(4%, -4px, 0) rotate(2deg) scale(1.055); }
+  100% { opacity: 0; transform: translate3d(142%, -8%, 0) rotate(11deg) scale(0.95); }
+}
+
+@keyframes hat-exp-left-drop {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  30% { opacity: 1; transform: translate3d(-26%, 6%, 0) rotate(-8deg) scale(0.98); }
+  100% { opacity: 0; transform: translate3d(-122%, 34%, 0) rotate(-18deg) scale(0.9); }
+}
+
+@keyframes hat-exp-left-snap {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  18% { opacity: 1; transform: translate3d(10px, 0, 0) rotate(2deg) scale(1.01); }
+  100% { opacity: 0; transform: translate3d(-142%, -10%, 0) rotate(-21deg) scale(0.92); }
+}
+
+@keyframes hat-exp-left-sweep {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  100% { opacity: 0; transform: translate3d(-130%, 4%, 0) rotate(-5deg) scale(0.92); }
+}
+
+@keyframes hat-exp-left-flip {
+  0% { opacity: 1; transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) rotateZ(0deg); }
+  100% { opacity: 0; transform: perspective(900px) translate3d(-126%, 12%, 0) rotateY(-34deg) rotateZ(-11deg); }
+}
+
+@keyframes hat-view-right-flick {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.94); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  38% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  100% { opacity: 0; transform: translate3d(132%, -18%, 0) rotate(17deg) scale(0.95); }
+}
+
+@keyframes hat-view-right-toss {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.94); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  38% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  56% { opacity: 1; transform: translate3d(18%, -26px, 0) rotate(6deg) scale(1.03); }
+  100% { opacity: 0; transform: translate3d(135%, 24%, 0) rotate(23deg) scale(0.92); }
+}
+
+@keyframes hat-view-right-slide {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.94); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  38% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  100% { opacity: 0; transform: translate3d(125%, -4%, 0) rotate(4deg) scale(0.86); }
+}
+
+@keyframes hat-view-right-pop {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.94); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  38% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  52% { opacity: 1; transform: translate3d(4%, -4px, 0) rotate(2deg) scale(1.055); }
+  100% { opacity: 0; transform: translate3d(142%, -8%, 0) rotate(11deg) scale(0.95); }
+}
+
+@keyframes hat-view-left-drop {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.94); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  38% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  58% { opacity: 1; transform: translate3d(-26%, 6%, 0) rotate(-8deg) scale(0.98); }
+  100% { opacity: 0; transform: translate3d(-122%, 34%, 0) rotate(-18deg) scale(0.9); }
+}
+
+@keyframes hat-view-left-snap {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.94); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  38% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  49% { opacity: 1; transform: translate3d(10px, 0, 0) rotate(2deg) scale(1.01); }
+  100% { opacity: 0; transform: translate3d(-142%, -10%, 0) rotate(-21deg) scale(0.92); }
+}
+
+@keyframes hat-view-left-sweep {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.94); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  38% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  100% { opacity: 0; transform: translate3d(-130%, 4%, 0) rotate(-5deg) scale(0.92); }
+}
+
+@keyframes hat-view-left-flip {
+  0% { opacity: 0; transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) rotateZ(0deg) scale(0.94); }
+  14% { opacity: 1; transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) rotateZ(0deg) scale(1); }
+  38% { opacity: 1; transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) rotateZ(0deg) scale(1); }
+  100% { opacity: 0; transform: perspective(900px) translate3d(-126%, 12%, 0) rotateY(-34deg) rotateZ(-11deg); }
 }
 
 @keyframes hat-fly-reduced {
@@ -1262,6 +1533,7 @@
 .hat-ready-btn.is-voted--blue { border-color: var(--hat-blue-line); background: var(--hat-blue-soft); }
 .hat-ready-btn.is-voted--green { border-color: var(--hat-green-line); background: var(--hat-green-soft); }
 .hat-ready-btn.is-voted--yellow { border-color: var(--hat-yellow-line); background: var(--hat-yellow-soft); }
+.hat-ready-btn.is-voted--solo { border-color: var(--ui-active-border, var(--hat-border-strong)); background: var(--ui-active-bg, rgba(255, 255, 255, 0.1)); }
 
 .hat-ready-btn__votes {
   display: inline-flex;
@@ -1600,9 +1872,46 @@
   .hat-arena.hat-arena--explaining .hat-sidebar { display: none; }
 }
 
+/* Подтверждение хост-действия на карточке */
+.hat-host-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ui-z-popover, 60);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--ui-popover-backdrop, rgba(0, 0, 0, 0.58));
+}
+
+.hat-host-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(300px, 100%);
+  padding: 14px 16px;
+  border: 1px solid var(--ui-popover-border, var(--hat-border-strong));
+  border-radius: var(--ui-popover-radius, 12px);
+  background: var(--ui-popover-bg, var(--hat-bg-surface));
+  box-shadow: var(--ui-popover-shadow, 0 18px 44px rgba(0, 0, 0, 0.48));
+}
+
+.hat-host-confirm__title {
+  color: var(--hat-text-primary);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.hat-host-confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hat-team,
-  .hat-team__progress-fill,
+  .hat-progress__fill,
+  .hat-progress__seg,
   .hat-card__progress-fill,
   .hat-action-btn,
   .hat-log-item {
@@ -1616,6 +1925,6 @@
 
   .hat-fly-card.is-explainer-fly,
   .hat-fly-card.is-viewer-fly {
-    animation: hat-fly-reduced 220ms ease forwards;
+    animation: hat-fly-reduced 200ms ease forwards;
   }
 }

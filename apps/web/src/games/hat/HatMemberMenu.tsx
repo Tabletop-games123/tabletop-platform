@@ -1,7 +1,7 @@
-import type { HatTeamId } from '@tabletop/game-hat/core';
+import type { HatFormat, HatTeamId } from '@tabletop/game-hat/core';
 
 import { UiMenu } from '../../components/UiMenu';
-import { UiEyeIcon } from '../../components/UiIcons';
+import { UiEyeIcon, UiUserIcon } from '../../components/UiIcons';
 
 const TEAM_LABELS: Readonly<Record<HatTeamId, string>> = {
   red: 'Красные',
@@ -18,29 +18,34 @@ const TEAM_COLORS: Readonly<Record<HatTeamId, string>> = {
 };
 
 export interface HatMemberGameMenuProps {
+  format: HatFormat;
   memberId: string;
   memberTeam: HatTeamId | null;
+  inSolo: boolean;
   isExplainer: boolean;
   activeTeams: readonly HatTeamId[];
   isSelf: boolean;
   viewerIsHost: boolean;
   rolesLocked: boolean;
   onJoinTeam: (team: HatTeamId) => void;
+  onJoinSolo: () => void;
   onSetExplainer: (team: HatTeamId) => void;
   onLeaveTeam: () => void;
   close: () => void;
 }
 
-/** Игровая секция меню участника для «Шляпы» (смена команды/роли), вставляется в общий RoomMemberMenu. */
+/** Игровая секция меню участника для «Шляпы» (смена команды/роли или вход в соло). */
 export function HatMemberGameMenu({
-  memberId,
+  format,
   memberTeam,
+  inSolo,
   isExplainer,
   activeTeams,
   isSelf,
   viewerIsHost,
   rolesLocked,
   onJoinTeam,
+  onJoinSolo,
   onSetExplainer,
   onLeaveTeam,
   close,
@@ -48,6 +53,22 @@ export function HatMemberGameMenu({
   const canEdit = isSelf || viewerIsHost;
   if (!canEdit) return null;
   if (rolesLocked && !viewerIsHost) return null;
+
+  if (format === 'solo') {
+    return (
+      <>
+        {!inSolo ? (
+          <UiMenu.Item icon={<UiUserIcon />} onSelect={() => { onJoinSolo(); close(); }}>
+            В игру (Соло)
+          </UiMenu.Item>
+        ) : (
+          <UiMenu.Item icon={<UiEyeIcon />} onSelect={() => { onLeaveTeam(); close(); }}>
+            В зрители
+          </UiMenu.Item>
+        )}
+      </>
+    );
+  }
 
   return (
     <>

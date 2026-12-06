@@ -21,8 +21,27 @@
   background: var(--bg-active);
 }
 
-:root[data-theme='paper'] .hat-team__progress {
+:root[data-theme='paper'] .hat-progress,
+:root[data-theme='paper'] .hat-progress__seg {
   background: rgba(52, 46, 38, 0.12);
+}
+
+:root[data-theme='paper'] .hat-progress--segmented {
+  background: transparent;
+}
+
+:root[data-theme='paper'] .hat-progress__seg.is-done,
+:root[data-theme='paper'] .hat-progress__seg.is-current {
+  background: var(--team-main);
+}
+
+:root[data-theme='paper'] .hat-progress--endless {
+  background: rgba(52, 46, 38, 0.14);
+}
+
+:root[data-theme='paper'] .hat-team--solo .hat-team__pill {
+  background: var(--hat-accent);
+  color: var(--accent-contrast, #faf8f3);
 }
 
 :root[data-theme='paper'] .hat-team__pill {

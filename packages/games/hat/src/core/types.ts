@@ -2,11 +2,17 @@ export type HatTeamId = 'red' | 'blue' | 'green' | 'yellow';
 
 export const HAT_TEAM_ORDER: readonly HatTeamId[] = ['red', 'blue', 'green', 'yellow'] as const;
 
+export type HatFormat = 'teams' | 'solo';
+
+export type HatGoalMode = 'score' | 'rounds';
+
 export type HatPhase = 'ready' | 'explaining' | 'review' | 'finished';
 
 export type HatWordOutcome = 'guessed' | 'skipped' | 'timeout';
 
 export type HatDisputeStatus = 'pending' | 'upheld' | 'rejected';
+
+export type HatFinishReason = 'target_score' | 'rounds_complete' | 'host_ended';
 
 export type HatErrorCode =
   | 'ERR_INVALID_PHASE'
@@ -20,7 +26,8 @@ export type HatErrorCode =
   | 'ERR_SKIP_LIMIT_REACHED'
   | 'ERR_REVIEW_GRACE'
   | 'ERR_DISPUTE_PENDING'
-  | 'ERR_DISPUTE_UNAVAILABLE';
+  | 'ERR_DISPUTE_UNAVAILABLE'
+  | 'ERR_NOT_ENOUGH_PLAYERS';
 
 export class HatRuleError extends Error {
   readonly code: HatErrorCode;
@@ -46,14 +53,19 @@ export const DEFAULT_HAT_LABELS: { errors: Readonly<Record<HatErrorCode, string>
     ERR_REVIEW_GRACE: 'Дайте соперникам пару секунд проверить ленту',
     ERR_DISPUTE_PENDING: 'Дождитесь решения Хоста по спору',
     ERR_DISPUTE_UNAVAILABLE: 'Это слово сейчас нельзя оспорить',
+    ERR_NOT_ENOUGH_PLAYERS: 'Для старта нужно минимум 2 игрока',
   },
 };
 
 export interface HatConfig {
   variant: 'classic';
+  format: HatFormat;
+  endless: boolean;
+  goalMode: HatGoalMode;
   teamCount: 2 | 3 | 4;
-  turnSeconds: number;
   targetScore: number;
+  targetRounds: number;
+  turnSeconds: number;
   skipPenalty: 0 | -1;
   /** Лимит бесплатных пропусков за ход (актуален только при skipPenalty === 0). */
   freeSkipsPerTurn: number;
@@ -61,9 +73,13 @@ export interface HatConfig {
 
 export const DEFAULT_HAT_CONFIG: HatConfig = {
   variant: 'classic',
+  format: 'teams',
+  endless: false,
+  goalMode: 'score',
   teamCount: 2,
-  turnSeconds: 60,
   targetScore: 30,
+  targetRounds: 3,
+  turnSeconds: 60,
   skipPenalty: -1,
   freeSkipsPerTurn: 3,
 };
@@ -71,8 +87,20 @@ export const DEFAULT_HAT_CONFIG: HatConfig = {
 export interface HatTeamState {
   id: HatTeamId;
   score: number;
+  turnsCompleted: number;
   memberIds: string[];
   explainerId: string | null;
+}
+
+export interface HatSoloPlayerState {
+  id: string;
+  score: number;
+  turnsAsExplainer: number;
+}
+
+export interface HatSoloPair {
+  explainerId: string;
+  guesserId: string;
 }
 
 export interface HatTurnLogEntry {
@@ -89,7 +117,7 @@ export interface HatDispute {
   id: string;
   entryId: string;
   word: string;
-  team: HatTeamId;
+  team: HatTeamId | null;
   filedByPlayerId: string;
   filedByLabel: string;
   reason: string;
@@ -137,16 +165,24 @@ export interface HatState {
   turnNumber: number;
   activeTeamIndex: number;
   teams: HatTeamState[];
+  /** Игроки в соло-формате («Каждый за себя»). */
+  soloPlayers: HatSoloPlayerState[];
+  /** Архив очков вышедших соло-игроков в текущей партии (восстанавливается при возврате). */
+  soloScoreArchive: Record<string, { score: number; turnsAsExplainer: number }>;
+  /** Очередь оставшихся пар текущего round-robin цикла (после activePair). */
+  soloPairsQueue: HatSoloPair[];
+  /** Активная пара текущего хода в соло-формате. */
+  activePair: HatSoloPair | null;
   /** Полный словарь партии (заморожен при старте партии). */
   allWords: string[];
   /** Слова, оставшиеся в текущей колоде (первый элемент — активная карточка в explaining). */
   remainingWords: string[];
-  /** Игроки активной команды, подтвердившие готовность к ходу в фазе ready. */
+  /** Игроки активной команды или пары, подтвердившие готовность к ходу в фазе ready. */
   readyPlayerIds: string[];
   /** Сколько слов было показано в текущем ходе (1-based номер текущей карточки в ходе). */
   turnWordsSeen: number;
-  /** Счёт активной команды на момент старта хода (база для честного пересчёта ленты в review). */
-  turnBaseScore: number;
+  /** Базовые очки активной команды (или обоих игроков пары в solo) на момент старта хода. */
+  turnBaseScores: Record<string, number>;
   /** Кулдаун на следующий пропуск (epoch ms, сбрасывается в 0 при старте хода). */
   skipCooldownUntil: number;
   /** Сколько пропусков уже использовано в текущем ходе. */
@@ -160,7 +196,8 @@ export interface HatState {
   disputeSeq: number;
   timer: HatTimerState;
   winner: HatTeamId | 'draw' | null;
-  finishReason: 'target_score' | null;
+  winnerPlayerIds: string[];
+  finishReason: HatFinishReason | null;
   lastCue: HatCue | null;
   cueSeq: number;
   journal: HatJournalEntry[];
@@ -185,17 +222,28 @@ export interface HatStepContext {
 export interface HatTeamView {
   id: HatTeamId;
   score: number;
+  turnsCompleted: number;
   memberIds: string[];
   explainerId: string | null;
 }
 
+export interface HatSoloPlayerView {
+  id: string;
+  score: number;
+  turnsAsExplainer: number;
+  targetTurns: number | null;
+}
+
 export interface HatView {
+  format: HatFormat;
   phase: HatPhase;
   config: HatConfig;
   turnNumber: number;
   activeTeam: HatTeamId;
   activeExplainerId: string | null;
+  activeGuesserId: string | null;
   teams: HatTeamView[];
+  soloPlayers: HatSoloPlayerView[];
   /** Порядковый номер текущей карточки в текущем ходе (1-based). */
   currentWordIndex: number;
   /** Слово видит ТОЛЬКО текущий объясняющий в фазе explaining без паузы; для остальных строго null. */
@@ -203,11 +251,16 @@ export interface HatView {
   /** Может ли текущий зритель видеть слово и нажимать Угадали/Пропуск. */
   isExplainer: boolean;
   readyPlayerIds: string[];
+  /** Честное число подключённых игроков активной команды/пары (0, если никого нет). */
   requiredReadyCount: number;
   canToggleReady: boolean;
   canForceStart: boolean;
   /** Строго Хост в фазе explaining. */
   canPause: boolean;
+  /** Хост может передать ход другой команде/игроку (в ready или review). */
+  canHostPassTurn: boolean;
+  /** Хост может переиграть текущий ход (в review или на паузе в explaining). */
+  canHostReplayTurn: boolean;
   /** Можно ли пропустить текущее слово (учитывает паузу и лимит бесплатных скипов). */
   canSkip: boolean;
   /** Кулдаун на следующий пропуск (ms, отдаётся только объясняющему; остальным 0). */
@@ -220,10 +273,14 @@ export interface HatView {
   activeDispute: HatDispute | null;
   canFileDispute: boolean;
   turnLog: HatTurnLogEntry[];
+  /** Дельта очков объясняющего / активной команды за ход. */
   turnDelta: number;
+  /** Дельта очков отгадывающего в соло-режиме (количество угаданных слов). */
+  turnGuesserDelta: number;
   timer: HatTimerState;
   winner: HatTeamId | 'draw' | null;
-  finishReason: 'target_score' | null;
+  winnerPlayerIds: string[];
+  finishReason: HatFinishReason | null;
   lastCue: HatCue | null;
   /** Публичный журнал партии (только коды и данные, без слов). */
   journal: HatJournalEntry[];
@@ -231,18 +288,26 @@ export interface HatView {
 
 export type HatAction =
   | { type: 'hat_join_team'; team: HatTeamId; targetPlayerId?: string }
+  | { type: 'hat_join_solo'; targetPlayerId?: string }
   | { type: 'hat_leave_team'; targetPlayerId?: string }
   | { type: 'hat_set_explainer'; team: HatTeamId; targetPlayerId: string }
   | {
       type: 'hat_configure';
+      format?: HatFormat;
+      endless?: boolean;
+      goalMode?: HatGoalMode;
       teamCount?: 2 | 3 | 4;
-      turnSeconds?: number;
       targetScore?: number;
+      targetRounds?: number;
+      turnSeconds?: number;
       skipPenalty?: 0 | -1;
       freeSkipsPerTurn?: number;
     }
   | { type: 'hat_toggle_ready' }
   | { type: 'hat_force_start_turn' }
+  | { type: 'hat_set_active_turn'; team?: HatTeamId; explainerId?: string }
+  | { type: 'hat_replay_turn' }
+  | { type: 'hat_end_game' }
   | { type: 'hat_mark_word'; outcome: 'guessed' | 'skipped' }
   | { type: 'hat_toggle_pause' }
   | { type: 'hat_toggle_log_outcome'; entryId: string; outcome: HatWordOutcome }

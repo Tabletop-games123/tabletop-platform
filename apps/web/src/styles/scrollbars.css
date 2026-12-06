@@ -73,7 +73,7 @@
 
 .overlay-scrollbar {
   position: fixed;
-  z-index: 90;
+  z-index: 1;
   width: var(--scrollbar-hit-size);
   height: 0;
   pointer-events: none;

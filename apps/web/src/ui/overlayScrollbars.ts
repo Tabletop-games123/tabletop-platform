@@ -15,7 +15,7 @@ type RectLike = Pick<DOMRect, 'top' | 'left' | 'right' | 'bottom' | 'width' | 'h
 const OVERLAY_CSS = `
 .overlay-scroll-host{scrollbar-width:none}
 .overlay-scroll-host::-webkit-scrollbar{display:none;width:0;height:0}
-.overlay-scrollbar{position:fixed;z-index:90;width:var(--scrollbar-hit-size,6px);height:0;pointer-events:none}
+.overlay-scrollbar{position:fixed;z-index:1;width:var(--scrollbar-hit-size,6px);height:0;pointer-events:none}
 .overlay-scrollbar--horizontal{width:0;height:var(--scrollbar-hit-size,6px)}
 .overlay-scrollbar__thumb{position:absolute;right:0;width:var(--scrollbar-hit-size,6px);background:transparent;cursor:default;pointer-events:auto;touch-action:none}
 .overlay-scrollbar__thumb::after{content:'';position:absolute;top:0;right:0;bottom:0;width:var(--scrollbar-size,3px);border-radius:999px;background-color:var(--scrollbar-thumb,rgba(128,128,128,.55));transition:width 120ms ease,background-color 120ms ease}
@@ -132,17 +132,53 @@ function ensureEntry(state: State, el: HTMLElement): Entry {
   return entry;
 }
 
+function resolveOverlayLayer(
+  state: State,
+  el: HTMLElement | null,
+): { zIndex: number; anchor: HTMLElement | null } {
+  if (!el) return { zIndex: 1, anchor: null };
+
+  let outermostZ: number | null = null;
+  let anchor: HTMLElement | null = null;
+  let cur: HTMLElement | null = el;
+
+  while (cur && cur !== state.container && cur !== state.doc.documentElement) {
+    const zRaw = state.win.getComputedStyle(cur).zIndex;
+    if (zRaw && zRaw !== 'auto') {
+      const parsed = Number.parseInt(zRaw, 10);
+      if (Number.isFinite(parsed)) {
+        outermostZ = parsed;
+      }
+    }
+    if (cur.parentElement === state.container) {
+      anchor = cur;
+    }
+    cur = cur.parentElement;
+  }
+
+  return {
+    zIndex: outermostZ !== null ? Math.max(1, outermostZ) : 1,
+    anchor,
+  };
+}
+
 function ensureAxis(state: State, entry: Entry, axis: ScrollAxis): AxisView {
   const existing = entry[axis];
   if (existing) return existing;
 
+  const { zIndex, anchor } = resolveOverlayLayer(state, entry.el);
   const overlay = state.doc.createElement('div');
   overlay.className = `overlay-scrollbar${axis === 'horizontal' ? ' overlay-scrollbar--horizontal' : ''}`;
+  overlay.style.zIndex = String(zIndex);
   overlay.setAttribute('aria-hidden', 'true');
   const thumb = state.doc.createElement('div');
   thumb.className = 'overlay-scrollbar__thumb';
   overlay.append(thumb);
-  state.container.append(overlay);
+  if (anchor && anchor.parentNode === state.container) {
+    anchor.after(overlay);
+  } else {
+    state.container.append(overlay);
+  }
   thumb.addEventListener('pointerdown', (event) => beginDrag(state, entry, axis, event));
 
   const view: AxisView = { overlay, thumb };
@@ -280,9 +316,11 @@ function updateEntry(state: State, entry: Entry): void {
 
   const scrollableY = scrollHeight > clientHeight + 1;
   const scrollableX = scrollWidth > clientWidth + 1;
+  const layerZ = scrollableY || scrollableX ? resolveOverlayLayer(state, el).zIndex : 1;
 
   if (scrollableY) {
     const view = ensureAxis(state, entry, 'vertical');
+    view.overlay.style.zIndex = String(layerZ);
     updateVertical(state, entry, view, rect, scrollTop, scrollHeight, clientHeight);
   } else {
     hideAxis(entry.vertical);
@@ -290,6 +328,7 @@ function updateEntry(state: State, entry: Entry): void {
 
   if (scrollableX) {
     const view = ensureAxis(state, entry, 'horizontal');
+    view.overlay.style.zIndex = String(layerZ);
     updateHorizontal(state, entry, view, rect, scrollLeft, scrollWidth, clientWidth);
   } else {
     hideAxis(entry.horizontal);

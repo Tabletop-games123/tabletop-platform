@@ -7,6 +7,7 @@ export interface GameActor {
   role: PlayerRole;
   team: Team | null;
   isHost: boolean;
+  rolesLocked?: boolean;
 }
 
 export interface GameStepContext {

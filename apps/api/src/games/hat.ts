@@ -26,6 +26,7 @@ function viewerOf(actor: GameActor): HatViewer {
   return {
     playerId: actor.playerId,
     isHost: actor.isHost,
+    ...(actor.rolesLocked !== undefined ? { rolesLocked: actor.rolesLocked } : {}),
   };
 }
 

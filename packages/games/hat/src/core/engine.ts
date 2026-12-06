@@ -84,6 +84,36 @@ function makeTeams(teamCount: 2 | 3 | 4, existing?: readonly HatTeamState[]): Ha
   });
 }
 
+/** Перемещает игрока в указанную команду, гарантированно удаляя его из всех остальных. */
+function movePlayerToTeam(state: HatState, targetId: string, teamId: HatTeamId): HatTeamState[] {
+  return state.teams.map((team) => {
+    const filtered = team.memberIds.filter((id) => id !== targetId);
+    if (team.id !== teamId) {
+      const explainerId = team.explainerId === targetId ? (filtered[0] ?? null) : team.explainerId;
+      return { ...team, memberIds: filtered, explainerId };
+    }
+    const memberIds = [...filtered, targetId];
+    const explainerId = team.explainerId && memberIds.includes(team.explainerId)
+      ? team.explainerId
+      : memberIds[0] ?? null;
+    return { ...team, memberIds, explainerId };
+  });
+}
+
+/** Следующий индекс команды с игроками, пропуская пустые слоты при 3–4 командах. */
+function nextNonEmptyTeamIndex(teams: readonly HatTeamState[], currentIndex: number): number {
+  const count = teams.length;
+  if (count === 0) return 0;
+  const hasNonEmpty = teams.some((team) => team.memberIds.length > 0);
+  if (!hasNonEmpty) return (currentIndex + 1) % count;
+  let index = currentIndex;
+  for (let step = 0; step < count; step += 1) {
+    index = (index + 1) % count;
+    if (teams[index]!.memberIds.length > 0) return index;
+  }
+  return (currentIndex + 1) % count;
+}
+
 function nextCue(state: { cueSeq: number }, kind: HatCueKind, at: number) {
   const seq = state.cueSeq + 1;
   return {
@@ -141,6 +171,7 @@ export function createHatGame(options: CreateHatGameOptions): HatState {
     allWords,
     remainingWords: [...allWords],
     turnWordsSeen: 0,
+    turnBaseScore: 0,
     turnLog: [],
     timer: {
       durationMs,
@@ -301,25 +332,19 @@ export function applyHatAction(
       if (targetId !== viewer.playerId && !viewer.isHost) {
         throw new HatRuleError('ERR_FORBIDDEN', 'Менять команду другого игрока может только хост');
       }
-      const teams = state.teams.map((team) => {
-        const filtered = team.memberIds.filter((id) => id !== targetId);
-        if (team.id !== action.team) {
-          const explainerId = team.explainerId === targetId ? (filtered[0] ?? null) : team.explainerId;
-          return { ...team, memberIds: filtered, explainerId };
-        }
-        const memberIds = [...filtered, targetId];
-        const explainerId = team.explainerId && memberIds.includes(team.explainerId)
-          ? team.explainerId
-          : memberIds[0] ?? null;
-        return { ...team, memberIds, explainerId };
-      });
-      return { ...state, teams };
+      if (viewer.rolesLocked && !viewer.isHost && state.phase !== 'finished') {
+        throw new HatRuleError('ERR_FORBIDDEN', 'Хост заблокировал переходы по командам');
+      }
+      return { ...state, teams: movePlayerToTeam(state, targetId, action.team) };
     }
 
     case 'hat_leave_team': {
       const targetId = action.targetPlayerId ?? viewer.playerId;
       if (targetId !== viewer.playerId && !viewer.isHost) {
         throw new HatRuleError('ERR_FORBIDDEN', 'Переводить другого игрока в зрители может только хост');
+      }
+      if (viewer.rolesLocked && !viewer.isHost && state.phase !== 'finished') {
+        throw new HatRuleError('ERR_FORBIDDEN', 'Хост заблокировал переходы по командам');
       }
       const teams = state.teams.map((team) => {
         if (!team.memberIds.includes(targetId)) return team;
@@ -335,6 +360,9 @@ export function applyHatAction(
       const targetId = action.targetPlayerId;
       if (targetId !== viewer.playerId && !viewer.isHost) {
         throw new HatRuleError('ERR_FORBIDDEN', 'Назначать другого объясняющего может только хост');
+      }
+      if (viewer.rolesLocked && !viewer.isHost && state.phase !== 'finished') {
+        throw new HatRuleError('ERR_FORBIDDEN', 'Хост заблокировал переходы по ролям');
       }
       if (state.phase === 'explaining' && getActiveTeam(state).id === action.team && !viewer.isHost) {
         throw new HatRuleError('ERR_INVALID_PHASE', 'Нельзя менять объясняющего во время активного хода');
@@ -388,20 +416,17 @@ export function applyHatAction(
       if (explainerId && viewer.playerId !== explainerId && !viewer.isHost) {
         throw new HatRuleError('ERR_FORBIDDEN', 'Начать ход может объясняющий или хост');
       }
-      // Если в команде ещё никого нет — стартующий автоматически становится объясняющим (удобно для быстрого теста).
+      // Если в команде ещё никого нет — стартующий становится объясняющим (и уходит из других команд).
       const teams = explainerId
         ? state.teams
-        : state.teams.map((team, index) => (
-            index === state.activeTeamIndex
-              ? { ...team, memberIds: [viewer.playerId], explainerId: viewer.playerId }
-              : team
-          ));
+        : movePlayerToTeam(state, viewer.playerId, activeTeam.id);
 
       const durationMs = state.config.turnSeconds * 1000;
       return {
         ...state,
         teams,
         phase: 'explaining',
+        turnBaseScore: activeTeam.score,
         turnWordsSeen: 1,
         turnLog: [],
         timer: {
@@ -430,6 +455,9 @@ export function applyHatAction(
       if (state.remainingWords.length === 0) {
         return enterReview(state, 'turn_timeout', now);
       }
+      if (action.outcome === 'skipped' && state.remainingWords.length <= 1) {
+        throw new HatRuleError('ERR_INVALID_PHASE', 'Это последнее слово в шляпе — его нельзя пропустить');
+      }
 
       const [word, ...rest] = state.remainingWords;
       const delta = hatOutcomeDelta(action.outcome, state.config.skipPenalty);
@@ -446,13 +474,12 @@ export function applyHatAction(
         ? rest
         : [...rest, word!];
 
+      const nextTurnLog = [...state.turnLog, entry];
       const teams = state.teams.map((team, index) => (
         index === state.activeTeamIndex
-          ? { ...team, score: Math.max(0, team.score + delta) }
+          ? { ...team, score: Math.max(0, state.turnBaseScore + hatTurnDelta(nextTurnLog)) }
           : team
       ));
-
-      const nextTurnLog = [...state.turnLog, entry];
       const cueKind: HatCueKind = action.outcome === 'guessed' ? 'word_guessed' : 'word_skipped';
 
       const updated: HatState = {
@@ -523,7 +550,6 @@ export function applyHatAction(
       }
 
       const nextDelta = hatOutcomeDelta(action.outcome, state.config.skipPenalty);
-      const scoreDiff = nextDelta - prevEntry.delta;
       const nextLog = state.turnLog.map((entry, i) => (
         i === idx ? { ...entry, outcome: action.outcome, delta: nextDelta } : entry
       ));
@@ -542,7 +568,7 @@ export function applyHatAction(
 
       const teams = state.teams.map((team, i) => (
         i === state.activeTeamIndex
-          ? { ...team, score: Math.max(0, team.score + scoreDiff) }
+          ? { ...team, score: Math.max(0, state.turnBaseScore + hatTurnDelta(nextLog)) }
           : team
       ));
 
@@ -608,7 +634,7 @@ export function applyHatAction(
       const rotatedTeams = state.teams.map((team, idx) => (
         idx === state.activeTeamIndex ? rotateExplainer(team) : team
       ));
-      const nextTeamIndex = (state.activeTeamIndex + 1) % rotatedTeams.length;
+      const nextTeamIndex = nextNonEmptyTeamIndex(rotatedTeams, state.activeTeamIndex);
       const durationMs = state.config.turnSeconds * 1000;
 
       return {
@@ -642,8 +668,9 @@ export function projectHatState(state: HatState, viewer: HatViewer): HatView {
   const activeTeam = getActiveTeam(state);
   const activeExplainerId = resolveExplainerId(activeTeam);
   const isExplainer = activeExplainerId !== null && viewer.playerId === activeExplainerId;
+  // Секрет нельзя отдавать на паузе: сервер шлёт currentWord: null, а не прячет слово CSS-шторкой.
   const currentWord =
-    state.phase === 'explaining' && isExplainer
+    state.phase === 'explaining' && isExplainer && !state.timer.paused
       ? (state.remainingWords[0] ?? null)
       : null;
 
@@ -653,6 +680,8 @@ export function projectHatState(state: HatState, viewer: HatViewer): HatView {
     && (activeExplainerId === null || isExplainer || viewer.isHost);
 
   const canPause = state.phase === 'explaining' && (isExplainer || viewer.isHost);
+  const canSkip =
+    state.phase === 'explaining' && isExplainer && !state.timer.paused && state.remainingWords.length > 1;
   const canReviewEdit = state.phase === 'review' && (isExplainer || viewer.isHost);
   const canFinishTurn = state.phase === 'review' && (isExplainer || viewer.isHost);
 
@@ -677,6 +706,7 @@ export function projectHatState(state: HatState, viewer: HatViewer): HatView {
     isExplainer,
     canStartTurn,
     canPause,
+    canSkip,
     canReviewEdit,
     canFinishTurn,
     turnLog: state.turnLog,

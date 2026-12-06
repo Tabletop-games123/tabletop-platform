@@ -105,6 +105,8 @@ export interface HatState {
   remainingWords: string[];
   /** Сколько слов было показано в текущем ходе. */
   turnWordsSeen: number;
+  /** Счёт активной команды на момент старта хода (база для честного пересчёта ленты в review). */
+  turnBaseScore: number;
   /** Текущая/последняя лента хода (уже обработанные слова). */
   turnLog: HatTurnLogEntry[];
   timer: HatTimerState;
@@ -119,6 +121,8 @@ export interface HatState {
 export interface HatViewer {
   playerId: string;
   isHost: boolean;
+  /** Комнатная блокировка переходов по командам/ролям для не-хостов (снимается после завершения партии). */
+  rolesLocked?: boolean;
 }
 
 export interface HatStepContext {
@@ -152,6 +156,8 @@ export interface HatView {
   isExplainer: boolean;
   canStartTurn: boolean;
   canPause: boolean;
+  /** Можно ли пропустить текущее слово (ложно для последнего слова в шляпе). */
+  canSkip: boolean;
   canReviewEdit: boolean;
   canFinishTurn: boolean;
   turnLog: HatTurnLogEntry[];

@@ -874,6 +874,7 @@ export class RoomActor {
         role: member.role,
         team: member.team,
         isHost: member.playerId === this.meta.hostPlayerId,
+        rolesLocked: this.meta.rolesLocked,
       };
 
       const now = clock(this.deps);
@@ -1253,6 +1254,7 @@ export class RoomActor {
       role: member.role,
       team: member.team,
       isHost: member.playerId === this.meta.hostPlayerId,
+      rolesLocked: this.meta.rolesLocked,
     };
     const view = this.gameState
       ? this.deps.runtime.project(this.gameState, actor)

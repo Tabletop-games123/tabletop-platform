@@ -7,3 +7,4 @@ export * from './profiles';
 export * from './protocol';
 export * from './room';
 export * from './social';
+export * from './text/wordFormat';

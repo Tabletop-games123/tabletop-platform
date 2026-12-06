@@ -17,10 +17,10 @@ import {
 } from '@tabletop/game-hat/core';
 import type { HatParticipant } from '@tabletop/game-hat';
 
+import { UiPopover } from '../../components/UiPopover';
 import { UiSwitch } from '../../components/UiSwitch';
 import { Tooltip, UiChip, UiModal, UiToast, UiBetaBadge, UiButton, UiIconButton } from '../../components/ui';
-import { RulesIcon, SettingsIcon } from '../codenames/icons';
-import { HostTableActions } from '../codenames/HostTableActions';
+import { LockSlotsIcon, NewGameDiceIcon, RulesIcon, SettingsIcon } from '../codenames/icons';
 import type { RoomJournalItem, RoomMember } from '../codenames/lobby';
 import { RoomShell, toRoomMember } from '../../network/RoomShell';
 import type { RoomShellSoundState } from '../../network/RoomShell';
@@ -293,6 +293,129 @@ function HatRulesModal({ onClose, config }: { onClose: () => void; config: HatCo
   );
 }
 
+function HatReplayTurnIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M3.5 6.2A5 5 0 1 1 4.2 11.4"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+      />
+      <path
+        d="M3.2 2.8v3.5h3.5"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function HatHostTableActions({
+  rolesLocked,
+  canReplayTurn,
+  gameFinished = false,
+  onToggleLock,
+  onReplayTurn,
+  onNewGame,
+}: {
+  rolesLocked: boolean;
+  canReplayTurn: boolean;
+  gameFinished?: boolean;
+  onToggleLock: () => void;
+  onReplayTurn: () => void;
+  onNewGame: () => void;
+}) {
+  const [confirmAction, setConfirmAction] = useState<'replay' | 'new_game' | null>(null);
+  const replayRef = useRef<HTMLButtonElement>(null);
+  const newGameRef = useRef<HTMLButtonElement>(null);
+
+  const handleConfirm = () => {
+    const action = confirmAction;
+    setConfirmAction(null);
+    if (action === 'replay') {
+      onReplayTurn();
+    } else if (action === 'new_game') {
+      onNewGame();
+    }
+  };
+
+  return (
+    <>
+      <Tooltip content={rolesLocked ? 'Открыть слоты' : 'Закрыть слоты'}>
+        <UiIconButton
+          className="cn-table-icon-btn"
+          active={rolesLocked}
+          aria-pressed={rolesLocked}
+          aria-label={rolesLocked ? 'Открыть переходы по слотам' : 'Закрыть переходы по слотам'}
+          onClick={onToggleLock}
+        >
+          <LockSlotsIcon locked={rolesLocked} />
+        </UiIconButton>
+      </Tooltip>
+      <Tooltip content="Переиграть ход">
+        <UiIconButton
+          ref={replayRef}
+          className="cn-table-icon-btn"
+          active={confirmAction === 'replay'}
+          disabled={!canReplayTurn}
+          aria-label="Переиграть текущий ход"
+          onClick={() => setConfirmAction((curr) => (curr === 'replay' ? null : 'replay'))}
+        >
+          <HatReplayTurnIcon />
+        </UiIconButton>
+      </Tooltip>
+      <Tooltip content="Новая партия">
+        <UiIconButton
+          ref={newGameRef}
+          className="cn-table-icon-btn"
+          active={confirmAction === 'new_game'}
+          aria-label="Новая партия (перемешать игроков и слова)"
+          onClick={() => {
+            if (gameFinished) {
+              onNewGame();
+              return;
+            }
+            setConfirmAction((curr) => (curr === 'new_game' ? null : 'new_game'));
+          }}
+        >
+          <NewGameDiceIcon />
+        </UiIconButton>
+      </Tooltip>
+      <UiPopover
+        open={confirmAction !== null}
+        onClose={() => setConfirmAction(null)}
+        anchor={confirmAction === 'replay' ? replayRef.current : newGameRef.current}
+        placement="bottom"
+        mobileMode="popover"
+        className="ui-popover--host-confirm"
+        ariaLabel={confirmAction === 'replay' ? 'Подтвердить переигровку хода' : 'Подтвердить новую партию'}
+      >
+        <div className="host-confirm">
+          <strong className="host-confirm__title">
+            {confirmAction === 'replay' ? 'Переиграть текущий ход?' : 'Начать новую партию?'}
+          </strong>
+          {confirmAction === 'replay' && (
+            <p className="host-confirm__hint" style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
+              Очки за этот ход будут отменены
+            </p>
+          )}
+          <div className="host-confirm__actions">
+            <UiButton size="sm" variant="ghost" onClick={() => setConfirmAction(null)}>
+              Отмена
+            </UiButton>
+            <UiButton size="sm" variant="primary" onClick={handleConfirm}>
+              {confirmAction === 'replay' ? 'Переиграть' : 'Начать'}
+            </UiButton>
+          </div>
+        </div>
+      </UiPopover>
+    </>
+  );
+}
+
 interface HatGameProps {
   room: RoomState;
   sound: RoomShellSoundState;
@@ -329,11 +452,12 @@ function HatGame({
           Tooltip={Tooltip}
           {...(you.isHost ? { onNewGame: () => room.sendHostAction({ action: 'new_game' }) } : {})}
           hostActions={you.isHost ? (
-            <HostTableActions
+            <HatHostTableActions
               rolesLocked={rolesLocked}
+              canReplayTurn={view.canHostReplayTurn}
               gameFinished={view.phase === 'finished'}
               onToggleLock={() => room.sendSettings({ rolesLocked: !rolesLocked })}
-              onReshuffleWords={() => room.sendHostAction({ action: 'reshuffle_words' })}
+              onReplayTurn={() => room.sendGameAction({ type: 'hat_replay_turn' })}
               onNewGame={() => room.sendHostAction({ action: 'new_game' })}
             />
           ) : undefined}

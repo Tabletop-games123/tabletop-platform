@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType, CSSProperties, FormEvent, ReactElement, ReactNode } from 'react';
 
 import {
@@ -121,11 +121,100 @@ function formatDelta(value: number): string {
   return String(value);
 }
 
-function getHatWordSize(raw: string): 'lg' | 'md' | 'sm' {
-  const len = Array.from(raw).length;
-  if (len <= 10) return 'lg';
-  if (len <= 14) return 'md';
-  return 'sm';
+const RU_VOWELS = /[аеёиоуыэюяАЕЁИОУЫЭЮЯ]/;
+const NO_BREAK_BEFORE = /[ьъйЬЪЙ]/;
+
+function findRussianSyllableBreaks(word: string): number[] {
+  const chars = Array.from(word);
+  const len = chars.length;
+  if (len < 6) return [];
+  const isVowel = (idx: number) => RU_VOWELS.test(chars[idx] ?? '');
+  const hasVowel = (from: number, to: number) => {
+    for (let i = from; i < to; i += 1) {
+      if (isVowel(i)) return true;
+    }
+    return false;
+  };
+  const breaks: number[] = [];
+  for (let i = 3; i <= len - 3; i += 1) {
+    const prev = chars[i - 1] ?? '';
+    const curr = chars[i] ?? '';
+    if (NO_BREAK_BEFORE.test(curr)) continue;
+    if (!hasVowel(0, i) || !hasVowel(i, len)) continue;
+    if (isVowel(i - 1) && !isVowel(i) && i + 1 < len && isVowel(i + 1)) {
+      breaks.push(i);
+    } else if (NO_BREAK_BEFORE.test(prev)) {
+      breaks.push(i);
+    } else if (!isVowel(i - 1) && !isVowel(i)) {
+      breaks.push(i);
+    } else if (isVowel(i - 1) && isVowel(i)) {
+      breaks.push(i);
+    }
+  }
+  return breaks;
+}
+
+function formatHatCardWord(raw: string): { text: string; size: 'lg' | 'md' } {
+  const clean = raw
+    .normalize('NFKC')
+    .replace(/[\u00AD\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
+
+  if (clean.includes(' ')) {
+    const spaceIndexes: number[] = [];
+    for (let i = 0; i < clean.length; i += 1) {
+      if (clean[i] === ' ') spaceIndexes.push(i);
+    }
+    let bestIdx = spaceIndexes[0]!;
+    let bestScore = Infinity;
+    for (const idx of spaceIndexes) {
+      const top = clean.slice(0, idx).trim();
+      const bottom = clean.slice(idx + 1).trim();
+      if (!top || !bottom) continue;
+      const topLen = Array.from(top).length;
+      const bottomLen = Array.from(bottom).length;
+      const score = Math.abs(topLen - bottomLen) + (topLen < bottomLen ? 0.5 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        bestIdx = idx;
+      }
+    }
+    const top = clean.slice(0, bestIdx).trim();
+    const bottom = clean.slice(bestIdx + 1).trim();
+    return { text: top && bottom ? `${top}\n${bottom}` : clean, size: 'md' };
+  }
+
+  const chars = Array.from(clean);
+  if (chars.length <= 10) return { text: clean, size: 'lg' };
+  if (chars.length <= 13) return { text: clean, size: 'md' };
+
+  const dashIdx = chars.indexOf('-');
+  if (dashIdx >= 3 && chars.length - dashIdx - 1 >= 3) {
+    return {
+      text: `${chars.slice(0, dashIdx + 1).join('')}\n${chars.slice(dashIdx + 1).join('')}`,
+      size: 'md',
+    };
+  }
+
+  const breaks = findRussianSyllableBreaks(clean);
+  if (breaks.length === 0) return { text: clean, size: 'md' };
+
+  const mid = chars.length / 2;
+  let bestBreak = breaks[0]!;
+  let bestDist = Infinity;
+  for (const pos of breaks) {
+    const dist = Math.abs(pos - mid);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestBreak = pos;
+    }
+  }
+
+  return {
+    text: `${chars.slice(0, bestBreak).join('')}-\n${chars.slice(bestBreak).join('')}`,
+    size: 'md',
+  };
 }
 
 function nextOutcome(current: HatWordOutcome): HatWordOutcome {
@@ -328,7 +417,7 @@ export function HatArena({
   const lastLeftPatternRef = useRef(-1);
   const [flyingCards, setFlyingCards] = useState<FlyingCard[]>([]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const prevSeen = seenLogIdsRef.current!;
     const spawned: FlyingCard[] = [];
     for (const entry of view.turnLog) {
@@ -542,11 +631,13 @@ export function HatArena({
     const row = (
       <div
         key={memberId}
-        className={'hat-member' + (isExplainer ? ' is-explainer' : '') + (isMe ? ' is-me' : '')}
+        className={
+          'hat-member'
+          + (isExplainer ? ' is-explainer' : '')
+          + (isMe ? ' is-me' : '')
+          + (!isOnline ? ' is-offline' : '')
+        }
       >
-        <span className="hat-member__status-wrap" aria-hidden="true">
-          <span className={'hat-member__status' + (isOnline ? ' is-online' : '')} />
-        </span>
         <button
           type="button"
           className="hat-member__select"
@@ -693,10 +784,7 @@ export function HatArena({
                         + (isMe ? ' is-me' : '')
                       }
                     >
-                      <div className="hat-solo-card__row">
-                        <span className="hat-member__status-wrap" aria-hidden="true">
-                          <span className={'hat-member__status' + (isOnline ? ' is-online' : '')} />
-                        </span>
+                      <div className={'hat-solo-card__row' + (!isOnline ? ' is-offline' : '')}>
                         <button
                           type="button"
                           className="hat-member__select"
@@ -748,18 +836,6 @@ export function HatArena({
                                 onClick={() => requestPassTurn({ type: 'hat_set_active_turn', explainerId: player.id })}
                               >
                                 <PassTurnIcon />
-                              </button>
-                            </Tip>
-                          )}
-                          {view.canHostReplayTurn && isExp && (
-                            <Tip content="Переиграть ход">
-                              <button
-                                type="button"
-                                className="hat-card-host-btn"
-                                aria-label="Переиграть ход"
-                                onClick={requestReplayTurn}
-                              >
-                                <ReplayTurnIcon />
                               </button>
                             </Tip>
                           )}
@@ -833,18 +909,6 @@ export function HatArena({
                             onClick={() => requestPassTurn({ type: 'hat_set_active_turn', team: team.id })}
                           >
                             <PassTurnIcon />
-                          </button>
-                        </Tip>
-                      )}
-                      {view.canHostReplayTurn && isActive && (
-                        <Tip content="Переиграть ход">
-                          <button
-                            type="button"
-                            className="hat-card-host-btn"
-                            aria-label="Переиграть ход"
-                            onClick={requestReplayTurn}
-                          >
-                            <ReplayTurnIcon />
                           </button>
                         </Tip>
                       )}
@@ -1003,9 +1067,14 @@ export function HatArena({
                   <span>#{view.currentWordIndex}</span>
                 </div>
                 <div className="hat-card__body">
-                  <h1 className={'hat-card__word hat-card__word--' + getHatWordSize(view.currentWord)}>
-                    {view.currentWord}
-                  </h1>
+                  {(() => {
+                    const fmt = formatHatCardWord(view.currentWord);
+                    return (
+                      <h1 className={'hat-card__word hat-card__word--' + fmt.size}>
+                        {fmt.text}
+                      </h1>
+                    );
+                  })()}
                 </div>
               </div>
             ) : view.phase === 'explaining' ? (
@@ -1291,9 +1360,14 @@ export function HatArena({
                       <span className={'hat-fly-card__stamp hat-fly-card__stamp--' + card.outcome}>
                         {card.outcome === 'guessed' ? '✓ +1' : '✕ ПРОПУСК'}
                       </span>
-                      <span className={'hat-card__word hat-card__word--' + getHatWordSize(card.word)}>
-                        {card.word}
-                      </span>
+                      {(() => {
+                        const fmt = formatHatCardWord(card.word);
+                        return (
+                          <span className={'hat-card__word hat-card__word--' + fmt.size}>
+                            {fmt.text}
+                          </span>
+                        );
+                      })()}
                     </div>
                   );
                 })}

@@ -108,3 +108,10 @@
 :root[data-theme='paper'] .hat-timer.is-urgent {
   color: #a83730;
 }
+
+:root[data-theme='paper'] .hat-team__empty--btn:hover,
+:root[data-theme='paper'] .hat-team__empty--btn:focus-visible {
+  border-color: var(--hat-border-strong);
+  background: rgba(43, 40, 34, 0.05);
+  color: var(--hat-text-primary);
+}

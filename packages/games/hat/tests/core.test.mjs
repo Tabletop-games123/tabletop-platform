@@ -411,3 +411,44 @@ test('соло-режим: round-robin без подряд идущих объя
   state = applyHatAction(state, { playerId: 'p2', isHost: false }, { type: 'hat_join_solo' }, { now: 39_000 });
   assert.equal(state.soloPlayers.find((p) => p.id === 'p2').score, 1);
 });
+
+test('hat_replay_turn работает у Хоста во время активного explaining без паузы и запрещён не-хосту', () => {
+  let state = createHatGame({
+    seed: 202,
+    now: 1000,
+    words: SECRET_WORDS,
+    config: { format: 'teams', endless: false, goalMode: 'score', teamCount: 2, targetScore: 30, turnSeconds: 45 },
+  });
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
+  state = applyHatAction(state, { playerId: 'b1', isHost: false }, { type: 'hat_join_team', team: 'blue' }, { now: 1002 });
+
+  // В ready canHostReplayTurn = false
+  assert.equal(projectHatState(state, { playerId: 'r1', isHost: true }).canHostReplayTurn, false);
+
+  // Запускаем ход без паузы
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_toggle_ready' }, { now: 2000, connectedPlayerIds: ['r1', 'b1'] });
+  assert.equal(state.phase, 'explaining');
+  assert.equal(state.timer.paused, false);
+  assert.equal(projectHatState(state, { playerId: 'r1', isHost: true }).canHostReplayTurn, true);
+
+  const firstWord = state.remainingWords[0];
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: 2500 });
+  const currentShownWord = state.remainingWords[0];
+  assert.equal(state.teams[0].score, 1);
+
+  // Не-хосту запрещено переигрывать ход
+  assert.throws(
+    () => applyHatAction(state, { playerId: 'b1', isHost: false }, { type: 'hat_replay_turn' }, { now: 3000 }),
+    (err) => err instanceof HatRuleError && err.code === 'ERR_FORBIDDEN',
+  );
+
+  // Хост переигрывает активный ход без паузы
+  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_replay_turn' }, { now: 3500 });
+  assert.equal(state.phase, 'ready');
+  assert.equal(state.activeTeamIndex, 0);
+  assert.equal(state.teams[0].score, 0);
+  assert.equal(state.teams[0].turnsCompleted, 0);
+  assert.equal(state.turnLog.length, 0);
+  assert.equal(state.remainingWords.includes(firstWord), false);
+  assert.equal(state.remainingWords.includes(currentShownWord), false);
+});

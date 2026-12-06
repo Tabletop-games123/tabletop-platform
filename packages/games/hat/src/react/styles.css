@@ -185,9 +185,15 @@
   align-items: center;
   gap: 5px;
   margin-left: auto;
+  position: relative;
 }
 
 .hat-card-host-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
   display: inline-grid;
   place-items: center;
   width: 22px;
@@ -198,6 +204,7 @@
   background: var(--hat-bg-surface);
   color: var(--hat-text-secondary);
   opacity: 0;
+  pointer-events: none;
   cursor: pointer;
   transition: opacity 130ms ease, border-color 120ms ease, color 120ms ease, background 120ms ease;
 }
@@ -206,6 +213,7 @@
 .hat-team:focus-within .hat-card-host-btn,
 .hat-card-host-btn:focus-visible {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .hat-card-host-btn:hover {
@@ -336,27 +344,36 @@
 }
 
 .hat-team__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  padding: 5px 8px;
+  min-height: 30px;
+  padding: 4px 10px;
   border: 1px dashed var(--hat-border-subtle);
   border-radius: 7px;
   background: transparent;
   color: var(--hat-text-muted);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 500;
   text-align: center;
-  opacity: 0.78;
 }
 
 .hat-team__empty--btn {
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, color 140ms ease, opacity 140ms ease;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
 }
 
-.hat-team__empty--btn:hover {
-  border-color: var(--team-line);
-  background: var(--team-soft);
-  color: var(--team-text);
-  opacity: 1;
+.hat-team__empty--btn:hover,
+.hat-team__empty--btn:focus-visible {
+  border-color: var(--hat-border-strong);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--hat-text-primary);
+}
+
+.hat-member.is-offline,
+.hat-solo-card__row.is-offline {
+  opacity: 0.45;
 }
 
 /* ── Карточка игрока в Соло-режиме ───────────────────────────────────────── */
@@ -891,32 +908,31 @@
   gap: 10px;
   text-align: center;
   padding: 8px 4px;
+  width: 100%;
+  container-type: inline-size;
 }
 
 .hat-card__word {
   margin: 0;
   font-family: 'Rubik', 'Golos Text', system-ui, sans-serif;
-  font-size: calc(clamp(30px, 4.1vw, 52px) * var(--cn-word-scale, 1));
+  font-size: calc(clamp(24px, 7.6cqw, 39px) * var(--cn-word-scale, 1));
   font-weight: 900;
   letter-spacing: 0.02em;
   line-height: 1.08;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+  white-space: pre-line;
   text-wrap: balance;
 }
 
 .hat-card__word--lg {
-  font-size: calc(clamp(34px, 4.4vw, 56px) * var(--cn-word-scale, 1));
+  font-size: calc(clamp(24px, 7.6cqw, 39px) * var(--cn-word-scale, 1));
 }
 
 .hat-card__word--md {
-  font-size: calc(clamp(28px, 3.6vw, 44px) * var(--cn-word-scale, 1));
-}
-
-.hat-card__word--sm {
-  font-size: calc(clamp(20px, 2.6vw, 30px) * var(--cn-word-scale, 1));
-  hyphens: manual;
-  overflow-wrap: break-word;
+  font-size: calc(clamp(22px, 6.5cqw, 33.5px) * var(--cn-word-scale, 1));
 }
 
 .hat-card__subtitle {
@@ -1031,6 +1047,8 @@
   color: var(--hat-card-ink);
   box-shadow: 0 20px 44px rgba(0, 0, 0, 0.34);
   text-align: center;
+  container-type: inline-size;
+  isolation: isolate;
   will-change: transform, opacity;
 }
 
@@ -1126,8 +1144,8 @@
 }
 
 @keyframes hat-exp-left-flip {
-  0% { opacity: 1; transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) rotateZ(0deg); }
-  100% { opacity: 0; transform: perspective(900px) translate3d(-126%, 12%, 0) rotateY(-34deg) rotateZ(-11deg); }
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1) skewY(0deg) rotate(0deg); }
+  100% { opacity: 0; transform: translate3d(-126%, 12%, 0) scaleX(0.88) skewY(-4deg) rotate(-12deg); }
 }
 
 @keyframes hat-view-right-flick {
@@ -1184,10 +1202,10 @@
 }
 
 @keyframes hat-view-left-flip {
-  0% { opacity: 0; transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) rotateZ(0deg) scale(0.94); }
-  14% { opacity: 1; transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) rotateZ(0deg) scale(1); }
-  38% { opacity: 1; transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) rotateZ(0deg) scale(1); }
-  100% { opacity: 0; transform: perspective(900px) translate3d(-126%, 12%, 0) rotateY(-34deg) rotateZ(-11deg); }
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scaleX(0.94) skewY(0deg) rotate(0deg); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1) skewY(0deg) rotate(0deg); }
+  38% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1) skewY(0deg) rotate(0deg); }
+  100% { opacity: 0; transform: translate3d(-126%, 12%, 0) scaleX(0.88) skewY(-4deg) rotate(-12deg); }
 }
 
 @keyframes hat-exp-right-arc {

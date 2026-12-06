@@ -973,9 +973,9 @@ export function applyHatAction(
       if (!viewer.isHost) {
         throw new HatRuleError('ERR_FORBIDDEN', 'Переигрывать ход может только хост');
       }
-      const allowed = state.phase === 'review' || (state.phase === 'explaining' && state.timer.paused);
+      const allowed = state.phase === 'review' || state.phase === 'explaining';
       if (!allowed) {
-        throw new HatRuleError('ERR_INVALID_PHASE', 'Переиграть ход можно на паузе или во время разбора');
+        throw new HatRuleError('ERR_INVALID_PHASE', 'Переиграть ход можно во время объяснения или разбора');
       }
       const rolled = rollbackTurnScores(state);
       // Если откатываем из explaining на паузе — текущее показанное слово тоже уходит в отбой.
@@ -1523,7 +1523,7 @@ export function projectHatState(state: HatState, viewer: HatViewer): HatView {
   const canForceStart = state.phase === 'ready' && viewer.isHost && (isSolo ? state.soloPlayers.length >= 2 : true);
   const canPause = state.phase === 'explaining' && viewer.isHost;
   const canHostPassTurn = viewer.isHost && (state.phase === 'ready' || state.phase === 'review');
-  const canHostReplayTurn = viewer.isHost && (state.phase === 'review' || (state.phase === 'explaining' && state.timer.paused));
+  const canHostReplayTurn = viewer.isHost && (state.phase === 'review' || state.phase === 'explaining');
 
   const freeSkipsLeft = state.config.skipPenalty === 0
     ? Math.max(0, state.config.freeSkipsPerTurn - state.skipsUsedThisTurn)

@@ -22,12 +22,7 @@
 
 :root[data-theme='felt'] .hat-team__pill {
   background: var(--hat-accent);
-  color: var(--hat-accent-contrast, #17140f);
-}
-
-:root[data-theme='felt'] .hat-team__join-link:hover {
-  background: var(--team-soft);
-  color: var(--team-text);
+  color: #17140f;
 }
 
 :root[data-theme='felt'] .hat-card {

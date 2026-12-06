@@ -15,6 +15,8 @@
   --hat-card-back-bg: #1e2026;
   --hat-card-stack-1: #dfd5c2;
   --hat-card-stack-2: #cfc4af;
+  --hat-card-back-stack-1: #181a1f;
+  --hat-card-back-stack-2: #131519;
   --hat-card-ink: #1e1e22;
   --hat-card-muted: #655f55;
   --hat-card-border: rgba(44, 38, 30, 0.22);
@@ -59,6 +61,8 @@
   --hat-card-back-bg: #ece7dc;
   --hat-card-stack-1: #efe9dc;
   --hat-card-stack-2: #e3dbcc;
+  --hat-card-back-stack-1: #e2dccf;
+  --hat-card-back-stack-2: #d8d1c2;
   --hat-card-ink: #1e1d1b;
   --hat-card-muted: #6c665c;
   --hat-card-border: rgba(68, 58, 42, 0.2);
@@ -101,6 +105,8 @@
   --hat-card-back-bg: #1c2621;
   --hat-card-stack-1: #ddd4bf;
   --hat-card-stack-2: #cdc3ac;
+  --hat-card-back-stack-1: #16201b;
+  --hat-card-back-stack-2: #121a16;
 }
 
 :root[data-palette='vivid'] .hat-arena {

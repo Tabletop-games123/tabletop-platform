@@ -155,14 +155,14 @@ function PlayIcon() {
 function TurnArrowIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M8.5 4 L16.5 12 L8.5 20" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M15.5 4 L7.5 12 L15.5 20" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
 function MicIcon() {
   return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="hat-member__mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5 11a7 7 0 0 0 14 0" />
       <line x1="12" y1="18" x2="12" y2="21" />
@@ -172,8 +172,9 @@ function MicIcon() {
 
 function HostIcon() {
   return (
-    <svg className="hat-member__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 3 L5.5 7 L5.5 12.5 C5.5 16.8 8.1 19.8 12 21 C15.9 19.8 18.5 16.8 18.5 12.5 L18.5 7 Z" />
+    <svg className="hat-member__host-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 1.8 L13.4 4 V7.9 C13.4 11.2 11.1 13.5 8 14.5 C4.9 13.5 2.6 11.2 2.6 7.9 V4 Z" />
+      <path d="M8 5.2 L8.8 6.9 L10.7 7.1 L9.3 8.4 L9.7 10.2 L8 9.3 L6.3 10.2 L6.7 8.4 L5.3 7.1 L7.2 6.9 Z" />
     </svg>
   );
 }
@@ -299,6 +300,11 @@ export function HatArena({
   const activeColor = TEAM_COLORS[view.activeTeam];
   const roundTitle = getHatRoundTitle(view.round);
   const deltaSignClass = view.turnDelta > 0 ? 'is-pos' : view.turnDelta < 0 ? 'is-neg' : '';
+  const deckMode = view.phase === 'review' || view.phase === 'finished'
+    ? ' hat-deck--panel'
+    : (view.phase === 'explaining' && view.isExplainer && Boolean(view.currentWord))
+      ? ' hat-deck--open'
+      : ' hat-deck--back';
 
   const colorPickerMember = colorPickerMemberId ? (participantMap.get(colorPickerMemberId) ?? null) : null;
 
@@ -374,12 +380,12 @@ export function HatArena({
           </span>
           {member?.isHost && (
             <Tip content="Хост">
-              <span className="hat-member__badge" aria-label="Хост комнаты"><HostIcon /></span>
+              <span className="hat-member__badge hat-member__badge--host" aria-label="Хост комнаты"><HostIcon /></span>
             </Tip>
           )}
           {isExplainer && (
             <Tip content="Объясняет в этом ходе">
-              <span className="hat-member__badge" aria-label="Объясняет"><MicIcon /></span>
+              <span className="hat-member__badge hat-member__badge--mic" aria-label="Объясняет"><MicIcon /></span>
             </Tip>
           )}
         </button>
@@ -388,7 +394,7 @@ export function HatArena({
   };
 
   return (
-    <section className={'hat-arena ui-canvas' + (view.phase === 'explaining' && view.isExplainer ? ' hat-arena--explaining' : '')} aria-label="Шляпа">
+    <section className={'hat-arena ui-canvas hat-arena--teams-' + view.teams.length + (view.phase === 'explaining' && view.isExplainer ? ' hat-arena--explaining' : '')} aria-label="Шляпа">
       {/* Левая колонка: Очередь команд */}
       <aside className="hat-sidebar hat-sidebar--teams ui-surface" aria-label="Очередь команд">
         <div className="hat-sidebar__head">
@@ -500,8 +506,10 @@ export function HatArena({
           <div className="hat-status-meta">
             {tableMetaActions ?? (
               <>
-                <span className="ui-chip hat-round-chip">
-                  {view.totalRounds === 3 ? 'Р' + view.round + '/3 · ' + roundTitle.toUpperCase() : 'ДО ' + view.config.targetScore}
+                <span className="hat-status-round">
+                  {view.totalRounds === 3
+                    ? 'Раунд ' + view.round + '/' + view.totalRounds + ' · ' + roundTitle
+                    : 'До ' + view.config.targetScore + ' очков'}
                 </span>
                 <Tip content="Осталось слов в шляпе">
                   <span className="hat-words-chip">{view.wordsRemaining} / {view.wordsTotal}</span>
@@ -512,7 +520,7 @@ export function HatArena({
         </header>
 
         <section className="hat-stage" aria-live="polite">
-          <div className="hat-deck">
+          <div className={'hat-deck' + deckMode}>
             {view.phase === 'explaining' && view.isExplainer && view.currentWord ? (
               <div className="hat-card">
                 <div className="hat-card__progress" aria-hidden="true">
@@ -567,29 +575,13 @@ export function HatArena({
               <div className="hat-card hat-card--back">
                 <div className="hat-card__meta">
                   <span>ХОД #{view.turnNumber}</span>
-                  <span>{view.totalRounds === 3 ? 'РАУНД ' + view.round + ' · ' + roundTitle.toUpperCase() : 'ДО ' + view.config.targetScore}</span>
                 </div>
                 <div className="hat-card__body">
-                  <span className="hat-card__team-dot" style={{ backgroundColor: activeColor }} aria-hidden="true" />
+                  <span className="hat-card__team-accent" style={{ backgroundColor: activeColor }} aria-hidden="true" />
                   <h2 className="hat-card__team-title">{TEAM_LABELS[view.activeTeam]}</h2>
                   <p className="hat-card__subtitle">
-                    {activeExplainerName ? 'Объясняет ' + activeExplainerName : 'Нажмите, чтобы вступить и начать'}
+                    {activeExplainerName ? 'Объясняет ' + activeExplainerName : 'Выберите команду слева'}
                   </p>
-                  {view.canStartTurn ? (
-                    <button
-                      type="button"
-                      className="ui-button ui-button--primary hat-card__cta"
-                      onClick={() => onAction({ type: 'hat_start_turn' })}
-                    >
-                      Начать ход
-                    </button>
-                  ) : (
-                    <p className="hat-card__subtitle">Ждём, пока {activeExplainerName ?? 'объясняющий'} начнёт ход…</p>
-                  )}
-                </div>
-                <div className="hat-card__meta">
-                  <span>В ШЛЯПЕ: {view.wordsRemaining}</span>
-                  <span>ПРОПУСК: {view.config.skipPenalty}</span>
                 </div>
               </div>
             ) : view.phase === 'review' ? (
@@ -600,15 +592,6 @@ export function HatArena({
                 </p>
                 {view.wordsRemaining === 0 && view.totalRounds === 3 && view.round < 3 && (
                   <span className="ui-chip hat-stage-panel__badge">Дальше — раунд {view.round + 1}</span>
-                )}
-                {view.canFinishTurn && (
-                  <button
-                    type="button"
-                    className="ui-button ui-button--primary"
-                    onClick={() => onAction({ type: 'hat_finish_turn' })}
-                  >
-                    Подтвердить и передать ход →
-                  </button>
                 )}
               </div>
             ) : (
@@ -624,15 +607,6 @@ export function HatArena({
                     </span>
                   ))}
                 </div>
-                {viewer.isHost && onNewGame && (
-                  <button
-                    type="button"
-                    className="ui-button ui-button--primary"
-                    onClick={onNewGame}
-                  >
-                    Новая партия
-                  </button>
-                )}
               </div>
             )}
           </div>
@@ -660,16 +634,38 @@ export function HatArena({
                 <kbd className="hat-kbd">D</kbd>
               </button>
             </>
+          ) : view.phase === 'ready' && view.canStartTurn ? (
+            <button
+              type="button"
+              className="ui-button ui-button--primary hat-controls__cta"
+              onClick={() => onAction({ type: 'hat_start_turn' })}
+            >
+              Начать ход
+            </button>
+          ) : view.phase === 'ready' ? (
+            <span className="hat-controls__hint">Ждём, пока {activeExplainerName ?? 'объясняющий'} начнёт ход…</span>
+          ) : view.phase === 'review' && view.canFinishTurn ? (
+            <button
+              type="button"
+              className="ui-button ui-button--primary hat-controls__cta"
+              onClick={() => onAction({ type: 'hat_finish_turn' })}
+            >
+              Передать ход →
+            </button>
+          ) : view.phase === 'review' ? (
+            <span className="hat-controls__hint">Объясняющий проверяет ленту хода…</span>
+          ) : view.phase === 'finished' && viewer.isHost && onNewGame ? (
+            <button
+              type="button"
+              className="ui-button ui-button--primary hat-controls__cta"
+              onClick={onNewGame}
+            >
+              Новая партия
+            </button>
+          ) : view.phase === 'explaining' ? (
+            <span className="hat-controls__hint">Слово скрыто от всех, кроме объясняющего.</span>
           ) : (
-            <span className="hat-controls__hint">
-              {view.phase === 'ready'
-                ? 'A / ← пропуск, D / → угадали, Space старт/пауза.'
-                : view.phase === 'review'
-                  ? 'После разбора нажмите «Передать ход» (Space).'
-                  : view.phase === 'explaining'
-                    ? 'Слово скрыто от всех, кроме объясняющего.'
-                    : 'Партия завершена.'}
-            </span>
+            <span className="hat-controls__hint">Партия завершена.</span>
           )}
         </footer>
       </main>
@@ -683,9 +679,7 @@ export function HatArena({
         <div className="ui-divider" />
         <div className="hat-sidebar__scroll">
           {view.turnLog.length === 0 ? (
-            <div className="hat-log-empty">
-              Здесь появятся слова текущего хода: угаданные (+1), пропущенные ({view.config.skipPenalty}) и неразыгранные (0).
-            </div>
+            <div className="hat-log-empty">Пока без слов</div>
           ) : (
             view.turnLog.map((entry) => {
               const icon = entry.outcome === 'guessed' ? '✓' : entry.outcome === 'skipped' ? '✕' : '—';

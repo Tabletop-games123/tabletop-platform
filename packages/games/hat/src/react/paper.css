@@ -7,7 +7,9 @@
   background-image: none;
 }
 
-:root[data-theme='paper'] .hat-sidebar {
+:root[data-theme='paper'] .hat-sidebar,
+:root[data-theme='paper'] .hat-review-card,
+:root[data-theme='paper'] .hat-stage-panel {
   box-shadow: 0 3px 12px rgba(60, 50, 40, 0.08);
 }
 
@@ -19,8 +21,8 @@
   background: var(--bg-active);
 }
 
-:root[data-theme='paper'] .hat-team__bar {
-  background: rgba(52, 46, 38, 0.1);
+:root[data-theme='paper'] .hat-team__progress {
+  background: rgba(52, 46, 38, 0.12);
 }
 
 :root[data-theme='paper'] .hat-team__pill {
@@ -28,15 +30,30 @@
   color: var(--accent-contrast, #faf8f3);
 }
 
-:root[data-theme='paper'] .hat-member:hover {
+:root[data-theme='paper'] .hat-team__join-link {
+  color: var(--hat-text-secondary);
+  opacity: 0.9;
+}
+
+:root[data-theme='paper'] .hat-member:hover,
+:root[data-theme='paper'] .hat-member.is-me {
   background: rgba(43, 40, 34, 0.05);
 }
 
 :root[data-theme='paper'] .hat-member.is-explainer {
-  background: var(--team-soft);
+  background: rgba(43, 40, 34, 0.05);
 }
 
-:root[data-theme='paper'] .hat-member__host-icon {
+:root[data-theme='paper'] .hat-member__status {
+  border-color: rgba(43, 40, 34, 0.28);
+}
+
+:root[data-theme='paper'] .hat-member__supporter {
+  color: #8f5006;
+  filter: none;
+}
+
+:root[data-theme='paper'] .hat-member__host {
   filter:
     drop-shadow(1px 0 0 #1a1712)
     drop-shadow(-1px 0 0 #1a1712)
@@ -53,7 +70,16 @@
 }
 
 :root[data-theme='paper'] .hat-card--back::after {
-  border-color: rgba(43, 40, 34, 0.05);
+  border-color: rgba(43, 40, 34, 0.07);
+}
+
+:root[data-theme='paper'] .hat-ready-roster__item {
+  background: rgba(43, 40, 34, 0.04);
+}
+
+:root[data-theme='paper'] .hat-log-item:hover,
+:root[data-theme='paper'] .hat-review-row:hover {
+  background: rgba(43, 40, 34, 0.04);
 }
 
 :root[data-theme='paper'] .hat-timer.is-warning {
@@ -62,8 +88,4 @@
 
 :root[data-theme='paper'] .hat-timer.is-urgent {
   color: #a83730;
-}
-
-:root[data-theme='paper'] .hat-stage-panel {
-  box-shadow: 0 3px 12px rgba(60, 50, 40, 0.08);
 }

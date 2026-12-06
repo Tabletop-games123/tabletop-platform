@@ -27,6 +27,7 @@ function viewerOf(actor: GameActor): HatViewer {
     playerId: actor.playerId,
     isHost: actor.isHost,
     ...(actor.rolesLocked !== undefined ? { rolesLocked: actor.rolesLocked } : {}),
+    ...(actor.connectedPlayerIds ? { connectedPlayerIds: actor.connectedPlayerIds } : {}),
   };
 }
 
@@ -59,7 +60,13 @@ export class HatRuntime implements GameRuntime<HatState, HatView> {
 
   apply(state: HatState, actor: GameActor, action: unknown, context: GameStepContext): HatState {
     const parsed = HatActionSchema.parse(action) as HatAction;
-    return applyHatAction(state, viewerOf(actor), parsed, { now: context.now });
+    const prepared: HatAction = parsed.type === 'hat_file_dispute'
+      ? { ...parsed, filedByLabel: actor.nickname }
+      : parsed;
+    return applyHatAction(state, viewerOf(actor), prepared, {
+      now: context.now,
+      ...(context.connectedPlayerIds ? { connectedPlayerIds: context.connectedPlayerIds } : {}),
+    });
   }
 
   expire(state: HatState, context: GameStepContext): HatState {

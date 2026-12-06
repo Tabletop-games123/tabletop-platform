@@ -41,22 +41,19 @@ export function useHatAudio({ view, soundMuted, skipInitialSnapshot = false }: U
 
     switch (view.lastCue.kind) {
       case 'turn_started':
+      case 'word_skipped':
+      case 'game_reshuffled':
         playUiSound('tap', soundMuted);
         break;
       case 'word_guessed':
         playCardPickSound(soundMuted);
         break;
-      case 'word_skipped':
-        playUiSound('tap', soundMuted);
-        break;
       case 'turn_timeout':
       case 'turn_finished':
-      case 'round_changed':
+      case 'dispute_filed':
+      case 'dispute_resolved':
       case 'game_finished':
         playUiSound('switch', soundMuted);
-        break;
-      case 'game_reshuffled':
-        playUiSound('tap', soundMuted);
         break;
     }
   }, [view?.lastCue, soundMuted]);

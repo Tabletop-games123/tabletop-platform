@@ -45,6 +45,8 @@ const codenamesActionOptions = [
   z.strictObject({ type: z.literal('confirm_bonus_reveal') }),
 ] as const;
 
+const hatDisputeId = z.string().min(1).max(32);
+
 const hatActionOptions = [
   z.strictObject({ type: z.literal('hat_join_team'), team: hatTeam, targetPlayerId: targetPlayerId.optional() }),
   z.strictObject({ type: z.literal('hat_leave_team'), targetPlayerId: targetPlayerId.optional() }),
@@ -53,15 +55,25 @@ const hatActionOptions = [
     type: z.literal('hat_configure'),
     teamCount: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional(),
     turnSeconds: z.number().int().min(20).max(120).optional(),
-    hatSize: z.number().int().min(15).max(80).optional(),
     targetScore: z.number().int().min(10).max(100).optional(),
     skipPenalty: z.union([z.literal(0), z.literal(-1)]).optional(),
-    roundsMode: z.enum(['classic_3', 'free_score']).optional(),
+    freeSkipsPerTurn: z.number().int().min(1).max(10).optional(),
   }),
-  z.strictObject({ type: z.literal('hat_start_turn') }),
+  z.strictObject({ type: z.literal('hat_toggle_ready') }),
+  z.strictObject({ type: z.literal('hat_force_start_turn') }),
   z.strictObject({ type: z.literal('hat_mark_word'), outcome: z.enum(['guessed', 'skipped']) }),
   z.strictObject({ type: z.literal('hat_toggle_pause') }),
   z.strictObject({ type: z.literal('hat_toggle_log_outcome'), entryId: hatEntryId, outcome: hatOutcome }),
+  z.strictObject({
+    type: z.literal('hat_file_dispute'),
+    entryId: hatEntryId,
+    reason: z.string().max(200).optional(),
+  }),
+  z.strictObject({
+    type: z.literal('hat_resolve_dispute'),
+    disputeId: hatDisputeId,
+    uphold: z.boolean(),
+  }),
   z.strictObject({ type: z.literal('hat_finish_turn') }),
 ] as const;
 

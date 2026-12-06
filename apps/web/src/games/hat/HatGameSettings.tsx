@@ -10,6 +10,7 @@ function HatField({
   onChange,
   min,
   max,
+  step = 5,
   presets,
   suffix = '',
   ariaLabel,
@@ -19,6 +20,7 @@ function HatField({
   onChange: (next: number) => void;
   min: number;
   max: number;
+  step?: number;
   presets: number[];
   suffix?: string;
   ariaLabel: string;
@@ -32,7 +34,7 @@ function HatField({
           onChange={onChange}
           min={min}
           max={max}
-          step={5}
+          step={step}
           suffix={suffix}
           size="sm"
           ariaLabel={ariaLabel}
@@ -57,11 +59,11 @@ function HatField({
 export interface HatGameSettingsTabProps {
   config: HatConfig;
   gameInProgress: boolean;
-  onApply: (config: HatConfig) => void;
+  onApply: (config: Omit<HatConfig, 'variant'>) => void;
   close: () => void;
 }
 
-/** Вкладка «Игра» для «Шляпы»: черновик настроек + явное применение (без пересоздания партии по клику). */
+/** Вкладка «Игра» для «Шляпы»: черновик настроек + явное применение. */
 export function HatGameSettingsTab({ config, gameInProgress, onApply, close }: HatGameSettingsTabProps) {
   const [draft, setDraft] = useState<HatConfig>(config);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -69,47 +71,37 @@ export function HatGameSettingsTab({ config, gameInProgress, onApply, close }: H
 
   const isDefault = draft.teamCount === DEFAULT_HAT_CONFIG.teamCount
     && draft.turnSeconds === DEFAULT_HAT_CONFIG.turnSeconds
-    && draft.hatSize === DEFAULT_HAT_CONFIG.hatSize
     && draft.targetScore === DEFAULT_HAT_CONFIG.targetScore
     && draft.skipPenalty === DEFAULT_HAT_CONFIG.skipPenalty
-    && draft.roundsMode === DEFAULT_HAT_CONFIG.roundsMode;
+    && draft.freeSkipsPerTurn === DEFAULT_HAT_CONFIG.freeSkipsPerTurn;
 
   const dirty = draft.teamCount !== config.teamCount
     || draft.turnSeconds !== config.turnSeconds
-    || draft.hatSize !== config.hatSize
     || draft.targetScore !== config.targetScore
     || draft.skipPenalty !== config.skipPenalty
-    || draft.roundsMode !== config.roundsMode;
+    || draft.freeSkipsPerTurn !== config.freeSkipsPerTurn;
+
+  const emitApply = () => {
+    onApply({
+      teamCount: draft.teamCount,
+      turnSeconds: draft.turnSeconds,
+      targetScore: draft.targetScore,
+      skipPenalty: draft.skipPenalty,
+      freeSkipsPerTurn: draft.freeSkipsPerTurn,
+    });
+    close();
+  };
 
   const apply = () => {
     if (gameInProgress) {
       setConfirmOpen(true);
       return;
     }
-    onApply(draft);
-    close();
+    emitApply();
   };
 
   return (
     <>
-      <div className="demo-modal__section ui-divider">
-        <span className="demo-modal__caption">Режим игры</span>
-        <div className="demo-admin-grid">
-          <UiButton
-            selected={draft.roundsMode === 'classic_3'}
-            onClick={() => setDraft((d) => ({ ...d, roundsMode: 'classic_3' }))}
-          >
-            3 раунда
-          </UiButton>
-          <UiButton
-            selected={draft.roundsMode === 'free_score'}
-            onClick={() => setDraft((d) => ({ ...d, roundsMode: 'free_score' }))}
-          >
-            До цели
-          </UiButton>
-        </div>
-      </div>
-
       <div className="demo-modal__section ui-divider">
         <span className="demo-modal__caption">Команды</span>
         <div className="demo-admin-grid">
@@ -128,32 +120,25 @@ export function HatGameSettingsTab({ config, gameInProgress, onApply, close }: H
       <div className="demo-modal__section ui-divider">
         <div className="demo-timer-grid">
           <HatField
-            label="Время хода"
-            value={draft.turnSeconds}
-            onChange={(next) => setDraft((d) => ({ ...d, turnSeconds: next }))}
-            min={20}
-            max={120}
-            presets={[30, 45, 60, 90]}
-            suffix="с"
-            ariaLabel="Время хода"
-          />
-          <HatField
-            label="Слов в шляпе"
-            value={draft.hatSize}
-            onChange={(next) => setDraft((d) => ({ ...d, hatSize: next }))}
-            min={15}
-            max={80}
-            presets={[15, 30, 45, 60]}
-            ariaLabel="Слов в шляпе"
-          />
-          <HatField
             label="Цель очков"
             value={draft.targetScore}
             onChange={(next) => setDraft((d) => ({ ...d, targetScore: next }))}
             min={10}
             max={100}
+            step={5}
             presets={[20, 30, 45, 60]}
             ariaLabel="Цель очков"
+          />
+          <HatField
+            label="Время хода"
+            value={draft.turnSeconds}
+            onChange={(next) => setDraft((d) => ({ ...d, turnSeconds: next }))}
+            min={20}
+            max={120}
+            step={5}
+            presets={[30, 45, 60, 90]}
+            suffix="с"
+            ariaLabel="Время хода"
           />
         </div>
       </div>
@@ -172,6 +157,21 @@ export function HatGameSettingsTab({ config, gameInProgress, onApply, close }: H
           ))}
         </div>
       </div>
+
+      {draft.skipPenalty === 0 && (
+        <div className="demo-modal__section ui-divider">
+          <HatField
+            label="Бесплатных пропусков за ход"
+            value={draft.freeSkipsPerTurn}
+            onChange={(next) => setDraft((d) => ({ ...d, freeSkipsPerTurn: next }))}
+            min={1}
+            max={10}
+            step={1}
+            presets={[2, 3, 5, 7]}
+            ariaLabel="Бесплатных пропусков за ход"
+          />
+        </div>
+      )}
 
       <div className="demo-admin-grid demo-timer-actions">
         <UiButton disabled={isDefault} onClick={() => setDraft(DEFAULT_HAT_CONFIG)}>
@@ -201,8 +201,7 @@ export function HatGameSettingsTab({ config, gameInProgress, onApply, close }: H
               variant="primary"
               onClick={() => {
                 setConfirmOpen(false);
-                onApply(draft);
-                close();
+                emitApply();
               }}
             >
               Применить
@@ -225,29 +224,27 @@ export function HatRoomInfoGameSection({ config }: HatRoomInfoGameSectionProps) 
       <span className="demo-room-info__caption">Шляпа</span>
       <div className="demo-room-info__timers">
         <div className="demo-room-info__tile">
-          <span>Режим</span>
-          <strong>{config.roundsMode === 'classic_3' ? '3 раунда' : 'До ' + config.targetScore}</strong>
-        </div>
-        <div className="demo-room-info__tile">
           <span>Команды</span>
           <strong>{config.teamCount}</strong>
-        </div>
-        <div className="demo-room-info__tile">
-          <span>Время хода</span>
-          <strong>{config.turnSeconds}с</strong>
-        </div>
-        <div className="demo-room-info__tile">
-          <span>Слов</span>
-          <strong>{config.hatSize}</strong>
         </div>
         <div className="demo-room-info__tile">
           <span>Цель</span>
           <strong>{config.targetScore}</strong>
         </div>
         <div className="demo-room-info__tile">
+          <span>Время хода</span>
+          <strong>{config.turnSeconds}с</strong>
+        </div>
+        <div className="demo-room-info__tile">
           <span>Пропуск</span>
           <strong>{config.skipPenalty}</strong>
         </div>
+        {config.skipPenalty === 0 && (
+          <div className="demo-room-info__tile">
+            <span>Лимит пропусков</span>
+            <strong>{config.freeSkipsPerTurn}</strong>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -5,6 +5,8 @@ import {
   applyHatAction,
   createHatGame,
   expireHatTurn,
+  HAT_REVIEW_GRACE_MS,
+  HAT_SKIP_COOLDOWN_MS,
   HatRuleError,
   projectHatState,
 } from '../dist/core.js';
@@ -13,9 +15,9 @@ const SECRET_WORDS = Array.from({ length: 20 }, (_, i) => `SECRET_WORD_${String(
 
 test('детерминизм: одинаковый seed и действия дают побитово одинаковый state', () => {
   const run = () => {
-    let s = createHatGame({ seed: 42, now: 1000, config: { teamCount: 2, hatSize: 15, turnSeconds: 60 } });
+    let s = createHatGame({ seed: 42, now: 1000, config: { teamCount: 2, turnSeconds: 60 } });
     s = applyHatAction(s, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1010 });
-    s = applyHatAction(s, { playerId: 'p1', isHost: true }, { type: 'hat_start_turn' }, { now: 1020 });
+    s = applyHatAction(s, { playerId: 'p1', isHost: true }, { type: 'hat_toggle_ready' }, { now: 1020, connectedPlayerIds: ['p1'] });
     s = applyHatAction(s, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: 2000 });
     s = applyHatAction(s, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'skipped' }, { now: 3000 });
     return JSON.stringify(s);
@@ -23,23 +25,27 @@ test('детерминизм: одинаковый seed и действия да
   assert.equal(run(), run());
 });
 
-test('проекция секретов: отгадывающие и зрители никогда не получают слово из шляпы', () => {
+test('проекция секретов: отгадывающие, зрители и пауза никогда не получают слово', () => {
   let state = createHatGame({
     seed: 7,
     now: 1000,
     words: SECRET_WORDS,
-    config: { teamCount: 2, hatSize: 15, turnSeconds: 45 },
+    config: { teamCount: 2, turnSeconds: 45 },
   });
   state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
   state = applyHatAction(state, { playerId: 'p2', isHost: false }, { type: 'hat_join_team', team: 'red' }, { now: 1002 });
 
   // В ready слово скрыто даже от объясняющего
-  const readyExplainerView = projectHatState(state, { playerId: 'p1', isHost: true });
+  const readyExplainerView = projectHatState(state, { playerId: 'p1', isHost: true, connectedPlayerIds: ['p1', 'p2'] });
   assert.equal(readyExplainerView.currentWord, null);
   assert.equal(JSON.stringify(readyExplainerView).includes('SECRET_WORD_'), false);
 
-  // В explaining слово видит только объясняющий p1
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_start_turn' }, { now: 2000 });
+  // Оба подключённых игрока подтверждают готовность -> автостарт
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_toggle_ready' }, { now: 1500, connectedPlayerIds: ['p1', 'p2'] });
+  assert.equal(state.phase, 'ready');
+  state = applyHatAction(state, { playerId: 'p2', isHost: false }, { type: 'hat_toggle_ready' }, { now: 2000, connectedPlayerIds: ['p1', 'p2'] });
+  assert.equal(state.phase, 'explaining');
+
   const explainerView = projectHatState(state, { playerId: 'p1', isHost: true });
   const teammateView = projectHatState(state, { playerId: 'p2', isHost: false });
   const spectatorView = projectHatState(state, { playerId: 'spec', isHost: false });
@@ -47,210 +53,210 @@ test('проекция секретов: отгадывающие и зрите�
   assert.ok(explainerView.currentWord && explainerView.currentWord.startsWith('SECRET_WORD_'));
   assert.equal(teammateView.currentWord, null);
   assert.equal(spectatorView.currentWord, null);
-
-  // Ни один маркер не должен попасть в JSON отгадывающего и зрителя
   assert.equal(JSON.stringify(teammateView).includes('SECRET_WORD_'), false);
   assert.equal(JSON.stringify(spectatorView).includes('SECRET_WORD_'), false);
 
-  // Даже объясняющий видит только ОДНО текущее слово, а не следующие слова колоды
+  // Следующее слово колоды не утекает даже объясняющему
   const nextSecretWord = state.remainingWords[1];
   assert.ok(nextSecretWord);
   assert.equal(JSON.stringify(explainerView).includes(nextSecretWord), false);
+
+  // На паузе сервер отдаёт currentWord: null даже объясняющему
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_toggle_pause' }, { now: 3000 });
+  const pausedExplainerView = projectHatState(state, { playerId: 'p1', isHost: true });
+  assert.equal(pausedExplainerView.currentWord, null);
 });
 
-test('полный цикл хода: угадали, пропуск, таймаут, правка вердикта в review и передача хода с ротацией', () => {
+test('отбой Alias: угаданные, пропущенные и таймаут-слова уходят из колоды, при опустошении автоперетасовка', () => {
+  let state = createHatGame({
+    seed: 19,
+    now: 1000,
+    words: SECRET_WORDS,
+    config: { teamCount: 2, turnSeconds: 60, skipPenalty: -1, targetScore: 50 },
+  });
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_toggle_ready' }, { now: 1002, connectedPlayerIds: ['p1'] });
+
+  const w1 = state.remainingWords[0];
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: 2000 });
+  const w2 = state.remainingWords[0];
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'skipped' }, { now: 3000 });
+
+  assert.equal(state.remainingWords.includes(w1), false);
+  assert.equal(state.remainingWords.includes(w2), false);
+  assert.equal(state.remainingWords.length, 18);
+
+  // Доигрываем оставшиеся 18 слов — на последнем колода автоматически перетасовывается (deckEpoch = 1)
+  let t = 5000;
+  for (let i = 0; i < 18; i += 1) {
+    state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: t });
+    t += 500;
+  }
+  assert.equal(state.phase, 'explaining');
+  assert.equal(state.deckEpoch, 1);
+  assert.equal(state.remainingWords.length, 20);
+});
+
+test('кулдаун пропуска (1500 мс) и лимит бесплатных пропусков при skipPenalty === 0', () => {
+  let state = createHatGame({
+    seed: 31,
+    now: 1000,
+    words: SECRET_WORDS,
+    config: { teamCount: 2, turnSeconds: 60, skipPenalty: 0, freeSkipsPerTurn: 2 },
+  });
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_toggle_ready' }, { now: 2000, connectedPlayerIds: ['p1'] });
+
+  // 1-й пропуск проходит
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'skipped' }, { now: 3000 });
+  assert.equal(projectHatState(state, { playerId: 'p1', isHost: true }).freeSkipsLeft, 1);
+
+  // Повторный пропуск раньше 1500 мс -> ERR_SKIP_COOLDOWN
+  assert.throws(
+    () => applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'skipped' }, { now: 3000 + HAT_SKIP_COOLDOWN_MS - 100 }),
+    (err) => err instanceof HatRuleError && err.code === 'ERR_SKIP_COOLDOWN',
+  );
+
+  // После кулдауна 2-й пропуск проходит
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'skipped' }, { now: 3000 + HAT_SKIP_COOLDOWN_MS });
+  const afterSecond = projectHatState(state, { playerId: 'p1', isHost: true });
+  assert.equal(afterSecond.freeSkipsLeft, 0);
+  assert.equal(afterSecond.canSkip, false);
+
+  // 3-й пропуск (даже после кулдауна) -> ERR_SKIP_LIMIT_REACHED
+  assert.throws(
+    () => applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'skipped' }, { now: 10_000 }),
+    (err) => err instanceof HatRuleError && err.code === 'ERR_SKIP_LIMIT_REACHED',
+  );
+});
+
+test('строго Хост-онли пауза и принудительный старт', () => {
+  let state = createHatGame({ seed: 5, now: 1000, words: SECRET_WORDS, config: { turnSeconds: 60 } });
+  state = applyHatAction(state, { playerId: 'h1', isHost: true }, { type: 'hat_join_team', team: 'blue' }, { now: 1001 });
+  state = applyHatAction(state, { playerId: 'p1', isHost: false }, { type: 'hat_join_team', team: 'red' }, { now: 1002 });
+  state = applyHatAction(state, { playerId: 'p2', isHost: false }, { type: 'hat_join_team', team: 'red' }, { now: 1003 });
+
+  // Не-хост не может принудительно начать ход
+  assert.throws(
+    () => applyHatAction(state, { playerId: 'p1', isHost: false }, { type: 'hat_force_start_turn' }, { now: 1500 }),
+    (err) => err instanceof HatRuleError && err.code === 'ERR_FORBIDDEN',
+  );
+
+  // Хост может принудительно начать ход
+  state = applyHatAction(state, { playerId: 'h1', isHost: true }, { type: 'hat_force_start_turn' }, { now: 2000 });
+  assert.equal(state.phase, 'explaining');
+
+  // Объясняющий (не-хост) не может ставить паузу
+  assert.equal(projectHatState(state, { playerId: 'p1', isHost: false }).canPause, false);
+  assert.equal(projectHatState(state, { playerId: 'h1', isHost: true }).canPause, true);
+  assert.throws(
+    () => applyHatAction(state, { playerId: 'p1', isHost: false }, { type: 'hat_toggle_pause' }, { now: 5000 }),
+    (err) => err instanceof HatRuleError && err.code === 'ERR_FORBIDDEN',
+  );
+
+  // Хост ставит и снимает паузу
+  state = applyHatAction(state, { playerId: 'h1', isHost: true }, { type: 'hat_toggle_pause' }, { now: 12_000 });
+  assert.equal(state.timer.paused, true);
+  assert.equal(state.timer.pausedRemainingMs, 50_000);
+  state = applyHatAction(state, { playerId: 'h1', isHost: true }, { type: 'hat_toggle_pause' }, { now: 20_000 });
+  assert.equal(state.timer.paused, false);
+  assert.equal(state.timer.endsAt, 70_000);
+});
+
+test('разбор хода: grace-окно, честный пересчёт от turnBaseScore и система споров от соперников', () => {
   let state = createHatGame({
     seed: 99,
     now: 10_000,
     words: SECRET_WORDS,
-    config: { teamCount: 2, hatSize: 15, turnSeconds: 30, skipPenalty: -1, targetScore: 30 },
+    config: { teamCount: 2, turnSeconds: 30, skipPenalty: -1, targetScore: 30 },
   });
-  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 10_001 });
-  state = applyHatAction(state, { playerId: 'r2', isHost: false }, { type: 'hat_join_team', team: 'red' }, { now: 10_002 });
-  state = applyHatAction(state, { playerId: 'b1', isHost: false }, { type: 'hat_join_team', team: 'blue' }, { now: 10_003 });
+  state = applyHatAction(state, { playerId: 'host', isHost: true }, { type: 'hat_join_team', team: 'blue' }, { now: 10_001 });
+  state = applyHatAction(state, { playerId: 'r1', isHost: false }, { type: 'hat_join_team', team: 'red' }, { now: 10_002 });
+  state = applyHatAction(state, { playerId: 'r2', isHost: false }, { type: 'hat_join_team', team: 'red' }, { now: 10_003 });
 
-  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_start_turn' }, { now: 11_000 });
-  const firstWord = state.remainingWords[0];
-  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: 12_000 });
-  const secondWord = state.remainingWords[0];
-  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_mark_word', outcome: 'skipped' }, { now: 13_000 });
-
-  // Счёт Красных: +1 - 1 = 0, в шляпе 14 слов (угаданное ушло, пропущенное в конце)
+  state = applyHatAction(state, { playerId: 'host', isHost: true }, { type: 'hat_force_start_turn' }, { now: 11_000 });
+  // При счёте 0 сначала пропуск (-1 -> зажато в 0), затем угаданное слово (+1 -> итого 0)
+  state = applyHatAction(state, { playerId: 'r1', isHost: false }, { type: 'hat_mark_word', outcome: 'skipped' }, { now: 12_000 });
   assert.equal(state.teams[0].score, 0);
-  assert.equal(state.remainingWords.length, 14);
-  assert.equal(state.remainingWords.includes(firstWord), false);
-  assert.equal(state.remainingWords.at(-1), secondWord);
+  state = applyHatAction(state, { playerId: 'r1', isHost: false }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: 13_000 });
+  assert.equal(state.teams[0].score, 0);
 
-  // Отгадывающий не может отмечать слово
+  // Таймаут -> review
+  state = expireHatTurn(state, { now: 41_500 });
+  assert.equal(state.phase, 'review');
+
+  // Тиммейт r2 правит первый пропуск на guessed: 0 + 1 + 1 = 2 (не фантомные 3!)
+  const firstId = state.turnLog[0].id;
+  state = applyHatAction(state, { playerId: 'r2', isHost: false }, { type: 'hat_toggle_log_outcome', entryId: firstId, outcome: 'guessed' }, { now: 42_000 });
+  assert.equal(state.teams[0].score, 2);
+
+  // Во время grace-окна (2.5с) не-хост не может завершить ход -> ERR_REVIEW_GRACE
   assert.throws(
-    () => applyHatAction(state, { playerId: 'r2', isHost: false }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: 14_000 }),
+    () => applyHatAction(state, { playerId: 'r1', isHost: false }, { type: 'hat_finish_turn' }, { now: 41_500 + HAT_REVIEW_GRACE_MS - 100 }),
+    (err) => err instanceof HatRuleError && err.code === 'ERR_REVIEW_GRACE',
+  );
+
+  // Соперник (host в синей команде) подаёт спор на угаданное слово
+  const secondId = state.turnLog[1].id;
+  state = applyHatAction(
+    state,
+    { playerId: 'host', isHost: true },
+    { type: 'hat_file_dispute', entryId: secondId, reason: 'Однокоренное', filedByLabel: 'Хост' },
+    { now: 42_500 },
+  );
+  assert.ok(state.activeDispute);
+  assert.equal(state.turnLog[1].disputeStatus, 'pending');
+
+  // При активном споре завершить ход нельзя даже Хосту, и править ленту нельзя
+  assert.throws(
+    () => applyHatAction(state, { playerId: 'host', isHost: true }, { type: 'hat_finish_turn' }, { now: 50_000 }),
+    (err) => err instanceof HatRuleError && err.code === 'ERR_DISPUTE_PENDING',
+  );
+  assert.throws(
+    () => applyHatAction(state, { playerId: 'r1', isHost: false }, { type: 'hat_toggle_log_outcome', entryId: firstId, outcome: 'timeout' }, { now: 50_000 }),
+    (err) => err instanceof HatRuleError && err.code === 'ERR_DISPUTE_PENDING',
+  );
+
+  // Не-хост не может разрешить спор
+  assert.throws(
+    () => applyHatAction(state, { playerId: 'r1', isHost: false }, { type: 'hat_resolve_dispute', disputeId: state.activeDispute.id, uphold: false }, { now: 50_000 }),
     (err) => err instanceof HatRuleError && err.code === 'ERR_FORBIDDEN',
   );
 
-  // Истечение таймера переводит в review и добавляет timeout-слово (0)
-  state = expireHatTurn(state, { now: 41_500 });
-  assert.equal(state.phase, 'review');
-  assert.equal(state.turnLog.length, 3);
-  assert.equal(state.turnLog[2].outcome, 'timeout');
-  assert.equal(state.turnLog[2].delta, 0);
-
-  // В review исправляем пропущенное слово на guessed (+2 к счёту -> итого 2, слово уходит из шляпы)
-  const skippedEntryId = state.turnLog[1].id;
+  // Хост удовлетворяет спор (снять очко): слово -> timeout (0), счёт 2 -> 1
   state = applyHatAction(
     state,
-    { playerId: 'r1', isHost: true },
-    { type: 'hat_toggle_log_outcome', entryId: skippedEntryId, outcome: 'guessed' },
-    { now: 42_000 },
+    { playerId: 'host', isHost: true },
+    { type: 'hat_resolve_dispute', disputeId: state.activeDispute.id, uphold: true },
+    { now: 51_000 },
   );
-  assert.equal(state.teams[0].score, 2);
-  assert.equal(state.remainingWords.length, 13);
-  assert.equal(state.remainingWords.includes(secondWord), false);
+  assert.equal(state.activeDispute, null);
+  assert.equal(state.turnLog[1].outcome, 'timeout');
+  assert.equal(state.turnLog[1].delta, 0);
+  assert.equal(state.turnLog[1].disputeStatus, 'upheld');
+  assert.equal(state.teams[0].score, 1);
 
-  // Завершаем ход: переходит к Синим, у Красных объясняющий ротировался на r2
-  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_finish_turn' }, { now: 43_000 });
+  // Теперь после grace-окна объясняющий r1 завершает ход -> Синие, ротация объясняющего на r2
+  state = applyHatAction(state, { playerId: 'r1', isHost: false }, { type: 'hat_finish_turn' }, { now: 52_000 });
   assert.equal(state.phase, 'ready');
   assert.equal(state.activeTeamIndex, 1);
   assert.equal(state.teams[0].explainerId, 'r2');
 });
 
-test('пауза таймера замораживает время и запрещает отметку слов', () => {
-  let state = createHatGame({ seed: 5, now: 1000, config: { turnSeconds: 60 } });
+test('rolesLocked блокирует смену команды не-хосту и пропуск пустых команд в 3-4 командах', () => {
+  let state = createHatGame({ seed: 77, now: 1000, words: SECRET_WORDS, config: { teamCount: 4, targetScore: 30 } });
   state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_start_turn' }, { now: 2000 });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_toggle_pause' }, { now: 12_000 });
+  state = applyHatAction(state, { playerId: 'p2', isHost: false }, { type: 'hat_join_team', team: 'green' }, { now: 1002 });
 
-  assert.equal(state.timer.paused, true);
-  assert.equal(state.timer.pausedRemainingMs, 50_000);
-  // На паузе таймер не сгорает
-  const expired = expireHatTurn(state, { now: 999_000 });
-  assert.equal(expired.phase, 'explaining');
-
-  // Продолжаем — остаток 50с отсчитывается от нового now
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_toggle_pause' }, { now: 20_000 });
-  assert.equal(state.timer.paused, false);
-  assert.equal(state.timer.endsAt, 70_000);
-});
-
-test('переход между раундами в classic_3 и победа по очкам', () => {
-  let state = createHatGame({
-    seed: 123,
-    now: 1000,
-    words: SECRET_WORDS,
-    config: { teamCount: 2, hatSize: 15, targetScore: 50, roundsMode: 'classic_3' },
-  });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_start_turn' }, { now: 2000 });
-
-  // Угадываем все 15 слов за один ход
-  for (let i = 0; i < 15; i += 1) {
-    state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: 2100 + i * 100 });
-  }
-  assert.equal(state.phase, 'review');
-  assert.equal(state.remainingWords.length, 0);
-
-  // Завершаем ход -> начинается Раунд 2, шляпа снова полная (15 слов)
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_finish_turn' }, { now: 5000 });
-  assert.equal(state.phase, 'ready');
-  assert.equal(state.round, 2);
-  assert.equal(state.remainingWords.length, 15);
-});
-test('старт хода из пустой команды удаляет игрока из других команд (без двойной команды)', () => {
-  let state = createHatGame({ seed: 11, now: 1000, config: { teamCount: 2, hatSize: 15 } });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'blue' }, { now: 1002 });
-  // p1 перешёл в синие, красные пусты
-  assert.equal(state.teams[0].memberIds.length, 0);
-  assert.equal(state.teams[1].memberIds.includes('p1'), true);
-
-  // Активная команда (red, index 0) пуста — стартующий становится объясняющим и покидает синих.
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_start_turn' }, { now: 2000 });
-  assert.equal(state.teams[0].memberIds.includes('p1'), true);
-  assert.equal(state.teams[1].memberIds.includes('p1'), false);
-});
-
-test('переход хода пропускает пустые команды при трёх командах', () => {
-  let state = createHatGame({ seed: 12, now: 1000, config: { teamCount: 3, hatSize: 15 } });
-  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
-  state = applyHatAction(state, { playerId: 'g1', isHost: false }, { type: 'hat_join_team', team: 'green' }, { now: 1002 });
-  assert.equal(state.teams[1].memberIds.length, 0); // синие пусты
-
-  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_start_turn' }, { now: 2000 });
-  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: 2001 });
-  state = expireHatTurn(state, { now: 999_000 });
-  assert.equal(state.phase, 'review');
-
-  state = applyHatAction(state, { playerId: 'r1', isHost: true }, { type: 'hat_finish_turn' }, { now: 1_000_000 });
-  assert.equal(state.activeTeamIndex, 2); // пустая синяя (index 1) пропущена, ход у зелёных
-  assert.equal(state.teams[2].id, 'green');
-});
-
-test('правка skipped → guessed при счёте 0 даёт ровно +1, а не +2', () => {
-  let state = createHatGame({
-    seed: 13,
-    now: 1000,
-    words: SECRET_WORDS,
-    config: { teamCount: 2, hatSize: 15, skipPenalty: -1 },
-  });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_start_turn' }, { now: 2000 });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'skipped' }, { now: 2001 });
-  assert.equal(state.teams[0].score, 0); // 0 + (-1) зажато в ноль
-
-  state = expireHatTurn(state, { now: 999_000 });
-  assert.equal(state.phase, 'review');
-
-  const entryId = state.turnLog[0].id;
-  state = applyHatAction(
-    state,
-    { playerId: 'p1', isHost: true },
-    { type: 'hat_toggle_log_outcome', entryId, outcome: 'guessed' },
-    { now: 1_000_000 },
-  );
-  assert.equal(state.teams[0].score, 1); // turnBaseScore(0) + 1 = 1
-});
-
-test('на паузе сервер не отдаёт слово объясняющему (currentWord: null)', () => {
-  let state = createHatGame({ seed: 14, now: 1000, words: SECRET_WORDS, config: { hatSize: 15 } });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_start_turn' }, { now: 2000 });
-  assert.ok(projectHatState(state, { playerId: 'p1', isHost: true }).currentWord);
-
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_toggle_pause' }, { now: 3000 });
-  const view = projectHatState(state, { playerId: 'p1', isHost: true });
-  assert.equal(view.currentWord, null);
-  assert.equal(JSON.stringify(view).includes('SECRET_WORD_'), false);
-});
-
-test('canSkip ложно на последнем слове, и пропуск последнего слова отклоняется', () => {
-  let state = createHatGame({ seed: 15, now: 1000, config: { teamCount: 2, hatSize: 15 } });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_start_turn' }, { now: 2000 });
-  assert.equal(projectHatState(state, { playerId: 'p1', isHost: true }).canSkip, true);
-
-  for (let i = 0; i < 14; i += 1) {
-    state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'guessed' }, { now: 2001 + i });
-  }
-  const view = projectHatState(state, { playerId: 'p1', isHost: true });
-  assert.equal(view.wordsRemaining, 1);
-  assert.equal(view.canSkip, false);
-
+  // При rolesLocked не-хост не может сменить команду
   assert.throws(
-    () => applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_mark_word', outcome: 'skipped' }, { now: 3000 }),
-    (err) => err instanceof HatRuleError && err.code === 'ERR_INVALID_PHASE',
-  );
-});
-
-test('rolesLocked блокирует смену команды для не-хоста во время партии', () => {
-  let state = createHatGame({ seed: 16, now: 1000, config: { teamCount: 2, hatSize: 15 } });
-  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_join_team', team: 'red' }, { now: 1001 });
-
-  assert.throws(
-    () => applyHatAction(state, { playerId: 'p2', isHost: false, rolesLocked: true }, { type: 'hat_join_team', team: 'blue' }, { now: 1002 }),
+    () => applyHatAction(state, { playerId: 'p2', isHost: false, rolesLocked: true }, { type: 'hat_join_team', team: 'blue' }, { now: 1003 }),
     (err) => err instanceof HatRuleError && err.code === 'ERR_FORBIDDEN',
   );
 
-  // Без блокировки не-хост может вступить.
-  state = applyHatAction(state, { playerId: 'p2', isHost: false }, { type: 'hat_join_team', team: 'blue' }, { now: 1003 });
-  assert.equal(state.teams[1].memberIds.includes('p2'), true);
+  // Ход Красных -> завершаем -> пустая Синяя пропускается, ход сразу у Зелёных (index 2)
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_toggle_ready' }, { now: 2000, connectedPlayerIds: ['p1', 'p2'] });
+  state = expireHatTurn(state, { now: 70_000 });
+  state = applyHatAction(state, { playerId: 'p1', isHost: true }, { type: 'hat_finish_turn' }, { now: 71_000 });
+  assert.equal(state.activeTeamIndex, 2);
 });
-

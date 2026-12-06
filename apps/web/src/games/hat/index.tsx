@@ -4,10 +4,12 @@ import { useNavigate } from 'react-router-dom';
 import {
   applyHatAction,
   createHatGame,
+  DEFAULT_HAT_LABELS,
   expireHatTurn,
   projectHatState,
   type HatAction,
   type HatConfig,
+  type HatErrorCode,
   type HatJournalEntry,
   type HatState,
   type HatTeamId,
@@ -17,7 +19,7 @@ import type { HatParticipant } from '@tabletop/game-hat';
 
 import { UiSwitch } from '../../components/UiSwitch';
 import { Tooltip, UiChip, UiModal, UiToast, UiBetaBadge, UiButton, UiIconButton } from '../../components/ui';
-import { SettingsIcon } from '../codenames/icons';
+import { RulesIcon, SettingsIcon } from '../codenames/icons';
 import { HostTableActions } from '../codenames/HostTableActions';
 import type { RoomJournalItem, RoomMember } from '../codenames/lobby';
 import { RoomShell, toRoomMember } from '../../network/RoomShell';
@@ -70,13 +72,23 @@ function teamLabel(id: string | number | boolean): string {
   return String(id);
 }
 
+function formatHatError(code: string | null): string | null {
+  if (!code || code === 'ERR_RATE_LIMITED') return null;
+  const known = DEFAULT_HAT_LABELS.errors[code as HatErrorCode];
+  return known ?? null;
+}
+
 function formatHatJournalEntry(entry: HatJournalEntry): string {
   const p = entry.params;
   switch (entry.code) {
     case 'HAT_TURN_STARTED':
-      return 'Команда ' + teamLabel(p.team ?? '') + ' начала ход (раунд ' + String(p.round ?? '') + ').';
+      return 'Команда ' + teamLabel(p.team ?? '') + ' начала ход.';
     case 'HAT_TURN_FINISHED':
       return 'Команда ' + teamLabel(p.team ?? '') + ' завершила ход (' + (Number(p.delta ?? 0) > 0 ? '+' : '') + String(p.delta ?? 0) + ').';
+    case 'HAT_DISPUTE_FILED':
+      return 'Соперники оспорили слово команды ' + teamLabel(p.team ?? '') + '.';
+    case 'HAT_DISPUTE_RESOLVED':
+      return p.upheld ? 'Хост снял очко по спору.' : 'Хост отклонил спор.';
     case 'HAT_FINISHED':
       return p.winner === 'draw' ? 'Партия завершена вничью.' : 'Победа: ' + teamLabel(p.winner ?? '') + '.';
     default:
@@ -109,8 +121,7 @@ function HatBrand({ onClick }: { onClick: () => void }) {
 
 const RULES_TABS = [
   { id: 'how', label: 'Как играть' },
-  { id: 'rounds', label: '3 раунда' },
-  { id: 'score', label: 'Очки и разбор' },
+  { id: 'score', label: 'Очки и споры' },
   { id: 'keys', label: 'Клавиши и чат' },
 ] as const;
 
@@ -141,8 +152,9 @@ function HatRulesModal({ onClose, config }: { onClose: () => void; config: HatCo
             <div className="demo-rules-callout">
               <strong>Цель и ход игры</strong>
               <p>
-                Командная игра на объяснение слов на время. Игроки делятся на {config.teamCount} команды. В свой ход
-                один участник объясняет выпадающие из шляпы слова, а команда их отгадывает за {config.turnSeconds} секунд.
+                Командная голосовая игра на объяснение слов на время. Игроки делятся на {config.teamCount} команды.
+                Перед стартом хода все подключённые участники активной команды подтверждают готовность, после чего
+                объясняющий за {config.turnSeconds} секунд объясняет слова без однокоренных, а команда их отгадывает.
               </p>
             </div>
             <div className="demo-rules-stat-grid">
@@ -151,40 +163,23 @@ function HatRulesModal({ onClose, config }: { onClose: () => void; config: HatCo
                 <span>Команды</span>
               </div>
               <div className="demo-rules-stat">
+                <strong>{config.targetScore}</strong>
+                <span>Цель очков</span>
+              </div>
+              <div className="demo-rules-stat">
                 <strong>{config.turnSeconds}с</strong>
                 <span>Время хода</span>
               </div>
               <div className="demo-rules-stat">
-                <strong>{config.hatSize}</strong>
-                <span>Слов в шляпе</span>
-              </div>
-              <div className="demo-rules-stat">
-                <strong>{config.targetScore}</strong>
-                <span>Цель очков</span>
+                <strong>{config.skipPenalty === 0 ? `0 (${config.freeSkipsPerTurn})` : config.skipPenalty}</strong>
+                <span>Пропуск</span>
               </div>
             </div>
             <div className="demo-rules-block ui-divider">
               <p>
-                За каждое угаданное слово команда получает +1, за пропуск — штраф {config.skipPenalty}. Объясняющий
-                ротируется после каждого хода. Побеждает команда, первой достигшая цели, либо набравшая максимум очков
-                после всех раундов.
-              </p>
-            </div>
-          </>
-        )}
-
-        {activeTab === 'rounds' && (
-          <>
-            <div className="demo-rules-block">
-              <p><strong>Раунд 1 — Словами:</strong> объясняйте любыми словами без однокоренных.</p>
-              <p><strong>Раунд 2 — Жестами:</strong> только пантомима, без слов и звуков.</p>
-              <p><strong>Раунд 3 — Одним словом:</strong> можно назвать ровно одно слово-ассоциацию.</p>
-            </div>
-            <div className="demo-rules-callout">
-              <strong>Режим «До цели»</strong>
-              <p>
-                В режиме без фиксированных раундов шляпа перетасовывается и игра продолжается, пока одна из команд
-                не достигнет {config.targetScore} очков.
+                Все сыгранные слова (угаданные, пропущенные и неразыгранные по таймауту) уходят в отбой и не
+                повторяются в текущей колоде. Объясняющий ротируется после каждого хода. Побеждает команда,
+                первой набравшая {config.targetScore} очков.
               </p>
             </div>
           </>
@@ -197,24 +192,27 @@ function HatRulesModal({ onClose, config }: { onClose: () => void; config: HatCo
                 <tbody>
                   <tr>
                     <td><strong>+1</strong></td>
-                    <td>слово угадано — уходит из шляпы</td>
+                    <td>слово угадано — уходит в отбой</td>
                   </tr>
                   <tr>
                     <td><strong>{config.skipPenalty}</strong></td>
-                    <td>пропуск — слово возвращается в конец шляпы</td>
+                    <td>
+                      пропуск (кулдаун 1.5с{config.skipPenalty === 0 ? `, лимит ${config.freeSkipsPerTurn} за ход` : ''}) — слово уходит в отбой
+                    </td>
                   </tr>
                   <tr>
                     <td><strong>0</strong></td>
-                    <td>таймаут — слово возвращается в шляпу без очков</td>
+                    <td>таймаут — слово уходит в отбой без очков</td>
                   </tr>
                 </tbody>
               </table>
             </div>
             <div className="demo-rules-callout">
-              <strong>Разбор хода</strong>
+              <strong>Разбор хода и споры</strong>
               <p>
-                После окончания таймера объясняющий или хост может кликом по слову в ленте справа поправить спорный
-                вердикт: пропуск → угадано, угадано → пропуск, пропуск → таймаут.
+                После окончания таймера активная команда или Хост могут исправить случайный клик в ленте.
+                Соперники могут оспорить любое угаданное слово (например, за однокоренную подсказку) —
+                Хост выносит вердикт «Снять очко» или «Отклонить».
               </p>
             </div>
           </>
@@ -232,7 +230,7 @@ function HatRulesModal({ onClose, config }: { onClose: () => void; config: HatCo
             </div>
             <div className="demo-rules-command">
               <span className="demo-rules-command__keys"><kbd>Space</kbd></span>
-              <span>Начать ход / пауза / передать ход</span>
+              <span>Готов к ходу / пауза (Хост) / передать ход</span>
             </div>
             <div className="demo-rules-command">
               <span className="demo-rules-command__keys"><code>/roll</code>, <code>/flip</code>, <code>/clear</code></span>
@@ -265,30 +263,38 @@ function HatGame({
   rolesLocked,
 }: HatGameProps) {
   useHatAudio({ view, soundMuted: sound.soundMuted, skipInitialSnapshot: true });
+  const errorMessage = formatHatError(room.errorCode);
 
   return (
-    <Suspense fallback={<div className="game-loading">Загружаем стол «Шляпы»…</div>}>
-      <HatArena
-        view={view}
-        viewer={{ playerId: you.playerId, isHost: you.isHost }}
-        participants={participants}
-        serverTimeOffset={room.serverTimeOffset}
-        onAction={(action: HatAction) => room.sendGameAction(action)}
-        onPlayerClick={openMemberMenu}
-        rolesLocked={rolesLocked}
-        onPlayerColorChange={(playerId, color) => room.sendMemberUpdate({ action: 'set_color', targetPlayerId: playerId, color })}
-        Tooltip={Tooltip}
-        hostActions={you.isHost ? (
-          <HostTableActions
-            rolesLocked={rolesLocked}
-            gameFinished={view.phase === 'finished'}
-            onToggleLock={() => room.sendSettings({ rolesLocked: !rolesLocked })}
-            onReshuffleWords={() => room.sendHostAction({ action: 'reshuffle_words' })}
-            onNewGame={() => room.sendHostAction({ action: 'new_game' })}
-          />
-        ) : undefined}
+    <>
+      <Suspense fallback={<div className="game-loading">Загружаем стол «Шляпы»…</div>}>
+        <HatArena
+          view={view}
+          viewer={{ playerId: you.playerId, isHost: you.isHost }}
+          participants={participants}
+          serverTimeOffset={room.serverTimeOffset}
+          onAction={(action: HatAction) => room.sendGameAction(action)}
+          onPlayerClick={openMemberMenu}
+          rolesLocked={rolesLocked}
+          Tooltip={Tooltip}
+          {...(you.isHost ? { onNewGame: () => room.sendHostAction({ action: 'new_game' }) } : {})}
+          hostActions={you.isHost ? (
+            <HostTableActions
+              rolesLocked={rolesLocked}
+              gameFinished={view.phase === 'finished'}
+              onToggleLock={() => room.sendSettings({ rolesLocked: !rolesLocked })}
+              onReshuffleWords={() => room.sendHostAction({ action: 'reshuffle_words' })}
+              onNewGame={() => room.sendHostAction({ action: 'new_game' })}
+            />
+          ) : undefined}
+        />
+      </Suspense>
+      <UiToast
+        open={Boolean(errorMessage)}
+        title={errorMessage ?? ''}
+        onClose={room.clearError}
       />
-    </Suspense>
+    </>
   );
 }
 
@@ -311,7 +317,6 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
       members.map((member) => ({
         id: member.id,
         name: member.name,
-        ...(member.color ? { color: member.color } : {}),
         connected: member.connected,
         isHost: member.isHost,
         ...(member.supporter ? { supporter: true } : {}),
@@ -376,8 +381,8 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
       code={code}
       brand={<HatBrand onClick={() => navigate('/')} />}
       centerBadge={view ? (
-        <span className="demo-topbar__pill-mode">
-          {view.totalRounds === 3 ? '3 РАУНДА' : 'ДО ' + view.config.targetScore}
+        <span className="ui-mode-badge ui-mode-badge--casual ui-mode-badge--uppercase">
+          ДО {view.config.targetScore}
         </span>
       ) : null}
       spectators={spectators}
@@ -415,7 +420,7 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
         );
       }}
     >
-      {({ members: shellMembers, sound, chatOpen, openMemberMenu }) => (
+      {({ sound, openMemberMenu }) => (
         view && you ? (
           <HatGame
             room={room}
@@ -435,14 +440,16 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
 }
 
 const DEMO_PARTICIPANTS: readonly HatParticipant[] = [
-  { id: 'demo-p1', name: 'Аня', color: '#e67e6e', isHost: true, connected: true },
-  { id: 'demo-p2', name: 'Борис', color: '#d99a56', connected: true },
-  { id: 'demo-p3', name: 'Вика', color: '#6ca6d6', connected: true },
-  { id: 'demo-p4', name: 'Глеб', color: '#8f9be8', connected: true },
-  { id: 'demo-p5', name: 'Дима', color: '#63b583', connected: true },
-  { id: 'demo-p6', name: 'Ева', color: '#d9b55c', connected: true },
-  { id: 'demo-spec', name: 'Зритель', color: '#9a9aa6', connected: true },
+  { id: 'demo-p1', name: 'Аня', isHost: true, supporter: true, connected: true },
+  { id: 'demo-p2', name: 'Борис', connected: true },
+  { id: 'demo-p3', name: 'Вика', connected: true },
+  { id: 'demo-p4', name: 'Глеб', connected: true },
+  { id: 'demo-p5', name: 'Дима', connected: true },
+  { id: 'demo-p6', name: 'Ева', connected: true },
+  { id: 'demo-spec', name: 'Зритель', connected: true },
 ];
+
+const DEMO_CONNECTED_IDS = DEMO_PARTICIPANTS.map((p) => p.id);
 
 function createDemoHatState(): HatState {
   const now = Date.now();
@@ -452,10 +459,9 @@ function createDemoHatState(): HatState {
     config: {
       teamCount: 4,
       turnSeconds: 45,
-      hatSize: 30,
       targetScore: 30,
       skipPenalty: -1,
-      roundsMode: 'classic_3',
+      freeSkipsPerTurn: 3,
     },
   });
   state = applyHatAction(state, { playerId: 'demo-p1', isHost: true }, { type: 'hat_join_team', team: 'red', targetPlayerId: 'demo-p1' }, { now });
@@ -480,7 +486,11 @@ export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: stri
 
   const activeParticipant = DEMO_PARTICIPANTS.find((p) => p.id === activeViewerId) ?? DEMO_PARTICIPANTS[0]!;
   const viewer = useMemo(
-    () => ({ playerId: activeParticipant.id, isHost: Boolean(activeParticipant.isHost) }),
+    () => ({
+      playerId: activeParticipant.id,
+      isHost: Boolean(activeParticipant.isHost),
+      connectedPlayerIds: DEMO_CONNECTED_IDS,
+    }),
     [activeParticipant],
   );
 
@@ -495,16 +505,23 @@ export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: stri
 
   const handleAction = useCallback(
     (action: HatAction) => {
+      const prepared: HatAction = action.type === 'hat_file_dispute'
+        ? { ...action, filedByLabel: activeParticipant.name }
+        : action;
       setGameState((prev) => {
         try {
-          return applyHatAction(prev, viewer, action, { now: Date.now() });
+          return applyHatAction(prev, viewer, prepared, {
+            now: Date.now(),
+            connectedPlayerIds: DEMO_CONNECTED_IDS,
+          });
         } catch (err) {
-          setToast(err instanceof Error ? err.message : 'Недопустимое действие');
+          const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : null;
+          setToast(formatHatError(code) ?? (err instanceof Error ? err.message : 'Недопустимое действие'));
           return prev;
         }
       });
     },
-    [viewer],
+    [viewer, activeParticipant.name],
   );
 
   const view = useMemo(() => projectHatState(gameState, viewer), [gameState, viewer]);
@@ -515,15 +532,15 @@ export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: stri
         <div className="demo-topbar__left">
           <HatBrand onClick={() => navigate('/')} />
           <UiButton className="demo-topbar__admin" onClick={() => setRulesOpen(true)}>
-            <SettingsIcon />
+            <RulesIcon />
             <span>Правила</span>
           </UiButton>
         </div>
 
         <div className="demo-topbar__center">
           <UiChip className="demo-topbar__pill">
-            <span className="demo-topbar__pill-mode">
-              {view.totalRounds === 3 ? '3 РАУНДА' : 'ДО ' + view.config.targetScore}
+            <span className="ui-mode-badge ui-mode-badge--casual ui-mode-badge--uppercase">
+              ДО {view.config.targetScore}
             </span>
             <span className="demo-topbar__pill-code">{roomCode}</span>
           </UiChip>
@@ -566,6 +583,7 @@ export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: stri
               view={view}
               viewer={viewer}
               participants={DEMO_PARTICIPANTS}
+              Tooltip={Tooltip}
               onAction={handleAction}
               onNewGame={() => setGameState(createDemoHatState())}
             />

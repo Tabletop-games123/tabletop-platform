@@ -8,11 +8,13 @@ export interface GameActor {
   team: Team | null;
   isHost: boolean;
   rolesLocked?: boolean;
+  connectedPlayerIds?: readonly string[];
 }
 
 export interface GameStepContext {
   now: number;
   activeOperativeIds?: readonly string[];
+  connectedPlayerIds?: readonly string[];
 }
 
 export interface GameCreateOptions {

@@ -1248,6 +1248,7 @@ export class RoomActor {
     if (!member) {
       throw new AppError('ERR_NOT_IN_ROOM', 'Участник не найден');
     }
+    const connectedPlayerIds = this.connectedPlayerIds();
     const actor: GameActor = {
       playerId: member.playerId,
       nickname: member.nickname,
@@ -1255,6 +1256,7 @@ export class RoomActor {
       team: member.team,
       isHost: member.playerId === this.meta.hostPlayerId,
       rolesLocked: this.meta.rolesLocked,
+      connectedPlayerIds,
     };
     const view = this.gameState
       ? this.deps.runtime.project(this.gameState, actor)
@@ -1702,7 +1704,14 @@ export class RoomActor {
     return {
       now,
       activeOperativeIds: this.activeOperativeIds(),
+      connectedPlayerIds: this.connectedPlayerIds(),
     };
+  }
+
+  private connectedPlayerIds(): string[] {
+    return this.memberList
+      .filter((member) => member.connected || this.disconnectingPlayerIds.has(member.playerId))
+      .map((member) => member.playerId);
   }
 
   private activeOperativeIds(): string[] {

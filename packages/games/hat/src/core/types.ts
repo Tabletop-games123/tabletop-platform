@@ -166,6 +166,8 @@ export interface HatView {
   winner: HatTeamId | 'draw' | null;
   finishReason: 'target_score' | 'rounds_complete' | null;
   lastCue: HatCue | null;
+  /** Публичный журнал партии (только коды и данные, без слов). */
+  journal: HatJournalEntry[];
 }
 
 export type HatAction =

@@ -8,52 +8,24 @@ import {
   projectHatState,
   type HatAction,
   type HatConfig,
+  type HatJournalEntry,
   type HatState,
   type HatTeamId,
   type HatView,
 } from '@tabletop/game-hat/core';
 import type { HatParticipant } from '@tabletop/game-hat';
-import type { PublicProfile, RoomMemberDTO } from '@tabletop/shared';
 
-import { ChatWindow } from '../../chat/ChatWindow';
-import { UiCheckIcon, UiLinkIcon } from '../../components/UiIcons';
-import { UiPopover } from '../../components/UiPopover';
-import {
-  Tooltip,
-  UiBetaBadge,
-  UiButton,
-  UiIconButton,
-  UiModal,
-  UiModeBadge,
-  UiStatusDot,
-  UiToast,
-} from '../../components/ui';
-import {
-  ChatIcon,
-  EnterSpectatorsIcon,
-  EyeIcon,
-  RoomInfoIcon,
-  RulesIcon,
-  SettingsIcon,
-} from '../codenames/icons';
-import { useCopyRoomLink } from '../codenames/HostSettings';
-import type { RoomMember } from '../codenames/lobby';
-import { SoundPopover } from '../codenames/SoundPopover';
-import {
-  loadChatSoundMuted,
-  loadMasterVolume,
-  loadSoundMuted,
-  playCardPickSound,
-  playChatSendSound,
-  playUiSound,
-  saveChatSoundMuted,
-  saveMasterVolume,
-  saveSoundMuted,
-} from '../codenames/sound';
-import { AccountMenu, ProfileModal } from '../../profile/ProfileUI';
-import { FriendsButton } from '../../social/FriendsPanel';
+import { UiSwitch } from '../../components/UiSwitch';
+import { UiChip, UiModal, UiToast, UiBetaBadge, UiButton, UiIconButton } from '../../components/ui';
+import { SettingsIcon } from '../codenames/icons';
+import { HostTableActions } from '../codenames/HostTableActions';
+import type { RoomJournalItem, RoomMember } from '../codenames/lobby';
+import { RoomShell, toRoomMember } from '../../network/RoomShell';
+import type { RoomShellSoundState } from '../../network/RoomShell';
 import type { RoomState } from '../../network/useRoom';
-import { HatMemberMenu } from './HatMemberMenu';
+import { HatGameSettingsTab, HatRoomInfoGameSection } from './HatGameSettings';
+import { HatMemberGameMenu } from './HatMemberMenu';
+import { useHatAudio } from './useHatAudio';
 import '@tabletop/game-hat/styles.css';
 import './hat-shell.css';
 
@@ -84,24 +56,41 @@ function useHatPageBranding() {
   }, []);
 }
 
-function toRoomMember(member: RoomMemberDTO): RoomMember {
-  return {
-    id: member.playerId,
-    name: member.nickname,
-    role: member.role,
-    team: member.team,
-    connected: member.connected,
-    isHost: member.isHost,
-    color: member.color,
-    isAuthenticated: member.isAuthenticated ?? false,
-    supporter: Boolean(
-      member.profile
-      && member.profile.cosmetics.badgeIds.includes('supporter')
-      && (member.profile.cosmetics.visibleBadgeIds ?? member.profile.cosmetics.badgeIds).includes('supporter'),
-    ),
-    profile: member.profile ?? null,
-    avatarUrl: member.avatarUrl ?? null,
-  };
+const TEAM_LABELS: Readonly<Record<HatTeamId, string>> = {
+  red: 'Красные',
+  blue: 'Синие',
+  green: 'Зелёные',
+  yellow: 'Жёлтые',
+};
+
+function teamLabel(id: string | number | boolean): string {
+  if (id === 'red' || id === 'blue' || id === 'green' || id === 'yellow') {
+    return TEAM_LABELS[id];
+  }
+  return String(id);
+}
+
+function formatHatJournalEntry(entry: HatJournalEntry): string {
+  const p = entry.params;
+  switch (entry.code) {
+    case 'HAT_TURN_STARTED':
+      return 'Команда ' + teamLabel(p.team ?? '') + ' начала ход (раунд ' + String(p.round ?? '') + ').';
+    case 'HAT_TURN_FINISHED':
+      return 'Команда ' + teamLabel(p.team ?? '') + ' завершила ход (' + (Number(p.delta ?? 0) > 0 ? '+' : '') + String(p.delta ?? 0) + ').';
+    case 'HAT_FINISHED':
+      return p.winner === 'draw' ? 'Партия завершена вничью.' : 'Победа: ' + teamLabel(p.winner ?? '') + '.';
+    default:
+      return entry.code;
+  }
+}
+
+function resolveHatChatTeam(member: RoomMember, view: HatView): 'red' | 'blue' | 'spectator' {
+  for (const team of view.teams) {
+    if (team.memberIds.includes(member.id)) {
+      return team.id === 'red' ? 'red' : team.id === 'blue' ? 'blue' : 'spectator';
+    }
+  }
+  return 'spectator';
 }
 
 function HatBrand({ onClick }: { onClick: () => void }) {
@@ -118,209 +107,196 @@ function HatBrand({ onClick }: { onClick: () => void }) {
   );
 }
 
-function HatRulesModal({ onClose }: { onClose: () => void }) {
+const RULES_TABS = [
+  { id: 'how', label: 'Как играть' },
+  { id: 'rounds', label: '3 раунда' },
+  { id: 'score', label: 'Очки и разбор' },
+  { id: 'keys', label: 'Клавиши и чат' },
+] as const;
+
+type RulesTabId = typeof RULES_TABS[number]['id'];
+
+function HatRulesModal({ onClose, config }: { onClose: () => void; config: HatConfig }) {
+  const [activeTab, setActiveTab] = useState<RulesTabId>('how');
+
   return (
     <UiModal
       onClose={onClose}
       title="Правила игры «Шляпа»"
       ariaLabel="Правила игры Шляпа"
-      backdropClassName="profile-modal-backdrop"
-      className="profile-modal"
-      headerClassName="profile-modal__header"
-      autoFocusClose={false}
+      className="demo-rules-modal"
+      headerClassName="demo-rules-header"
     >
-      <div className="hat-rules">
-        <p>
-          Командная игра на объяснение слов на время. Игроки делятся на 2–4 команды. В свой ход один участник объясняет
-          выпадающие из шляпы слова, а команда их отгадывает.
-        </p>
-        <h3>3 классических раунда</h3>
-        <ul>
-          <li><strong>Раунд 1 — Словами:</strong> объясняйте любыми словами без однокоренных.</li>
-          <li><strong>Раунд 2 — Жестами:</strong> только пантомима, без слов и звуков.</li>
-          <li><strong>Раунд 3 — Одним словом:</strong> можно назвать ровно одно слово-ассоциацию.</li>
-        </ul>
-        <h3>Очки и лента хода</h3>
-        <ul>
-          <li><strong>Угадали (D / →):</strong> +1 очко, слово уходит из шляпы.</li>
-          <li><strong>Пропуск (A / ←):</strong> −1 (или 0 в настройках), слово возвращается в конец шляпы.</li>
-          <li><strong>Разбор хода:</strong> после окончания таймера объясняющий или хост может кликом по слову в ленте поправить спорный вердикт.</li>
-        </ul>
+      <UiSwitch
+        className="demo-rules-switch"
+        options={RULES_TABS}
+        value={activeTab}
+        ariaLabel="Разделы правил"
+        onChange={(tabId) => setActiveTab(tabId)}
+      />
+
+      <div className="demo-rules-body" role="tabpanel">
+        {activeTab === 'how' && (
+          <>
+            <div className="demo-rules-callout">
+              <strong>Цель и ход игры</strong>
+              <p>
+                Командная игра на объяснение слов на время. Игроки делятся на {config.teamCount} команды. В свой ход
+                один участник объясняет выпадающие из шляпы слова, а команда их отгадывает за {config.turnSeconds} секунд.
+              </p>
+            </div>
+            <div className="demo-rules-stat-grid">
+              <div className="demo-rules-stat">
+                <strong>{config.teamCount}</strong>
+                <span>Команды</span>
+              </div>
+              <div className="demo-rules-stat">
+                <strong>{config.turnSeconds}с</strong>
+                <span>Время хода</span>
+              </div>
+              <div className="demo-rules-stat">
+                <strong>{config.hatSize}</strong>
+                <span>Слов в шляпе</span>
+              </div>
+              <div className="demo-rules-stat">
+                <strong>{config.targetScore}</strong>
+                <span>Цель очков</span>
+              </div>
+            </div>
+            <div className="demo-rules-block ui-divider">
+              <p>
+                За каждое угаданное слово команда получает +1, за пропуск — штраф {config.skipPenalty}. Объясняющий
+                ротируется после каждого хода. Побеждает команда, первой достигшая цели, либо набравшая максимум очков
+                после всех раундов.
+              </p>
+            </div>
+          </>
+        )}
+
+        {activeTab === 'rounds' && (
+          <>
+            <div className="demo-rules-block">
+              <p><strong>Раунд 1 — Словами:</strong> объясняйте любыми словами без однокоренных.</p>
+              <p><strong>Раунд 2 — Жестами:</strong> только пантомима, без слов и звуков.</p>
+              <p><strong>Раунд 3 — Одним словом:</strong> можно назвать ровно одно слово-ассоциацию.</p>
+            </div>
+            <div className="demo-rules-callout">
+              <strong>Режим «До цели»</strong>
+              <p>
+                В режиме без фиксированных раундов шляпа перетасовывается и игра продолжается, пока одна из команд
+                не достигнет {config.targetScore} очков.
+              </p>
+            </div>
+          </>
+        )}
+
+        {activeTab === 'score' && (
+          <>
+            <div className="demo-rules-block">
+              <table className="demo-rules-table">
+                <tbody>
+                  <tr>
+                    <td><strong>+1</strong></td>
+                    <td>слово угадано — уходит из шляпы</td>
+                  </tr>
+                  <tr>
+                    <td><strong>{config.skipPenalty}</strong></td>
+                    <td>пропуск — слово возвращается в конец шляпы</td>
+                  </tr>
+                  <tr>
+                    <td><strong>0</strong></td>
+                    <td>таймаут — слово возвращается в шляпу без очков</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div className="demo-rules-callout">
+              <strong>Разбор хода</strong>
+              <p>
+                После окончания таймера объясняющий или хост может кликом по слову в ленте справа поправить спорный
+                вердикт: пропуск → угадано, угадано → пропуск, пропуск → таймаут.
+              </p>
+            </div>
+          </>
+        )}
+
+        {activeTab === 'keys' && (
+          <div className="demo-rules-commands">
+            <div className="demo-rules-command">
+              <span className="demo-rules-command__keys"><kbd>A</kbd> / <kbd>←</kbd></span>
+              <span>Пропустить слово</span>
+            </div>
+            <div className="demo-rules-command">
+              <span className="demo-rules-command__keys"><kbd>D</kbd> / <kbd>→</kbd></span>
+              <span>Слово угадано</span>
+            </div>
+            <div className="demo-rules-command">
+              <span className="demo-rules-command__keys"><kbd>Space</kbd></span>
+              <span>Начать ход / пауза / передать ход</span>
+            </div>
+            <div className="demo-rules-command">
+              <span className="demo-rules-command__keys"><code>/roll</code>, <code>/flip</code>, <code>/clear</code></span>
+              <span>Чат-команды платформы</span>
+            </div>
+          </div>
+        )}
       </div>
     </UiModal>
   );
 }
 
-function HatSettingsPopover({
-  open,
-  anchor,
-  config,
-  isHost,
-  onClose,
-  onConfigure,
-}: {
-  open: boolean;
-  anchor: HTMLElement | null;
-  config: HatConfig;
-  isHost: boolean;
-  onClose: () => void;
-  onConfigure: (patch: Omit<Extract<HatAction, { type: 'hat_configure' }>, 'type'>) => void;
-}) {
+interface HatGameProps {
+  room: RoomState;
+  sound: RoomShellSoundState;
+  view: HatView;
+  you: { playerId: string; isHost: boolean };
+  participants: readonly HatParticipant[];
+  openMemberMenu: (playerId: string, anchor: HTMLElement | null, point?: { x: number; y: number }) => void;
+  rolesLocked: boolean;
+}
+
+function HatGame({
+  room,
+  sound,
+  view,
+  you,
+  participants,
+  openMemberMenu,
+  rolesLocked,
+}: HatGameProps) {
+  useHatAudio({ view, soundMuted: sound.soundMuted, skipInitialSnapshot: true });
+
   return (
-    <UiPopover
-      open={open}
-      onClose={onClose}
-      anchor={anchor}
-      placement="bottom-end"
-      ariaLabel={isHost ? 'Настройки комнаты' : 'Параметры комнаты'}
-      id="hat-settings-popover"
-    >
-      <div className="hat-settings-popover">
-        <header className="hat-settings-popover__head">
-          <strong>{isHost ? 'Настройки комнаты' : 'Параметры комнаты'}</strong>
-        </header>
-
-        <div className="hat-settings-popover__row">
-          <span className="hat-settings-popover__label">Команды</span>
-          <div className="hat-settings-popover__chips">
-            {([2, 3, 4] as const).map((n) => (
-              <UiButton
-                key={n}
-                size="sm"
-                selected={config.teamCount === n}
-                disabled={!isHost}
-                onClick={() => onConfigure({ teamCount: n })}
-              >
-                {n}
-              </UiButton>
-            ))}
-          </div>
-        </div>
-
-        <div className="hat-settings-popover__row">
-          <span className="hat-settings-popover__label">Время хода</span>
-          <div className="hat-settings-popover__chips">
-            {[30, 45, 60, 90].map((sec) => (
-              <UiButton
-                key={sec}
-                size="sm"
-                selected={config.turnSeconds === sec}
-                disabled={!isHost}
-                onClick={() => onConfigure({ turnSeconds: sec })}
-              >
-                {sec}с
-              </UiButton>
-            ))}
-          </div>
-        </div>
-
-        <div className="hat-settings-popover__row">
-          <span className="hat-settings-popover__label">Слов в шляпе</span>
-          <div className="hat-settings-popover__chips">
-            {[15, 30, 45, 60].map((size) => (
-              <UiButton
-                key={size}
-                size="sm"
-                selected={config.hatSize === size}
-                disabled={!isHost}
-                onClick={() => onConfigure({ hatSize: size })}
-              >
-                {size}
-              </UiButton>
-            ))}
-          </div>
-        </div>
-
-        <div className="hat-settings-popover__row">
-          <span className="hat-settings-popover__label">Штраф за пропуск</span>
-          <div className="hat-settings-popover__chips">
-            {([-1, 0] as const).map((pen) => (
-              <UiButton
-                key={pen}
-                size="sm"
-                selected={config.skipPenalty === pen}
-                disabled={!isHost}
-                onClick={() => onConfigure({ skipPenalty: pen })}
-              >
-                {pen}
-              </UiButton>
-            ))}
-          </div>
-        </div>
-
-        <div className="hat-settings-popover__row">
-          <span className="hat-settings-popover__label">Режим</span>
-          <div className="hat-settings-popover__chips">
-            <UiButton
-              size="sm"
-              selected={config.roundsMode === 'classic_3'}
-              disabled={!isHost}
-              onClick={() => onConfigure({ roundsMode: 'classic_3' })}
-            >
-              3 раунда
-            </UiButton>
-            <UiButton
-              size="sm"
-              selected={config.roundsMode === 'free_score'}
-              disabled={!isHost}
-              onClick={() => onConfigure({ roundsMode: 'free_score' })}
-            >
-              До {config.targetScore}
-            </UiButton>
-          </div>
-        </div>
-      </div>
-    </UiPopover>
+    <Suspense fallback={<div className="game-loading">Загружаем стол «Шляпы»…</div>}>
+      <HatArena
+        view={view}
+        viewer={{ playerId: you.playerId, isHost: you.isHost }}
+        participants={participants}
+        serverTimeOffset={room.serverTimeOffset}
+        onAction={(action: HatAction) => room.sendGameAction(action)}
+        onPlayerClick={openMemberMenu}
+        hostActions={you.isHost ? (
+          <HostTableActions
+            rolesLocked={rolesLocked}
+            gameFinished={view.phase === 'finished'}
+            onToggleLock={() => room.sendSettings({ rolesLocked: !rolesLocked })}
+            onReshuffleWords={() => room.sendHostAction({ action: 'reshuffle_words' })}
+            onNewGame={() => room.sendHostAction({ action: 'new_game' })}
+          />
+        ) : undefined}
+      />
+    </Suspense>
   );
 }
 
-/** Сетевой вид комнаты «Шляпа» в едином хедере и стиле с «Кодиком». */
+/** Сетевой вид комнаты «Шляпа» в единой оболочке RoomShell. */
 export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
   useHatPageBranding();
   const navigate = useNavigate();
   const { state } = room;
-  const [rulesOpen, setRulesOpen] = useState(false);
-  const [spectatorsOpen, setSpectatorsOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
-  const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
-  const [profileModal, setProfileModal] = useState<PublicProfile | null>(null);
-  const [soundMuted, setSoundMuted] = useState(loadSoundMuted);
-  const [soundVolume, setSoundVolume] = useState(loadMasterVolume);
-  const lastNonZeroVolumeRef = useRef(loadMasterVolume() > 0 ? loadMasterVolume() : 0.8);
-  const [chatSoundMuted, setChatSoundMuted] = useState(loadChatSoundMuted);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const seenChatRef = useRef(0);
-  const lastCueSeqRef = useRef(0);
-  const spectatorsTriggerRef = useRef<HTMLButtonElement>(null);
-  const settingsTriggerRef = useRef<HTMLButtonElement>(null);
-  const { copied, handleCopyLink } = useCopyRoomLink();
 
   const view = (state?.gameView ?? null) as HatView | null;
   const you = state?.you ?? null;
-
-  useEffect(() => {
-    if (!view?.lastCue) return;
-    if (view.lastCue.seq <= lastCueSeqRef.current) return;
-    lastCueSeqRef.current = view.lastCue.seq;
-    if (view.lastCue.kind === 'word_guessed') {
-      playCardPickSound();
-    } else if (view.lastCue.kind === 'turn_timeout' || view.lastCue.kind === 'game_finished') {
-      playUiSound('switch');
-    }
-  }, [view?.lastCue]);
-
-  useEffect(() => {
-    if (chatOpen) {
-      seenChatRef.current = room.chat.length;
-      setUnreadCount(0);
-    } else if (room.chat.length > seenChatRef.current) {
-      setUnreadCount((c) => c + (room.chat.length - seenChatRef.current));
-      seenChatRef.current = room.chat.length;
-    }
-  }, [chatOpen, room.chat.length]);
 
   const members: RoomMember[] = useMemo(
     () => (state?.members ?? []).map(toRoomMember),
@@ -340,7 +316,7 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
   );
 
   const spectators = useMemo(() => {
-    if (!view) return [];
+    if (!view) return [] as RoomMember[];
     const assigned = new Set<string>();
     for (const team of view.teams) {
       for (const id of team.memberIds) assigned.add(id);
@@ -350,50 +326,23 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
 
   const isSpectator = Boolean(you && spectators.some((s) => s.id === you.playerId));
 
-  const chatMembers = useMemo(
-    () =>
-      members.map((member) => ({
-        id: member.id,
-        name: member.name,
-        team: member.team ?? ('spectator' as const),
-        connected: member.connected,
-      })),
-    [members],
-  );
+  const hatJournalEntries = useMemo<RoomJournalItem[]>(() => (view?.journal ?? []).map((entry) => ({
+    id: 'hat-' + entry.seq,
+    ts: entry.at,
+    text: formatHatJournalEntry(entry),
+  })), [view?.journal]);
 
-  const openMemberMenu = useCallback(
-    (playerId: string, anchor: HTMLElement | null, point?: { x: number; y: number } | null) => {
-      setMenuMemberId(playerId);
-      setMenuAnchor(anchor);
-      setMenuPoint(point ?? null);
-    },
-    [],
-  );
-
-  const activeMenuMember = useMemo(
-    () => (menuMemberId ? members.find((m) => m.id === menuMemberId) ?? null : null),
-    [menuMemberId, members],
-  );
-
-  const activeMenuTeamInfo = useMemo<{ team: HatTeamId | null; isExplainer: boolean }>(() => {
-    if (!view || !activeMenuMember) return { team: null, isExplainer: false };
+  const memberTeamInfo = useCallback((memberId: string): { team: HatTeamId | null; isExplainer: boolean } => {
+    if (!view) return { team: null, isExplainer: false };
     for (const t of view.teams) {
-      if (t.memberIds.includes(activeMenuMember.id)) {
-        return { team: t.id, isExplainer: t.explainerId === activeMenuMember.id };
+      if (t.memberIds.includes(memberId)) {
+        return { team: t.id, isExplainer: t.explainerId === memberId };
       }
     }
     return { team: null, isExplainer: false };
-  }, [view, activeMenuMember]);
+  }, [view]);
 
-  if (!state || !you) {
-    return (
-      <div className="home ui-canvas">
-        <p className="home__subtitle">Подключаемся к «Шляпе»…</p>
-      </div>
-    );
-  }
-
-  if (!view) {
+  if (state && you && !view) {
     return (
       <div className="home ui-canvas">
         <div className="home__card ui-surface">
@@ -414,300 +363,70 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
     );
   }
 
+  const gameInProgress = view ? (view.phase !== 'ready' || view.turnNumber > 1) : false;
+  const rolesLocked = state?.room.rolesLocked ?? false;
+
   return (
-    <div className="demo-shell">
-      <header className="demo-topbar">
-        <div className="demo-topbar__left">
-          <HatBrand onClick={() => navigate('/')} />
-          <UiButton className="demo-topbar__rules" onClick={() => setRulesOpen(true)}>
-            <RulesIcon />
-            <span>Правила</span>
-          </UiButton>
-        </div>
-
-        <div className="demo-topbar__center">
-          <div className="demo-topbar__room-pill">
-            <UiModeBadge mode={state.room.mode === 'advanced' ? 'advanced' : 'casual'} uppercase />
-            <span className="demo-topbar__room-sep" aria-hidden="true">·</span>
-            <Tooltip content={copied ? 'Ссылка скопирована' : 'Скопировать ссылку на комнату'}>
-              <button
-                type="button"
-                className="demo-topbar__code-copy"
-                onClick={() => handleCopyLink()}
-              >
-                {copied ? <UiCheckIcon /> : <UiLinkIcon />}
-                <span>{code}</span>
-              </button>
-            </Tooltip>
-          </div>
-        </div>
-
-        <div className="demo-topbar__right">
-          <Tooltip
-            content={
-              !room.connected
-                ? 'Переподключение…'
-                : room.pingMs !== null
-                  ? `Пинг: ${room.pingMs} мс`
-                  : 'Подключено'
-            }
-          >
-            <span
-              className="demo-topbar__icon-button ui-button"
-              role="status"
-              aria-label={!room.connected ? 'Переподключение' : room.pingMs !== null ? `Пинг ${room.pingMs} мс` : 'Подключено'}
-              style={{
-                cursor: 'default',
-                width: 32,
-                height: 32,
-                padding: 0,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: !room.connected
-                  ? 'var(--team-red-text, #e06c65)'
-                  : room.pingMs !== null && room.pingMs > 240
-                    ? 'var(--team-red-text, #e06c65)'
-                    : room.pingMs !== null && room.pingMs > 120
-                      ? '#e0a84b'
-                      : '#58c983',
-              }}
-            >
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <rect x="2" y="10" width="2.6" height="4" rx="1" opacity={!room.connected ? 0.28 : 1} />
-                <rect x="6.7" y="6.5" width="2.6" height="7.5" rx="1" opacity={!room.connected || (room.pingMs !== null && room.pingMs > 240) ? 0.28 : 1} />
-                <rect x="11.4" y="3" width="2.6" height="11" rx="1" opacity={!room.connected || (room.pingMs !== null && room.pingMs > 120) ? 0.28 : 1} />
-              </svg>
-            </span>
-          </Tooltip>
-
-          <div className="demo-spectators-wrap">
-            <Tooltip content="Зрители">
-              <UiButton
-                ref={spectatorsTriggerRef}
-                className={`demo-topbar__admin${spectatorsOpen ? ' is-open' : ''}`}
-                active={spectatorsOpen}
-                aria-expanded={spectatorsOpen}
-                aria-controls="hat-spectators-popover"
-                aria-label={`Зрители: ${spectators.length}`}
-                onClick={() => setSpectatorsOpen((current) => !current)}
-              >
-                <EyeIcon />
-                <span>{spectators.length}</span>
-              </UiButton>
-            </Tooltip>
-            <UiPopover
-              open={spectatorsOpen}
-              onClose={() => setSpectatorsOpen(false)}
-              anchor={spectatorsTriggerRef.current}
-              placement="bottom-end"
-              ariaLabel="Список зрителей"
-              id="hat-spectators-popover"
-              className="ui-popover--spectators"
-            >
-              <header className="demo-spectators-popover__header">
-                <div className="demo-popover-title-wrap">
-                  <strong>Зрители</strong>
-                  <span className="demo-popover-meta">{spectators.length}</span>
-                </div>
-                <Tooltip content={isSpectator ? 'Вы уже в зрителях' : 'Перейти в зрители (покинуть команду)'}>
-                  <UiIconButton
-                    variant="compact"
-                    size="sm"
-                    disabled={isSpectator}
-                    aria-label="Перейти в зрители"
-                    onClick={() => {
-                      room.sendGameAction({ type: 'hat_leave_team' });
-                      setSpectatorsOpen(false);
-                    }}
-                  >
-                    <EnterSpectatorsIcon />
-                  </UiIconButton>
-                </Tooltip>
-              </header>
-              {spectators.length === 0 ? (
-                <p className="demo-spectators-popover__empty">Зрителей сейчас нет</p>
-              ) : (
-                <ul className="demo-spectators-popover__list">
-                  {spectators.map((spec) => (
-                    <li key={spec.id}>
-                      <button
-                        type="button"
-                        className="demo-spectators-popover__item"
-                        onClick={(event) => {
-                          openMemberMenu(spec.id, spectatorsTriggerRef.current, { x: event.clientX, y: event.clientY });
-                          setSpectatorsOpen(false);
-                        }}
-                      >
-                        <UiStatusDot status={spec.connected ? 'online' : 'muted'} />
-                        <span>{spec.name}</span>
-                        {spec.isHost && <b>Хост</b>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </UiPopover>
-          </div>
-
-          <div className="demo-popover-anchor">
-            <Tooltip content={you.isHost ? 'Настройки комнаты' : 'Параметры комнаты'}>
-              <UiIconButton
-                ref={settingsTriggerRef}
-                className={`demo-topbar__icon-button${settingsOpen ? ' is-open' : ''}`}
-                active={settingsOpen}
-                aria-expanded={settingsOpen}
-                aria-controls="hat-settings-popover"
-                aria-label={you.isHost ? 'Настройки комнаты' : 'Параметры комнаты'}
-                onClick={() => setSettingsOpen((current) => !current)}
-              >
-                {you.isHost ? <SettingsIcon /> : <RoomInfoIcon />}
-              </UiIconButton>
-            </Tooltip>
-            <HatSettingsPopover
-              open={settingsOpen}
-              anchor={settingsTriggerRef.current}
-              config={view.config}
-              isHost={you.isHost}
-              onClose={() => setSettingsOpen(false)}
-              onConfigure={(patch) => room.sendGameAction({ type: 'hat_configure', ...patch })}
-            />
-          </div>
-
-          <SoundPopover
-            muted={soundMuted}
-            volume={soundVolume}
-            onToggleMute={() => {
-              if (soundMuted || soundVolume <= 0) {
-                const restored = lastNonZeroVolumeRef.current > 0 ? lastNonZeroVolumeRef.current : 0.8;
-                setSoundMuted(false);
-                saveSoundMuted(false);
-                setSoundVolume(restored);
-                saveMasterVolume(restored);
-                return;
-              }
-              lastNonZeroVolumeRef.current = soundVolume;
-              setSoundMuted(true);
-              saveSoundMuted(true);
-            }}
-            onVolumeChange={(nextPct) => {
-              const nextVol = Math.max(0, Math.min(1, nextPct / 100));
-              setSoundVolume(nextVol);
-              saveMasterVolume(nextVol);
-              if (nextVol > 0) {
-                lastNonZeroVolumeRef.current = nextVol;
-                if (soundMuted) {
-                  setSoundMuted(false);
-                  saveSoundMuted(false);
-                }
-              } else if (!soundMuted) {
-                setSoundMuted(true);
-                saveSoundMuted(true);
-              }
-            }}
+    <RoomShell
+      room={room}
+      code={code}
+      brand={<HatBrand onClick={() => navigate('/')} />}
+      centerBadge={view ? (
+        <span className="demo-topbar__pill-mode">
+          {view.totalRounds === 3 ? '3 РАУНДА' : 'ДО ' + view.config.targetScore}
+        </span>
+      ) : null}
+      spectators={spectators}
+      isViewerSpectator={isSpectator}
+      onBecomeSpectator={() => room.sendGameAction({ type: 'hat_leave_team' })}
+      resolveChatTeam={(member) => (view ? resolveHatChatTeam(member, view) : 'spectator')}
+      gameJournalEntries={hatJournalEntries}
+      renderHostGameSettings={({ close }) => view ? (
+        <HatGameSettingsTab
+          config={view.config}
+          gameInProgress={gameInProgress}
+          onApply={(config) => room.sendGameAction({ type: 'hat_configure', ...config })}
+          close={close}
+        />
+      ) : null}
+      renderRoomInfoGameSection={() => view ? <HatRoomInfoGameSection config={view.config} /> : null}
+      renderRulesModal={({ close }) => view ? <HatRulesModal onClose={close} config={view.config} /> : null}
+      renderMemberGameMenu={({ member, isSelf, close }) => {
+        if (!view) return null;
+        const info = memberTeamInfo(member.id);
+        return (
+          <HatMemberGameMenu
+            memberId={member.id}
+            memberTeam={info.team}
+            isExplainer={info.isExplainer}
+            activeTeams={view.teams.map((t) => t.id)}
+            isSelf={isSelf}
+            viewerIsHost={you?.isHost ?? false}
+            rolesLocked={rolesLocked}
+            onJoinTeam={(team) => room.sendGameAction({ type: 'hat_join_team', team, targetPlayerId: member.id })}
+            onSetExplainer={(team) => room.sendGameAction({ type: 'hat_set_explainer', team, targetPlayerId: member.id })}
+            onLeaveTeam={() => room.sendGameAction({ type: 'hat_leave_team', targetPlayerId: member.id })}
+            close={close}
           />
-
-          <Tooltip content={chatOpen ? 'Скрыть чат' : 'Открыть чат'}>
-            <UiIconButton
-              className="demo-topbar__icon-button tt-chat-header-trigger"
-              active={chatOpen}
-              aria-label="Чат комнаты"
-              badge={!chatOpen && unreadCount > 0 ? (unreadCount > 9 ? '9+' : unreadCount) : null}
-              badgeClassName="demo-topbar__badge ui-chip"
-              onClick={() => setChatOpen((prev) => !prev)}
-            >
-              <ChatIcon />
-            </UiIconButton>
-          </Tooltip>
-
-          <FriendsButton />
-          <span className="demo-topbar__account-divider" aria-hidden="true" />
-          <AccountMenu />
-        </div>
-      </header>
-
-      <div className="tabletop-game">
-        <div className="demo-game-area">
-          <Suspense fallback={<div className="game-loading">Загружаем стол «Шляпы»…</div>}>
-            <HatArena
-              view={view}
-              viewer={{ playerId: you.playerId, isHost: you.isHost }}
-              participants={participants}
-              serverTimeOffset={room.serverTimeOffset}
-              onAction={(action: HatAction) => room.sendGameAction(action)}
-              onPlayerClick={openMemberMenu}
-              {...(you.isHost ? { onNewGame: () => room.sendHostAction({ action: 'new_game' }) } : {})}
-            />
-          </Suspense>
-        </div>
-      </div>
-
-      {activeMenuMember && (
-        <HatMemberMenu
-          member={activeMenuMember}
-          memberTeam={activeMenuTeamInfo.team}
-          isExplainer={activeMenuTeamInfo.isExplainer}
-          activeTeams={view.teams.map((t) => t.id)}
-          isSelf={activeMenuMember.id === you.playerId}
-          viewerIsHost={you.isHost}
-          anchor={menuAnchor}
-          point={menuPoint}
-          onClose={() => setMenuMemberId(null)}
-          onJoinTeam={(team) =>
-            room.sendGameAction({ type: 'hat_join_team', team, targetPlayerId: activeMenuMember.id })
-          }
-          onSetExplainer={(team) =>
-            room.sendGameAction({ type: 'hat_set_explainer', team, targetPlayerId: activeMenuMember.id })
-          }
-          onLeaveTeam={() =>
-            room.sendGameAction({ type: 'hat_leave_team', targetPlayerId: activeMenuMember.id })
-          }
-          onOpenProfile={(profile) => setProfileModal(profile)}
-          onTransferHost={() => room.sendHostAction({ action: 'transfer_host', targetPlayerId: activeMenuMember.id })}
-          onKick={() => room.sendHostAction({ action: 'kick', targetPlayerId: activeMenuMember.id })}
-          onBan={() => room.sendHostAction({ action: 'ban', targetPlayerId: activeMenuMember.id })}
-        />
+        );
+      }}
+    >
+      {({ members: shellMembers, sound, chatOpen, openMemberMenu }) => (
+        view && you ? (
+          <HatGame
+            room={room}
+            sound={sound}
+            view={view}
+            you={you}
+            participants={participants}
+            openMemberMenu={openMemberMenu}
+            rolesLocked={rolesLocked}
+          />
+        ) : (
+          <div className="game-loading">Загружаем стол «Шляпы»…</div>
+        )
       )}
-
-      {profileModal && (
-        <ProfileModal
-          profile={profileModal}
-          onClose={() => setProfileModal(null)}
-        />
-      )}
-
-      <ChatWindow
-        open={chatOpen}
-        onOpen={() => setChatOpen(true)}
-        unreadCount={unreadCount}
-        onClose={() => setChatOpen(false)}
-        messages={room.chat}
-        members={chatMembers}
-        currentPlayerId={you.playerId}
-        currentTeam={you.team ?? 'spectator'}
-        soundMuted={chatSoundMuted}
-        onToggleSound={() => {
-          setChatSoundMuted((current) => {
-            const next = !current;
-            saveChatSoundMuted(next);
-            return next;
-          });
-        }}
-        onSend={(text) => {
-          void room.sendChat(text).then((res) => {
-            if (res.ok) playChatSendSound();
-          });
-        }}
-      />
-
-      {rulesOpen && <HatRulesModal onClose={() => setRulesOpen(false)} />}
-
-      <UiToast
-        open={Boolean(room.errorCode)}
-        title={`Ошибка действия: ${room.errorCode ?? ''}`}
-        onClose={room.clearError}
-      />
-    </div>
+    </RoomShell>
   );
 }
 
@@ -787,22 +506,23 @@ export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: stri
   const view = useMemo(() => projectHatState(gameState, viewer), [gameState, viewer]);
 
   return (
-    <div className="demo-shell">
+    <div className="demo-room ui-canvas">
       <header className="demo-topbar">
         <div className="demo-topbar__left">
           <HatBrand onClick={() => navigate('/')} />
-          <UiButton className="demo-topbar__rules" onClick={() => setRulesOpen(true)}>
-            <RulesIcon />
+          <UiButton className="demo-topbar__admin" onClick={() => setRulesOpen(true)}>
+            <SettingsIcon />
             <span>Правила</span>
           </UiButton>
         </div>
 
         <div className="demo-topbar__center">
-          <div className="demo-topbar__room-pill">
-            <UiModeBadge mode="casual" uppercase />
-            <span className="demo-topbar__room-sep" aria-hidden="true">·</span>
-            <span className="demo-topbar__code-copy">{roomCode}</span>
-          </div>
+          <UiChip className="demo-topbar__pill">
+            <span className="demo-topbar__pill-mode">
+              {view.totalRounds === 3 ? '3 РАУНДА' : 'ДО ' + view.config.targetScore}
+            </span>
+            <span className="demo-topbar__pill-code">{roomCode}</span>
+          </UiChip>
           <select
             className="hat-demo-viewer-select"
             aria-label="Выбор игрока в демо"
@@ -819,31 +539,19 @@ export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: stri
 
         <div className="demo-topbar__right">
           <div className="demo-popover-anchor">
-            <Tooltip content="Настройки комнаты">
-              <UiIconButton
-                ref={settingsTriggerRef}
-                className={`demo-topbar__icon-button${settingsOpen ? ' is-open' : ''}`}
-                active={settingsOpen}
-                aria-label="Настройки комнаты"
-                onClick={() => setSettingsOpen((current) => !current)}
-              >
-                <SettingsIcon />
-              </UiIconButton>
-            </Tooltip>
-            <HatSettingsPopover
-              open={settingsOpen}
-              anchor={settingsTriggerRef.current}
-              config={view.config}
-              isHost={viewer.isHost}
-              onClose={() => setSettingsOpen(false)}
-              onConfigure={(patch) => handleAction({ type: 'hat_configure', ...patch })}
-            />
+            <UiIconButton
+              ref={settingsTriggerRef}
+              className={'demo-topbar__icon-button' + (settingsOpen ? ' is-open' : '')}
+              active={settingsOpen}
+              aria-label="Настройки комнаты"
+              onClick={() => setSettingsOpen((current) => !current)}
+            >
+              <SettingsIcon />
+            </UiIconButton>
           </div>
           <UiButton size="sm" onClick={() => navigate('/')}>
             На главную
           </UiButton>
-          <span className="demo-topbar__account-divider" aria-hidden="true" />
-          <AccountMenu />
         </div>
       </header>
 
@@ -861,7 +569,23 @@ export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: stri
         </div>
       </div>
 
-      {rulesOpen && <HatRulesModal onClose={() => setRulesOpen(false)} />}
+      {settingsOpen && (
+        <UiModal
+          onClose={() => setSettingsOpen(false)}
+          title="Настройки комнаты"
+          ariaLabel="Настройки комнаты"
+          className="demo-settings-modal"
+        >
+          <HatGameSettingsTab
+            config={view.config}
+            gameInProgress={view.phase !== 'ready' || view.turnNumber > 1}
+            onApply={(config) => handleAction({ type: 'hat_configure', ...config })}
+            close={() => setSettingsOpen(false)}
+          />
+        </UiModal>
+      )}
+
+      {rulesOpen && <HatRulesModal onClose={() => setRulesOpen(false)} config={view.config} />}
       <UiToast open={Boolean(toast)} title={toast ?? ''} onClose={() => setToast(null)} />
     </div>
   );

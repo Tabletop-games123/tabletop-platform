@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import {
   getHatRoundTitle,
@@ -24,6 +25,8 @@ export interface HatArenaProps {
   onAction: (action: HatAction) => void;
   onPlayerClick?: (playerId: string, anchor: HTMLElement, point: { x: number; y: number }) => void;
   onNewGame?: () => void;
+  /** Быстрые действия Хоста над столом (HostTableActions), передаются через проп как в CodenamesArena. */
+  hostActions?: ReactNode;
   serverTimeOffset?: number;
 }
 
@@ -111,6 +114,7 @@ export function HatArena({
   onAction,
   onPlayerClick,
   onNewGame,
+  hostActions,
   serverTimeOffset = 0,
 }: HatArenaProps) {
   const [now, setNow] = useState(() => Date.now() + serverTimeOffset);
@@ -292,7 +296,9 @@ export function HatArena({
 
       {/* Центр: таймер, стопка карт, кнопки действий */}
       <main className="hat-center">
-        {viewer.isHost && onNewGame && (
+        {hostActions ? (
+          <div className="hat-host-corner">{hostActions}</div>
+        ) : viewer.isHost && onNewGame ? (
           <div className="hat-host-corner">
             <button
               type="button"
@@ -304,7 +310,7 @@ export function HatArena({
               <RefreshIcon />
             </button>
           </div>
-        )}
+        ) : null}
 
         <header className="hat-topbar">
           <div className="hat-topbar__eyebrow">

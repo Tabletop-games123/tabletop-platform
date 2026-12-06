@@ -715,5 +715,6 @@ export function projectHatState(state: HatState, viewer: HatViewer): HatView {
     winner: state.winner,
     finishReason: state.finishReason,
     lastCue: state.lastCue,
+    journal: state.journal,
   };
 }

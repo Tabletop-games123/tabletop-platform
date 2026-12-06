@@ -1,18 +1,7 @@
 import type { HatTeamId } from '@tabletop/game-hat/core';
-import type { PublicProfile } from '@tabletop/shared';
 
 import { UiMenu } from '../../components/UiMenu';
-import {
-  UiBanIcon,
-  UiEyeIcon,
-  UiHostIcon,
-  UiUserIcon,
-  UiUserMinusIcon,
-} from '../../components/UiIcons';
-import { GuestMenuHeader, ProfileMenuHeader } from '../../profile/ProfileUI';
-import { FriendMenuItems } from '../../social/FriendButton';
-import { useSocial } from '../../social/SocialProvider';
-import type { RoomMember } from '../codenames/lobby';
+import { UiEyeIcon } from '../../components/UiIcons';
 
 const TEAM_LABELS: Readonly<Record<HatTeamId, string>> = {
   red: 'Красные',
@@ -28,146 +17,67 @@ const TEAM_COLORS: Readonly<Record<HatTeamId, string>> = {
   yellow: 'var(--hat-yellow, #d9b55c)',
 };
 
-export interface HatMemberMenuProps {
-  member: RoomMember;
+export interface HatMemberGameMenuProps {
+  memberId: string;
   memberTeam: HatTeamId | null;
   isExplainer: boolean;
   activeTeams: readonly HatTeamId[];
   isSelf: boolean;
   viewerIsHost: boolean;
-  anchor: HTMLElement | null;
-  point?: { x: number; y: number } | null;
-  onClose: () => void;
+  rolesLocked: boolean;
   onJoinTeam: (team: HatTeamId) => void;
   onSetExplainer: (team: HatTeamId) => void;
   onLeaveTeam: () => void;
-  onOpenProfile?: (profile: PublicProfile) => void;
-  onTransferHost?: () => void;
-  onKick?: () => void;
-  onBan?: () => void;
+  close: () => void;
 }
 
-/** Мини-профиль и контекстное меню игрока для «Шляпы» (1-в-1 на UiMenu Кодика). */
-export function HatMemberMenu({
-  member,
+/** Игровая секция меню участника для «Шляпы» (смена команды/роли), вставляется в общий RoomMemberMenu. */
+export function HatMemberGameMenu({
+  memberId,
   memberTeam,
   isExplainer,
   activeTeams,
   isSelf,
   viewerIsHost,
-  anchor,
-  point,
-  onClose,
+  rolesLocked,
   onJoinTeam,
   onSetExplainer,
   onLeaveTeam,
-  onOpenProfile,
-  onTransferHost,
-  onKick,
-  onBan,
-}: HatMemberMenuProps) {
-  const { friends } = useSocial();
+  close,
+}: HatMemberGameMenuProps) {
   const canEdit = isSelf || viewerIsHost;
-  const showHostTools = viewerIsHost && !isSelf;
-  const isFriend = Boolean(
-    member.profile
-    && friends?.friends.some((entry) => entry.user.id === member.profile!.id),
-  );
+  if (!canEdit) return null;
+  if (rolesLocked && !viewerIsHost) return null;
 
   return (
-    <UiMenu
-      open
-      onClose={onClose}
-      anchor={point ?? anchor}
-      placement={point ? 'bottom-start' : 'right-start'}
-      offset={10}
-      ariaLabel={`Участник ${member.name}`}
-      id="hat-member-menu"
-      className={`ui-popover--member-menu${member.profile ? ' ui-popover--member-profile' : ''}`}
-    >
-      {member.profile ? (
-        <ProfileMenuHeader
-          profile={member.profile}
-          friendMark={isFriend}
-          onOpen={() => onOpenProfile?.(member.profile!)}
-        />
-      ) : (
-        <GuestMenuHeader
-          name={member.name}
-          seed={member.id}
-          avatarUrl={member.avatarUrl}
-          {...(member.isHost ? {} : { badge: 'ГОСТЬ' })}
-        />
+    <>
+      {memberTeam && !isExplainer && (
+        <UiMenu.Item
+          icon={<span className="hat-menu-dot" style={{ backgroundColor: TEAM_COLORS[memberTeam] }} aria-hidden="true" />}
+          onSelect={() => { onSetExplainer(memberTeam); close(); }}
+        >
+          Назначить объясняющим
+        </UiMenu.Item>
       )}
 
-      {member.profile && (onOpenProfile || !isSelf) && (
-        <UiMenu.Group>
-          {onOpenProfile && (
-            <UiMenu.Item icon={<UiUserIcon />} onSelect={() => onOpenProfile(member.profile!)}>
-              Открыть профиль
-            </UiMenu.Item>
-          )}
-          {!isSelf && <FriendMenuItems targetUserId={member.profile.id} />}
-        </UiMenu.Group>
+      {activeTeams.map((teamId) => {
+        if (teamId === memberTeam) return null;
+        return (
+          <UiMenu.Item
+            key={teamId}
+            icon={<span className="hat-menu-dot" style={{ backgroundColor: TEAM_COLORS[teamId] }} aria-hidden="true" />}
+            onSelect={() => { onJoinTeam(teamId); close(); }}
+          >
+            В команду «{TEAM_LABELS[teamId]}»
+          </UiMenu.Item>
+        );
+      })}
+
+      {memberTeam && (
+        <UiMenu.Item icon={<UiEyeIcon />} onSelect={() => { onLeaveTeam(); close(); }}>
+          В зрители
+        </UiMenu.Item>
       )}
-
-      {canEdit && (
-        <>
-          <UiMenu.Separator />
-          <UiMenu.Group>
-            {memberTeam && !isExplainer && (
-              <UiMenu.Item
-                icon={<span className="hat-menu-dot" style={{ backgroundColor: TEAM_COLORS[memberTeam] }} aria-hidden="true" />}
-                onSelect={() => onSetExplainer(memberTeam)}
-              >
-                Назначить объясняющим
-              </UiMenu.Item>
-            )}
-
-            {activeTeams.map((teamId) => {
-              if (teamId === memberTeam) return null;
-              return (
-                <UiMenu.Item
-                  key={teamId}
-                  icon={<span className="hat-menu-dot" style={{ backgroundColor: TEAM_COLORS[teamId] }} aria-hidden="true" />}
-                  onSelect={() => onJoinTeam(teamId)}
-                >
-                  В команду «{TEAM_LABELS[teamId]}»
-                </UiMenu.Item>
-              );
-            })}
-
-            {memberTeam && (
-              <UiMenu.Item icon={<UiEyeIcon />} onSelect={onLeaveTeam}>
-                В зрители
-              </UiMenu.Item>
-            )}
-          </UiMenu.Group>
-        </>
-      )}
-
-      {showHostTools && (
-        <>
-          <UiMenu.Separator />
-          <UiMenu.Group>
-            {onTransferHost && (
-              <UiMenu.Item icon={<UiHostIcon />} onSelect={onTransferHost}>
-                Передать хоста
-              </UiMenu.Item>
-            )}
-            {onKick && (
-              <UiMenu.Item icon={<UiUserMinusIcon />} tone="danger" onSelect={onKick}>
-                Исключить из комнаты
-              </UiMenu.Item>
-            )}
-            {onBan && (
-              <UiMenu.Item icon={<UiBanIcon />} tone="danger" onSelect={onBan}>
-                Забанить
-              </UiMenu.Item>
-            )}
-          </UiMenu.Group>
-        </>
-      )}
-    </UiMenu>
+    </>
   );
 }

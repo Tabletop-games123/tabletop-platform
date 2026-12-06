@@ -65,6 +65,8 @@ const RIGHT_FLY_PATTERNS = [
   'hat-fly--right-toss',
   'hat-fly--right-slide',
   'hat-fly--right-pop',
+  'hat-fly--right-arc',
+  'hat-fly--right-zoom',
 ] as const;
 
 const LEFT_FLY_PATTERNS = [
@@ -72,6 +74,8 @@ const LEFT_FLY_PATTERNS = [
   'hat-fly--left-snap',
   'hat-fly--left-sweep',
   'hat-fly--left-flip',
+  'hat-fly--left-sink',
+  'hat-fly--left-whip',
 ] as const;
 
 type FlyPatternClass =
@@ -315,7 +319,7 @@ export function HatArena({
   const [disputeReason, setDisputeReason] = useState('');
   const [hostConfirm, setHostConfirm] = useState<HostConfirmState | null>(null);
 
-  // 8 физических паттернов вылета карточек (4 вправо / 4 влево без повтора подряд, без реплея при F5).
+  // 12 физических паттернов вылета карточек (6 вправо / 6 влево без повтора подряд, без реплея при F5).
   const seenLogIdsRef = useRef<Set<string> | null>(null);
   if (seenLogIdsRef.current === null) {
     seenLogIdsRef.current = new Set(view.turnLog.map((e) => e.id));
@@ -325,11 +329,10 @@ export function HatArena({
   const [flyingCards, setFlyingCards] = useState<FlyingCard[]>([]);
 
   useEffect(() => {
-    const seen = seenLogIdsRef.current!;
+    const prevSeen = seenLogIdsRef.current!;
     const spawned: FlyingCard[] = [];
     for (const entry of view.turnLog) {
-      if (seen.has(entry.id)) continue;
-      seen.add(entry.id);
+      if (prevSeen.has(entry.id)) continue;
       if (entry.outcome === 'guessed' || entry.outcome === 'skipped') {
         const isGuessed = entry.outcome === 'guessed';
         let pattern: FlyPatternClass;
@@ -353,6 +356,8 @@ export function HatArena({
         });
       }
     }
+    // Синхронизируем набор просмотренных ID с текущим логом хода, чтобы в новом ходе/партии или при переигровке анимация всегда работала с первого слова.
+    seenLogIdsRef.current = new Set(view.turnLog.map((e) => e.id));
     if (spawned.length > 0) {
       setFlyingCards((prev) => [...prev, ...spawned].slice(-5));
     }
@@ -438,7 +443,7 @@ export function HatArena({
     if (outcome === 'skipped' && skipDisabled) return;
     if (outcome === 'guessed' && view.timer.paused) return;
     const ts = Date.now();
-    if (ts - lastMarkAtRef.current < 240) return;
+    if (ts - lastMarkAtRef.current < 420) return;
     lastMarkAtRef.current = ts;
     onAction({ type: 'hat_mark_word', outcome });
   }, [onAction, skipDisabled, view.timer.paused]);
@@ -446,7 +451,7 @@ export function HatArena({
   // Горячие клавиши: A/← пропуск, D/→ угадали, Space готов/пауза(хост)/передать ход.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName ?? '';
       const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target?.isContentEditable);

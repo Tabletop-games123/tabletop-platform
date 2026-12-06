@@ -530,7 +530,7 @@ describe('чат и slash-команды', () => {
     const activeTeam = viewOf(actor, 'p1').activeTeam;
     const captain = activeTeam === 'red' ? 'p1' : 'p3';
     const operative = activeTeam === 'red' ? 'p2' : 'p4';
-    await actor.act(captain, matchId, 'clue-finish', { type: 'submit_clue', word: 'финиш', count: 1 });
+    await actor.act(captain, matchId, 'clue-finish', { type: 'submit_clue', word: 'квантохрень', count: 1 });
     const assassin = viewOf(actor, captain).cards.find((card) => card.role === 'assassin')!;
     await actor.act(operative, matchId, 'reveal-assassin', { type: 'reveal_card', cardId: assassin.id });
 

@@ -22,6 +22,7 @@ export interface HatArenaProps {
   viewer: HatViewer;
   participants: readonly HatParticipant[];
   onAction: (action: HatAction) => void;
+  onPlayerClick?: (playerId: string, anchor: HTMLElement, point: { x: number; y: number }) => void;
   onNewGame?: () => void;
   serverTimeOffset?: number;
 }
@@ -108,6 +109,7 @@ export function HatArena({
   viewer,
   participants,
   onAction,
+  onPlayerClick,
   onNewGame,
   serverTimeOffset = 0,
 }: HatArenaProps) {
@@ -219,7 +221,18 @@ export function HatArena({
               >
                 <div className="hat-team__top">
                   <span className="hat-team__name">{TEAM_LABELS[team.id]}</span>
-                  {isActive && <span className="hat-team__turn-pill">Ход</span>}
+                  <span className="hat-team__top-right">
+                    {!isInTeam && (
+                      <button
+                        type="button"
+                        className="hat-team__join-link"
+                        onClick={() => onAction({ type: 'hat_join_team', team: team.id })}
+                      >
+                        Занять
+                      </button>
+                    )}
+                    {isActive && <span className="hat-team__turn-pill">Ход</span>}
+                  </span>
                 </div>
 
                 <div className="hat-team__score-row">
@@ -232,52 +245,45 @@ export function HatArena({
                 </div>
 
                 <div className="hat-team__members">
-                  {team.memberIds.map((memberId) => {
-                    const member = participantMap.get(memberId);
-                    const isExplainer = team.explainerId === memberId;
-                    const isMe = memberId === viewer.playerId;
-                    const canClaimExplainer =
-                      !isExplainer
-                      && (isMe || viewer.isHost)
-                      && !(view.phase === 'explaining' && isActive && !viewer.isHost);
+                  {team.memberIds.length === 0 ? (
+                    <span className="hat-team__empty">Свободно</span>
+                  ) : (
+                    team.memberIds.map((memberId) => {
+                      const member = participantMap.get(memberId);
+                      const isExplainer = team.explainerId === memberId;
+                      const isMe = memberId === viewer.playerId;
 
-                    return (
-                      <div key={memberId} className={`hat-member${isExplainer ? ' is-explainer' : ''}`}>
-                        <span className="hat-member__name" title={member?.name ?? 'Игрок'}>
-                          <span className="hat-member__dot" aria-hidden="true" />
-                          <span className="hat-member__nick">{member?.name ?? 'Игрок'}</span>
-                        </span>
-                        {isExplainer ? (
-                          <span className="hat-member__role-icon" aria-label="Объясняет" title="Объясняет">
-                            <MicIcon />
+                      return (
+                        <button
+                          key={memberId}
+                          type="button"
+                          className={`hat-member${isExplainer ? ' is-explainer' : ''}${isMe ? ' is-me' : ''}`}
+                          onClick={(event) => {
+                            if (onPlayerClick) {
+                              onPlayerClick(memberId, event.currentTarget, { x: event.clientX, y: event.clientY });
+                            } else if (!isExplainer && (isMe || viewer.isHost)) {
+                              onAction({ type: 'hat_set_explainer', team: team.id, targetPlayerId: memberId });
+                            }
+                          }}
+                        >
+                          <span className="hat-member__name">
+                            <span
+                              className="hat-member__dot"
+                              style={member?.color ? { backgroundColor: member.color } : undefined}
+                              aria-hidden="true"
+                            />
+                            <span className="hat-member__nick">{member?.name ?? 'Игрок'}</span>
                           </span>
-                        ) : canClaimExplainer ? (
-                          <button
-                            type="button"
-                            className="hat-member__btn"
-                            title="Стать объясняющим"
-                            aria-label="Стать объясняющим"
-                            onClick={() => onAction({ type: 'hat_set_explainer', team: team.id, targetPlayerId: memberId })}
-                          >
-                            <MicIcon />
-                          </button>
-                        ) : null}
-                      </div>
-                    );
-                  })}
+                          {isExplainer && (
+                            <span className="hat-member__role-icon" aria-label="Объясняет">
+                              <MicIcon />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
-
-                {!isInTeam && (
-                  <div className="hat-team__actions">
-                    <button
-                      type="button"
-                      className="hat-team__join"
-                      onClick={() => onAction({ type: 'hat_join_team', team: team.id })}
-                    >
-                      Занять
-                    </button>
-                  </div>
-                )}
               </section>
             );
           })}

@@ -9,9 +9,11 @@ import {
   type HatAction,
   type HatConfig,
   type HatState,
+  type HatTeamId,
   type HatView,
 } from '@tabletop/game-hat/core';
 import type { HatParticipant } from '@tabletop/game-hat';
+import type { PublicProfile, RoomMemberDTO } from '@tabletop/shared';
 
 import { ChatWindow } from '../../chat/ChatWindow';
 import { UiCheckIcon, UiLinkIcon } from '../../components/UiIcons';
@@ -35,6 +37,7 @@ import {
   SettingsIcon,
 } from '../codenames/icons';
 import { useCopyRoomLink } from '../codenames/HostSettings';
+import type { RoomMember } from '../codenames/lobby';
 import { SoundPopover } from '../codenames/SoundPopover';
 import {
   loadChatSoundMuted,
@@ -47,9 +50,10 @@ import {
   saveMasterVolume,
   saveSoundMuted,
 } from '../codenames/sound';
-import { AccountMenu } from '../../profile/ProfileUI';
+import { AccountMenu, ProfileModal } from '../../profile/ProfileUI';
 import { FriendsButton } from '../../social/FriendsPanel';
 import type { RoomState } from '../../network/useRoom';
+import { HatMemberMenu } from './HatMemberMenu';
 import '@tabletop/game-hat/styles.css';
 import './hat-shell.css';
 
@@ -58,6 +62,61 @@ const HatArena = lazy(() =>
     default: module.HatArena,
   })),
 );
+
+/** Устанавливает заголовок вкладки «Шляпа» и фирменную иконку на время пребывания в игре. */
+function useHatPageBranding() {
+  useEffect(() => {
+    const prevTitle = document.title;
+    document.title = 'Шляпа';
+
+    const iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    const prevHref = iconLink?.getAttribute('href') ?? null;
+    if (iconLink) {
+      iconLink.setAttribute('href', '/hat-favicon.png');
+    }
+
+    return () => {
+      document.title = prevTitle;
+      if (iconLink && prevHref) {
+        iconLink.setAttribute('href', prevHref);
+      }
+    };
+  }, []);
+}
+
+function toRoomMember(member: RoomMemberDTO): RoomMember {
+  return {
+    id: member.playerId,
+    name: member.nickname,
+    role: member.role,
+    team: member.team,
+    connected: member.connected,
+    isHost: member.isHost,
+    color: member.color,
+    isAuthenticated: member.isAuthenticated ?? false,
+    supporter: Boolean(
+      member.profile
+      && member.profile.cosmetics.badgeIds.includes('supporter')
+      && (member.profile.cosmetics.visibleBadgeIds ?? member.profile.cosmetics.badgeIds).includes('supporter'),
+    ),
+    profile: member.profile ?? null,
+    avatarUrl: member.avatarUrl ?? null,
+  };
+}
+
+function HatBrand({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="hat-brand-btn" onClick={onClick}>
+      <img className="hat-brand-icon" src="/hat-favicon.png" alt="" aria-hidden="true" />
+      <span className="demo-topbar__brand">ШЛЯПА</span>
+      <UiBetaBadge
+        variant="icon"
+        placement="inline"
+        tooltip="Прототип игры «Шляпа» в бета-тестировании"
+      />
+    </button>
+  );
+}
 
 function HatRulesModal({ onClose }: { onClose: () => void }) {
   return (
@@ -113,10 +172,14 @@ function HatSettingsPopover({
       onClose={onClose}
       anchor={anchor}
       placement="bottom-end"
-      ariaLabel={isHost ? 'Настройки Шляпы' : 'Параметры Шляпы'}
+      ariaLabel={isHost ? 'Настройки комнаты' : 'Параметры комнаты'}
       id="hat-settings-popover"
     >
       <div className="hat-settings-popover">
+        <header className="hat-settings-popover__head">
+          <strong>{isHost ? 'Настройки комнаты' : 'Параметры комнаты'}</strong>
+        </header>
+
         <div className="hat-settings-popover__row">
           <span className="hat-settings-popover__label">Команды</span>
           <div className="hat-settings-popover__chips">
@@ -213,12 +276,17 @@ function HatSettingsPopover({
 
 /** Сетевой вид комнаты «Шляпа» в едином хедере и стиле с «Кодиком». */
 export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
+  useHatPageBranding();
   const navigate = useNavigate();
   const { state } = room;
   const [rulesOpen, setRulesOpen] = useState(false);
   const [spectatorsOpen, setSpectatorsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [menuMemberId, setMenuMemberId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
+  const [profileModal, setProfileModal] = useState<PublicProfile | null>(null);
   const [soundMuted, setSoundMuted] = useState(loadSoundMuted);
   const [soundVolume, setSoundVolume] = useState(loadMasterVolume);
   const lastNonZeroVolumeRef = useRef(loadMasterVolume() > 0 ? loadMasterVolume() : 0.8);
@@ -254,16 +322,21 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
     }
   }, [chatOpen, room.chat.length]);
 
+  const members: RoomMember[] = useMemo(
+    () => (state?.members ?? []).map(toRoomMember),
+    [state?.members],
+  );
+
   const participants: HatParticipant[] = useMemo(
     () =>
-      (state?.members ?? []).map((member) => ({
-        id: member.playerId,
-        name: member.nickname,
-        color: member.color,
+      members.map((member) => ({
+        id: member.id,
+        name: member.name,
+        ...(member.color ? { color: member.color } : {}),
         connected: member.connected,
         isHost: member.isHost,
       })),
-    [state?.members],
+    [members],
   );
 
   const spectators = useMemo(() => {
@@ -272,21 +345,45 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
     for (const team of view.teams) {
       for (const id of team.memberIds) assigned.add(id);
     }
-    return participants.filter((p) => !assigned.has(p.id));
-  }, [participants, view]);
+    return members.filter((m) => !assigned.has(m.id));
+  }, [members, view]);
 
   const isSpectator = Boolean(you && spectators.some((s) => s.id === you.playerId));
 
   const chatMembers = useMemo(
     () =>
-      (state?.members ?? []).map((member) => ({
-        id: member.playerId,
-        name: member.nickname,
+      members.map((member) => ({
+        id: member.id,
+        name: member.name,
         team: member.team ?? ('spectator' as const),
         connected: member.connected,
       })),
-    [state?.members],
+    [members],
   );
+
+  const openMemberMenu = useCallback(
+    (playerId: string, anchor: HTMLElement | null, point?: { x: number; y: number } | null) => {
+      setMenuMemberId(playerId);
+      setMenuAnchor(anchor);
+      setMenuPoint(point ?? null);
+    },
+    [],
+  );
+
+  const activeMenuMember = useMemo(
+    () => (menuMemberId ? members.find((m) => m.id === menuMemberId) ?? null : null),
+    [menuMemberId, members],
+  );
+
+  const activeMenuTeamInfo = useMemo<{ team: HatTeamId | null; isExplainer: boolean }>(() => {
+    if (!view || !activeMenuMember) return { team: null, isExplainer: false };
+    for (const t of view.teams) {
+      if (t.memberIds.includes(activeMenuMember.id)) {
+        return { team: t.id, isExplainer: t.explainerId === activeMenuMember.id };
+      }
+    }
+    return { team: null, isExplainer: false };
+  }, [view, activeMenuMember]);
 
   if (!state || !you) {
     return (
@@ -321,17 +418,7 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
     <div className="demo-shell">
       <header className="demo-topbar">
         <div className="demo-topbar__left">
-          <button type="button" className="demo-topbar__brand" onClick={() => navigate('/')}>
-            КОДИК
-          </button>
-          <span className="hat-game-pill">
-            Шляпа
-            <UiBetaBadge
-              variant="icon"
-              placement="edge"
-              tooltip="Прототип игры «Шляпа» в бета-тестировании"
-            />
-          </span>
+          <HatBrand onClick={() => navigate('/')} />
           <UiButton className="demo-topbar__rules" onClick={() => setRulesOpen(true)}>
             <RulesIcon />
             <span>Правила</span>
@@ -444,11 +531,18 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
                 <ul className="demo-spectators-popover__list">
                   {spectators.map((spec) => (
                     <li key={spec.id}>
-                      <div className="demo-spectators-popover__item">
+                      <button
+                        type="button"
+                        className="demo-spectators-popover__item"
+                        onClick={(event) => {
+                          openMemberMenu(spec.id, spectatorsTriggerRef.current, { x: event.clientX, y: event.clientY });
+                          setSpectatorsOpen(false);
+                        }}
+                      >
                         <UiStatusDot status={spec.connected ? 'online' : 'muted'} />
                         <span>{spec.name}</span>
                         {spec.isHost && <b>Хост</b>}
-                      </div>
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -457,14 +551,14 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
           </div>
 
           <div className="demo-popover-anchor">
-            <Tooltip content={you.isHost ? 'Настройки «Шляпы»' : 'Параметры «Шляпы»'}>
+            <Tooltip content={you.isHost ? 'Настройки комнаты' : 'Параметры комнаты'}>
               <UiIconButton
                 ref={settingsTriggerRef}
                 className={`demo-topbar__icon-button${settingsOpen ? ' is-open' : ''}`}
                 active={settingsOpen}
                 aria-expanded={settingsOpen}
                 aria-controls="hat-settings-popover"
-                aria-label={you.isHost ? 'Настройки Шляпы' : 'Параметры Шляпы'}
+                aria-label={you.isHost ? 'Настройки комнаты' : 'Параметры комнаты'}
                 onClick={() => setSettingsOpen((current) => !current)}
               >
                 {you.isHost ? <SettingsIcon /> : <RoomInfoIcon />}
@@ -541,11 +635,46 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
               participants={participants}
               serverTimeOffset={room.serverTimeOffset}
               onAction={(action: HatAction) => room.sendGameAction(action)}
+              onPlayerClick={openMemberMenu}
               {...(you.isHost ? { onNewGame: () => room.sendHostAction({ action: 'new_game' }) } : {})}
             />
           </Suspense>
         </div>
       </div>
+
+      {activeMenuMember && (
+        <HatMemberMenu
+          member={activeMenuMember}
+          memberTeam={activeMenuTeamInfo.team}
+          isExplainer={activeMenuTeamInfo.isExplainer}
+          activeTeams={view.teams.map((t) => t.id)}
+          isSelf={activeMenuMember.id === you.playerId}
+          viewerIsHost={you.isHost}
+          anchor={menuAnchor}
+          point={menuPoint}
+          onClose={() => setMenuMemberId(null)}
+          onJoinTeam={(team) =>
+            room.sendGameAction({ type: 'hat_join_team', team, targetPlayerId: activeMenuMember.id })
+          }
+          onSetExplainer={(team) =>
+            room.sendGameAction({ type: 'hat_set_explainer', team, targetPlayerId: activeMenuMember.id })
+          }
+          onLeaveTeam={() =>
+            room.sendGameAction({ type: 'hat_leave_team', targetPlayerId: activeMenuMember.id })
+          }
+          onOpenProfile={(profile) => setProfileModal(profile)}
+          onTransferHost={() => room.sendHostAction({ action: 'transfer_host', targetPlayerId: activeMenuMember.id })}
+          onKick={() => room.sendHostAction({ action: 'kick', targetPlayerId: activeMenuMember.id })}
+          onBan={() => room.sendHostAction({ action: 'ban', targetPlayerId: activeMenuMember.id })}
+        />
+      )}
+
+      {profileModal && (
+        <ProfileModal
+          profile={profileModal}
+          onClose={() => setProfileModal(null)}
+        />
+      )}
 
       <ChatWindow
         open={chatOpen}
@@ -583,13 +712,13 @@ export function HatRoomView({ room, code }: { room: RoomState; code: string }) {
 }
 
 const DEMO_PARTICIPANTS: readonly HatParticipant[] = [
-  { id: 'demo-p1', name: 'Аня', isHost: true, connected: true },
-  { id: 'demo-p2', name: 'Борис', connected: true },
-  { id: 'demo-p3', name: 'Вика', connected: true },
-  { id: 'demo-p4', name: 'Глеб', connected: true },
-  { id: 'demo-p5', name: 'Дима', connected: true },
-  { id: 'demo-p6', name: 'Ева', connected: true },
-  { id: 'demo-spec', name: 'Зритель', connected: true },
+  { id: 'demo-p1', name: 'Аня', color: '#e67e6e', isHost: true, connected: true },
+  { id: 'demo-p2', name: 'Борис', color: '#d99a56', connected: true },
+  { id: 'demo-p3', name: 'Вика', color: '#6ca6d6', connected: true },
+  { id: 'demo-p4', name: 'Глеб', color: '#8f9be8', connected: true },
+  { id: 'demo-p5', name: 'Дима', color: '#63b583', connected: true },
+  { id: 'demo-p6', name: 'Ева', color: '#d9b55c', connected: true },
+  { id: 'demo-spec', name: 'Зритель', color: '#9a9aa6', connected: true },
 ];
 
 function createDemoHatState(): HatState {
@@ -617,6 +746,7 @@ function createDemoHatState(): HatState {
 
 /** Локальная интерактивная песочница «Шляпы» (/room/HAT-DEMO). */
 export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: string }) {
+  useHatPageBranding();
   const navigate = useNavigate();
   const [gameState, setGameState] = useState<HatState>(() => createDemoHatState());
   const [activeViewerId, setActiveViewerId] = useState<string>('demo-p1');
@@ -660,17 +790,7 @@ export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: stri
     <div className="demo-shell">
       <header className="demo-topbar">
         <div className="demo-topbar__left">
-          <button type="button" className="demo-topbar__brand" onClick={() => navigate('/')}>
-            КОДИК
-          </button>
-          <span className="hat-game-pill">
-            Шляпа
-            <UiBetaBadge
-              variant="icon"
-              placement="edge"
-              tooltip="Интерактивный прототип игры «Шляпа»"
-            />
-          </span>
+          <HatBrand onClick={() => navigate('/')} />
           <UiButton className="demo-topbar__rules" onClick={() => setRulesOpen(true)}>
             <RulesIcon />
             <span>Правила</span>
@@ -699,12 +819,12 @@ export default function HatDemoPage({ roomCode = 'HAT-DEMO' }: { roomCode?: stri
 
         <div className="demo-topbar__right">
           <div className="demo-popover-anchor">
-            <Tooltip content="Настройки «Шляпы»">
+            <Tooltip content="Настройки комнаты">
               <UiIconButton
                 ref={settingsTriggerRef}
                 className={`demo-topbar__icon-button${settingsOpen ? ' is-open' : ''}`}
                 active={settingsOpen}
-                aria-label="Настройки Шляпы"
+                aria-label="Настройки комнаты"
                 onClick={() => setSettingsOpen((current) => !current)}
               >
                 <SettingsIcon />

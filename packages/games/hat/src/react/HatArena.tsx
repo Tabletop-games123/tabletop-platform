@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType, CSSProperties, FormEvent, ReactElement, ReactNode } from 'react';
+import { hyphenateText, sanitizeWord } from '@tabletop/shared';
 
 import {
   DEFAULT_HAT_LABELS,
@@ -121,100 +122,20 @@ function formatDelta(value: number): string {
   return String(value);
 }
 
-const RU_VOWELS = /[аеёиоуыэюяАЕЁИОУЫЭЮЯ]/;
-const NO_BREAK_BEFORE = /[ьъйЬЪЙ]/;
-
-function findRussianSyllableBreaks(word: string): number[] {
-  const chars = Array.from(word);
-  const len = chars.length;
-  if (len < 6) return [];
-  const isVowel = (idx: number) => RU_VOWELS.test(chars[idx] ?? '');
-  const hasVowel = (from: number, to: number) => {
-    for (let i = from; i < to; i += 1) {
-      if (isVowel(i)) return true;
-    }
-    return false;
-  };
-  const breaks: number[] = [];
-  for (let i = 3; i <= len - 3; i += 1) {
-    const prev = chars[i - 1] ?? '';
-    const curr = chars[i] ?? '';
-    if (NO_BREAK_BEFORE.test(curr)) continue;
-    if (!hasVowel(0, i) || !hasVowel(i, len)) continue;
-    if (isVowel(i - 1) && !isVowel(i) && i + 1 < len && isVowel(i + 1)) {
-      breaks.push(i);
-    } else if (NO_BREAK_BEFORE.test(prev)) {
-      breaks.push(i);
-    } else if (!isVowel(i - 1) && !isVowel(i)) {
-      breaks.push(i);
-    } else if (isVowel(i - 1) && isVowel(i)) {
-      breaks.push(i);
-    }
-  }
-  return breaks;
-}
-
 function formatHatCardWord(raw: string): { text: string; size: 'lg' | 'md' } {
-  const clean = raw
-    .normalize('NFKC')
-    .replace(/[\u00AD\u200B-\u200D\uFEFF]/g, '')
-    .replace(/\s+/gu, ' ')
-    .trim();
+  const clean = sanitizeWord(raw);
+  const chars = Array.from(clean);
 
   if (clean.includes(' ')) {
-    const spaceIndexes: number[] = [];
-    for (let i = 0; i < clean.length; i += 1) {
-      if (clean[i] === ' ') spaceIndexes.push(i);
-    }
-    let bestIdx = spaceIndexes[0]!;
-    let bestScore = Infinity;
-    for (const idx of spaceIndexes) {
-      const top = clean.slice(0, idx).trim();
-      const bottom = clean.slice(idx + 1).trim();
-      if (!top || !bottom) continue;
-      const topLen = Array.from(top).length;
-      const bottomLen = Array.from(bottom).length;
-      const score = Math.abs(topLen - bottomLen) + (topLen < bottomLen ? 0.5 : 0);
-      if (score < bestScore) {
-        bestScore = score;
-        bestIdx = idx;
-      }
-    }
-    const top = clean.slice(0, bestIdx).trim();
-    const bottom = clean.slice(bestIdx + 1).trim();
-    return { text: top && bottom ? `${top}\n${bottom}` : clean, size: 'md' };
+    return { text: hyphenateText(clean).formatted, size: 'md' };
   }
-
-  const chars = Array.from(clean);
-  if (chars.length <= 10) return { text: clean, size: 'lg' };
-  if (chars.length <= 13) return { text: clean, size: 'md' };
-
-  const dashIdx = chars.indexOf('-');
-  if (dashIdx >= 3 && chars.length - dashIdx - 1 >= 3) {
-    return {
-      text: `${chars.slice(0, dashIdx + 1).join('')}\n${chars.slice(dashIdx + 1).join('')}`,
-      size: 'md',
-    };
+  if (chars.length <= 10) {
+    return { text: clean, size: 'lg' };
   }
-
-  const breaks = findRussianSyllableBreaks(clean);
-  if (breaks.length === 0) return { text: clean, size: 'md' };
-
-  const mid = chars.length / 2;
-  let bestBreak = breaks[0]!;
-  let bestDist = Infinity;
-  for (const pos of breaks) {
-    const dist = Math.abs(pos - mid);
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestBreak = pos;
-    }
+  if (chars.length <= 13) {
+    return { text: clean, size: 'md' };
   }
-
-  return {
-    text: `${chars.slice(0, bestBreak).join('')}-\n${chars.slice(bestBreak).join('')}`,
-    size: 'md',
-  };
+  return { text: hyphenateText(clean).formatted, size: 'md' };
 }
 
 function nextOutcome(current: HatWordOutcome): HatWordOutcome {

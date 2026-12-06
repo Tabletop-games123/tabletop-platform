@@ -15,9 +15,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "hyphen": "^1.14.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@types/hyphen": "^1.14.0",
     "typescript": "^7.0.2",
     "vitest": "^3.0.0"
   }

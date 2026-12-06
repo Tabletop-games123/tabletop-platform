@@ -45,6 +45,7 @@
     "access": "public"
   },
   "dependencies": {
+    "@tabletop/shared": "workspace:*",
     "hyphen": "^1.14.1"
   }
 }
